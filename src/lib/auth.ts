@@ -9,11 +9,19 @@ const authSecret =
   "dev-only-placeholder-secret-please-set-BETTER_AUTH_SECRET-32";
 
 const authBaseUrl =
-  process.env.BETTER_AUTH_URL?.trim() || "http://localhost:3000";
+  process.env.BETTER_AUTH_URL?.trim() ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim()}`
+    : process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL.trim()}`
+      : "http://localhost:3000");
 
 function resolveTrustedOrigins(): string[] {
   const candidates = [
     authBaseUrl,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim()}`
+      : null,
     process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL.trim()}` : null,
     process.env.VERCEL_BRANCH_URL
       ? `https://${process.env.VERCEL_BRANCH_URL.trim()}`
