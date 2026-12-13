@@ -224,6 +224,41 @@ export const photoInputSchema = basePhotoObjectSchema.refine(
   }
 );
 
+export const paymentMethodsArraySchema = z
+  .array(
+    z.enum(["kpr", "cash", "tempo"], {
+      message: "Metode pembayaran harus KPR, Cash, atau Tempo.",
+    })
+  )
+  .max(3, "Maksimal 3 keterangan metode pembayaran.")
+  .optional();
+
+export const paymentNotesSchema = z.preprocess(
+  emptyToNull,
+  z
+    .string()
+    .trim()
+    .max(600, "Catatan metode pembayaran maksimal 600 karakter.")
+    .nullable()
+    .optional()
+);
+
+export const coverPhotoPayloadSchema = basePhotoObjectSchema
+  .omit({ projectId: true, unitListingId: true })
+  .nullable()
+  .optional();
+
+export const createProjectSchema = projectSchema.extend({
+  coverPhoto: coverPhotoPayloadSchema,
+  paymentMethods: paymentMethodsArraySchema,
+  paymentNotes: paymentNotesSchema,
+});
+
+export const updateProjectSchema = projectSchema.partial().extend({
+  paymentMethods: paymentMethodsArraySchema,
+  paymentNotes: paymentNotesSchema,
+});
+
 export const wizardSubmitSchema = z.object({
   project: projectSchema,
   units: z

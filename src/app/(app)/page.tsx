@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { Plus, RotateCcw, Search } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { RevealCard, RevealSection } from "@/components/motion";
+import { RevealCard, RevealSection, StaggerGroup } from "@/components/motion";
 import { ProjectCoverArtwork } from "@/components/perumahan/ProjectCoverArtwork";
+import { UnitFormModal } from "@/components/perumahan/UnitFormModal";
 import { formatBuildingStatus, formatRupiah } from "@/lib/format";
 
 export interface CatalogProjectCard {
@@ -15,6 +17,7 @@ export interface CatalogProjectCard {
   developerName: string;
   housingType: "subsidi" | "komersil";
   status: "active" | "sold_out";
+  unitCount?: number;
   unitsAvailable: number;
   unitsTotal: number;
   minPrice: number | null;
@@ -70,6 +73,7 @@ function buildFilterSearchParams(filters: FilterState): URLSearchParams {
 }
 
 export default function BerandaPage() {
+  const reduced = useReducedMotion();
   const [projects, setProjects] = useState<CatalogProjectCard[]>([]);
   const [areas, setAreas] = useState<string[]>([]);
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
@@ -77,6 +81,8 @@ export default function BerandaPage() {
   const [hydratedFilters, setHydratedFilters] = useState(false);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [addUnitOpen, setAddUnitOpen] = useState(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -182,17 +188,38 @@ export default function BerandaPage() {
       subtitle="Katalog bersama tim sales, tersinkron ke seluruh jalur MCP"
       actions={
         <>
-          <Link href="/pengaturan/mcp" className="vk-btn hidden sm:inline-flex">
+          <Link href="/pengaturan/mcp" className="vk-btn">
             Jalur MCP
           </Link>
-          <Link href="/perumahan/baru" className="vk-btn vk-btn--primary">
+          <button
+            type="button"
+            className="vk-btn"
+            disabled={projects.length === 0}
+            onClick={() => setAddUnitOpen(true)}
+          >
+            <Plus aria-hidden="true" />
+            <span>Tambah Unit</span>
+          </button>
+          <Link
+            href="/perumahan/baru"
+            className="vk-btn vk-btn--primary hidden lg:inline-flex"
+          >
             <Plus aria-hidden="true" />
             <span>Tambah Perumahan</span>
           </Link>
         </>
       }
     >
-      <div className="bento-grid">
+      {toastMsg ? (
+        <div
+          className="bento-banner bento-banner--ok mb-4"
+          data-state="success"
+          role="status"
+        >
+          <span>{toastMsg}</span>
+        </div>
+      ) : null}
+      <StaggerGroup className="bento-grid">
         <RevealCard className="bento-tile bento-span-8" spotlight>
           <div className="bento-search">
             <Search
@@ -211,45 +238,64 @@ export default function BerandaPage() {
               placeholder="Cari nama perumahan, daerah, atau developer..."
             />
           </div>
-          <div
-            className="bento-chips"
-            role="group"
-            aria-label="Filter cepat katalog"
-          >
-            <button
-              type="button"
-              className="bento-chip"
-              aria-pressed={!hasActiveFilter}
-              onClick={handleResetFilters}
+          <LayoutGroup id="catalog-housing-filter">
+            <div
+              className="bento-chips"
+              role="group"
+              aria-label="Filter cepat katalog"
             >
-              Semua
-            </button>
-            <button
-              type="button"
-              className="bento-chip"
-              aria-pressed={filters.housingType === "subsidi"}
-              onClick={() =>
-                setFilters((f) => ({
-                  ...f,
-                  housingType: f.housingType === "subsidi" ? "" : "subsidi",
-                }))
-              }
-            >
-              Subsidi
-            </button>
-            <button
-              type="button"
-              className="bento-chip"
-              aria-pressed={filters.housingType === "komersil"}
-              onClick={() =>
-                setFilters((f) => ({
-                  ...f,
-                  housingType: f.housingType === "komersil" ? "" : "komersil",
-                }))
-              }
-            >
-              Komersil
-            </button>
+              {(
+                [
+                  { id: "all", label: "Semua", pressed: !hasActiveFilter },
+                  {
+                    id: "subsidi",
+                    label: "Subsidi",
+                    pressed: filters.housingType === "subsidi",
+                  },
+                  {
+                    id: "komersil",
+                    label: "Komersil",
+                    pressed: filters.housingType === "komersil",
+                  },
+                ] as const
+              ).map((chip) => {
+                const showPill =
+                  chip.id === "all"
+                    ? !hasActiveFilter
+                    : filters.housingType === chip.id;
+                return (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    className="bento-chip bento-chip--pill"
+                    aria-pressed={chip.pressed}
+                    onClick={() => {
+                      if (chip.id === "all") {
+                        handleResetFilters();
+                      } else {
+                        setFilters((f) => ({
+                          ...f,
+                          housingType: f.housingType === chip.id ? "" : chip.id,
+                        }));
+                      }
+                    }}
+                  >
+                    {showPill ? (
+                      <motion.span
+                        layoutId="catalog-housing-pill"
+                        className="bento-chip-pill"
+                        transition={
+                          reduced
+                            ? { duration: 0 }
+                            : { type: "spring", stiffness: 460, damping: 34 }
+                        }
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                    <span className="bento-chip-label">{chip.label}</span>
+                  </button>
+                );
+              })}
             <button
               type="button"
               className="bento-chip"
@@ -356,7 +402,8 @@ export default function BerandaPage() {
                 <span>Reset Filter</span>
               </button>
             ) : null}
-          </div>
+            </div>
+          </LayoutGroup>
         </RevealCard>
 
         <RevealCard className="bento-tile bento-tile--ink bento-span-4" spotlight>
@@ -390,9 +437,9 @@ export default function BerandaPage() {
             </div>
           </div>
         </RevealCard>
-      </div>
+      </StaggerGroup>
 
-      <RevealSection className="bento-grid mt-4" refreshKey={filtered.length}>
+      <RevealSection className="bento-grid mt-4 pb-16 lg:pb-0" refreshKey={filtered.length}>
         {loading ? (
           <section
             className="bento-tile bento-span-12"
@@ -438,7 +485,7 @@ export default function BerandaPage() {
             </h2>
             <p className="bento-muted">
               {!hasActiveFilter
-                ? "Bila perumahan belum tercatat di katalog, tambahkan dalam 3 langkah ringkas dari HP."
+                ? "Tambahkan perumahan langsung dari HP lalu lengkapi daftar unit perumnya."
                 : "Tidak ada perumahan yang cocok dengan kombinasi kata kunci dan filter saat ini."}
             </p>
             <div className="flex flex-wrap gap-2">
@@ -518,7 +565,9 @@ export default function BerandaPage() {
                       <div className="bento-meta-item">
                         <span className="bento-meta-label">Sisa Unit</span>
                         <span className="bento-meta-val">
-                          {project.unitsAvailable} unit tersedia
+                          {project.unitsTotal === 0
+                            ? "Belum ada unit"
+                            : `${project.unitsAvailable} unit tersedia`}
                         </span>
                       </div>
                       <div className="bento-meta-item">
@@ -542,7 +591,9 @@ export default function BerandaPage() {
                     </div>
                   ) : (
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      {project.status === "sold_out" ? (
+                      {project.unitsTotal === 0 ? (
+                        <span className="bento-badge">Belum ada unit</span>
+                      ) : project.status === "sold_out" ? (
                         <span className="bento-muted">
                           0 dari {project.unitsTotal} unit
                         </span>
@@ -609,6 +660,23 @@ export default function BerandaPage() {
         <Plus aria-hidden="true" />
         <span>Perumahan</span>
       </Link>
+
+      <UnitFormModal
+        open={addUnitOpen}
+        onClose={() => setAddUnitOpen(false)}
+        mode="create"
+        projects={projects.map((p) => ({
+          id: p.id,
+          name: p.name,
+          area: p.area,
+        }))}
+        onSaved={({ projectId }) => {
+          const projName =
+            projects.find((p) => p.id === projectId)?.name ?? "perumahan";
+          setToastMsg(`Unit baru berhasil ditambahkan ke ${projName}.`);
+          void loadProjects(filters);
+        }}
+      />
     </AppShell>
   );
 }

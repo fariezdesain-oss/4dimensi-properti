@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
+import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import {
   ArrowLeft,
   Bell,
@@ -14,6 +15,7 @@ import {
 import { BrandLogo, BrandLogoMark } from "@/components/brand/BrandLogo";
 import { SplitWordsHeading } from "@/components/motion";
 import { OfflineBanner } from "@/components/pwa/OfflineBanner";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
 interface AppShellProps {
   title: string;
@@ -37,6 +39,7 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const pathname = usePathname();
+  const reduced = useReducedMotion();
   const [fetchedUnread, setFetchedUnread] = useState(0);
 
   useEffect(() => {
@@ -75,6 +78,37 @@ export function AppShell({
   const isSettingsActive =
     pathname.startsWith("/pengaturan") || pathname.startsWith("/notifikasi");
 
+  const navItems = [
+    {
+      href: "/",
+      label: "Perumahan",
+      active: isCatalogActive,
+      group: "Katalog",
+      icon: <LayoutGrid aria-hidden="true" />,
+    },
+    {
+      href: "/developer",
+      label: "Developer",
+      active: isDeveloperActive,
+      group: null,
+      icon: <Building2 aria-hidden="true" />,
+    },
+    {
+      href: "/riwayat",
+      label: "Riwayat",
+      active: isHistoryActive,
+      group: null,
+      icon: <Clock aria-hidden="true" />,
+    },
+    {
+      href: "/pengaturan",
+      label: "Pengaturan",
+      active: isSettingsActive,
+      group: "Akun",
+      icon: <Settings aria-hidden="true" />,
+    },
+  ];
+
   return (
     <div className="bento-shell bento-shell--nav">
       <nav
@@ -87,41 +121,37 @@ export function AppShell({
           </Link>
         </div>
 
-        <span className="bento-nav-group">Katalog</span>
-        <Link
-          href="/"
-          className="bento-nav-item"
-          aria-current={isCatalogActive ? "page" : undefined}
-        >
-          <LayoutGrid aria-hidden="true" />
-          <span>Perumahan</span>
-        </Link>
-        <Link
-          href="/developer"
-          className="bento-nav-item"
-          aria-current={isDeveloperActive ? "page" : undefined}
-        >
-          <Building2 aria-hidden="true" />
-          <span>Developer</span>
-        </Link>
-        <Link
-          href="/riwayat"
-          className="bento-nav-item"
-          aria-current={isHistoryActive ? "page" : undefined}
-        >
-          <Clock aria-hidden="true" />
-          <span>Riwayat</span>
-        </Link>
-
-        <span className="bento-nav-group">Akun</span>
-        <Link
-          href="/pengaturan"
-          className="bento-nav-item"
-          aria-current={isSettingsActive ? "page" : undefined}
-        >
-          <Settings aria-hidden="true" />
-          <span>Pengaturan</span>
-        </Link>
+        <LayoutGroup id="app-nav">
+          {navItems.map((item) => (
+            <div key={item.href} className="contents">
+              {item.group ? (
+                <span className="bento-nav-group">{item.group}</span>
+              ) : null}
+              <Link
+                href={item.href}
+                className="bento-nav-item"
+                aria-current={item.active ? "page" : undefined}
+              >
+                {item.active ? (
+                  <motion.span
+                    layoutId="app-nav-active-pill"
+                    className="bento-nav-pill"
+                    transition={
+                      reduced
+                        ? { duration: 0 }
+                        : { type: "spring", stiffness: 460, damping: 34 }
+                    }
+                    aria-hidden="true"
+                  />
+                ) : null}
+                <span className="bento-nav-item-content">
+                  {item.icon}
+                  <span>{item.label}</span>
+                </span>
+              </Link>
+            </div>
+          ))}
+        </LayoutGroup>
       </nav>
 
       <header className="bento-topbar">
@@ -139,16 +169,17 @@ export function AppShell({
             className="no-print shrink-0 lg:hidden"
             aria-label="Beranda Data Properti"
           >
-            <BrandLogoMark size={34} />
+            <BrandLogoMark size={32} />
           </Link>
         )}
 
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <SplitWordsHeading text={title} as="h1" className="bento-topbar-title" />
           {subtitle ? <p className="bento-topbar-sub">{subtitle}</p> : null}
         </div>
 
         <div className="bento-topbar-actions no-print">
+          <ThemeToggle />
           <Link
             href="/notifikasi"
             className="vk-btn vk-btn--icon relative"
@@ -163,14 +194,25 @@ export function AppShell({
               />
             ) : null}
           </Link>
-          {actions}
+          {actions ? (
+            <div className="hidden lg:flex lg:items-center lg:gap-2">
+              {actions}
+            </div>
+          ) : null}
         </div>
       </header>
 
       <OfflineBanner />
 
-      <main className="bento-main">{children}</main>
+      <main className="bento-main">
+        {subtitle || actions ? (
+          <div className="no-print lg:hidden">
+            {subtitle ? <p className="bento-mobile-sub">{subtitle}</p> : null}
+            {actions ? <div className="bento-page-actions">{actions}</div> : null}
+          </div>
+        ) : null}
+        {children}
+      </main>
     </div>
   );
 }
-

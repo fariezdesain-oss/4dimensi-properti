@@ -1,9 +1,11 @@
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { projects, unitListings } from "@/db/schema";
+import { photos, projects, unitListings } from "@/db/schema";
 import { logActivity } from "@/lib/activity";
 import { parseJsonBody, validateUuid, zodErrorResponse } from "@/lib/api-utils";
+import { deleteCloudinaryAsset } from "@/lib/cloudinary";
+import { getThumbnailUrl } from "@/lib/cloudinary-urls";
 import { serializeUnitListing, syncProjectStatus } from "@/lib/project-status";
 import { requireApiSession } from "@/lib/session";
 import { unitListingSchema } from "@/lib/validators";
@@ -69,6 +71,7 @@ export async function PATCH(
             ? Number(existing.price)
             : null,
       notes: "notes" in patch ? patch.notes : existing.notes,
+      photo: "photo" in patch ? patch.photo : undefined,
     };
 
     const parsed = unitListingSchema.safeParse(mergedCandidate);
@@ -95,6 +98,42 @@ export async function PATCH(
       })
       .where(eq(unitListings.id, unitId))
       .returning();
+
+    let oldPhotoPublicIds: string[] = [];
+    let resultingPhotoUrl: string | null = null;
+
+    if ("photo" in patch) {
+      const existingPhotos = await tx
+        .select({ cloudinaryPublicId: photos.cloudinaryPublicId })
+        .from(photos)
+        .where(eq(photos.unitListingId, unitId));
+
+      oldPhotoPublicIds = existingPhotos.map((p) => p.cloudinaryPublicId);
+      await tx.delete(photos).where(eq(photos.unitListingId, unitId));
+
+      if (data.photo) {
+        await tx.insert(photos).values({
+          projectId: updated.projectId,
+          unitListingId: unitId,
+          cloudinaryPublicId: data.photo.cloudinaryPublicId,
+          url: data.photo.url,
+          width: data.photo.width ?? null,
+          height: data.photo.height ?? null,
+          sortOrder: 0,
+          isCover: true,
+          uploadedBy: session.user.id,
+        });
+        resultingPhotoUrl = getThumbnailUrl(data.photo.url);
+      }
+    } else {
+      const [existingPhoto] = await tx
+        .select({ url: photos.url })
+        .from(photos)
+        .where(eq(photos.unitListingId, unitId))
+        .orderBy(asc(photos.sortOrder))
+        .limit(1);
+      resultingPhotoUrl = existingPhoto ? getThumbnailUrl(existingPhoto.url) : null;
+    }
 
     const sync = await syncProjectStatus(
       tx,
@@ -125,9 +164,13 @@ export async function PATCH(
 
     return {
       status: "ok" as const,
-      unit: serializeUnitListing(updated),
+      unit: {
+        ...serializeUnitListing(updated),
+        photoUrl: resultingPhotoUrl,
+      },
       projectStatus: sync.status,
       totalAvailable: sync.totalAvailable,
+      oldPhotoPublicIds,
     };
   });
 
@@ -139,6 +182,12 @@ export async function PATCH(
   }
   if (txResult.status === "invalid") {
     return zodErrorResponse(txResult.error);
+  }
+
+  if (txResult.oldPhotoPublicIds.length > 0) {
+    await Promise.allSettled(
+      txResult.oldPhotoPublicIds.map((publicId) => deleteCloudinaryAsset(publicId))
+    );
   }
 
   return NextResponse.json({
@@ -181,6 +230,11 @@ export async function DELETE(
       .where(eq(projects.id, existing.projectId))
       .limit(1);
 
+    const unitPhotoRows = await tx
+      .select({ cloudinaryPublicId: photos.cloudinaryPublicId })
+      .from(photos)
+      .where(eq(photos.unitListingId, unitId));
+
     await tx.delete(unitListings).where(eq(unitListings.id, unitId));
 
     const sync = await syncProjectStatus(
@@ -208,6 +262,7 @@ export async function DELETE(
       deletedId: existing.id,
       projectStatus: sync.status,
       totalAvailable: sync.totalAvailable,
+      photoPublicIds: unitPhotoRows.map((p) => p.cloudinaryPublicId),
     };
   });
 
@@ -218,6 +273,19 @@ export async function DELETE(
     );
   }
 
-  return NextResponse.json({ ok: true, ...deletedResult });
+  if (deletedResult.photoPublicIds.length > 0) {
+    await Promise.allSettled(
+      deletedResult.photoPublicIds.map((publicId) =>
+        deleteCloudinaryAsset(publicId)
+      )
+    );
+  }
+
+  return NextResponse.json({
+    ok: true,
+    deletedId: deletedResult.deletedId,
+    projectStatus: deletedResult.projectStatus,
+    totalAvailable: deletedResult.totalAvailable,
+  });
 }
 

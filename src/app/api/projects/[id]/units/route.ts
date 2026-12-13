@@ -1,9 +1,10 @@
 import { asc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { projects, unitListings } from "@/db/schema";
+import { photos, projects, unitListings } from "@/db/schema";
 import { logActivity } from "@/lib/activity";
 import { parseJsonBody, validateUuid, zodErrorResponse } from "@/lib/api-utils";
+import { getThumbnailUrl } from "@/lib/cloudinary-urls";
 import { serializeUnitListing, syncProjectStatus } from "@/lib/project-status";
 import { requireApiSession } from "@/lib/session";
 import { unitListingSchema } from "@/lib/validators";
@@ -39,15 +40,35 @@ export async function GET(
     );
   }
 
-  const rows = await db
-    .select()
-    .from(unitListings)
-    .where(eq(unitListings.projectId, projectId))
-    .orderBy(asc(unitListings.blockName), asc(unitListings.typeName));
+  const [rows, projectPhotos] = await Promise.all([
+    db
+      .select()
+      .from(unitListings)
+      .where(eq(unitListings.projectId, projectId))
+      .orderBy(asc(unitListings.blockName), asc(unitListings.typeName)),
+    db
+      .select({
+        unitListingId: photos.unitListingId,
+        url: photos.url,
+      })
+      .from(photos)
+      .where(eq(photos.projectId, projectId))
+      .orderBy(asc(photos.sortOrder)),
+  ]);
+
+  const unitPhotoMap = new Map<string, string>();
+  for (const photo of projectPhotos) {
+    if (photo.unitListingId && !unitPhotoMap.has(photo.unitListingId)) {
+      unitPhotoMap.set(photo.unitListingId, getThumbnailUrl(photo.url));
+    }
+  }
 
   return NextResponse.json({
     project,
-    units: rows.map(serializeUnitListing),
+    units: rows.map((row) => ({
+      ...serializeUnitListing(row),
+      photoUrl: unitPhotoMap.get(row.id) ?? null,
+    })),
   });
 }
 
@@ -107,6 +128,22 @@ export async function POST(
       })
       .returning();
 
+    let photoUrl: string | null = null;
+    if (data.photo) {
+      await tx.insert(photos).values({
+        projectId,
+        unitListingId: created.id,
+        cloudinaryPublicId: data.photo.cloudinaryPublicId,
+        url: data.photo.url,
+        width: data.photo.width ?? null,
+        height: data.photo.height ?? null,
+        sortOrder: 0,
+        isCover: true,
+        uploadedBy: session.user.id,
+      });
+      photoUrl = getThumbnailUrl(data.photo.url);
+    }
+
     const statusSync = await syncProjectStatus(tx, projectId, session.user.id);
 
     const unitLabel = created.blockName
@@ -126,7 +163,10 @@ export async function POST(
 
     return {
       notFound: false as const,
-      unit: serializeUnitListing(created),
+      unit: {
+        ...serializeUnitListing(created),
+        photoUrl,
+      },
       projectStatus: statusSync.status,
       totalAvailable: statusSync.totalAvailable,
     };

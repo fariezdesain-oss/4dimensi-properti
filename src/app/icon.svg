@@ -1,10 +1,7 @@
 <svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <rect width="64" height="64" rx="15" fill="#0F294A" />
-  <rect x="40.5" y="15.5" width="5" height="9" rx="1.4" fill="#FFFFFF" />
-  <path d="M12.5 28.5L32 13L51.5 28.5" stroke="#FFFFFF" strokeWidth="4.6" strokeLinecap="round" strokeLinejoin="round" />
-  <rect x="20" y="29" width="10.5" height="10.5" rx="2.6" fill="#FFFFFF" />
-  <rect x="33.5" y="29" width="10.5" height="10.5" rx="2.6" fill="#FFFFFF" />
-  <rect x="20" y="42.5" width="10.5" height="10.5" rx="2.6" fill="#FFFFFF" />
-  <rect x="33.5" y="42.5" width="10.5" height="10.5" rx="2.6" fill="#EA580C" />
+  <rect width="64" height="64" rx="12" fill="#182720" />
+  <rect x="1.5" y="1.5" width="61" height="61" rx="10.5" stroke="rgba(250, 248, 245, 0.14)" stroke-width="1" />
+  <path d="M7 56V22L32 7L57 22V56" stroke="#FAF8F5" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M19 56V32H45V56" stroke="#C89B54" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="32" cy="21.5" r="4.2" fill="#C89B54" />
 </svg>
-

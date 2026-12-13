@@ -1,4 +1,4 @@
-export const MCP_READ_CACHE_TTL_MS = 45_000;
+export const MCP_READ_CACHE_TTL_MS = 10_000;
 
 interface CacheEntry<T> {
   value: T;

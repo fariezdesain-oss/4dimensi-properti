@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import {
@@ -11,9 +11,11 @@ import {
 } from "@/db/schema";
 import { logActivity } from "@/lib/activity";
 import { parseJsonBody, validateUuid, zodErrorResponse } from "@/lib/api-utils";
+import { deleteCloudinaryAsset } from "@/lib/cloudinary";
 import { getFullUrl, getThumbnailUrl } from "@/lib/cloudinary-urls";
+import { clearMcpReadCache } from "@/lib/mcp-cache";
 import { requireApiSession } from "@/lib/session";
-import { projectSchema } from "@/lib/validators";
+import { updateProjectSchema } from "@/lib/validators";
 
 export const dynamic = "force-dynamic";
 
@@ -87,6 +89,13 @@ export async function GET(
     projectPhotos[0] ??
     null;
 
+  const unitPhotoMap = new Map<string, string>();
+  for (const photo of projectPhotos) {
+    if (photo.unitListingId && !unitPhotoMap.has(photo.unitListingId)) {
+      unitPhotoMap.set(photo.unitListingId, getThumbnailUrl(photo.url));
+    }
+  }
+
   return NextResponse.json({
     project: {
       ...row,
@@ -95,6 +104,7 @@ export async function GET(
       units: units.map((u) => ({
         ...u,
         price: u.price !== null ? Number(u.price) : null,
+        photoUrl: unitPhotoMap.get(u.id) ?? null,
       })),
       payments: payments.map((pay) => ({
         ...pay,
@@ -133,7 +143,7 @@ export async function PATCH(
   const body = await parseJsonBody(request);
   if (!body.ok) return body.response;
 
-  const parsed = projectSchema.partial().safeParse(body.data);
+  const parsed = updateProjectSchema.safeParse(body.data);
   if (!parsed.success) {
     return zodErrorResponse(parsed.error);
   }
@@ -191,6 +201,53 @@ export async function PATCH(
       .where(eq(projects.id, projectId))
       .returning();
 
+    if (
+      parsed.data.paymentMethods !== undefined ||
+      parsed.data.paymentNotes !== undefined
+    ) {
+      const existingPayments = await tx
+        .select()
+        .from(paymentOptions)
+        .where(
+          and(
+            eq(paymentOptions.projectId, projectId),
+            isNull(paymentOptions.unitListingId)
+          )
+        );
+
+      const methodsToSave =
+        parsed.data.paymentMethods !== undefined
+          ? Array.from(new Set(parsed.data.paymentMethods))
+          : Array.from(new Set(existingPayments.map((p) => p.method)));
+      const notesToSave =
+        parsed.data.paymentNotes !== undefined
+          ? parsed.data.paymentNotes
+          : (existingPayments.find((p) => p.notes)?.notes ?? null);
+
+      await tx
+        .delete(paymentOptions)
+        .where(
+          and(
+            eq(paymentOptions.projectId, projectId),
+            isNull(paymentOptions.unitListingId)
+          )
+        );
+
+      if (methodsToSave.length > 0) {
+        await tx.insert(paymentOptions).values(
+          methodsToSave.map((method, idx) => ({
+            projectId,
+            unitListingId: null,
+            method,
+            downPayment: null,
+            tenorMonths: null,
+            installmentEstimate: null,
+            notes: idx === 0 ? notesToSave : null,
+          }))
+        );
+      }
+    }
+
     await logActivity(
       {
         entityType: "project",
@@ -205,6 +262,7 @@ export async function PATCH(
     return row;
   });
 
+  clearMcpReadCache();
   return NextResponse.json({ project: updated });
 }
 
@@ -237,7 +295,12 @@ export async function DELETE(
     );
   }
 
-  await db.transaction(async (tx) => {
+  const deleted = await db.transaction(async (tx) => {
+    const projectPhotoRows = await tx
+      .select({ cloudinaryPublicId: photos.cloudinaryPublicId })
+      .from(photos)
+      .where(eq(photos.projectId, projectId));
+
     await tx.delete(projects).where(eq(projects.id, projectId));
     await logActivity(
       {
@@ -249,8 +312,17 @@ export async function DELETE(
       },
       tx
     );
+
+    return projectPhotoRows.map((p) => p.cloudinaryPublicId);
   });
 
+  if (deleted.length > 0) {
+    await Promise.allSettled(
+      deleted.map((publicId) => deleteCloudinaryAsset(publicId))
+    );
+  }
+
+  clearMcpReadCache();
   return NextResponse.json({ ok: true });
 }
 

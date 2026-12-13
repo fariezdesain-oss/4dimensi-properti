@@ -4,8 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
-import { AuthHeroCard } from "@/components/auth/AuthHeroCard";
-import { RevealCard } from "@/components/motion";
+import { AuthSplitShell } from "@/components/auth/AuthSplitShell";
 import { authClient } from "@/lib/auth-client";
 import { mapAuthErrorToIndonesian } from "@/lib/auth-errors";
 import { loginSchema } from "@/lib/validators";
@@ -55,129 +54,117 @@ export default function MasukPage() {
   }
 
   return (
-    <main className="bento-auth">
-      <div className="bento-auth-grid">
-        <AuthHeroCard
-          heading="Masuk ke Katalog Perumahan Tim"
-          description="Satu sumber data stok unit, harga, dan foto untuk seluruh tim sales serta jalur MCP pribadi masing-masing agent AI."
-          highlights={[
-            { label: "Akses Data", value: "Semua sales berbagi 1 katalog" },
-            { label: "Koneksi AI", value: "Jalur MCP read-only per sales" },
-          ]}
-        />
+    <AuthSplitShell
+      mode="login"
+      formTitle="Selamat Datang Kembali"
+      formSubtitle="Masuk dengan akun sales untuk mengelola data perumahan, stok unit perum, dan jalur MCP pribadi."
+      heroHeadline="Satu sumber data perumahan dan unit perum untuk seluruh tim sales."
+      heroDescription="Catat developer, kelompok unit per blok, harga, foto lapangan, dan bagikan ringkasan ke agent AI melalui jalur MCP read-only."
+    >
+      <form onSubmit={handleSubmit} className="flex flex-col gap-3.5 lg:gap-3" noValidate>
+        <div className="bento-field">
+          <label className="bento-label" htmlFor="login-email">
+            Email
+          </label>
+          <input
+            className="bento-input"
+            id="login-email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            placeholder="nama@perusahaan.id"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+        </div>
 
-        <RevealCard className="bento-tile" spotlight>
-          <div>
-            <h2 className="bento-tile-title" style={{ fontSize: "22px" }}>
-              Masuk Akun Sales
-            </h2>
-            <p className="bento-muted">
-              Gunakan email dan password terdaftar untuk mencatat input dan
-              konfirmasi unit terjual.
-            </p>
-          </div>
-
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
-            <div className="bento-field">
-              <label className="bento-label" htmlFor="login-email">
-                Email
-              </label>
-              <input
-                className="bento-input"
-                id="login-email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                placeholder="nama@perusahaan.id"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="bento-field">
-              <label className="bento-label" htmlFor="login-password">
-                Password
-              </label>
-              <div className="bento-pw">
-                <input
-                  className="bento-input"
-                  id="login-password"
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
-                  placeholder="Masukkan password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
-                <button
-                  type="button"
-                  className="vk-btn vk-btn--icon"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={
-                    showPassword
-                      ? "Sembunyikan password"
-                      : "Tampilkan password"
-                  }
-                  aria-pressed={showPassword}
-                >
-                  {showPassword ? (
-                    <EyeOff aria-hidden="true" />
-                  ) : (
-                    <Eye aria-hidden="true" />
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {errorMsg ? (
-              <div
-                className="bento-banner bento-banner--err"
-                data-state="error"
-                role="alert"
-              >
-                <AlertCircle
-                  size={18}
-                  className="mt-0.5 shrink-0"
-                  aria-hidden="true"
-                />
-                <span>{errorMsg}</span>
-              </div>
-            ) : null}
-
-            {loading ? (
-              <div
-                className="bento-banner bento-banner--info"
-                data-state="loading"
-                role="status"
-              >
-                <Loader2
-                  size={18}
-                  className="mt-0.5 shrink-0 animate-spin"
-                  aria-hidden="true"
-                />
-                <span>Memverifikasi sesi sales dengan server autentikasi...</span>
-              </div>
-            ) : null}
-
+        <div className="bento-field">
+          <label className="bento-label" htmlFor="login-password">
+            Password
+          </label>
+          <div className="bento-pw">
+            <input
+              className="bento-input"
+              id="login-password"
+              name="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
+              placeholder="Masukkan password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
             <button
-              type="submit"
-              disabled={loading}
-              className="vk-btn vk-btn--primary vk-btn--lg vk-btn--block"
+              type="button"
+              className="vk-btn vk-btn--icon"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={
+                showPassword ? "Sembunyikan password" : "Tampilkan password"
+              }
+              aria-pressed={showPassword}
             >
-              {loading ? "Memproses..." : "Masuk ke Perumahan"}
+              {showPassword ? (
+                <EyeOff aria-hidden="true" />
+              ) : (
+                <Eye aria-hidden="true" />
+              )}
             </button>
-          </form>
-
-          <div className="bento-row" style={{ marginTop: "4px" }}>
-            <span className="bento-muted">Belum punya akun sales?</span>
-            <Link href="/daftar" className="vk-btn">
-              Daftar Akun Baru
-            </Link>
           </div>
-        </RevealCard>
-      </div>
-    </main>
+        </div>
+
+        {errorMsg ? (
+          <div
+            className="bento-banner bento-banner--err"
+            data-state="error"
+            role="alert"
+          >
+            <AlertCircle
+              size={18}
+              className="mt-0.5 shrink-0"
+              aria-hidden="true"
+            />
+            <span>{errorMsg}</span>
+          </div>
+        ) : null}
+
+        {loading ? (
+          <div
+            className="bento-banner bento-banner--info"
+            data-state="loading"
+            role="status"
+          >
+            <Loader2
+              size={18}
+              className="mt-0.5 shrink-0 animate-spin"
+              aria-hidden="true"
+            />
+            <span>Memverifikasi sesi sales dengan server autentikasi...</span>
+          </div>
+        ) : null}
+
+        <button
+          type="submit"
+          disabled={loading}
+          className="vk-btn vk-btn--primary vk-btn--lg vk-btn--block mt-1"
+        >
+          {loading ? "Memproses..." : "Masuk ke Katalog"}
+        </button>
+      </form>
+
+      <p
+        className="bento-muted text-center"
+        style={{ fontSize: "13px", marginTop: "2px" }}
+      >
+        Baru bergabung di tim sales?{" "}
+        <Link
+          href="/daftar"
+          className="font-semibold underline-offset-4 hover:underline"
+          style={{ color: "var(--vk-color-primary-text)" }}
+        >
+          Daftar akun baru
+        </Link>
+      </p>
+    </AuthSplitShell>
   );
 }

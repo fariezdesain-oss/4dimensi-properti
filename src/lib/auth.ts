@@ -11,9 +11,30 @@ const authSecret =
 const authBaseUrl =
   process.env.BETTER_AUTH_URL?.trim() || "http://localhost:3000";
 
+function resolveTrustedOrigins(): string[] {
+  const candidates = [
+    authBaseUrl,
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL.trim()}` : null,
+    process.env.VERCEL_BRANCH_URL
+      ? `https://${process.env.VERCEL_BRANCH_URL.trim()}`
+      : null,
+  ];
+  const valid = new Set<string>();
+  for (const item of candidates) {
+    if (!item) continue;
+    try {
+      valid.add(new URL(item).origin);
+    } catch {
+      // Abaikan URL tidak valid
+    }
+  }
+  return Array.from(valid);
+}
+
 export const auth = betterAuth({
   secret: authSecret,
   baseURL: authBaseUrl,
+  trustedOrigins: resolveTrustedOrigins(),
   database: drizzleAdapter(db, {
     provider: "pg",
     schema,
@@ -24,4 +45,3 @@ export const auth = betterAuth({
   },
   plugins: [nextCookies()],
 });
-

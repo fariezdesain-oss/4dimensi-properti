@@ -1,26 +1,26 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { Fraunces, IBM_Plex_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import { MotionProvider } from "@/components/motion";
 import { SerwistClientProvider } from "@/components/pwa/SerwistClientProvider";
 import "./globals.css";
 
-const plusJakartaSans = Plus_Jakarta_Sans({
+const fraunces = Fraunces({
   subsets: ["latin"],
   variable: "--font-display",
-  weight: ["600", "700", "800"],
+  weight: ["600", "700"],
 });
 
-const inter = Inter({
+const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
   variable: "--font-body",
   weight: ["400", "500", "600", "700"],
 });
 
-const jetBrainsMono = JetBrains_Mono({
+const ibmPlexMono = IBM_Plex_Mono({
   subsets: ["latin"],
   variable: "--font-mono",
-  weight: ["500", "600", "700"],
+  weight: ["500", "600"],
 });
 
 function resolveMetadataBase(): URL {
@@ -38,7 +38,10 @@ function resolveMetadataBase(): URL {
 }
 
 export const viewport: Viewport = {
-  themeColor: "#0F294A",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#FAF8F5" },
+    { media: "(prefers-color-scheme: dark)", color: "#11100E" },
+  ],
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -79,11 +82,13 @@ export const metadata: Metadata = {
         url: "/icons/icon-512.png",
         width: 512,
         height: 512,
-        alt: "Logo Bento Roof Data Properti",
+        alt: "Logo Monogram Data Properti",
       },
     ],
   },
 };
+
+const themeInitScript = `(function(){try{var t=localStorage.getItem('dp-theme');if(t==='dark'||t==='light'){document.documentElement.dataset.theme=t;}}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -93,8 +98,12 @@ export default function RootLayout({
   return (
     <html
       lang="id"
-      className={`${plusJakartaSans.variable} ${inter.variable} ${jetBrainsMono.variable} h-full antialiased`}
+      suppressHydrationWarning
+      className={`${fraunces.variable} ${plusJakartaSans.variable} ${ibmPlexMono.variable} h-full antialiased`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
       <body className="min-h-full">
         <SerwistClientProvider>
           <MotionProvider>{children}</MotionProvider>

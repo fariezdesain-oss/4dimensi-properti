@@ -1,5 +1,13 @@
 import { defineConfig } from "drizzle-kit";
 
+for (const envFile of [".env.local", ".env"]) {
+  try {
+    process.loadEnvFile?.(envFile);
+  } catch {
+    // Abaikan jika file env tidak ditemukan (misalnya di CI/produksi)
+  }
+}
+
 export default defineConfig({
   schema: "./src/db/schema.ts",
   out: "./drizzle",
@@ -10,4 +18,3 @@ export default defineConfig({
       "postgresql://postgres:postgres@localhost:5432/data_properti",
   },
 });
-

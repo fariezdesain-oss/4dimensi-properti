@@ -13,6 +13,8 @@ export function proxy(request: NextRequest) {
     pathname === "/offline" ||
     pathname === "/manifest.json" ||
     pathname === "/sw.js" ||
+    pathname === "/icon.svg" ||
+    pathname.startsWith("/brosur/") ||
     pathname.startsWith("/icons/") ||
     pathname === "/favicon.ico"
   ) {
@@ -32,6 +34,6 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg).*)"],
 };
 

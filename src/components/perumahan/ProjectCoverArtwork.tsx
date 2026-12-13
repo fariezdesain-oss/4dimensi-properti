@@ -32,17 +32,37 @@ export function ProjectCoverArtwork({
         className="bento-media"
         role="img"
         aria-label={`Ilustrasi tampak depan ${name}`}
+        style={{ background: "var(--vk-color-danger-soft)" }}
       >
-        <svg viewBox="0 0 640 360" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <rect width="640" height="360" fill="#FEF2F2" />
-          <rect y="264" width="640" height="96" fill="#FEE2E2" />
+        <svg viewBox="0 0 640 400" fill="none" xmlns="http://www.w3.org/2000/svg">
           <path
-            d="M160 176L320 96L480 176V276H160V176Z"
-            fill="#FFFFFF"
-            stroke="#DC2626"
-            strokeWidth="4"
+            d="M80 316H560"
+            stroke="var(--vk-color-danger-text)"
+            strokeOpacity="0.35"
+            strokeWidth="2"
           />
-          <rect x="288" y="202" width="64" height="74" rx="6" fill="#DC2626" />
+          <path
+            d="M172 316V188L320 112L468 188V316"
+            stroke="var(--vk-color-danger-text)"
+            strokeWidth="3"
+            strokeLinejoin="round"
+          />
+          <rect
+            x="286"
+            y="224"
+            width="68"
+            height="92"
+            rx="4"
+            stroke="var(--vk-color-danger-text)"
+            strokeWidth="2.5"
+          />
+          <path
+            d="M250 156L390 276"
+            stroke="var(--vk-color-danger-text)"
+            strokeOpacity="0.45"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+          />
         </svg>
       </div>
     );
@@ -54,33 +74,64 @@ export function ProjectCoverArtwork({
         className="bento-media"
         role="img"
         aria-label={`Ilustrasi tampak depan ${name}`}
+        style={{ background: "var(--vk-color-accent-soft)" }}
       >
-        <svg viewBox="0 0 640 360" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <rect width="640" height="360" fill="#FFF7ED" />
-          <rect y="264" width="640" height="96" fill="#FFEDD5" />
-          <rect
-            x="132"
-            y="108"
-            width="236"
-            height="168"
-            rx="8"
-            fill="#FFFFFF"
-            stroke="#EA580C"
-            strokeWidth="4"
+        <svg viewBox="0 0 640 400" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path
+            d="M72 316H568"
+            stroke="var(--vk-color-accent-text)"
+            strokeOpacity="0.35"
+            strokeWidth="2"
           />
           <rect
-            x="348"
-            y="148"
-            width="160"
-            height="128"
-            rx="8"
-            fill="#FFEDD5"
-            stroke="#EA580C"
-            strokeWidth="4"
+            x="140"
+            y="124"
+            width="216"
+            height="192"
+            stroke="var(--vk-color-accent-text)"
+            strokeWidth="3"
+            strokeLinejoin="round"
           />
-          <rect x="168" y="144" width="68" height="48" rx="4" fill="#EA580C" />
-          <rect x="260" y="144" width="68" height="48" rx="4" fill="#EA580C" />
-          <rect x="384" y="188" width="88" height="88" rx="6" fill="#15803D" />
+          <rect
+            x="356"
+            y="174"
+            width="144"
+            height="142"
+            stroke="var(--vk-color-primary-text)"
+            strokeWidth="3"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M126 124H372"
+            stroke="var(--vk-color-accent-text)"
+            strokeWidth="4"
+            strokeLinecap="round"
+          />
+          <rect
+            x="176"
+            y="162"
+            width="58"
+            height="46"
+            stroke="var(--vk-color-accent-text)"
+            strokeWidth="2.5"
+          />
+          <rect
+            x="262"
+            y="162"
+            width="58"
+            height="46"
+            stroke="var(--vk-color-accent-text)"
+            strokeWidth="2.5"
+          />
+          <rect
+            x="394"
+            y="224"
+            width="68"
+            height="92"
+            fill="var(--vk-color-primary-soft)"
+            stroke="var(--vk-color-primary-text)"
+            strokeWidth="2.5"
+          />
         </svg>
       </div>
     );
@@ -91,46 +142,54 @@ export function ProjectCoverArtwork({
       className="bento-media"
       role="img"
       aria-label={`Ilustrasi tampak depan ${name}`}
+      style={{ background: "var(--vk-color-primary-soft)" }}
     >
-      <svg viewBox="0 0 640 360" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <rect width="640" height="360" fill="#DCFCE7" />
-        <rect y="256" width="640" height="104" fill="#BBF7D0" />
+      <svg viewBox="0 0 640 400" fill="none" xmlns="http://www.w3.org/2000/svg">
         <path
-          d="M120 176L320 76L520 176V276H120V176Z"
-          fill="#FFFFFF"
-          stroke="#15803D"
-          strokeWidth="4"
+          d="M72 316H568"
+          stroke="var(--vk-color-primary-text)"
+          strokeOpacity="0.35"
+          strokeWidth="2"
         />
         <path
-          d="M96 184L320 68L544 184"
-          stroke="#166534"
-          strokeWidth="8"
+          d="M144 316V186L320 98L496 186V316"
+          stroke="var(--vk-color-primary-text)"
+          strokeWidth="3"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M112 194L320 90L528 194"
+          stroke="var(--vk-color-accent-text)"
+          strokeWidth="3.5"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-        <rect x="282" y="196" width="76" height="80" rx="8" fill="#15803D" />
         <rect
-          x="164"
-          y="192"
-          width="76"
-          height="52"
-          rx="6"
-          fill="#F0FDF4"
-          stroke="#15803D"
-          strokeWidth="3"
+          x="284"
+          y="222"
+          width="72"
+          height="94"
+          fill="var(--vk-color-surface)"
+          stroke="var(--vk-color-primary-text)"
+          strokeWidth="2.5"
         />
         <rect
-          x="400"
-          y="192"
-          width="76"
-          height="52"
-          rx="6"
-          fill="#F0FDF4"
-          stroke="#15803D"
-          strokeWidth="3"
+          x="184"
+          y="214"
+          width="64"
+          height="46"
+          stroke="var(--vk-color-primary-text)"
+          strokeWidth="2.5"
+        />
+        <rect
+          x="392"
+          y="214"
+          width="64"
+          height="46"
+          stroke="var(--vk-color-primary-text)"
+          strokeWidth="2.5"
         />
       </svg>
     </div>
   );
 }
-

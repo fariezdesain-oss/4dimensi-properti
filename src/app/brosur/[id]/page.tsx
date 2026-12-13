@@ -1,0 +1,224 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import { Copy, Printer, RefreshCw, Share2 } from "lucide-react";
+import { BrandLogo } from "@/components/brand/BrandLogo";
+import { BrochureContent } from "@/components/perumahan/BrochureContent";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { formatHousingType } from "@/lib/format";
+import type { PublicBrochureProject } from "@/lib/public-brochure";
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export default function PublicBrosurPage() {
+  const params = useParams<{ id: string }>();
+  const projectId = params?.id ?? "";
+  const isValidId = UUID_RE.test(projectId);
+
+  const [project, setProject] = useState<PublicBrochureProject | null>(null);
+  const [loading, setLoading] = useState(isValidId);
+  const [errorMsg, setErrorMsg] = useState<string | null>(
+    isValidId ? null : "Tautan brosur perumahan tidak valid."
+  );
+  const [shareMsg, setShareMsg] = useState<string | null>(null);
+
+  const loadBrochure = useCallback(async () => {
+    if (!UUID_RE.test(projectId)) {
+      setErrorMsg("Tautan brosur perumahan tidak valid.");
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch(`/api/public/brochure/${projectId}`, {
+        cache: "no-store",
+      });
+      const data = (await res.json()) as {
+        project?: PublicBrochureProject;
+        error?: string;
+      };
+
+      if (!res.ok || !data.project) {
+        setErrorMsg(
+          data.error ?? "Brosur perumahan tidak ditemukan atau belum tersedia."
+        );
+        return;
+      }
+
+      setProject(data.project);
+    } catch {
+      setErrorMsg(
+        "Koneksi terputus saat mengambil brosur. Periksa sinyal lalu tekan Muat Ulang."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [projectId]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadBrochure();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [loadBrochure]);
+
+  async function handleCopyLink() {
+    setShareMsg(null);
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setShareMsg("Tautan brosur disalin ke papan klip.");
+    } catch {
+      setShareMsg("Salin tautan secara manual dari bilah alamat browser.");
+    }
+  }
+
+  async function handleShare() {
+    if (!project) return;
+    setShareMsg(null);
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({
+          title: `Brosur ${project.name}`,
+          text: `${project.name} (${formatHousingType(project.housingType)}) di ${project.area}`,
+          url: window.location.href,
+        });
+        setShareMsg("Brosur siap dibagikan.");
+        return;
+      } catch {
+        // Fallback ke salin tautan bila dialog share dibatalkan
+      }
+    }
+    await handleCopyLink();
+  }
+
+  return (
+    <div className="bento-shell">
+      <header className="bento-topbar">
+        <div className="min-w-0 flex items-center gap-3">
+          <BrandLogo size={30} />
+          {project ? (
+            <h1 className="sr-only">Brosur {project.name}</h1>
+          ) : (
+            <h1 className="sr-only">Brosur Perumahan</h1>
+          )}
+        </div>
+
+        <div className="bento-topbar-actions no-print">
+          <ThemeToggle />
+          <div className="hidden lg:flex lg:items-center lg:gap-2">
+            <button
+              type="button"
+              onClick={handleCopyLink}
+              disabled={!project}
+              className="vk-btn"
+            >
+              <Copy aria-hidden="true" />
+              <span>Salin Tautan</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleShare}
+              disabled={!project}
+              className="vk-btn"
+            >
+              <Share2 aria-hidden="true" />
+              <span>Bagikan</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              disabled={!project}
+              className="vk-btn vk-btn--primary vk-btn--lg"
+            >
+              <Printer aria-hidden="true" />
+              <span>Cetak / Simpan PDF</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="bento-main !pb-10">
+        {project ? (
+          <div className="bento-page-actions no-print lg:hidden">
+            <button
+              type="button"
+              onClick={handleCopyLink}
+              className="vk-btn"
+            >
+              <Copy aria-hidden="true" />
+              <span>Salin Tautan</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleShare}
+              className="vk-btn"
+            >
+              <Share2 aria-hidden="true" />
+              <span>Bagikan</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="vk-btn vk-btn--primary"
+            >
+              <Printer aria-hidden="true" />
+              <span>Cetak PDF</span>
+            </button>
+          </div>
+        ) : null}
+
+        {shareMsg ? (
+          <div className="bento-banner bento-banner--ok no-print mb-3" role="status">
+            <span>{shareMsg}</span>
+          </div>
+        ) : null}
+
+        {loading ? (
+          <section
+            className="bento-tile bento-tile--soft"
+            data-state="loading"
+            aria-busy="true"
+          >
+            <h2 className="bento-tile-title">Menyiapkan Brosur</h2>
+            <p className="bento-muted">
+              Memuat foto resolusi penuh dan daftar harga terbaru...
+            </p>
+          </section>
+        ) : errorMsg || !project ? (
+          <section
+            className="bento-tile bento-tile--warm"
+            data-state="error"
+            role="alert"
+          >
+            <h2 className="bento-tile-title">Brosur Tidak Tersedia</h2>
+            <p className="bento-muted">
+              {errorMsg ?? "Data perumahan tidak tersedia."}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {isValidId ? (
+                <button
+                  type="button"
+                  onClick={() => void loadBrochure()}
+                  className="vk-btn"
+                >
+                  <RefreshCw aria-hidden="true" />
+                  <span>Muat Ulang</span>
+                </button>
+              ) : null}
+              <Link href="/masuk" className="vk-btn vk-btn--primary">
+                Masuk Tim Sales
+              </Link>
+            </div>
+          </section>
+        ) : (
+          <BrochureContent project={project} />
+        )}
+      </main>
+    </div>
+  );
+}

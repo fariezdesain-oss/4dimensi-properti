@@ -49,7 +49,8 @@ export async function POST(request: Request) {
       (sum, item) => sum + item.unitsAvailable,
       0
     );
-    const computedStatus = computeProjectStatus(totalAvailable);
+    const totalUnits = units.reduce((sum, item) => sum + item.unitsTotal, 0);
+    const computedStatus = computeProjectStatus(totalAvailable, totalUnits);
 
     const [createdProject] = await tx
       .insert(projects)

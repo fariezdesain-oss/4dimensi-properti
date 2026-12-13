@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { Bell, Clock, Home, RefreshCw } from "lucide-react";
+import { Clock, Home, RefreshCw } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -129,16 +129,10 @@ export default function RiwayatPage() {
       title="Riwayat Aktivitas & Terjual"
       subtitle="Jejak siapa yang menginput data, memperbarui harga, dan mengonfirmasi unit terjual"
       actions={
-        <>
-          <Link href="/notifikasi" className="vk-btn">
-            <Bell aria-hidden="true" />
-            <span>Notifikasi</span>
-          </Link>
-          <Link href="/" className="vk-btn vk-btn--primary">
-            <Home aria-hidden="true" />
-            <span>Kembali ke Perumahan</span>
-          </Link>
-        </>
+        <Link href="/" className="vk-btn vk-btn--primary">
+          <Home aria-hidden="true" />
+          <span>Kembali ke Perumahan</span>
+        </Link>
       }
     >
       <div className="bento-grid">

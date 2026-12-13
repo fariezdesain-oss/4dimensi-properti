@@ -4,11 +4,34 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2 } from "lucide-react";
-import { AuthHeroCard } from "@/components/auth/AuthHeroCard";
-import { RevealCard } from "@/components/motion";
+import { AuthSplitShell } from "@/components/auth/AuthSplitShell";
 import { authClient } from "@/lib/auth-client";
 import { mapAuthErrorToIndonesian } from "@/lib/auth-errors";
 import { registerSchema } from "@/lib/validators";
+
+function getPasswordStrength(pw: string): {
+  score: 0 | 1 | 2 | 3;
+  label: string;
+} {
+  if (!pw) {
+    return { score: 0, label: "" };
+  }
+  let score = 0;
+  if (pw.length >= 8) score += 1;
+  if (/[A-Za-z]/.test(pw) && /[0-9]/.test(pw)) score += 1;
+  if (/[^A-Za-z0-9]/.test(pw) || pw.length >= 11) score += 1;
+
+  if (score <= 1) {
+    return {
+      score: 1,
+      label: pw.length < 8 ? "Lemah (minimal 8 karakter)" : "Cukup dasar",
+    };
+  }
+  if (score === 2) {
+    return { score: 2, label: "Cukup kuat" };
+  }
+  return { score: 3, label: "Kuat" };
+}
 
 export default function DaftarPage() {
   const router = useRouter();
@@ -22,6 +45,8 @@ export default function DaftarPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  const strength = getPasswordStrength(password);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -37,14 +62,12 @@ export default function DaftarPage() {
     });
 
     if (!parsed.success) {
-      const confirmIssue = parsed.error.issues.find((i) =>
-        i.path.includes("confirmPassword")
-      );
-      if (confirmIssue) {
-        setConfirmError(confirmIssue.message);
+      const firstIssue = parsed.error.issues[0];
+      if (firstIssue?.path.includes("confirmPassword")) {
+        setConfirmError(firstIssue.message);
       } else {
         setErrorMsg(
-          parsed.error.issues[0]?.message ?? "Periksa kembali isian formulir."
+          firstIssue?.message ?? "Periksa kembali isian formulir."
         );
       }
       return;
@@ -78,213 +101,235 @@ export default function DaftarPage() {
   }
 
   return (
-    <main className="bento-auth">
-      <div className="bento-auth-grid">
-        <AuthHeroCard
-          heading="Daftar Akun Sales Baru"
-          description="Setiap sales memiliki akun sendiri agar riwayat input perumahan, konfirmasi unit terjual, dan jalur MCP pribadi tercatat jelas."
-          highlights={[
-            { label: "Katalog Tim", value: "Akses langsung seluruh perumahan" },
-            { label: "Jalur MCP", value: "URL & API key pribadi per sales" },
-          ]}
-        />
+    <AuthSplitShell
+      mode="register"
+      formTitle="Buat Akun Sales Baru"
+      formSubtitle="Nama Anda tercatat pada riwayat input, pembaruan stok unit, dan URL MCP pribadi."
+      heroHeadline="Setiap sales memiliki jalur katalog dan API key MCP pribadi."
+      heroDescription="Daftarkan akun tim Anda agar seluruh pembaruan unit perum dan foto lapangan tetap sinkron dalam satu katalog bersama."
+    >
+      <form onSubmit={handleSubmit} className="flex flex-col gap-3 lg:gap-2.5" noValidate>
+        <div className="bento-field">
+          <label className="bento-label" htmlFor="reg-nama">
+            Nama Lengkap
+          </label>
+          <input
+            className="bento-input"
+            id="reg-nama"
+            name="name"
+            type="text"
+            autoComplete="name"
+            placeholder="Contoh: Rina Kusuma"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+          />
+        </div>
 
-        <RevealCard className="bento-tile" spotlight>
-          <div>
-            <h2 className="bento-tile-title" style={{ fontSize: "22px" }}>
-              Lengkapi Data Sales
-            </h2>
-            <p className="bento-muted">
-              Nama Anda akan tampil di riwayat pembaruan data dan notifikasi
-              unit terjual.
-            </p>
-          </div>
+        <div className="bento-field">
+          <label className="bento-label" htmlFor="reg-email">
+            Email
+          </label>
+          <input
+            className="bento-input"
+            id="reg-email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            placeholder="nama@perusahaan.id"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+        </div>
 
-          <form onSubmit={handleSubmit} className="flex flex-col gap-3.5" noValidate>
-            <div className="bento-field">
-              <label className="bento-label" htmlFor="reg-nama">
-                Nama Lengkap
-              </label>
-              <input
-                className="bento-input"
-                id="reg-nama"
-                name="name"
-                type="text"
-                autoComplete="name"
-                placeholder="Contoh: Rina Kusuma"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="bento-field">
-              <label className="bento-label" htmlFor="reg-email">
-                Email
-              </label>
-              <input
-                className="bento-input"
-                id="reg-email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                placeholder="nama@perusahaan.id"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="bento-field">
-              <label className="bento-label" htmlFor="reg-pw">
-                Password
-              </label>
-              <div className="bento-pw">
-                <input
-                  className="bento-input"
-                  id="reg-pw"
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="new-password"
-                  placeholder="Minimal 8 karakter"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
-                <button
-                  type="button"
-                  className="vk-btn vk-btn--icon"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={
-                    showPassword
-                      ? "Sembunyikan password"
-                      : "Tampilkan password"
-                  }
-                  aria-pressed={showPassword}
-                >
-                  {showPassword ? (
-                    <EyeOff aria-hidden="true" />
-                  ) : (
-                    <Eye aria-hidden="true" />
-                  )}
-                </button>
-              </div>
-              <span className="bento-hint">
-                Gunakan kombinasi huruf dan angka minimal 8 karakter.
+        <div className="bento-field">
+          <div className="flex items-center justify-between gap-2">
+            <label className="bento-label" htmlFor="reg-pw">
+              Password
+            </label>
+            {password.length > 0 ? (
+              <span
+                className="text-xs font-semibold"
+                style={{
+                  color:
+                    strength.score <= 1
+                      ? "var(--vk-color-accent-text)"
+                      : "var(--vk-color-primary-text)",
+                }}
+              >
+                {strength.label}
               </span>
-            </div>
-
-            <div className="bento-field">
-              <label className="bento-label" htmlFor="reg-pw2">
-                Konfirmasi Password
-              </label>
-              <div className="bento-pw">
-                <input
-                  className="bento-input"
-                  id="reg-pw2"
-                  name="confirm_password"
-                  type={showConfirm ? "text" : "password"}
-                  autoComplete="new-password"
-                  placeholder="Ketik ulang password"
-                  value={confirmPassword}
-                  onChange={(e) => {
-                    const next = e.target.value;
-                    setConfirmPassword(next);
-                    if (next && next !== password) {
-                      setConfirmError("Konfirmasi password tidak cocok.");
-                    } else {
-                      setConfirmError(null);
-                    }
-                  }}
-                  required
-                />
-                <button
-                  type="button"
-                  className="vk-btn vk-btn--icon"
-                  onClick={() => setShowConfirm((prev) => !prev)}
-                  aria-label={
-                    showConfirm
-                      ? "Sembunyikan konfirmasi password"
-                      : "Tampilkan konfirmasi password"
-                  }
-                  aria-pressed={showConfirm}
-                >
-                  {showConfirm ? (
-                    <EyeOff aria-hidden="true" />
-                  ) : (
-                    <Eye aria-hidden="true" />
-                  )}
-                </button>
-              </div>
-              {confirmError ? (
-                <span className="bento-err" data-state="error" role="alert">
-                  {confirmError}
-                </span>
-              ) : null}
-            </div>
-
-            {errorMsg ? (
-              <div
-                className="bento-banner bento-banner--err"
-                data-state="error"
-                role="alert"
-              >
-                <AlertCircle
-                  size={18}
-                  className="mt-0.5 shrink-0"
-                  aria-hidden="true"
-                />
-                <span>{errorMsg}</span>
-              </div>
             ) : null}
-
-            {loading ? (
-              <div
-                className="bento-banner bento-banner--info"
-                data-state="loading"
-                role="status"
-              >
-                <Loader2
-                  size={18}
-                  className="mt-0.5 shrink-0 animate-spin"
-                  aria-hidden="true"
-                />
-                <span>Membuat akun sales dan menyiapkan sesi aktif...</span>
-              </div>
-            ) : null}
-
-            {successMsg ? (
-              <div
-                className="bento-banner bento-banner--ok"
-                data-state="success"
-                role="status"
-              >
-                <CheckCircle2
-                  size={18}
-                  className="mt-0.5 shrink-0"
-                  aria-hidden="true"
-                />
-                <span>{successMsg}</span>
-              </div>
-            ) : null}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="vk-btn vk-btn--primary vk-btn--lg vk-btn--block"
-            >
-              {loading ? "Memproses..." : "Buat Akun Sales"}
-            </button>
-          </form>
-
-          <div className="bento-row">
-            <span className="bento-muted">Sudah memiliki akun?</span>
-            <Link href="/masuk" className="vk-btn">
-              Kembali ke Masuk
-            </Link>
           </div>
-        </RevealCard>
-      </div>
-    </main>
+          <div className="bento-pw">
+            <input
+              className="bento-input"
+              id="reg-pw"
+              name="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
+              placeholder="Minimal 8 karakter"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+            <button
+              type="button"
+              className="vk-btn vk-btn--icon"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={
+                showPassword ? "Sembunyikan password" : "Tampilkan password"
+              }
+              aria-pressed={showPassword}
+            >
+              {showPassword ? (
+                <EyeOff aria-hidden="true" />
+              ) : (
+                <Eye aria-hidden="true" />
+              )}
+            </button>
+          </div>
+          {password.length > 0 ? (
+            <div className="dp-pw-bars" aria-label="Indikator kekuatan password">
+              {[1, 2, 3].map((step) => {
+                const filled = strength.score >= step;
+                const fillColor =
+                  strength.score === 1
+                    ? "var(--vk-color-accent)"
+                    : "var(--vk-color-success)";
+                return (
+                  <span
+                    key={step}
+                    className="dp-pw-bar"
+                    style={filled ? { backgroundColor: fillColor } : undefined}
+                  />
+                );
+              })}
+            </div>
+          ) : (
+            <span className="bento-hint">
+              Gunakan kombinasi huruf dan angka minimal 8 karakter.
+            </span>
+          )}
+        </div>
+
+        <div className="bento-field">
+          <label className="bento-label" htmlFor="reg-pw2">
+            Konfirmasi Password
+          </label>
+          <div className="bento-pw">
+            <input
+              className="bento-input"
+              id="reg-pw2"
+              name="confirm_password"
+              type={showConfirm ? "text" : "password"}
+              autoComplete="new-password"
+              placeholder="Ketik ulang password"
+              value={confirmPassword}
+              onChange={(e) => {
+                const next = e.target.value;
+                setConfirmPassword(next);
+                if (next && next !== password) {
+                  setConfirmError("Konfirmasi password tidak cocok.");
+                } else {
+                  setConfirmError(null);
+                }
+              }}
+              required
+            />
+            <button
+              type="button"
+              className="vk-btn vk-btn--icon"
+              onClick={() => setShowConfirm((prev) => !prev)}
+              aria-label={
+                showConfirm
+                  ? "Sembunyikan konfirmasi password"
+                  : "Tampilkan konfirmasi password"
+              }
+              aria-pressed={showConfirm}
+            >
+              {showConfirm ? (
+                <EyeOff aria-hidden="true" />
+              ) : (
+                <Eye aria-hidden="true" />
+              )}
+            </button>
+          </div>
+          {confirmError ? (
+            <span className="bento-err" data-state="error" role="alert">
+              {confirmError}
+            </span>
+          ) : null}
+        </div>
+
+        {errorMsg ? (
+          <div
+            className="bento-banner bento-banner--err"
+            data-state="error"
+            role="alert"
+          >
+            <AlertCircle
+              size={18}
+              className="mt-0.5 shrink-0"
+              aria-hidden="true"
+            />
+            <span>{errorMsg}</span>
+          </div>
+        ) : null}
+
+        {loading ? (
+          <div
+            className="bento-banner bento-banner--info"
+            data-state="loading"
+            role="status"
+          >
+            <Loader2
+              size={18}
+              className="mt-0.5 shrink-0 animate-spin"
+              aria-hidden="true"
+            />
+            <span>Membuat akun sales dan menyiapkan sesi aktif...</span>
+          </div>
+        ) : null}
+
+        {successMsg ? (
+          <div
+            className="bento-banner bento-banner--ok"
+            data-state="success"
+            role="status"
+          >
+            <CheckCircle2
+              size={18}
+              className="mt-0.5 shrink-0"
+              aria-hidden="true"
+            />
+            <span>{successMsg}</span>
+          </div>
+        ) : null}
+
+        <button
+          type="submit"
+          disabled={loading}
+          className="vk-btn vk-btn--primary vk-btn--lg vk-btn--block mt-1"
+        >
+          {loading ? "Memproses..." : "Buat Akun & Masuk"}
+        </button>
+      </form>
+
+      <p
+        className="bento-muted text-center"
+        style={{ fontSize: "13px", marginTop: "2px" }}
+      >
+        Sudah memiliki akun?{" "}
+        <Link
+          href="/masuk"
+          className="font-semibold underline-offset-4 hover:underline"
+          style={{ color: "var(--vk-color-primary-text)" }}
+        >
+          Masuk di sini
+        </Link>
+      </p>
+    </AuthSplitShell>
   );
 }

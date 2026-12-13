@@ -233,7 +233,7 @@ export default function NotifikasiPage() {
               Sesuaikan
             </Link>
           </div>
-          <p className="bento-muted" style={{ color: "#EFF6FF" }}>
+          <p className="bento-muted" style={{ color: "var(--vk-ink-muted)" }}>
             Peringatan stok menipis aktif otomatis saat sisa unit &lt;= {threshold} unit.
           </p>
         </RevealCard>

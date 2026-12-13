@@ -2,13 +2,21 @@ import type { SVGProps } from "react";
 
 interface BrandLogoMarkProps extends SVGProps<SVGSVGElement> {
   size?: number;
+  inverted?: boolean;
 }
 
 export function BrandLogoMark({
   size = 32,
+  inverted = false,
   className,
   ...props
 }: BrandLogoMarkProps) {
+  const bgFill = inverted ? "#F5F2EC" : "#182720";
+  const borderStroke = inverted
+    ? "rgba(24, 39, 32, 0.12)"
+    : "rgba(250, 248, 245, 0.14)";
+  const houseStroke = inverted ? "#182720" : "#FAF8F5";
+
   return (
     <svg
       width={size}
@@ -20,19 +28,31 @@ export function BrandLogoMark({
       aria-hidden="true"
       {...props}
     >
-      <rect width="64" height="64" rx="15" fill="#0F294A" />
-      <rect x="40.5" y="15.5" width="5" height="9" rx="1.4" fill="#FFFFFF" />
+      <rect width="64" height="64" rx="12" fill={bgFill} />
+      <rect
+        x="1.5"
+        y="1.5"
+        width="61"
+        height="61"
+        rx="10.5"
+        stroke={borderStroke}
+        strokeWidth="1"
+      />
       <path
-        d="M12.5 28.5L32 13L51.5 28.5"
-        stroke="#FFFFFF"
-        strokeWidth="4.6"
+        d="M7 56V22L32 7L57 22V56"
+        stroke={houseStroke}
+        strokeWidth="5.4"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <rect x="20" y="29" width="10.5" height="10.5" rx="2.6" fill="#FFFFFF" />
-      <rect x="33.5" y="29" width="10.5" height="10.5" rx="2.6" fill="#FFFFFF" />
-      <rect x="20" y="42.5" width="10.5" height="10.5" rx="2.6" fill="#FFFFFF" />
-      <rect x="33.5" y="42.5" width="10.5" height="10.5" rx="2.6" fill="#EA580C" />
+      <path
+        d="M19 56V32H45V56"
+        stroke="#C89B54"
+        strokeWidth="5.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="32" cy="21.5" r="4.2" fill="#C89B54" />
     </svg>
   );
 }
@@ -50,14 +70,14 @@ export function BrandLogo({
 }: BrandLogoProps) {
   return (
     <span className={`inline-flex items-center gap-2.5 ${className}`}>
-      <BrandLogoMark size={size} className="shrink-0" />
+      <BrandLogoMark size={size} inverted={inverted} className="shrink-0" />
       <span
         style={{
           fontFamily: "var(--vk-font-display)",
-          fontSize: size >= 34 ? "18px" : "16px",
-          fontWeight: 800,
+          fontSize: size >= 34 ? "19px" : "17px",
+          fontWeight: 700,
           letterSpacing: "-0.02em",
-          color: inverted ? "#FFFFFF" : "var(--vk-color-text)",
+          color: inverted ? "#F5F2EC" : "var(--vk-color-text)",
           lineHeight: 1.15,
         }}
       >
@@ -66,4 +86,3 @@ export function BrandLogo({
     </span>
   );
 }
-

@@ -5,7 +5,13 @@ import { clearMcpReadCache } from "@/lib/mcp-cache";
 
 type DbExecutor = Pick<typeof db, "select" | "update">;
 
-export function computeProjectStatus(totalAvailable: number): "active" | "sold_out" {
+export function computeProjectStatus(
+  totalAvailable: number,
+  totalUnits?: number
+): "active" | "sold_out" {
+  if (totalUnits !== undefined && totalUnits === 0) {
+    return "active";
+  }
   return totalAvailable > 0 ? "active" : "sold_out";
 }
 
@@ -64,7 +70,7 @@ export async function syncProjectStatus(
 
   const totalAvailable = Number(agg?.totalAvailable ?? 0);
   const totalUnits = Number(agg?.totalUnits ?? 0);
-  const nextStatus = computeProjectStatus(totalAvailable);
+  const nextStatus = computeProjectStatus(totalAvailable, totalUnits);
 
   await executor
     .update(projects)

@@ -2,12 +2,19 @@ import { and, desc, eq, ilike, inArray, or, type SQL } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db";
-import { developers, photos, projects, unitListings } from "@/db/schema";
+import {
+  developers,
+  paymentOptions,
+  photos,
+  projects,
+  unitListings,
+} from "@/db/schema";
 import { logActivity } from "@/lib/activity";
 import { parseJsonBody, zodErrorResponse } from "@/lib/api-utils";
 import { getThumbnailUrl } from "@/lib/cloudinary-urls";
+import { clearMcpReadCache } from "@/lib/mcp-cache";
 import { requireApiSession } from "@/lib/session";
-import { projectSchema } from "@/lib/validators";
+import { createProjectSchema } from "@/lib/validators";
 
 export const dynamic = "force-dynamic";
 
@@ -182,6 +189,7 @@ export async function GET(request: Request) {
   const unitsByProject = new Map<
     string,
     {
+      unitCount: number;
       unitsAvailable: number;
       unitsTotal: number;
       minPrice: number | null;
@@ -191,11 +199,13 @@ export async function GET(request: Request) {
 
   for (const unit of unitRows) {
     const entry = unitsByProject.get(unit.projectId) ?? {
+      unitCount: 0,
       unitsAvailable: 0,
       unitsTotal: 0,
       minPrice: null,
       buildingStatuses: new Set<"siap_huni" | "indent" | "siap_bangun">(),
     };
+    entry.unitCount += 1;
     entry.unitsAvailable += unit.unitsAvailable;
     entry.unitsTotal += unit.unitsTotal;
     entry.buildingStatuses.add(unit.buildingStatus);
@@ -262,7 +272,10 @@ export async function GET(request: Request) {
         return p.status === "active" && (agg?.unitsAvailable ?? 0) > 0;
       }
       if (query.availability === "terjual") {
-        return p.status === "sold_out" || (agg?.unitsAvailable ?? 0) === 0;
+        return (
+          p.status === "sold_out" ||
+          ((agg?.unitsTotal ?? 0) > 0 && (agg?.unitsAvailable ?? 0) === 0)
+        );
       }
       return true;
     })
@@ -285,6 +298,7 @@ export async function GET(request: Request) {
         status: p.status,
         description: p.description,
         coverUrl,
+        unitCount: agg?.unitCount ?? 0,
         unitsAvailable: agg?.unitsAvailable ?? 0,
         unitsTotal: agg?.unitsTotal ?? 0,
         minPrice: agg?.minPrice ?? null,
@@ -303,7 +317,7 @@ export async function POST(request: Request) {
   const body = await parseJsonBody(request);
   if (!body.ok) return body.response;
 
-  const parsed = projectSchema.safeParse(body.data);
+  const parsed = createProjectSchema.safeParse(body.data);
   if (!parsed.success) {
     return zodErrorResponse(parsed.error);
   }
@@ -320,6 +334,10 @@ export async function POST(request: Request) {
       { status: 404 }
     );
   }
+
+  const uniqueMethods = parsed.data.paymentMethods
+    ? Array.from(new Set(parsed.data.paymentMethods))
+    : [];
 
   const created = await db.transaction(async (tx) => {
     const [proj] = await tx
@@ -338,6 +356,46 @@ export async function POST(request: Request) {
       })
       .returning();
 
+    let coverPhotoId = proj.coverPhotoId ?? null;
+    if (parsed.data.coverPhoto) {
+      const [insertedCover] = await tx
+        .insert(photos)
+        .values({
+          projectId: proj.id,
+          unitListingId: null,
+          cloudinaryPublicId: parsed.data.coverPhoto.cloudinaryPublicId,
+          url: parsed.data.coverPhoto.url,
+          width: parsed.data.coverPhoto.width ?? null,
+          height: parsed.data.coverPhoto.height ?? null,
+          sortOrder: parsed.data.coverPhoto.sortOrder ?? 0,
+          isCover: true,
+          uploadedBy: session.user.id,
+        })
+        .returning({ id: photos.id });
+
+      if (insertedCover) {
+        coverPhotoId = insertedCover.id;
+        await tx
+          .update(projects)
+          .set({ coverPhotoId: insertedCover.id })
+          .where(eq(projects.id, proj.id));
+      }
+    }
+
+    if (uniqueMethods.length > 0) {
+      await tx.insert(paymentOptions).values(
+        uniqueMethods.map((method, idx) => ({
+          projectId: proj.id,
+          unitListingId: null,
+          method,
+          downPayment: null,
+          tenorMonths: null,
+          installmentEstimate: null,
+          notes: idx === 0 ? (parsed.data.paymentNotes ?? null) : null,
+        }))
+      );
+    }
+
     await logActivity(
       {
         entityType: "project",
@@ -349,9 +407,13 @@ export async function POST(request: Request) {
       tx
     );
 
-    return proj;
+    return {
+      ...proj,
+      coverPhotoId,
+    };
   });
 
+  clearMcpReadCache();
   return NextResponse.json({ project: created }, { status: 201 });
 }
 

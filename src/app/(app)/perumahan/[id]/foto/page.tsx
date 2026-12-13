@@ -18,6 +18,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { CameraCaptureModal } from "@/components/media/CameraCaptureModal";
 import { RevealCard, RevealSection } from "@/components/motion";
 import { ProjectCoverArtwork } from "@/components/perumahan/ProjectCoverArtwork";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
@@ -56,41 +57,17 @@ interface QueueEntry {
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-const SAMPLE_PHOTOS: PhotoItem[] = [
-  {
-    id: "sample-photo-1",
-    url: "",
-    width: 1200,
-    height: 750,
-    sortOrder: 0,
-    isCover: true,
-    unitListingId: null,
-    targetLabel: "Perumahan (Umum)",
-  },
-  {
-    id: "sample-photo-2",
-    url: "",
-    width: 1200,
-    height: 750,
-    sortOrder: 1,
-    isCover: false,
-    unitListingId: "sample-u1",
-    targetLabel: "Blok A · Tipe 36/72",
-  },
-];
-
 export default function FotoPerumahanPage() {
   const params = useParams<{ id: string }>();
-  const projectId = params?.id ?? "contoh";
+  const projectId = params?.id ?? "";
   const isOnline = useOnlineStatus();
 
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
 
   const [projectName, setProjectName] = useState("Perumahan");
-  const [unitTargets, setUnitTargets] = useState<UnitTargetOption[]>([
-    { id: "sample-u1", label: "Blok A · Tipe 36/72" },
-  ]);
+  const [unitTargets, setUnitTargets] = useState<UnitTargetOption[]>([]);
   const [selectedTarget, setSelectedTarget] = useState("project");
   const [photos, setPhotos] = useState<PhotoItem[]>([]);
   const [queue, setQueue] = useState<QueueEntry[]>([]);
@@ -106,8 +83,8 @@ export default function FotoPerumahanPage() {
     setLoadError(null);
 
     if (!UUID_RE.test(projectId)) {
-      setProjectName("Griya Asri Cibinong (Contoh)");
-      setPhotos(SAMPLE_PHOTOS);
+      setPhotos([]);
+      setLoadError("ID perumahan tidak valid.");
       setLoading(false);
       return;
     }
@@ -329,26 +306,22 @@ export default function FotoPerumahanPage() {
     }
   }
 
-  async function handleSelectFiles(event: ChangeEvent<HTMLInputElement>) {
-    const fileList = event.target.files;
-    if (!fileList || fileList.length === 0) return;
+  async function enqueueFiles(files: File[]) {
+    if (files.length === 0) return;
 
     setStatusError(null);
     setSuccessMsg(null);
 
     if (!isOnline) {
       setStatusError(OFFLINE_MUTATION_MESSAGE);
-      event.target.value = "";
       return;
     }
 
-    const files = Array.from(fileList);
     const invalidFile = files.find((f) => !f.type.startsWith("image/"));
     if (invalidFile) {
       setStatusError(
         `File "${invalidFile.name}" bukan gambar. Pilih foto berformat JPG, PNG, atau WebP.`
       );
-      event.target.value = "";
       return;
     }
 
@@ -374,7 +347,6 @@ export default function FotoPerumahanPage() {
       ...prev.filter((item) => item.status === "error"),
       ...newQueueItems,
     ]);
-    event.target.value = "";
 
     let successCount = 0;
     const baseOrder = photos.length;
@@ -392,6 +364,14 @@ export default function FotoPerumahanPage() {
         `${successCount} foto terkompres tersimpan. Thumbnail 600 px siap dipakai katalog dan agent AI.`
       );
     }
+  }
+
+  async function handleSelectFiles(event: ChangeEvent<HTMLInputElement>) {
+    const fileList = event.target.files;
+    if (!fileList || fileList.length === 0) return;
+    const files = Array.from(fileList);
+    event.target.value = "";
+    await enqueueFiles(files);
   }
 
   async function handleRetryQueueItem(entry: QueueEntry) {
@@ -575,7 +555,7 @@ export default function FotoPerumahanPage() {
               <button
                 type="button"
                 className="vk-btn vk-btn--primary vk-btn--lg"
-                onClick={() => cameraInputRef.current?.click()}
+                onClick={() => setCameraOpen(true)}
               >
                 <Camera aria-hidden="true" />
                 <span>Ambil dari Kamera</span>
@@ -679,7 +659,7 @@ export default function FotoPerumahanPage() {
                   background: "rgba(255,255,255,0.12)",
                 }}
               >
-                <div style={{ fontSize: 12, color: "#DBEAFE" }}>
+                <div style={{ fontSize: 12, color: "var(--vk-ink-muted)" }}>
                   Thumbnail Chat (Default MCP)
                 </div>
                 <div
@@ -695,7 +675,7 @@ export default function FotoPerumahanPage() {
                   background: "rgba(255,255,255,0.12)",
                 }}
               >
-                <div style={{ fontSize: 12, color: "#DBEAFE" }}>
+                <div style={{ fontSize: 12, color: "var(--vk-ink-muted)" }}>
                   Ukuran Penuh (Brosur / Detail)
                 </div>
                 <div
@@ -856,6 +836,19 @@ export default function FotoPerumahanPage() {
           </button>
         </div>
       </AccessibleModal>
+
+      <CameraCaptureModal
+        open={cameraOpen}
+        onClose={() => setCameraOpen(false)}
+        onCapture={(file) => {
+          void enqueueFiles([file]);
+        }}
+        onFallbackFilePicker={() => {
+          setCameraOpen(false);
+          cameraInputRef.current?.click();
+        }}
+        title="Ambil Foto Galeri"
+      />
     </AppShell>
   );
 }

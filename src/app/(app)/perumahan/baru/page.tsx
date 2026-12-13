@@ -5,31 +5,68 @@ import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
   type ChangeEvent,
   type FormEvent,
 } from "react";
-import { Camera, ImagePlus, Plus } from "lucide-react";
+import { Camera, ImagePlus, Plus, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { CameraCaptureModal } from "@/components/media/CameraCaptureModal";
 import { RevealCard, RevealSection } from "@/components/motion";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
-import { useWizardDraft } from "@/components/wizard/WizardContext";
-import { developerSchema, projectSchema } from "@/lib/validators";
+import { compressAndUploadPhoto } from "@/lib/image-upload";
+import { OFFLINE_MUTATION_MESSAGE, useOnlineStatus } from "@/lib/use-online-status";
+import { createProjectSchema, developerSchema } from "@/lib/validators";
 
 interface DevOption {
   id: string;
   name: string;
 }
 
-export default function PerumahanBaruLangkah1Page() {
+interface CoverPhotoDraft {
+  cloudinaryPublicId: string;
+  url: string;
+  width?: number | null;
+  height?: number | null;
+  previewUrl?: string;
+}
+
+type PaymentMethodKey = "kpr" | "cash" | "tempo";
+
+const PAYMENT_METHOD_CHOICES: Array<{ id: PaymentMethodKey; label: string }> = [
+  { id: "kpr", label: "KPR" },
+  { id: "cash", label: "Cash" },
+  { id: "tempo", label: "Cash Tempo" },
+];
+
+export default function PerumahanBaruPage() {
   const router = useRouter();
-  const { draft, updateStep1 } = useWizardDraft();
+  const isOnline = useOnlineStatus();
+
   const [developers, setDevelopers] = useState<DevOption[]>([]);
   const [loadingDevs, setLoadingDevs] = useState(true);
 
-  const [loading, setLoading] = useState(false);
+  const [name, setName] = useState("");
+  const [developerId, setDeveloperId] = useState("");
+  const [area, setArea] = useState("");
+  const [address, setAddress] = useState("");
+  const [mapsUrl, setMapsUrl] = useState("");
+  const [housingType, setHousingType] = useState<"subsidi" | "komersil">(
+    "subsidi"
+  );
+  const [description, setDescription] = useState("");
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethodKey[]>([]);
+  const [paymentNotes, setPaymentNotes] = useState("");
+  const [coverPhoto, setCoverPhoto] = useState<CoverPhotoDraft | null>(null);
+
+  const [saving, setSaving] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [photoStatusMsg, setPhotoStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  const cameraFallbackInputRef = useRef<HTMLInputElement | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
 
   const [devModalOpen, setDevModalOpen] = useState(false);
   const [savingDev, setSavingDev] = useState(false);
@@ -44,13 +81,12 @@ export default function PerumahanBaruLangkah1Page() {
       const res = await fetch("/api/developers", { cache: "no-store" });
       const data = (await res.json()) as {
         developers?: DevOption[];
-        error?: string;
       };
       if (res.ok && data.developers) {
         setDevelopers(data.developers);
       }
     } catch {
-      // Tetap biarkan input form terjaga; sales bisa tambah developer cepat atau coba ulang
+      // Tetap biarkan form aktif agar user bisa coba ulang atau buat developer baru
     } finally {
       setLoadingDevs(false);
     }
@@ -63,22 +99,76 @@ export default function PerumahanBaruLangkah1Page() {
     return () => window.clearTimeout(timer);
   }, [loadDevelopers]);
 
-  function handlePhotoSelect(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
+  async function processCoverFile(file: File) {
+    if (!isOnline) {
+      setErrorMsg(OFFLINE_MUTATION_MESSAGE);
+      return;
+    }
+
+    setErrorMsg(null);
+    setUploadingPhoto(true);
+    setPhotoStatusMsg("Mengompres foto sampul di browser (maks. 1200 px)...");
     const previewUrl = URL.createObjectURL(file);
-    updateStep1({
-      coverPhoto: {
-        cloudinaryPublicId: `draft-${Date.now()}`,
-        url: previewUrl,
-        previewUrl,
-      },
+
+    setCoverPhoto({
+      cloudinaryPublicId: `draft-${Date.now()}`,
+      url: previewUrl,
+      previewUrl,
     });
+
+    try {
+      const uploaded = await compressAndUploadPhoto({
+        file,
+        folder: "data-properti/covers",
+        onProgress: (info) => setPhotoStatusMsg(info.message),
+      });
+      setCoverPhoto({
+        cloudinaryPublicId: uploaded.cloudinaryPublicId,
+        url: uploaded.url,
+        width: uploaded.width,
+        height: uploaded.height,
+        previewUrl,
+      });
+      setPhotoStatusMsg(
+        `Foto sampul terkompres (${uploaded.compressedSizeKb} KB) siap disimpan.`
+      );
+    } catch (err) {
+      setCoverPhoto(null);
+      setPhotoStatusMsg(null);
+      setErrorMsg(
+        err instanceof Error
+          ? `${err.message} Isian data perumahan tetap terjaga.`
+          : "Gagal mengunggah foto sampul. Isian data perumahan tetap terjaga."
+      );
+    } finally {
+      setUploadingPhoto(false);
+    }
+  }
+
+  async function handlePhotoSelect(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    await processCoverFile(file);
+  }
+
+  function togglePaymentMethod(method: PaymentMethodKey) {
+    setPaymentMethods((prev) =>
+      prev.includes(method)
+        ? prev.filter((item) => item !== method)
+        : [...prev, method]
+    );
   }
 
   async function handleQuickCreateDeveloper(event: FormEvent) {
     event.preventDefault();
     setDevError(null);
+
+    if (!isOnline) {
+      setDevError(OFFLINE_MUTATION_MESSAGE);
+      return;
+    }
+
     const parsed = developerSchema.safeParse({
       name: newDevName,
       contactName: newDevContact,
@@ -109,7 +199,7 @@ export default function PerumahanBaruLangkah1Page() {
 
       const created = data.developer;
       setDevelopers((prev) => [created, ...prev]);
-      updateStep1({ developerId: created.id, developerName: created.name });
+      setDeveloperId(created.id);
       setNewDevName("");
       setNewDevContact("");
       setNewDevPhone("");
@@ -123,62 +213,88 @@ export default function PerumahanBaruLangkah1Page() {
     }
   }
 
-  function handleNext(event: FormEvent) {
+  async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setErrorMsg(null);
-    setSuccessMsg(null);
 
-    const parsed = projectSchema.safeParse({
-      name: draft.name,
-      developerId: draft.developerId,
-      area: draft.area,
-      address: draft.address,
-      mapsUrl: draft.mapsUrl,
-      housingType: draft.housingType,
-      description: draft.description,
+    if (uploadingPhoto) {
+      setErrorMsg("Tunggu sebentar, unggahan foto sampul masih berlangsung.");
+      return;
+    }
+
+    if (!isOnline) {
+      setErrorMsg(OFFLINE_MUTATION_MESSAGE);
+      return;
+    }
+
+    const validCoverPhoto =
+      coverPhoto && !coverPhoto.cloudinaryPublicId.startsWith("draft-")
+        ? {
+            cloudinaryPublicId: coverPhoto.cloudinaryPublicId,
+            url: coverPhoto.url,
+            width: coverPhoto.width ?? null,
+            height: coverPhoto.height ?? null,
+            sortOrder: 0,
+            isCover: true,
+          }
+        : null;
+
+    const parsed = createProjectSchema.safeParse({
+      name,
+      developerId,
+      area,
+      address,
+      mapsUrl,
+      housingType,
+      description,
+      coverPhoto: validCoverPhoto,
+      paymentMethods,
+      paymentNotes: paymentNotes.trim() || null,
     });
 
     if (!parsed.success) {
       setErrorMsg(
         parsed.error.issues[0]?.message ??
-          "Lengkapi data dasar perumahan terlebih dahulu."
+          "Lengkapi data perumahan terlebih dahulu."
       );
       return;
     }
 
-    setLoading(true);
-    setSuccessMsg(
-      "Data dasar tersimpan. Lanjutkan ke penambahan daftar unit."
-    );
-    router.push("/perumahan/baru/unit");
+    setSaving(true);
+    try {
+      const res = await fetch("/api/projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(parsed.data),
+      });
+      const data = (await res.json()) as {
+        project?: { id: string };
+        error?: string;
+      };
+      if (!res.ok || !data.project) {
+        setErrorMsg(data.error ?? "Gagal menyimpan data perumahan.");
+        return;
+      }
+
+      router.replace(`/perumahan/${data.project.id}?created=1`);
+    } catch {
+      setErrorMsg(
+        "Koneksi terputus saat menyimpan perumahan. Isian Anda tetap terjaga, coba lagi."
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
     <AppShell
-      title="Tambah Perumahan: Data Dasar"
-      subtitle="Langkah 1 dari 3 · Identitas perumahan, developer, lokasi Maps, dan foto sampul"
+      title="Tambah Perumahan Baru"
+      subtitle="Simpan data perumahan dan developer terlebih dahulu, lalu kelola unit perum di dalamnya"
       backHref="/"
-      backLabel="Batal dan kembali ke Katalog Perumahan"
+      backLabel="Kembali ke Katalog Perumahan"
       hideMobileNav
     >
-      <form onSubmit={handleNext} className="bento-grid pb-20" noValidate>
-        <div className="bento-span-12">
-          <ol className="bento-stepper" aria-label="Tahapan tambah perumahan">
-            <li className="bento-step" aria-current="step">
-              <span className="bento-step-num">01</span>
-              <span>Data Dasar</span>
-            </li>
-            <li className="bento-step">
-              <span className="bento-step-num">02</span>
-              <span>Daftar Unit</span>
-            </li>
-            <li className="bento-step">
-              <span className="bento-step-num">03</span>
-              <span>Pembayaran</span>
-            </li>
-          </ol>
-        </div>
-
+      <form onSubmit={handleSubmit} className="bento-grid pb-20" noValidate>
         <RevealCard className="bento-tile bento-span-7" spotlight>
           <h2 className="bento-tile-title">Informasi Perumahan</h2>
 
@@ -192,8 +308,8 @@ export default function PerumahanBaruLangkah1Page() {
               name="name"
               type="text"
               placeholder="Contoh: Griya Asri Cibinong"
-              value={draft.name}
-              onChange={(e) => updateStep1({ name: e.target.value })}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
               required
             />
           </div>
@@ -207,14 +323,8 @@ export default function PerumahanBaruLangkah1Page() {
                 className="bento-select"
                 id="p-dev"
                 name="developer_id"
-                value={draft.developerId}
-                onChange={(e) => {
-                  const dev = developers.find((d) => d.id === e.target.value);
-                  updateStep1({
-                    developerId: e.target.value,
-                    developerName: dev?.name ?? "",
-                  });
-                }}
+                value={developerId}
+                onChange={(e) => setDeveloperId(e.target.value)}
                 required
               >
                 <option value="">
@@ -234,7 +344,7 @@ export default function PerumahanBaruLangkah1Page() {
                   setDevError(null);
                   setDevModalOpen(true);
                 }}
-                className="vk-btn shrink-0"
+                className="vk-btn vk-btn--lg shrink-0"
               >
                 <Plus aria-hidden="true" />
                 <span>Baru</span>
@@ -253,8 +363,8 @@ export default function PerumahanBaruLangkah1Page() {
                 name="area"
                 type="text"
                 placeholder="Contoh: Cibinong, Bogor"
-                value={draft.area}
-                onChange={(e) => updateStep1({ area: e.target.value })}
+                value={area}
+                onChange={(e) => setArea(e.target.value)}
                 required
               />
             </div>
@@ -268,21 +378,21 @@ export default function PerumahanBaruLangkah1Page() {
               >
                 <button
                   type="button"
-                  onClick={() => updateStep1({ housingType: "subsidi" })}
+                  onClick={() => setHousingType("subsidi")}
                   className={`vk-btn vk-btn--lg ${
-                    draft.housingType === "subsidi" ? "vk-btn--primary" : ""
+                    housingType === "subsidi" ? "vk-btn--primary" : ""
                   }`}
-                  aria-pressed={draft.housingType === "subsidi"}
+                  aria-pressed={housingType === "subsidi"}
                 >
                   Subsidi
                 </button>
                 <button
                   type="button"
-                  onClick={() => updateStep1({ housingType: "komersil" })}
+                  onClick={() => setHousingType("komersil")}
                   className={`vk-btn vk-btn--lg ${
-                    draft.housingType === "komersil" ? "vk-btn--accent" : ""
+                    housingType === "komersil" ? "vk-btn--accent" : ""
                   }`}
-                  aria-pressed={draft.housingType === "komersil"}
+                  aria-pressed={housingType === "komersil"}
                 >
                   Komersil
                 </button>
@@ -299,15 +409,29 @@ export default function PerumahanBaruLangkah1Page() {
               id="p-alamat"
               name="address"
               placeholder="Tuliskan patokan jalan utama atau stasiun terdekat..."
-              value={draft.address}
-              onChange={(e) => updateStep1({ address: e.target.value })}
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+            />
+          </div>
+
+          <div className="bento-field">
+            <label className="bento-label" htmlFor="p-desc">
+              Deskripsi Singkat (Opsional)
+            </label>
+            <textarea
+              className="bento-textarea"
+              id="p-desc"
+              name="description"
+              placeholder="Contoh: Dekat tol, bebas banjir, lingkungan asri..."
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
             />
           </div>
         </RevealCard>
 
         <RevealCard className="bento-tile bento-span-5" spotlight>
           <h2 className="bento-tile-title">
-            Lokasi Google Maps &amp; Foto Sampul
+            Lokasi, Keterangan Pembayaran &amp; Sampul
           </h2>
 
           <div className="bento-field">
@@ -320,12 +444,49 @@ export default function PerumahanBaruLangkah1Page() {
               name="maps_url"
               type="url"
               placeholder="https://maps.app.goo.gl/..."
-              value={draft.mapsUrl}
-              onChange={(e) => updateStep1({ mapsUrl: e.target.value })}
+              value={mapsUrl}
+              onChange={(e) => setMapsUrl(e.target.value)}
             />
             <span className="bento-hint">
               Tautan ini dibagikan otomatis oleh agent AI saat pelanggan
               menanyakan lokasi.
+            </span>
+          </div>
+
+          <div className="bento-field">
+            <span className="bento-label">
+              Keterangan Metode Pembayaran (Opsional)
+            </span>
+            <div
+              className="bento-chips"
+              role="group"
+              aria-label="Keterangan metode pembayaran tersedia"
+            >
+              {PAYMENT_METHOD_CHOICES.map((opt) => {
+                const active = paymentMethods.includes(opt.id);
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className="bento-chip"
+                    aria-pressed={active}
+                    onClick={() => togglePaymentMethod(opt.id)}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+            <input
+              className="bento-input"
+              id="p-pay-notes"
+              type="text"
+              placeholder="Catatan singkat, misal: KPR BTN, Cash Keras, Tempo 6 bln"
+              value={paymentNotes}
+              onChange={(e) => setPaymentNotes(e.target.value)}
+            />
+            <span className="bento-hint">
+              Hanya sebagai keterangan informasi di katalog, brosur, dan agent AI.
             </span>
           </div>
 
@@ -337,10 +498,10 @@ export default function PerumahanBaruLangkah1Page() {
               role="img"
               aria-label="Area pratinjau foto sampul"
             >
-              {draft.coverPhoto?.previewUrl || draft.coverPhoto?.url ? (
+              {coverPhoto?.previewUrl || coverPhoto?.url ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={draft.coverPhoto.previewUrl ?? draft.coverPhoto.url}
+                  src={coverPhoto.previewUrl ?? coverPhoto.url}
                   alt="Pratinjau foto sampul perumahan"
                   width={480}
                   height={270}
@@ -351,74 +512,99 @@ export default function PerumahanBaruLangkah1Page() {
                   fill="none"
                   xmlns="http://www.w3.org/2000/svg"
                 >
-                  <rect width="480" height="270" fill="#EFF6FF" />
+                  <rect width="480" height="270" fill="var(--vk-color-surface-alt)" />
                   <rect
                     x="190"
                     y="92"
                     width="100"
                     height="72"
                     rx="12"
-                    fill="#DBEAFE"
-                    stroke="#1D4ED8"
+                    fill="var(--vk-color-primary-soft)"
+                    stroke="var(--vk-color-primary-text)"
                     strokeWidth="3"
                   />
                   <circle
                     cx="240"
                     cy="128"
                     r="18"
-                    stroke="#1D4ED8"
+                    stroke="var(--vk-color-primary-text)"
                     strokeWidth="3"
                   />
                 </svg>
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <label className="vk-btn vk-btn--lg cursor-pointer">
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="vk-btn vk-btn--lg"
+                disabled={uploadingPhoto}
+                onClick={() => setCameraOpen(true)}
+              >
                 <Camera aria-hidden="true" />
-                <span>Kamera</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  onChange={handlePhotoSelect}
-                  className="sr-only"
-                />
-              </label>
-              <label className="vk-btn vk-btn--lg cursor-pointer">
+                <span>{uploadingPhoto ? "Mengunggah..." : "Kamera"}</span>
+              </button>
+              <input
+                ref={cameraFallbackInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                disabled={uploadingPhoto}
+                onChange={handlePhotoSelect}
+                className="sr-only"
+                aria-hidden="true"
+                tabIndex={-1}
+              />
+              <label
+                className="vk-btn vk-btn--lg"
+                aria-disabled={uploadingPhoto}
+              >
                 <ImagePlus aria-hidden="true" />
                 <span>Galeri</span>
                 <input
                   type="file"
                   accept="image/*"
+                  disabled={uploadingPhoto}
                   onChange={handlePhotoSelect}
                   className="sr-only"
                 />
               </label>
+              {coverPhoto ? (
+                <button
+                  type="button"
+                  className="vk-btn vk-btn--ghost vk-btn--lg"
+                  disabled={uploadingPhoto}
+                  onClick={() => {
+                    setCoverPhoto(null);
+                    setPhotoStatusMsg(null);
+                  }}
+                  style={{ color: "var(--vk-color-danger)" }}
+                >
+                  <Trash2 aria-hidden="true" />
+                  <span>Hapus Foto</span>
+                </button>
+              ) : null}
             </div>
-            <span className="bento-hint">
-              Otomatis dikompres di browser (maks. 1200 px) sebelum diunggah ke
-              Cloudinary.
-            </span>
+            {photoStatusMsg ? (
+              <p className="bento-hint" role="status">
+                {photoStatusMsg}
+              </p>
+            ) : (
+              <span className="bento-hint">
+                Otomatis dikompres di browser (maks. 1200 px) sebelum diunggah ke
+                Cloudinary.
+              </span>
+            )}
           </div>
 
           <RevealSection>
-            {loading ? (
+            {saving ? (
               <div
                 className="bento-banner bento-banner--info"
                 data-state="loading"
                 role="status"
               >
-                <span>Menyiapkan draf langkah 1...</span>
-              </div>
-            ) : null}
-            {successMsg ? (
-              <div
-                className="bento-banner bento-banner--ok"
-                data-state="success"
-                role="status"
-              >
-                <span>{successMsg}</span>
+                <span>Menyimpan data perumahan...</span>
               </div>
             ) : null}
             {errorMsg ? (
@@ -439,10 +625,14 @@ export default function PerumahanBaruLangkah1Page() {
           </Link>
           <button
             type="submit"
-            disabled={loading}
+            disabled={saving || uploadingPhoto}
             className="vk-btn vk-btn--primary vk-btn--lg flex-1"
           >
-            Lanjut ke Langkah 2: Unit
+            {uploadingPhoto
+              ? "Mengunggah Foto..."
+              : saving
+                ? "Menyimpan..."
+                : "Simpan Perumahan"}
           </button>
         </div>
       </form>
@@ -472,12 +662,12 @@ export default function PerumahanBaruLangkah1Page() {
             />
           </div>
           <div className="bento-field">
-            <label className="bento-label" htmlFor="m-dev-pic">
-              Nama Kontak (PIC)
+            <label className="bento-label" htmlFor="m-dev-kontak">
+              Nama Kontak PIC
             </label>
             <input
               className="bento-input"
-              id="m-dev-pic"
+              id="m-dev-kontak"
               type="text"
               placeholder="Contoh: Hendra Wijaya"
               value={newDevContact}
@@ -507,20 +697,33 @@ export default function PerumahanBaruLangkah1Page() {
               type="button"
               disabled={savingDev}
               onClick={() => setDevModalOpen(false)}
-              className="vk-btn"
+              className="vk-btn vk-btn--lg"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={savingDev}
-              className="vk-btn vk-btn--primary"
+              className="vk-btn vk-btn--primary vk-btn--lg"
             >
               {savingDev ? "Menyimpan..." : "Simpan Developer"}
             </button>
           </div>
         </form>
       </AccessibleModal>
+
+      <CameraCaptureModal
+        open={cameraOpen}
+        onClose={() => setCameraOpen(false)}
+        onCapture={(file) => {
+          void processCoverFile(file);
+        }}
+        onFallbackFilePicker={() => {
+          setCameraOpen(false);
+          cameraFallbackInputRef.current?.click();
+        }}
+        title="Ambil Foto Sampul"
+      />
     </AppShell>
   );
 }

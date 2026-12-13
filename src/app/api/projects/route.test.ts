@@ -265,5 +265,129 @@ describe("API /api/projects & /api/developers", () => {
     const filtersJson = (await filtersRes.json()) as { areas: string[] };
     expect(filtersJson.areas).toEqual(["Cibinong", "Depok"]);
   });
+
+  it("POST /api/projects menyimpan coverPhoto dan keterangan metode pembayaran serta filter terjual mengecualikan proyek 0 unit", async () => {
+    mockRequireApiSession.mockResolvedValue({
+      session: { user: { id: "sales-77", name: "Budi" } },
+      errorResponse: null,
+    });
+
+    mockSelect.mockReturnValue({
+      from: () => ({
+        where: () => ({
+          limit: async () => [
+            {
+              id: "11111111-1111-4111-8111-111111111111",
+              name: "PT Griya Nusantara",
+            },
+          ],
+        }),
+      }),
+    });
+
+    const insertedPayloads: Array<unknown> = [];
+    let updatedCoverId: unknown = null;
+
+    mockTransaction.mockImplementation(async (fn) => {
+      const tx = {
+        insert: () => ({
+          values: (val: unknown) => {
+            insertedPayloads.push(val);
+            const obj = {
+              returning: async () => [{ id: "created-1", ...(val as object) }],
+            };
+            return obj;
+          },
+        }),
+        update: () => ({
+          set: (val: { coverPhotoId?: unknown }) => {
+            updatedCoverId = val.coverPhotoId ?? null;
+            return {
+              where: async () => undefined,
+            };
+          },
+        }),
+      };
+      return fn(tx);
+    });
+
+    const createRes = await postProject(
+      new Request("http://localhost/api/projects", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: "Griya Mandiri",
+          developerId: "11111111-1111-4111-8111-111111111111",
+          area: "Depok",
+          housingType: "komersil",
+          coverPhoto: {
+            cloudinaryPublicId: "data-properti/covers/sample-cover",
+            url: "https://res.cloudinary.com/demo/image/upload/sample.jpg",
+            width: 1200,
+            height: 800,
+            sortOrder: 0,
+            isCover: true,
+          },
+          paymentMethods: ["kpr", "cash"],
+          paymentNotes: "KPR BTN atau Cash Keras",
+        }),
+      })
+    );
+
+    expect(createRes.status).toBe(201);
+    expect(updatedCoverId).toBe("created-1");
+    expect(Array.isArray(insertedPayloads[2])).toBe(true);
+    const paymentRows = insertedPayloads[2] as Array<{
+      method: string;
+      notes: string | null;
+    }>;
+    expect(paymentRows.map((p) => p.method)).toEqual(["kpr", "cash"]);
+    expect(paymentRows[0]?.notes).toBe("KPR BTN atau Cash Keras");
+
+    let selectCount = 0;
+    mockSelect.mockImplementation(() => {
+      selectCount += 1;
+      if (selectCount === 1) {
+        return {
+          from: () => ({
+            innerJoin: () => ({
+              where: () => ({
+                orderBy: async () => [
+                  {
+                    id: "proj-empty",
+                    name: "Griya Baru Kosong",
+                    developerId: "dev-1",
+                    developerName: "PT Griya",
+                    area: "Depok",
+                    address: null,
+                    mapsUrl: null,
+                    housingType: "subsidi",
+                    status: "active",
+                    description: null,
+                    coverPhotoId: null,
+                    updatedAt: new Date(),
+                  },
+                ],
+              }),
+            }),
+          }),
+        };
+      }
+      return {
+        from: () => ({
+          where: async () => [],
+        }),
+      };
+    });
+
+    const soldFilterRes = await getProjects(
+      new Request("http://localhost/api/projects?availability=terjual")
+    );
+    expect(soldFilterRes.status).toBe(200);
+    const soldFilterJson = (await soldFilterRes.json()) as {
+      projects: Array<{ id: string }>;
+    };
+    expect(soldFilterJson.projects).toEqual([]);
+  });
 });
 

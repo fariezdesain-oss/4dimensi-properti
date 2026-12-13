@@ -1,19 +1,31 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { ExternalLink, MapPin } from "lucide-react";
+import { ExternalLink, MapPin, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { RevealCard, RevealSection } from "@/components/motion";
+import { RevealCard } from "@/components/motion";
 import { ProjectCoverArtwork } from "@/components/perumahan/ProjectCoverArtwork";
+import { ProjectUnitsPanel } from "@/components/perumahan/ProjectUnitsPanel";
+import type { UnitItem } from "@/components/perumahan/UnitFormModal";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
-import {
-  formatBuildingStatus,
-  formatPaymentMethod,
-  formatRupiah,
-} from "@/lib/format";
-import { projectSchema } from "@/lib/validators";
+import { formatPaymentMethod, formatRupiah } from "@/lib/format";
+import { OFFLINE_MUTATION_MESSAGE, useOnlineStatus } from "@/lib/use-online-status";
+import { updateProjectSchema } from "@/lib/validators";
+
+interface DevOption {
+  id: string;
+  name: string;
+}
+
+type PaymentMethodKey = "kpr" | "cash" | "tempo";
+
+const PAYMENT_METHOD_CHOICES: Array<{ id: PaymentMethodKey; label: string }> = [
+  { id: "kpr", label: "KPR" },
+  { id: "cash", label: "Cash" },
+  { id: "tempo", label: "Cash Tempo" },
+];
 
 interface ProjectDetailData {
   id: string;
@@ -29,18 +41,10 @@ interface ProjectDetailData {
   updatedByName: string | null;
   coverUrl: string | null;
   photos: Array<{ id: string; url: string }>;
-  units: Array<{
-    id: string;
-    blockName: string | null;
-    typeName: string;
-    buildingStatus: "siap_huni" | "indent" | "siap_bangun";
-    unitsTotal: number;
-    unitsAvailable: number;
-    price: number | null;
-  }>;
+  units: UnitItem[];
   payments: Array<{
     id: string;
-    method: "kpr" | "cash" | "tempo";
+    method: PaymentMethodKey;
     downPayment: number | null;
     tenorMonths: number | null;
     installmentEstimate: number | null;
@@ -50,16 +54,24 @@ interface ProjectDetailData {
 
 export default function DetailPerumahanPage() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
+  const isOnline = useOnlineStatus();
   const projectId = params?.id ?? "";
 
   const [detail, setDetail] = useState<ProjectDetailData | null>(null);
+  const [developers, setDevelopers] = useState<DevOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
   const [editOpen, setEditOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const [editName, setEditName] = useState("");
+  const [editDeveloperId, setEditDeveloperId] = useState("");
   const [editArea, setEditArea] = useState("");
   const [editAddress, setEditAddress] = useState("");
   const [editMapsUrl, setEditMapsUrl] = useState("");
@@ -70,6 +82,10 @@ export default function DetailPerumahanPage() {
     "active"
   );
   const [editDescription, setEditDescription] = useState("");
+  const [editPaymentMethods, setEditPaymentMethods] = useState<
+    PaymentMethodKey[]
+  >([]);
+  const [editPaymentNotes, setEditPaymentNotes] = useState("");
   const [editError, setEditError] = useState<string | null>(null);
 
   const loadDetail = useCallback(async () => {
@@ -99,8 +115,29 @@ export default function DetailPerumahanPage() {
     }
   }, [projectId]);
 
+  const loadDevelopers = useCallback(async () => {
+    try {
+      const res = await fetch("/api/developers", { cache: "no-store" });
+      const data = (await res.json()) as { developers?: DevOption[] };
+      if (res.ok && data.developers) {
+        setDevelopers(data.developers);
+      }
+    } catch {
+      // Abaikan jika gagal memuat daftar developer tambahan
+    }
+  }, []);
+
   useEffect(() => {
     const timer = window.setTimeout(() => {
+      if (typeof window !== "undefined") {
+        const sp = new URLSearchParams(window.location.search);
+        if (sp.get("created") === "1") {
+          setStatusMsg(
+            "Perumahan berhasil disimpan. Tambahkan unit perum pertama di bawah ini."
+          );
+          window.history.replaceState(null, "", window.location.pathname);
+        }
+      }
       void loadDetail();
     }, 0);
     return () => window.clearTimeout(timer);
@@ -109,14 +146,33 @@ export default function DetailPerumahanPage() {
   function openEditModal() {
     if (!detail) return;
     setEditName(detail.name);
+    setEditDeveloperId(detail.developerId);
     setEditArea(detail.area);
     setEditAddress(detail.address ?? "");
     setEditMapsUrl(detail.mapsUrl ?? "");
     setEditHousingType(detail.housingType);
     setEditStatus(detail.status);
     setEditDescription(detail.description ?? "");
+    setEditPaymentMethods(
+      Array.from(new Set(detail.payments.map((p) => p.method)))
+    );
+    setEditPaymentNotes(
+      detail.payments.find((p) => p.notes)?.notes ?? ""
+    );
     setEditError(null);
     setEditOpen(true);
+
+    if (developers.length === 0) {
+      void loadDevelopers();
+    }
+  }
+
+  function toggleEditPaymentMethod(method: PaymentMethodKey) {
+    setEditPaymentMethods((prev) =>
+      prev.includes(method)
+        ? prev.filter((item) => item !== method)
+        : [...prev, method]
+    );
   }
 
   async function handleSaveEdit(event: FormEvent) {
@@ -124,15 +180,22 @@ export default function DetailPerumahanPage() {
     if (!detail) return;
     setEditError(null);
 
-    const parsed = projectSchema.safeParse({
+    if (!isOnline) {
+      setEditError(OFFLINE_MUTATION_MESSAGE);
+      return;
+    }
+
+    const parsed = updateProjectSchema.safeParse({
       name: editName,
-      developerId: detail.developerId,
+      developerId: editDeveloperId || detail.developerId,
       area: editArea,
       address: editAddress,
       mapsUrl: editMapsUrl,
       housingType: editHousingType,
       status: editStatus,
       description: editDescription,
+      paymentMethods: editPaymentMethods,
+      paymentNotes: editPaymentNotes.trim() || null,
     });
     if (!parsed.success) {
       setEditError(
@@ -166,8 +229,41 @@ export default function DetailPerumahanPage() {
     }
   }
 
+  async function handleConfirmDeleteProject() {
+    if (!detail) return;
+    setDeleteError(null);
+
+    if (!isOnline) {
+      setDeleteError(OFFLINE_MUTATION_MESSAGE);
+      return;
+    }
+
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/projects/${detail.id}`, {
+        method: "DELETE",
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok) {
+        setDeleteError(data.error ?? "Gagal menghapus perumahan.");
+        return;
+      }
+
+      setDeleteOpen(false);
+      router.replace("/");
+    } catch {
+      setDeleteError(
+        "Koneksi terputus saat menghapus perumahan. Periksa sinyal lalu coba lagi."
+      );
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   const units = detail?.units ?? [];
   const payments = detail?.payments ?? [];
+  const uniqueMethods = Array.from(new Set(payments.map((p) => p.method)));
+  const paymentNoteText = payments.find((p) => p.notes)?.notes ?? null;
   const totalAvailable = units.reduce((sum, u) => sum + u.unitsAvailable, 0);
   const totalUnits = units.reduce((sum, u) => sum + u.unitsTotal, 0);
   const pricedUnits = units
@@ -194,12 +290,18 @@ export default function DetailPerumahanPage() {
             <button type="button" onClick={openEditModal} className="vk-btn">
               Ubah Data
             </button>
-            <Link
-              href={`/perumahan/${projectId}/unit`}
-              className="vk-btn vk-btn--primary"
+            <button
+              type="button"
+              onClick={() => {
+                setDeleteError(null);
+                setDeleteOpen(true);
+              }}
+              className="vk-btn vk-btn--ghost"
+              style={{ color: "var(--vk-color-danger)" }}
             >
-              Kelola Unit
-            </Link>
+              <Trash2 aria-hidden="true" />
+              <span>Hapus</span>
+            </button>
           </>
         ) : null
       }
@@ -212,7 +314,7 @@ export default function DetailPerumahanPage() {
         >
           <h2 className="bento-tile-title">Memuat Detail Terbaru</h2>
           <p className="bento-muted">
-            Mengambil stok unit dan tautan thumbnail terbaru dari server...
+            Mengambil data perumahan dan daftar unit terbaru dari server...
           </p>
         </section>
       ) : null}
@@ -296,9 +398,38 @@ export default function DetailPerumahanPage() {
                     Kelola {detail.photos.length} Foto
                   </Link>
                 </div>
+
                 {detail.description ? (
                   <p className="bento-muted">{detail.description}</p>
                 ) : null}
+
+                <div
+                  className="flex flex-col gap-1.5 pt-2"
+                  style={{ borderTop: "1px solid var(--vk-color-border)" }}
+                >
+                  <span className="bento-meta-label">
+                    Keterangan Metode Pembayaran
+                  </span>
+                  {uniqueMethods.length > 0 ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {uniqueMethods.map((method) => (
+                        <span key={method} className="bento-badge">
+                          {formatPaymentMethod(method)}
+                        </span>
+                      ))}
+                      {paymentNoteText ? (
+                        <span className="bento-hint" style={{ margin: 0 }}>
+                          {paymentNoteText}
+                        </span>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <span className="bento-hint">
+                      {paymentNoteText ??
+                        "Belum ada keterangan metode pembayaran. Klik Ubah Data untuk menambahkan."}
+                    </span>
+                  )}
+                </div>
               </div>
             </RevealCard>
 
@@ -320,7 +451,9 @@ export default function DetailPerumahanPage() {
                     {totalAvailable}
                   </p>
                   <p className="bento-muted">
-                    Unit tersedia dari {totalUnits}
+                    {units.length === 0
+                      ? "Belum ada unit dicatat"
+                      : `Unit tersedia dari ${totalUnits}`}
                   </p>
                 </div>
                 <div>
@@ -339,7 +472,7 @@ export default function DetailPerumahanPage() {
               >
                 <p
                   className="bento-muted flex items-start gap-1.5"
-                  style={{ color: "#EFF6FF" }}
+                  style={{ color: "var(--vk-ink-muted)" }}
                 >
                   <MapPin
                     size={16}
@@ -376,127 +509,24 @@ export default function DetailPerumahanPage() {
             </RevealCard>
           </div>
 
-          <RevealSection className="bento-grid mt-4" refreshKey={units.length}>
-            <RevealCard className="bento-tile bento-span-7" spotlight>
-              <div className="bento-tile-head">
-                <div>
-                  <h2 className="bento-tile-title">Ringkasan Unit Tersedia</h2>
-                  <p className="bento-muted">
-                    Ketuk Kelola Unit untuk mencatat unit terjual atau tambah
-                    tipe baru.
-                  </p>
-                </div>
-                <Link href={`/perumahan/${projectId}/unit`} className="vk-btn">
-                  Semua Unit
-                </Link>
-              </div>
-
-              {units.length === 0 ? (
-                <div className="bento-state">
-                  <p className="bento-muted">
-                    Belum ada tipe unit yang dicatat untuk perumahan ini.
-                  </p>
-                  <Link
-                    href={`/perumahan/${projectId}/unit`}
-                    className="vk-btn vk-btn--primary"
-                  >
-                    Tambah Unit Pertama
-                  </Link>
-                </div>
-              ) : (
-                <div>
-                  {units.map((unit) => {
-                    const lowStock =
-                      unit.unitsAvailable > 0 && unit.unitsAvailable <= 3;
-                    const soldOut = unit.unitsAvailable === 0;
-                    return (
-                      <div key={unit.id} className="bento-row">
-                        <div>
-                          <strong>
-                            {unit.blockName ? `${unit.blockName} · ` : ""}
-                            {unit.typeName}
-                          </strong>
-                          <p className="bento-muted">
-                            {formatBuildingStatus(unit.buildingStatus)} · Sisa{" "}
-                            {unit.unitsAvailable} dari {unit.unitsTotal} unit
-                          </p>
-                        </div>
-                        <div className="text-right">
-                          <div className="bento-num">
-                            {formatRupiah(unit.price)}
-                          </div>
-                          <span
-                            className={`bento-badge ${
-                              soldOut
-                                ? "bento-badge--danger"
-                                : lowStock
-                                  ? "bento-badge--warn"
-                                  : "bento-badge--ok"
-                            }`}
-                          >
-                            {soldOut
-                              ? "Habis"
-                              : lowStock
-                                ? "Stok Menipis"
-                                : "Tersedia"}
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </RevealCard>
-
-            <RevealCard className="bento-tile bento-span-5" spotlight>
-              <div className="bento-tile-head">
-                <h2 className="bento-tile-title">Metode Pembayaran</h2>
-                <Link
-                  href={`/perumahan/${projectId}/unit`}
-                  className="vk-btn !min-h-[36px] !px-3"
-                >
-                  Atur
-                </Link>
-              </div>
-              {payments.length === 0 ? (
-                <p className="bento-muted">
-                  Belum ada metode pembayaran ditambahkan.
-                </p>
-              ) : (
-                <div>
-                  {payments.map((pay) => (
-                    <div key={pay.id} className="bento-row">
-                      <div>
-                        <strong>{formatPaymentMethod(pay.method)}</strong>
-                        <p className="bento-muted">
-                          {[
-                            pay.downPayment !== null
-                              ? `DP ${formatRupiah(pay.downPayment)}`
-                              : null,
-                            pay.tenorMonths
-                              ? `Tenor ${pay.tenorMonths} bulan`
-                              : null,
-                            pay.notes,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ") || "Sesuai ketentuan developer"}
-                        </p>
-                      </div>
-                      {pay.installmentEstimate ? (
-                        <span className="bento-num">
-                          ~{formatRupiah(pay.installmentEstimate)}/bln
-                        </span>
-                      ) : (
-                        <span className="bento-badge bento-badge--ok">
-                          Aktif
-                        </span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </RevealCard>
-          </RevealSection>
+          <section className="mt-4">
+            <ProjectUnitsPanel
+              projectId={detail.id}
+              projectName={detail.name}
+              units={units}
+              onUnitsChanged={(nextUnits, meta) => {
+                setDetail((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        units: nextUnits,
+                        status: meta?.projectStatus ?? prev.status,
+                      }
+                    : prev
+                );
+              }}
+            />
+          </section>
         </>
       ) : null}
 
@@ -504,6 +534,7 @@ export default function DetailPerumahanPage() {
         open={editOpen}
         onClose={() => !saving && setEditOpen(false)}
         title="Ubah Data Perumahan"
+        maxWidth="540px"
       >
         <form onSubmit={handleSaveEdit} className="vk-form-grid" noValidate>
           <div className="bento-field">
@@ -518,6 +549,31 @@ export default function DetailPerumahanPage() {
               required
             />
           </div>
+
+          <div className="bento-field">
+            <label className="bento-label" htmlFor="edit-proj-dev">
+              Developer
+            </label>
+            <select
+              id="edit-proj-dev"
+              className="bento-select"
+              value={editDeveloperId}
+              onChange={(e) => setEditDeveloperId(e.target.value)}
+              required
+            >
+              {developers.length === 0 && detail ? (
+                <option value={detail.developerId}>
+                  {detail.developerName}
+                </option>
+              ) : null}
+              {developers.map((dev) => (
+                <option key={dev.id} value={dev.id}>
+                  {dev.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <div className="bento-field">
             <label className="bento-label" htmlFor="edit-proj-area">
               Daerah / Kecamatan
@@ -594,6 +650,41 @@ export default function DetailPerumahanPage() {
               google.com/maps).
             </span>
           </div>
+
+          <div className="bento-field">
+            <span className="bento-label">
+              Keterangan Metode Pembayaran (Opsional)
+            </span>
+            <div
+              className="bento-chips"
+              role="group"
+              aria-label="Keterangan metode pembayaran perumahan"
+            >
+              {PAYMENT_METHOD_CHOICES.map((opt) => {
+                const active = editPaymentMethods.includes(opt.id);
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className="bento-chip"
+                    aria-pressed={active}
+                    onClick={() => toggleEditPaymentMethod(opt.id)}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+            <input
+              id="edit-proj-pay-notes"
+              className="bento-input"
+              type="text"
+              placeholder="Catatan singkat, misal: KPR BTN, Cash Keras, Tempo 6 bln"
+              value={editPaymentNotes}
+              onChange={(e) => setEditPaymentNotes(e.target.value)}
+            />
+          </div>
+
           <div className="bento-field">
             <label className="bento-label" htmlFor="edit-proj-desc">
               Deskripsi Singkat
@@ -610,24 +701,60 @@ export default function DetailPerumahanPage() {
               {editError}
             </p>
           ) : null}
-          <div className="vk-modal-actions">
+          <div className="vk-modal-actions" style={{ flexWrap: "wrap" }}>
             <button
               type="button"
               disabled={saving}
               onClick={() => setEditOpen(false)}
-              className="vk-btn"
+              className="vk-btn vk-btn--lg"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="vk-btn vk-btn--primary"
+              className="vk-btn vk-btn--primary vk-btn--lg"
             >
               {saving ? "Menyimpan..." : "Simpan Perubahan"}
             </button>
           </div>
         </form>
+      </AccessibleModal>
+
+      <AccessibleModal
+        open={deleteOpen}
+        onClose={() => !deleting && setDeleteOpen(false)}
+        title="Hapus Perumahan Ini?"
+      >
+        <p className="bento-muted">
+          Perumahan <strong>{detail?.name ?? ""}</strong> beserta{" "}
+          <strong>{units.length} kelompok unit</strong> dan{" "}
+          <strong>{detail?.photos.length ?? 0} foto</strong> terkait akan
+          dihapus permanen dari katalog dan Cloudinary.
+        </p>
+        {deleteError ? (
+          <p className="bento-err" role="alert">
+            {deleteError}
+          </p>
+        ) : null}
+        <div className="vk-modal-actions" style={{ flexWrap: "wrap" }}>
+          <button
+            type="button"
+            disabled={deleting}
+            onClick={() => setDeleteOpen(false)}
+            className="vk-btn vk-btn--lg"
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            disabled={deleting}
+            onClick={handleConfirmDeleteProject}
+            className="vk-btn vk-btn--danger vk-btn--lg"
+          >
+            {deleting ? "Menghapus..." : "Ya, Hapus Permanen"}
+          </button>
+        </div>
       </AccessibleModal>
     </AppShell>
   );
