@@ -1,0 +1,57 @@
+function encodePublicId(publicId: string): string {
+  return publicId
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/");
+}
+
+function buildTransformedUrl(
+  publicIdOrUrl: string,
+  transform: string,
+  cloudName?: string
+): string {
+  const trimmed = publicIdOrUrl.trim();
+  if (!trimmed) return "";
+
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    const marker = "/image/upload/";
+    const idx = trimmed.indexOf(marker);
+    if (idx !== -1 && trimmed.includes("res.cloudinary.com")) {
+      const before = trimmed.slice(0, idx + marker.length);
+      const after = trimmed.slice(idx + marker.length);
+      // Hapus segmen transformasi lama jika sudah ada sebelum v1234/ atau public_id
+      const cleanedAfter = after.replace(/^[a-z]_[^/]+\//i, "");
+      return `${before}${transform}/${cleanedAfter}`;
+    }
+    return trimmed;
+  }
+
+  const resolvedCloudName =
+    cloudName?.trim() || process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME?.trim() || "";
+  if (!resolvedCloudName) {
+    return trimmed;
+  }
+
+  return `https://res.cloudinary.com/${encodeURIComponent(resolvedCloudName)}/image/upload/${transform}/${encodePublicId(trimmed)}`;
+}
+
+/**
+ * URL thumbnail hemat kuota (lebar 600 px, q_auto, f_auto; target ~150 KB untuk chat AI & daftar kartu).
+ */
+export function getThumbnailUrl(
+  publicIdOrUrl: string,
+  cloudName?: string
+): string {
+  return buildTransformedUrl(publicIdOrUrl, "w_600,q_auto,f_auto", cloudName);
+}
+
+/**
+ * URL ukuran penuh (lebar 1200 px, q_auto, f_auto untuk detail & brosur cetak).
+ */
+export function getFullUrl(
+  publicIdOrUrl: string,
+  cloudName?: string
+): string {
+  return buildTransformedUrl(publicIdOrUrl, "w_1200,q_auto,f_auto", cloudName);
+}
+

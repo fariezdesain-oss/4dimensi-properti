@@ -1,0 +1,541 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, type FormEvent } from "react";
+import {
+  Building2,
+  Clock,
+  FileSpreadsheet,
+  KeyRound,
+  LogOut,
+  Save,
+  Smartphone,
+} from "lucide-react";
+import { AppShell } from "@/components/layout/AppShell";
+import { RevealCard, RevealSection } from "@/components/motion";
+import { AccessibleModal } from "@/components/ui/AccessibleModal";
+import { authClient } from "@/lib/auth-client";
+import { formatDateTimeId } from "@/lib/format";
+import { OFFLINE_MUTATION_MESSAGE, useOnlineStatus } from "@/lib/use-online-status";
+import { lowStockThresholdSchema } from "@/lib/validators";
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+}
+
+interface SettingsApiResponse {
+  lowStockThreshold: number;
+  lastGoogleSheetExport: string | null;
+  pushConfigured: boolean;
+  googleSheetConfigured: boolean;
+}
+
+function getInitials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "SL";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] ?? ""}${parts[1][0] ?? ""}`.toUpperCase();
+}
+
+function formatLastExportLabel(raw: string | null): string {
+  if (!raw) return "Belum pernah diekspor ke Google Sheet";
+  try {
+    const parsed = JSON.parse(raw) as {
+      exportedAt?: string;
+      actorName?: string;
+    };
+    if (parsed.exportedAt) {
+      return `${formatDateTimeId(parsed.exportedAt)}${
+        parsed.actorName ? ` oleh ${parsed.actorName}` : ""
+      }`;
+    }
+  } catch {
+    // Gunakan string mentah jika format lama
+  }
+  return raw;
+}
+
+export default function PengaturanPage() {
+  const router = useRouter();
+  const isOnline = useOnlineStatus();
+  const { data: session } = authClient.useSession();
+
+  const userName = session?.user?.name ?? "Tim Sales Properti";
+  const userEmail = session?.user?.email ?? "Memuat email akun...";
+
+  const [mcpSlug, setMcpSlug] = useState<string | null>(null);
+  const [thresholdInput, setThresholdInput] = useState("3");
+  const [savedThreshold, setSavedThreshold] = useState(3);
+  const [loadingSettings, setLoadingSettings] = useState(true);
+  const [savingThreshold, setSavingThreshold] = useState(false);
+  const [thresholdMsg, setThresholdMsg] = useState<string | null>(null);
+  const [thresholdErr, setThresholdErr] = useState<string | null>(null);
+
+  const [exporting, setExporting] = useState(false);
+  const [googleSheetConfigured, setGoogleSheetConfigured] = useState(false);
+  const [lastExportText, setLastExportText] = useState(
+    "Memuat status ekspor terakhir..."
+  );
+  const [exportMsg, setExportMsg] = useState<string | null>(null);
+  const [exportErr, setExportErr] = useState<string | null>(null);
+
+  const [installPrompt, setInstallPrompt] =
+    useState<BeforeInstallPromptEvent | null>(null);
+  const [installNote, setInstallNote] = useState<string | null>(null);
+
+  const [logoutOpen, setLogoutOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadSettingsAndMcp() {
+      setLoadingSettings(true);
+      try {
+        const [settingsRes, mcpRes] = await Promise.all([
+          fetch("/api/settings", { cache: "no-store" }),
+          fetch("/api/mcp-connection", { cache: "no-store" }),
+        ]);
+
+        if (!cancelled && settingsRes.ok) {
+          const data = (await settingsRes.json()) as SettingsApiResponse;
+          setSavedThreshold(data.lowStockThreshold);
+          setThresholdInput(String(data.lowStockThreshold));
+          setGoogleSheetConfigured(Boolean(data.googleSheetConfigured));
+          setLastExportText(formatLastExportLabel(data.lastGoogleSheetExport));
+        }
+
+        if (!cancelled && mcpRes.ok) {
+          const mcpData = (await mcpRes.json()) as {
+            connection?: { slug: string; revokedAt: string | null } | null;
+          };
+          if (mcpData.connection && !mcpData.connection.revokedAt) {
+            setMcpSlug(mcpData.connection.slug);
+          }
+        }
+      } catch {
+        if (!cancelled) {
+          setLastExportText("Tidak dapat memuat status saat offline");
+        }
+      } finally {
+        if (!cancelled) setLoadingSettings(false);
+      }
+    }
+
+    void loadSettingsAndMcp();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    function handleBeforeInstallPrompt(event: Event) {
+      event.preventDefault();
+      setInstallPrompt(event as BeforeInstallPromptEvent);
+    }
+    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+    return () => {
+      window.removeEventListener(
+        "beforeinstallprompt",
+        handleBeforeInstallPrompt
+      );
+    };
+  }, []);
+
+  async function handleThresholdSubmit(event: FormEvent) {
+    event.preventDefault();
+    setThresholdMsg(null);
+    setThresholdErr(null);
+
+    if (!isOnline) {
+      setThresholdErr(OFFLINE_MUTATION_MESSAGE);
+      return;
+    }
+
+    const parsed = lowStockThresholdSchema.safeParse({
+      lowStockThreshold: thresholdInput,
+    });
+    if (!parsed.success) {
+      setThresholdErr(
+        parsed.error.issues[0]?.message ??
+          "Ambang stok menipis harus angka bulat 1 sampai 100."
+      );
+      return;
+    }
+
+    setSavingThreshold(true);
+    try {
+      const res = await fetch("/api/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lowStockThreshold: parsed.data.lowStockThreshold }),
+      });
+      const data = (await res.json()) as Partial<SettingsApiResponse> & {
+        error?: string;
+      };
+      if (!res.ok || typeof data.lowStockThreshold !== "number") {
+        setThresholdErr(data.error ?? "Gagal menyimpan ambang stok menipis.");
+        return;
+      }
+      setSavedThreshold(data.lowStockThreshold);
+      setThresholdInput(String(data.lowStockThreshold));
+      setThresholdMsg(
+        `Ambang stok menipis disimpan (<= ${data.lowStockThreshold} unit).`
+      );
+    } catch {
+      setThresholdErr(
+        "Koneksi terputus saat menyimpan ambang stok. Input Anda tetap aman."
+      );
+    } finally {
+      setSavingThreshold(false);
+    }
+  }
+
+  async function handleExportSheet() {
+    setExportMsg(null);
+    setExportErr(null);
+
+    if (!isOnline) {
+      setExportErr(OFFLINE_MUTATION_MESSAGE);
+      return;
+    }
+
+    setExporting(true);
+    try {
+      const res = await fetch("/api/export/google-sheet", {
+        method: "POST",
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        exportedProjects?: number;
+        exportedRows?: number;
+        exportedAt?: string;
+        actorName?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        setExportErr(
+          data.error ??
+            "Gagal mengekspor ke Google Sheet. Pastikan kredensial sudah diatur."
+        );
+        return;
+      }
+      setLastExportText(
+        `${formatDateTimeId(data.exportedAt ?? new Date())} oleh ${
+          data.actorName ?? userName
+        }`
+      );
+      setExportMsg(
+        `Ekspor satu arah selesai: ${data.exportedProjects ?? 0} perumahan (${
+          data.exportedRows ?? 0
+        } baris unit) terkirim ke Google Sheet.`
+      );
+    } catch {
+      setExportErr(
+        "Koneksi terputus saat mengekspor ke Google Sheet. Coba ulang saat online."
+      );
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function handleInstallPwa() {
+    if (!installPrompt) {
+      setInstallNote(
+        "Di Chrome Android buka menu titik tiga lalu pilih Tambahkan ke Layar Utama. Di Safari iOS ketuk ikon Bagikan lalu pilih Add to Home Screen."
+      );
+      return;
+    }
+    await installPrompt.prompt();
+    const choice = await installPrompt.userChoice;
+    if (choice.outcome === "accepted") {
+      setInstallNote("Aplikasi Data Properti dipasang ke layar utama.");
+    }
+    setInstallPrompt(null);
+  }
+
+  async function handleConfirmLogout() {
+    setLoggingOut(true);
+    try {
+      await authClient.signOut();
+      router.replace("/masuk");
+      router.refresh();
+    } finally {
+      setLoggingOut(false);
+    }
+  }
+
+  return (
+    <AppShell
+      title="Pengaturan"
+      subtitle="Profil akun sales, jalur MCP pribadi, ambang notifikasi stok, dan ekspor Google Sheet"
+      actions={
+        <button
+          type="button"
+          onClick={() => setLogoutOpen(true)}
+          className="vk-btn vk-btn--danger"
+        >
+          <LogOut aria-hidden="true" />
+          <span>Keluar Akun</span>
+        </button>
+      }
+    >
+      <RevealSection className="bento-grid">
+        <RevealCard className="bento-tile bento-tile--ink bento-span-5" spotlight>
+          <span className="bento-badge bento-badge--ink self-start">
+            Akun Sales Aktif
+          </span>
+          <div className="flex items-center gap-3.5">
+            <div
+              className="flex h-13 w-13 shrink-0 items-center justify-center rounded-2xl text-xl font-extrabold text-white"
+              style={{
+                backgroundColor: "var(--vk-color-primary)",
+                fontFamily: "var(--vk-font-display)",
+              }}
+              aria-hidden="true"
+            >
+              {getInitials(userName)}
+            </div>
+            <div className="min-w-0">
+              <h2 className="bento-tile-title truncate text-xl text-white">
+                {userName}
+              </h2>
+              <p className="bento-muted truncate">{userEmail}</p>
+            </div>
+          </div>
+          <p className="bento-muted mt-auto">
+            Sesi dikelola aman oleh Better Auth. Nama Anda tercatat otomatis setiap
+            kali menginput perumahan atau menandai unit terjual.
+          </p>
+        </RevealCard>
+
+        <RevealCard className="bento-tile bento-tile--primary bento-span-7" spotlight>
+          <div className="bento-tile-head">
+            <span className="bento-badge bento-badge--ink">Integrasi Agent AI</span>
+            <span className="bento-badge bento-badge--ok">
+              {mcpSlug ? "Aktif" : "Belum Dibuat"}
+            </span>
+          </div>
+          <h2 className="bento-tile-title text-2xl text-white">
+            Jalur MCP Pribadi Anda
+          </h2>
+          <p className="bento-muted">
+            {mcpSlug
+              ? `Endpoint pribadi /api/mcp/${mcpSlug} aktif dan membaca katalog tim secara real-time.`
+              : "Buat URL endpoint unik beserta API key pribadi untuk dihubungkan ke agent AI atau bot WhatsApp Anda."}
+          </p>
+          <div className="mt-auto flex flex-wrap gap-2">
+            <Link href="/pengaturan/mcp" className="vk-btn vk-btn--ink vk-btn--lg">
+              <KeyRound aria-hidden="true" />
+              <span>Kelola URL &amp; API Key MCP</span>
+            </Link>
+          </div>
+        </RevealCard>
+
+        <RevealCard className="bento-tile bento-span-6" spotlight>
+          <h2 className="bento-tile-title">Ambang Notifikasi Stok Menipis</h2>
+          <p className="bento-muted">
+            Tentukan batas sisa unit per kelompok untuk memicu peringatan di pusat
+            notifikasi (saat ini: &lt;= {savedThreshold} unit).
+          </p>
+
+          <form
+            onSubmit={handleThresholdSubmit}
+            className="flex flex-wrap items-end gap-3"
+          >
+            <div className="bento-field min-w-[160px] flex-1">
+              <label className="bento-label" htmlFor="ambang-stok">
+                Batas Sisa Unit
+              </label>
+              <input
+                id="ambang-stok"
+                name="low_stock_threshold"
+                type="number"
+                min={1}
+                max={100}
+                value={thresholdInput}
+                disabled={loadingSettings}
+                onChange={(e) => setThresholdInput(e.target.value)}
+                className="bento-input bento-num"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={savingThreshold || loadingSettings}
+              className="vk-btn vk-btn--primary vk-btn--lg"
+            >
+              <Save aria-hidden="true" />
+              <span>{savingThreshold ? "Menyimpan..." : "Simpan Ambang"}</span>
+            </button>
+          </form>
+
+          {thresholdMsg ? (
+            <div
+              className="bento-banner bento-banner--ok"
+              data-state="success"
+              role="status"
+            >
+              <span>{thresholdMsg}</span>
+            </div>
+          ) : null}
+
+          {thresholdErr ? (
+            <div
+              className="bento-banner bento-banner--err"
+              data-state="error"
+              role="alert"
+            >
+              <span>{thresholdErr}</span>
+            </div>
+          ) : null}
+        </RevealCard>
+
+        <RevealCard className="bento-tile bento-span-6" spotlight>
+          <div className="bento-tile-head">
+            <div>
+              <h2 className="bento-tile-title">Ekspor Google Sheet (Satu Arah)</h2>
+              <p className="bento-muted">
+                Kirim salinan data perumahan, unit, harga, pembayaran, dan stok
+                terbaru dari aplikasi ke Google Sheet tim tanpa kontak developer
+                pribadi.
+              </p>
+            </div>
+            <span
+              className={`bento-badge ${
+                googleSheetConfigured ? "bento-badge--ok" : "bento-badge--warn"
+              }`}
+            >
+              {googleSheetConfigured ? "Siap Ekspor" : "Env Belum Diisi"}
+            </span>
+          </div>
+
+          <div className="bento-meta-item">
+            <span className="bento-meta-label">Status Ekspor Terakhir</span>
+            <span className="bento-meta-val">{lastExportText}</span>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={exporting}
+              onClick={() => void handleExportSheet()}
+              className="vk-btn vk-btn--ink vk-btn--lg"
+            >
+              <FileSpreadsheet aria-hidden="true" />
+              <span>
+                {exporting ? "Mengekspor Data..." : "Ekspor ke Google Sheet"}
+              </span>
+            </button>
+          </div>
+
+          {exporting ? (
+            <div
+              className="bento-banner bento-banner--info"
+              data-state="loading"
+              role="status"
+            >
+              <span>Menyinkronkan daftar perumahan dan unit ke Google Sheet...</span>
+            </div>
+          ) : null}
+
+          {exportMsg ? (
+            <div
+              className="bento-banner bento-banner--ok"
+              data-state="success"
+              role="status"
+            >
+              <span>{exportMsg}</span>
+            </div>
+          ) : null}
+
+          {exportErr ? (
+            <div
+              className="bento-banner bento-banner--err"
+              data-state="error"
+              role="alert"
+            >
+              <span>{exportErr}</span>
+            </div>
+          ) : null}
+        </RevealCard>
+
+        <RevealCard className="bento-tile bento-span-6" spotlight>
+          <h2 className="bento-tile-title">Kelola Data &amp; Aktivitas Tim</h2>
+          <p className="bento-muted">
+            Akses cepat ke daftar developer properti dan riwayat konfirmasi terjual
+            tim sales.
+          </p>
+          <div className="mt-auto flex flex-wrap gap-2">
+            <Link href="/developer" className="vk-btn vk-btn--lg">
+              <Building2 aria-hidden="true" />
+              <span>Daftar Developer</span>
+            </Link>
+            <Link href="/riwayat" className="vk-btn vk-btn--lg">
+              <Clock aria-hidden="true" />
+              <span>Riwayat Aktivitas</span>
+            </Link>
+          </div>
+        </RevealCard>
+
+        <RevealCard className="bento-tile bento-tile--soft bento-span-6" spotlight>
+          <div className="bento-tile-head">
+            <div>
+              <h2 className="bento-tile-title">Aplikasi PWA &amp; Mode Baca Offline</h2>
+              <p className="bento-muted">
+                Pasang aplikasi ke layar utama HP agar cepat dibuka satu tangan.
+                Katalog yang sudah dimuat tetap bisa dibaca saat sinyal lemah.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleInstallPwa}
+              className="vk-btn shrink-0"
+            >
+              <Smartphone aria-hidden="true" />
+              <span>Pasang ke Layar Utama</span>
+            </button>
+          </div>
+
+          {installNote ? (
+            <div className="bento-banner bento-banner--ok" role="status">
+              <span>{installNote}</span>
+            </div>
+          ) : null}
+        </RevealCard>
+      </RevealSection>
+
+      <AccessibleModal
+        open={logoutOpen}
+        onClose={() => {
+          if (!loggingOut) setLogoutOpen(false);
+        }}
+        title="Keluar dari Akun Sales?"
+      >
+        <p className="bento-muted">
+          Sesi Anda di perangkat ini akan diakhiri. Jalur MCP pribadi Anda tetap
+          berjalan normal untuk agent AI.
+        </p>
+        <div className="vk-modal-actions">
+          <button
+            type="button"
+            disabled={loggingOut}
+            onClick={() => setLogoutOpen(false)}
+            className="vk-btn"
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            disabled={loggingOut}
+            onClick={handleConfirmLogout}
+            className="vk-btn vk-btn--danger"
+          >
+            {loggingOut ? "Keluar..." : "Ya, Keluar"}
+          </button>
+        </div>
+      </AccessibleModal>
+    </AppShell>
+  );
+}

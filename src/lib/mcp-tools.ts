@@ -1,0 +1,846 @@
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { asc, desc, eq, inArray } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "@/db";
+import {
+  developers,
+  paymentOptions,
+  photos,
+  projects,
+  unitListings,
+} from "@/db/schema";
+import { getFullUrl, getThumbnailUrl } from "@/lib/cloudinary-urls";
+import {
+  clearMcpReadCache,
+  getOrSetMcpCache,
+  MCP_READ_CACHE_TTL_MS,
+} from "@/lib/mcp-cache";
+
+export { clearMcpReadCache, getOrSetMcpCache, MCP_READ_CACHE_TTL_MS };
+
+function asJsonTextResult(payload: unknown) {
+  return {
+    content: [
+      {
+        type: "text" as const,
+        text: JSON.stringify(payload),
+      },
+    ],
+  };
+}
+
+export const cariPerumahanInputShape = {
+  daerah: z
+    .string()
+    .trim()
+    .max(100)
+    .optional()
+    .describe("Filter nama daerah/kecamatan atau kata kunci nama perumahan."),
+  jenis: z
+    .enum(["subsidi", "komersil"])
+    .optional()
+    .describe("Jenis perumahan: subsidi atau komersil."),
+  tipe: z
+    .string()
+    .trim()
+    .max(60)
+    .optional()
+    .describe("Filter tipe unit rumah (contoh: 36/72)."),
+  status_bangunan: z
+    .enum(["siap_huni", "indent", "siap_bangun"])
+    .optional()
+    .describe("Jenis kondisi bangunan: siap_huni, indent, atau siap_bangun."),
+  metode_pembayaran: z
+    .enum(["kpr", "cash", "tempo"])
+    .optional()
+    .describe("Metode pembayaran yang tersedia: kpr, cash, atau tempo."),
+  harga_maks: z
+    .number()
+    .positive()
+    .optional()
+    .describe("Harga unit maksimal dalam Rupiah (contoh: 200000000)."),
+  status: z
+    .enum(["active", "sold_out", "semua"])
+    .optional()
+    .default("active")
+    .describe("Status penjualan perumahan (default: active)."),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(5)
+    .optional()
+    .default(5)
+    .describe("Jumlah maksimal hasil yang dikembalikan (maksimal 5)."),
+};
+
+export const detailPerumahanInputShape = {
+  project_id: z
+    .string()
+    .uuid()
+    .optional()
+    .describe("UUID perumahan yang ingin dilihat detailnya."),
+  nama: z
+    .string()
+    .trim()
+    .max(120)
+    .optional()
+    .describe("Nama perumahan jika UUID belum diketahui."),
+};
+
+const cariInputSchema = z.object(cariPerumahanInputShape);
+const detailInputSchema = z.object(detailPerumahanInputShape);
+
+export async function executeCariPerumahan(
+  rawInput: z.infer<typeof cariInputSchema>
+) {
+  const input = cariInputSchema.parse(rawInput);
+  const cacheKey = `cari:${JSON.stringify(input)}`;
+
+  return getOrSetMcpCache(cacheKey, async () => {
+    const projectRows = await db
+      .select({
+        id: projects.id,
+        name: projects.name,
+        developerName: developers.name,
+        area: projects.area,
+        address: projects.address,
+        mapsUrl: projects.mapsUrl,
+        housingType: projects.housingType,
+        status: projects.status,
+        coverPhotoId: projects.coverPhotoId,
+      })
+      .from(projects)
+      .innerJoin(developers, eq(projects.developerId, developers.id))
+      .where(
+        input.status === "semua" ? undefined : eq(projects.status, input.status)
+      )
+      .orderBy(desc(projects.updatedAt));
+
+    const areaFilter = input.daerah?.toLowerCase();
+    const filteredProjects = projectRows.filter((proj) => {
+      if (input.jenis && proj.housingType !== input.jenis) return false;
+      if (areaFilter) {
+        const hay = `${proj.name} ${proj.area} ${proj.address ?? ""}`.toLowerCase();
+        if (!hay.includes(areaFilter)) return false;
+      }
+      return true;
+    });
+
+    if (filteredProjects.length === 0) {
+      return {
+        ditemukan: 0,
+        pesan: "Perumahan yang sesuai kriteria pencarian tidak ditemukan.",
+        hasil: [],
+      };
+    }
+
+    const projectIds = filteredProjects.map((p) => p.id);
+    const [unitRows, paymentRows, photoRows] = await Promise.all([
+      db
+        .select({
+          id: unitListings.id,
+          projectId: unitListings.projectId,
+          blockName: unitListings.blockName,
+          typeName: unitListings.typeName,
+          buildingStatus: unitListings.buildingStatus,
+          unitsTotal: unitListings.unitsTotal,
+          unitsAvailable: unitListings.unitsAvailable,
+          price: unitListings.price,
+        })
+        .from(unitListings)
+        .where(inArray(unitListings.projectId, projectIds)),
+      db
+        .select({
+          projectId: paymentOptions.projectId,
+          method: paymentOptions.method,
+        })
+        .from(paymentOptions)
+        .where(inArray(paymentOptions.projectId, projectIds)),
+      db
+        .select({
+          id: photos.id,
+          projectId: photos.projectId,
+          url: photos.url,
+          isCover: photos.isCover,
+        })
+        .from(photos)
+        .where(inArray(photos.projectId, projectIds))
+        .orderBy(asc(photos.sortOrder)),
+    ]);
+
+    const tipeQuery = input.tipe?.toLowerCase();
+    const results = [];
+
+    for (const proj of filteredProjects) {
+      const projUnits = unitRows.filter((u) => u.projectId === proj.id);
+      const projPayments = Array.from(
+        new Set(
+          paymentRows
+            .filter((p) => p.projectId === proj.id)
+            .map((p) => p.method)
+        )
+      );
+
+      if (
+        input.metode_pembayaran &&
+        !projPayments.includes(input.metode_pembayaran)
+      ) {
+        continue;
+      }
+
+      const matchingUnits = projUnits.filter((u) => {
+        if (tipeQuery && !u.typeName.toLowerCase().includes(tipeQuery)) {
+          return false;
+        }
+        if (
+          input.status_bangunan &&
+          u.buildingStatus !== input.status_bangunan
+        ) {
+          return false;
+        }
+        if (input.harga_maks !== undefined) {
+          if (u.price === null || Number(u.price) > input.harga_maks) {
+            return false;
+          }
+        }
+        return true;
+      });
+
+      const needsUnitFilter = Boolean(
+        tipeQuery || input.status_bangunan || input.harga_maks !== undefined
+      );
+      if (needsUnitFilter && matchingUnits.length === 0) {
+        continue;
+      }
+
+      const prices = (needsUnitFilter ? matchingUnits : projUnits)
+        .map((u) => (u.price !== null ? Number(u.price) : null))
+        .filter((n): n is number => n !== null && Number.isFinite(n));
+
+      const totalTersedia = projUnits.reduce(
+        (sum, u) => sum + u.unitsAvailable,
+        0
+      );
+
+      const coverRow =
+        (proj.coverPhotoId
+          ? photoRows.find((ph) => ph.id === proj.coverPhotoId)
+          : undefined) ??
+        photoRows.find((ph) => ph.projectId === proj.id && ph.isCover) ??
+        photoRows.find((ph) => ph.projectId === proj.id);
+
+      results.push({
+        id: proj.id,
+        nama: proj.name,
+        developer: proj.developerName,
+        daerah: proj.area,
+        jenis: proj.housingType,
+        status: proj.status,
+        totalUnitTersedia: totalTersedia,
+        hargaMulai: prices.length > 0 ? Math.min(...prices) : null,
+        metodePembayaran: projPayments,
+        tautanMaps: proj.mapsUrl,
+        thumbnailSampul: coverRow ? getThumbnailUrl(coverRow.url) : null,
+      });
+
+      if (results.length >= Math.min(input.limit, 5)) {
+        break;
+      }
+    }
+
+    if (results.length === 0) {
+      return {
+        ditemukan: 0,
+        pesan: "Perumahan yang sesuai kriteria pencarian tidak ditemukan.",
+        hasil: [],
+      };
+    }
+
+    return {
+      ditemukan: results.length,
+      hasil: results,
+    };
+  });
+}
+
+export async function executeDetailPerumahan(
+  rawInput: z.infer<typeof detailInputSchema>
+) {
+  const input = detailInputSchema.parse(rawInput);
+  if (!input.project_id && !input.nama) {
+    return {
+      ditemukan: false,
+      pesan: "Berikan project_id atau nama perumahan yang ingin dicari.",
+    };
+  }
+
+  const cacheKey = `detail:${input.project_id ?? ""}:${(input.nama ?? "").toLowerCase()}`;
+
+  return getOrSetMcpCache(cacheKey, async () => {
+    const projectRows = await db
+      .select({
+        id: projects.id,
+        name: projects.name,
+        developerName: developers.name,
+        area: projects.area,
+        address: projects.address,
+        mapsUrl: projects.mapsUrl,
+        housingType: projects.housingType,
+        status: projects.status,
+        description: projects.description,
+        coverPhotoId: projects.coverPhotoId,
+      })
+      .from(projects)
+      .innerJoin(developers, eq(projects.developerId, developers.id))
+      .where(input.project_id ? eq(projects.id, input.project_id) : undefined);
+
+    const target = input.project_id
+      ? projectRows[0]
+      : projectRows.find((p) =>
+          p.name.toLowerCase().includes((input.nama ?? "").toLowerCase())
+        );
+
+    if (!target) {
+      return {
+        ditemukan: false,
+        pesan: "Perumahan tidak ditemukan.",
+      };
+    }
+
+    const [units, payments, photoRows] = await Promise.all([
+      db
+        .select({
+          id: unitListings.id,
+          blockName: unitListings.blockName,
+          typeName: unitListings.typeName,
+          buildingStatus: unitListings.buildingStatus,
+          unitsTotal: unitListings.unitsTotal,
+          unitsAvailable: unitListings.unitsAvailable,
+          price: unitListings.price,
+        })
+        .from(unitListings)
+        .where(eq(unitListings.projectId, target.id))
+        .orderBy(asc(unitListings.blockName), asc(unitListings.typeName)),
+      db
+        .select({
+          unitListingId: paymentOptions.unitListingId,
+          method: paymentOptions.method,
+          downPayment: paymentOptions.downPayment,
+          tenorMonths: paymentOptions.tenorMonths,
+          installmentEstimate: paymentOptions.installmentEstimate,
+        })
+        .from(paymentOptions)
+        .where(eq(paymentOptions.projectId, target.id)),
+      db
+        .select({
+          id: photos.id,
+          url: photos.url,
+          isCover: photos.isCover,
+        })
+        .from(photos)
+        .where(eq(photos.projectId, target.id))
+        .orderBy(asc(photos.sortOrder)),
+    ]);
+
+    const coverRow =
+      (target.coverPhotoId
+        ? photoRows.find((p) => p.id === target.coverPhotoId)
+        : undefined) ??
+      photoRows.find((p) => p.isCover) ??
+      photoRows[0];
+
+    return {
+      ditemukan: true,
+      perumahan: {
+        id: target.id,
+        nama: target.name,
+        developer: target.developerName,
+        daerah: target.area,
+        alamat: target.address,
+        jenis: target.housingType,
+        status: target.status,
+        deskripsi: target.description,
+        tautanMaps: target.mapsUrl,
+        thumbnailSampul: coverRow ? getThumbnailUrl(coverRow.url) : null,
+        fotoFullSampul: coverRow ? getFullUrl(coverRow.url) : null,
+        totalUnitTersedia: units.reduce((s, u) => s + u.unitsAvailable, 0),
+        unit: units.map((u) => ({
+          id: u.id,
+          blok: u.blockName,
+          tipe: u.typeName,
+          jenisBangunan: u.buildingStatus,
+          total: u.unitsTotal,
+          tersedia: u.unitsAvailable,
+          harga: u.price !== null ? Number(u.price) : null,
+        })),
+        pembayaran: payments.map((pay) => ({
+          unitId: pay.unitListingId,
+          metode: pay.method,
+          dp: pay.downPayment !== null ? Number(pay.downPayment) : null,
+          tenorBulan: pay.tenorMonths,
+          estimasiCicilan:
+            pay.installmentEstimate !== null
+              ? Number(pay.installmentEstimate)
+              : null,
+        })),
+      },
+    };
+  });
+}
+
+export const daftarUnitInputShape = {
+  project_id: z
+    .string()
+    .uuid("project_id harus berupa UUID yang valid.")
+    .describe("UUID perumahan yang ingin dilihat daftar unitnya."),
+  tipe: z
+    .string()
+    .trim()
+    .max(60)
+    .optional()
+    .describe("Filter tipe rumah (contoh: 36/72)."),
+  status_bangunan: z
+    .enum(["siap_huni", "indent", "siap_bangun"])
+    .optional()
+    .describe("Filter jenis bangunan: siap_huni, indent, atau siap_bangun."),
+};
+
+export const cekStokInputShape = {
+  unit_listing_id: z
+    .string()
+    .uuid("unit_listing_id harus berupa UUID yang valid.")
+    .describe("UUID unit yang ingin dicek sisa stok terkininya."),
+};
+
+const daftarUnitInputSchema = z.object(daftarUnitInputShape);
+const cekStokInputSchema = z.object(cekStokInputShape);
+
+export async function executeDaftarUnit(
+  rawInput: z.infer<typeof daftarUnitInputSchema>
+) {
+  const input = daftarUnitInputSchema.parse(rawInput);
+  const cacheKey = `units:${input.project_id}:${(input.tipe ?? "").toLowerCase()}:${input.status_bangunan ?? ""}`;
+
+  return getOrSetMcpCache(cacheKey, async () => {
+    const [projectRow] = await db
+      .select({ id: projects.id, name: projects.name, status: projects.status })
+      .from(projects)
+      .where(eq(projects.id, input.project_id))
+      .limit(1);
+
+    if (!projectRow) {
+      return {
+        ditemukan: false,
+        pesan: "Perumahan tidak ditemukan.",
+        daftarUnit: [],
+      };
+    }
+
+    const rows = await db
+      .select({
+        id: unitListings.id,
+        blockName: unitListings.blockName,
+        typeName: unitListings.typeName,
+        buildingStatus: unitListings.buildingStatus,
+        unitsTotal: unitListings.unitsTotal,
+        unitsAvailable: unitListings.unitsAvailable,
+        price: unitListings.price,
+      })
+      .from(unitListings)
+      .where(eq(unitListings.projectId, projectRow.id))
+      .orderBy(asc(unitListings.blockName), asc(unitListings.typeName));
+
+    const tipeQuery = input.tipe?.toLowerCase();
+    const filtered = rows.filter((u) => {
+      if (tipeQuery && !u.typeName.toLowerCase().includes(tipeQuery)) {
+        return false;
+      }
+      if (input.status_bangunan && u.buildingStatus !== input.status_bangunan) {
+        return false;
+      }
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      return {
+        ditemukan: false,
+        pesan: "Unit yang sesuai kriteria tidak ditemukan pada perumahan ini.",
+        perumahan: projectRow.name,
+        daftarUnit: [],
+      };
+    }
+
+    return {
+      ditemukan: true,
+      perumahan: projectRow.name,
+      statusPerumahan: projectRow.status,
+      jumlahTipe: filtered.length,
+      daftarUnit: filtered.map((u) => ({
+        id: u.id,
+        blok: u.blockName,
+        tipe: u.typeName,
+        jenisBangunan: u.buildingStatus,
+        stokTersedia: u.unitsAvailable,
+        totalUnit: u.unitsTotal,
+        status: u.unitsAvailable > 0 ? "tersedia" : "terjual",
+        harga: u.price !== null ? Number(u.price) : null,
+      })),
+    };
+  });
+}
+
+export async function executeCekStok(
+  rawInput: z.infer<typeof cekStokInputSchema>
+) {
+  const input = cekStokInputSchema.parse(rawInput);
+
+  // Query langsung tanpa cache panjang agar status ketersediaan unit selalu terkini
+  const [row] = await db
+    .select({
+      id: unitListings.id,
+      blockName: unitListings.blockName,
+      typeName: unitListings.typeName,
+      buildingStatus: unitListings.buildingStatus,
+      unitsTotal: unitListings.unitsTotal,
+      unitsAvailable: unitListings.unitsAvailable,
+      price: unitListings.price,
+      projectId: projects.id,
+      projectName: projects.name,
+      projectStatus: projects.status,
+    })
+    .from(unitListings)
+    .innerJoin(projects, eq(unitListings.projectId, projects.id))
+    .where(eq(unitListings.id, input.unit_listing_id))
+    .limit(1);
+
+  if (!row) {
+    return {
+      ditemukan: false,
+      pesan: "Unit tidak ditemukan.",
+    };
+  }
+
+  return {
+    ditemukan: true,
+    unit: {
+      id: row.id,
+      projectId: row.projectId,
+      perumahan: row.projectName,
+      statusPerumahan: row.projectStatus,
+      blok: row.blockName,
+      tipe: row.typeName,
+      jenisBangunan: row.buildingStatus,
+      sisaUnit: row.unitsAvailable,
+      totalUnit: row.unitsTotal,
+      status: row.unitsAvailable > 0 ? "tersedia" : "terjual",
+      harga: row.price !== null ? Number(row.price) : null,
+    },
+  };
+}
+
+export const infoPembayaranInputShape = {
+  project_id: z
+    .string()
+    .uuid("project_id harus berupa UUID yang valid.")
+    .describe("UUID perumahan yang ingin dicek metode pembayarannya."),
+  unit_listing_id: z
+    .string()
+    .uuid("unit_listing_id harus berupa UUID yang valid.")
+    .optional()
+    .describe(
+      "UUID unit spesifik (opsional). Jika diisi, mengembalikan opsi pembayaran unit tersebut serta opsi umum perumahan."
+    ),
+};
+
+export const fotoPerumahanInputShape = {
+  project_id: z
+    .string()
+    .uuid("project_id harus berupa UUID yang valid.")
+    .optional()
+    .describe("UUID perumahan yang fotonya ingin diambil."),
+  unit_listing_id: z
+    .string()
+    .uuid("unit_listing_id harus berupa UUID yang valid.")
+    .optional()
+    .describe("UUID unit tertentu jika ingin mengambil foto tipe unit."),
+  jumlah: z
+    .number()
+    .int()
+    .min(1)
+    .max(5)
+    .optional()
+    .default(1)
+    .describe("Jumlah maksimal foto (1 hingga 5, default 1 foto sampul)."),
+  ukuran: z
+    .enum(["thumbnail", "full"])
+    .optional()
+    .default("thumbnail")
+    .describe(
+      "Ukuran gambar: thumbnail (default ~150 KB untuk chat) atau full (1200 px)."
+    ),
+};
+
+const infoPembayaranInputSchema = z.object(infoPembayaranInputShape);
+const fotoPerumahanInputSchema = z.object(fotoPerumahanInputShape);
+
+export async function executeInfoPembayaran(
+  rawInput: z.infer<typeof infoPembayaranInputSchema>
+) {
+  const input = infoPembayaranInputSchema.parse(rawInput);
+  const cacheKey = `pay:${input.project_id}:${input.unit_listing_id ?? "all"}`;
+
+  return getOrSetMcpCache(cacheKey, async () => {
+    const [projectRow] = await db
+      .select({ id: projects.id, name: projects.name })
+      .from(projects)
+      .where(eq(projects.id, input.project_id))
+      .limit(1);
+
+    if (!projectRow) {
+      return {
+        ditemukan: false,
+        pesan: "Perumahan tidak ditemukan.",
+        pembayaran: [],
+      };
+    }
+
+    const rows = await db
+      .select({
+        id: paymentOptions.id,
+        unitListingId: paymentOptions.unitListingId,
+        method: paymentOptions.method,
+        downPayment: paymentOptions.downPayment,
+        tenorMonths: paymentOptions.tenorMonths,
+        installmentEstimate: paymentOptions.installmentEstimate,
+        notes: paymentOptions.notes,
+      })
+      .from(paymentOptions)
+      .where(eq(paymentOptions.projectId, projectRow.id));
+
+    const filtered = input.unit_listing_id
+      ? rows.filter(
+          (r) =>
+            r.unitListingId === input.unit_listing_id ||
+            r.unitListingId === null
+        )
+      : rows;
+
+    if (filtered.length === 0) {
+      return {
+        ditemukan: false,
+        pesan: "Informasi metode pembayaran tidak ditemukan untuk perumahan ini.",
+        perumahan: projectRow.name,
+        pembayaran: [],
+      };
+    }
+
+    return {
+      ditemukan: true,
+      perumahan: projectRow.name,
+      pembayaran: filtered.map((pay) => ({
+        id: pay.id,
+        unitId: pay.unitListingId,
+        cakupan: pay.unitListingId ? "khusus_unit" : "seluruh_perumahan",
+        metode: pay.method,
+        dp: pay.downPayment !== null ? Number(pay.downPayment) : null,
+        tenorBulan: pay.tenorMonths,
+        estimasiCicilan:
+          pay.installmentEstimate !== null
+            ? Number(pay.installmentEstimate)
+            : null,
+        catatan: pay.notes,
+      })),
+    };
+  });
+}
+
+export async function executeFotoPerumahan(
+  rawInput: z.infer<typeof fotoPerumahanInputSchema>
+) {
+  const input = fotoPerumahanInputSchema.parse(rawInput);
+  if (!input.project_id && !input.unit_listing_id) {
+    return {
+      ditemukan: false,
+      pesan: "Berikan project_id atau unit_listing_id untuk mengambil foto.",
+      foto: [],
+    };
+  }
+
+  const limit = Math.min(Math.max(input.jumlah ?? 1, 1), 5);
+  const ukuran = input.ukuran ?? "thumbnail";
+  const cacheKey = `photo:${input.project_id ?? ""}:${input.unit_listing_id ?? ""}:${limit}:${ukuran}`;
+
+  return getOrSetMcpCache(cacheKey, async () => {
+    const targetCondition = input.unit_listing_id
+      ? eq(photos.unitListingId, input.unit_listing_id)
+      : eq(photos.projectId, input.project_id!);
+
+    const rows = await db
+      .select({
+        id: photos.id,
+        url: photos.url,
+        width: photos.width,
+        height: photos.height,
+        sortOrder: photos.sortOrder,
+        isCover: photos.isCover,
+      })
+      .from(photos)
+      .where(targetCondition)
+      .orderBy(desc(photos.isCover), asc(photos.sortOrder));
+
+    const selected = rows.slice(0, limit);
+    if (selected.length === 0) {
+      return {
+        ditemukan: false,
+        pesan: "Foto tidak ditemukan.",
+        foto: [],
+      };
+    }
+
+    return {
+      ditemukan: true,
+      jumlah: selected.length,
+      ukuran,
+      foto: selected.map((photo) => {
+        const thumbUrl = getThumbnailUrl(photo.url);
+        if (ukuran === "full") {
+          return {
+            id: photo.id,
+            url: getFullUrl(photo.url),
+            urlThumbnail: thumbUrl,
+            sampul: photo.isCover,
+            urutan: photo.sortOrder,
+          };
+        }
+        return {
+          id: photo.id,
+          url: thumbUrl,
+          sampul: photo.isCover,
+          urutan: photo.sortOrder,
+        };
+      }),
+    };
+  });
+}
+
+export const REGISTERED_MCP_TOOL_NAMES = [
+  "cari_perumahan",
+  "detail_perumahan",
+  "daftar_unit",
+  "cek_stok",
+  "info_pembayaran",
+  "foto_perumahan",
+] as const;
+
+export function createPropertiMcpServer(): McpServer {
+  const server = new McpServer({
+    name: "data-properti-mcp",
+    version: "1.0.0",
+  });
+
+  server.registerTool(
+    "cari_perumahan",
+    {
+      title: "Cari Perumahan",
+      description:
+        "Cari perumahan berdasarkan daerah, jenis (subsidi/komersil), tipe rumah, kondisi bangunan, metode pembayaran, atau harga maksimal. Mengembalikan maksimal 5 perumahan aktif secara default.",
+      inputSchema: cariPerumahanInputShape,
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async (args) => asJsonTextResult(await executeCariPerumahan(args))
+  );
+
+  server.registerTool(
+    "detail_perumahan",
+    {
+      title: "Detail Perumahan",
+      description:
+        "Ambil rincian perumahan publik termasuk nama developer, daerah, tautan Google Maps, daftar tipe unit, harga, stok tersedia, metode pembayaran, dan thumbnail sampul.",
+      inputSchema: detailPerumahanInputShape,
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async (args) => asJsonTextResult(await executeDetailPerumahan(args))
+  );
+
+  server.registerTool(
+    "daftar_unit",
+    {
+      title: "Daftar Unit Perumahan",
+      description:
+        "Menampilkan daftar blok (opsional), tipe unit, jenis bangunan, harga, dan stok tersedia pada satu perumahan.",
+      inputSchema: daftarUnitInputShape,
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async (args) => asJsonTextResult(await executeDaftarUnit(args))
+  );
+
+  server.registerTool(
+    "cek_stok",
+    {
+      title: "Cek Stok Unit Terkini",
+      description:
+        "Mengecek jumlah sisa unit tersedia, total unit, dan status tersedia atau terjual untuk satu tipe unit tertentu secara real-time.",
+      inputSchema: cekStokInputShape,
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async (args) => asJsonTextResult(await executeCekStok(args))
+  );
+
+  server.registerTool(
+    "info_pembayaran",
+    {
+      title: "Informasi Metode Pembayaran",
+      description:
+        "Mengambil opsi pembayaran KPR, Cash, atau Tempo lengkap dengan DP, tenor bulan, dan estimasi cicilan untuk perumahan atau unit tertentu.",
+      inputSchema: infoPembayaranInputShape,
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async (args) => asJsonTextResult(await executeInfoPembayaran(args))
+  );
+
+  server.registerTool(
+    "foto_perumahan",
+    {
+      title: "Foto Perumahan & Unit",
+      description:
+        "Mengambil 1 hingga 5 URL foto terkompres Cloudinary (prioritas foto sampul). Default mengembalikan thumbnail ~150 KB (w_600) agar ringan dikirim ke chat WhatsApp.",
+      inputSchema: fotoPerumahanInputShape,
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async (args) => asJsonTextResult(await executeFotoPerumahan(args))
+  );
+
+  return server;
+}
+

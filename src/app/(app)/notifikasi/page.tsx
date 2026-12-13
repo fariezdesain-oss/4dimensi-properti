@@ -1,0 +1,417 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Bell, CheckCheck, RefreshCw, SlidersHorizontal } from "lucide-react";
+import { AppShell } from "@/components/layout/AppShell";
+import { RevealCard, RevealSection } from "@/components/motion";
+import { formatDateTimeId } from "@/lib/format";
+import { OFFLINE_MUTATION_MESSAGE, useOnlineStatus } from "@/lib/use-online-status";
+
+type NotificationType = "low_stock" | "unit_sold";
+type NotificationFilter = "all" | "unread" | "low_stock" | "unit_sold";
+
+interface NotificationItem {
+  id: string;
+  type: NotificationType;
+  projectId: string | null;
+  projectName: string;
+  actorName: string | null;
+  message: string;
+  createdAt: string;
+  isRead: boolean;
+}
+
+export default function NotifikasiPage() {
+  const isOnline = useOnlineStatus();
+  const [items, setItems] = useState<NotificationItem[]>([]);
+  const [threshold, setThreshold] = useState(3);
+  const [filter, setFilter] = useState<NotificationFilter>("all");
+  const [loading, setLoading] = useState(true);
+  const [mutating, setMutating] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [actionMsg, setActionMsg] = useState<string | null>(null);
+
+  const loadNotifications = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch("/api/notifications", { cache: "no-store" });
+      const data = (await res.json()) as {
+        items?: NotificationItem[];
+        lowStockThreshold?: number;
+        error?: string;
+      };
+      if (!res.ok) {
+        setErrorMsg(
+          data.error ?? "Gagal memuat notifikasi dari server. Coba muat ulang."
+        );
+        return;
+      }
+      setItems(data.items ?? []);
+      if (typeof data.lowStockThreshold === "number") {
+        setThreshold(data.lowStockThreshold);
+      }
+    } catch {
+      setErrorMsg(
+        "Koneksi terputus saat memuat notifikasi. Tekan Muat Ulang saat sinyal kembali."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadNotifications();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [loadNotifications]);
+
+  const unreadCount = useMemo(
+    () => items.filter((item) => !item.isRead).length,
+    [items]
+  );
+
+  const filteredItems = useMemo(() => {
+    return items.filter((item) => {
+      if (filter === "unread") return !item.isRead;
+      if (filter === "low_stock") return item.type === "low_stock";
+      if (filter === "unit_sold") return item.type === "unit_sold";
+      return true;
+    });
+  }, [items, filter]);
+
+  const unreadCards = useMemo(
+    () => filteredItems.filter((item) => !item.isRead),
+    [filteredItems]
+  );
+
+  const readRows = useMemo(
+    () => filteredItems.filter((item) => item.isRead),
+    [filteredItems]
+  );
+
+  async function handleMarkAllRead() {
+    setErrorMsg(null);
+    setActionMsg(null);
+    if (!isOnline) {
+      setErrorMsg(OFFLINE_MUTATION_MESSAGE);
+      return;
+    }
+    setMutating(true);
+    try {
+      const res = await fetch("/api/notifications/read", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok) {
+        setErrorMsg(data.error ?? "Gagal menandai semua notifikasi dibaca.");
+        return;
+      }
+      setItems((prev) => prev.map((item) => ({ ...item, isRead: true })));
+      setActionMsg("Semua notifikasi ditandai sudah dibaca.");
+      window.dispatchEvent(new Event("vk:notifications-updated"));
+    } catch {
+      setErrorMsg(
+        "Koneksi terputus saat memperbarui status notifikasi. Coba lagi."
+      );
+    } finally {
+      setMutating(false);
+    }
+  }
+
+  async function handleMarkOneRead(id: string) {
+    setErrorMsg(null);
+    setActionMsg(null);
+    if (!isOnline) {
+      setErrorMsg(OFFLINE_MUTATION_MESSAGE);
+      return;
+    }
+    setMutating(true);
+    try {
+      const res = await fetch("/api/notifications/read", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ notificationId: id }),
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok) {
+        setErrorMsg(data.error ?? "Gagal menandai notifikasi dibaca.");
+        return;
+      }
+      setItems((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, isRead: true } : item))
+      );
+      setActionMsg("Notifikasi ditandai sudah dibaca.");
+      window.dispatchEvent(new Event("vk:notifications-updated"));
+    } catch {
+      setErrorMsg("Koneksi terputus saat menandai notifikasi dibaca.");
+    } finally {
+      setMutating(false);
+    }
+  }
+
+  return (
+    <AppShell
+      title="Pusat Notifikasi"
+      subtitle="Peringatan stok menipis dan konfirmasi unit terjual dari seluruh tim sales"
+      backHref="/"
+      backLabel="Kembali ke Perumahan"
+      unreadNotifications={unreadCount}
+      actions={
+        <>
+          <button
+            type="button"
+            onClick={handleMarkAllRead}
+            disabled={unreadCount === 0 || mutating}
+            className="vk-btn vk-btn--lg"
+          >
+            <CheckCheck aria-hidden="true" />
+            <span>Tandai Semua Dibaca</span>
+          </button>
+          <Link href="/pengaturan" className="vk-btn">
+            <SlidersHorizontal aria-hidden="true" />
+            <span>Atur Ambang Stok</span>
+          </Link>
+        </>
+      }
+    >
+      <div className="bento-grid">
+        <RevealCard className="bento-tile bento-span-8" spotlight>
+          <div className="bento-chips" role="group" aria-label="Filter notifikasi">
+            <button
+              type="button"
+              className="bento-chip"
+              aria-pressed={filter === "all"}
+              onClick={() => setFilter("all")}
+            >
+              Semua ({items.length})
+            </button>
+            <button
+              type="button"
+              className="bento-chip"
+              aria-pressed={filter === "unread"}
+              onClick={() => setFilter("unread")}
+            >
+              Belum Dibaca ({unreadCount})
+            </button>
+            <button
+              type="button"
+              className="bento-chip"
+              aria-pressed={filter === "low_stock"}
+              onClick={() => setFilter("low_stock")}
+            >
+              Stok Menipis
+            </button>
+            <button
+              type="button"
+              className="bento-chip"
+              aria-pressed={filter === "unit_sold"}
+              onClick={() => setFilter("unit_sold")}
+            >
+              Unit Terjual
+            </button>
+          </div>
+          {actionMsg ? (
+            <div className="bento-banner bento-banner--ok" role="status">
+              <span>{actionMsg}</span>
+            </div>
+          ) : null}
+        </RevealCard>
+
+        <RevealCard className="bento-tile bento-tile--ink bento-span-4" spotlight>
+          <div className="bento-tile-head">
+            <span className="bento-badge bento-badge--ink">Ambang Aktif</span>
+            <Link
+              href="/pengaturan"
+              className="vk-btn vk-btn--ghost"
+              style={{ color: "#FFFFFF", minHeight: 36, padding: "0 10px" }}
+            >
+              Sesuaikan
+            </Link>
+          </div>
+          <p className="bento-muted" style={{ color: "#EFF6FF" }}>
+            Peringatan stok menipis aktif otomatis saat sisa unit &lt;= {threshold} unit.
+          </p>
+        </RevealCard>
+      </div>
+
+      {loading ? (
+        <section className="bento-tile mt-3" data-state="loading" aria-busy="true">
+          <h2 className="bento-tile-title">Memeriksa Notifikasi</h2>
+          <p className="bento-muted">
+            Mengambil pemberitahuan stok dan unit terjual terbaru dari server...
+          </p>
+        </section>
+      ) : errorMsg ? (
+        <section
+          className="bento-tile bento-tile--warm mt-3"
+          data-state="error"
+          role="alert"
+        >
+          <h2 className="bento-tile-title">Gagal Memproses Notifikasi</h2>
+          <p className="bento-muted">{errorMsg}</p>
+          <div>
+            <button
+              type="button"
+              onClick={() => void loadNotifications()}
+              className="vk-btn"
+            >
+              <RefreshCw aria-hidden="true" />
+              <span>Muat Ulang</span>
+            </button>
+          </div>
+        </section>
+      ) : filteredItems.length === 0 ? (
+        <section className="bento-tile bento-tile--soft mt-3" data-state="empty">
+          <div className="flex items-center gap-2">
+            <Bell size={20} style={{ color: "var(--vk-color-muted)" }} aria-hidden="true" />
+            <h2 className="bento-tile-title">Belum Ada Notifikasi</h2>
+          </div>
+          <p className="bento-muted">
+            {items.length === 0
+              ? "Belum ada peringatan stok menipis atau konfirmasi unit terjual yang tercatat."
+              : "Semua notifikasi pada kategori filter ini sudah dibaca atau belum tersedia."}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {filter !== "all" ? (
+              <button
+                type="button"
+                onClick={() => setFilter("all")}
+                className="vk-btn"
+              >
+                Tampilkan Semua
+              </button>
+            ) : null}
+            <Link href="/" className="vk-btn vk-btn--primary">
+              Buka Katalog Perumahan
+            </Link>
+          </div>
+        </section>
+      ) : (
+        <div className="mt-3 space-y-3">
+          {unreadCards.length > 0 ? (
+            <RevealSection className="bento-grid" refreshKey={filter}>
+              {unreadCards.map((item) => {
+                const isLowStock = item.type === "low_stock";
+                const targetHref = item.projectId
+                  ? isLowStock
+                    ? `/perumahan/${item.projectId}/unit`
+                    : `/perumahan/${item.projectId}`
+                  : "/";
+
+                return (
+                  <RevealCard
+                    key={item.id}
+                    className={`bento-tile bento-span-6 vk-card ${
+                      isLowStock ? "bento-tile--warm" : ""
+                    }`}
+                    spotlight
+                  >
+                    <div className="bento-tile-head">
+                      <span
+                        className={`bento-badge ${
+                          isLowStock ? "bento-badge--warn" : "bento-badge--ok"
+                        }`}
+                      >
+                        {isLowStock
+                          ? "Stok Menipis · Belum Dibaca"
+                          : "Unit Terjual · Belum Dibaca"}
+                      </span>
+                      <span className="bento-muted text-xs">
+                        {formatDateTimeId(item.createdAt)}
+                      </span>
+                    </div>
+
+                    <h2 className="bento-tile-title">
+                      {isLowStock
+                        ? `${item.projectName} · Stok Menipis`
+                        : item.actorName
+                          ? `${item.actorName} menandai 1 unit terjual`
+                          : `${item.projectName} · Unit Terjual`}
+                    </h2>
+
+                    <p className="bento-muted">{item.message}</p>
+
+                    <div className="mt-auto flex flex-wrap gap-2">
+                      <Link
+                        href={targetHref}
+                        className={`vk-btn ${
+                          isLowStock ? "vk-btn--accent" : "vk-btn--primary"
+                        }`}
+                      >
+                        {isLowStock ? "Buka Kelola Unit" : "Lihat Perumahan"}
+                      </Link>
+                      <button
+                        type="button"
+                        disabled={mutating}
+                        onClick={() => void handleMarkOneRead(item.id)}
+                        className="vk-btn"
+                      >
+                        Tandai Dibaca
+                      </button>
+                    </div>
+                  </RevealCard>
+                );
+              })}
+            </RevealSection>
+          ) : null}
+
+          {readRows.length > 0 ? (
+            <RevealSection className="bento-grid">
+              <RevealCard className="bento-tile bento-span-12" spotlight>
+                <div className="bento-tile-head">
+                  <h2 className="bento-tile-title">Notifikasi Sudah Dibaca</h2>
+                  <span className="bento-badge">
+                    {readRows.length} pemberitahuan
+                  </span>
+                </div>
+
+                <div>
+                  {readRows.map((item) => {
+                    const href = item.projectId
+                      ? `/perumahan/${item.projectId}`
+                      : "/riwayat";
+                    return (
+                      <div key={item.id} className="bento-row">
+                        <div className="min-w-0">
+                          <div className="mb-1 flex flex-wrap items-center gap-2">
+                            <span
+                              className={`bento-badge ${
+                                item.type === "low_stock"
+                                  ? "bento-badge--warn"
+                                  : "bento-badge--ok"
+                              }`}
+                            >
+                              {item.type === "low_stock"
+                                ? "Stok Menipis"
+                                : "Unit Terjual"}
+                            </span>
+                            <span className="bento-muted text-xs">
+                              {formatDateTimeId(item.createdAt)}
+                            </span>
+                          </div>
+                          <strong>
+                            {item.projectName}
+                            {item.actorName ? ` · Pelaku: ${item.actorName}` : ""}
+                          </strong>
+                          <p className="bento-muted mt-1">{item.message}</p>
+                        </div>
+                        <Link href={href} className="vk-btn shrink-0">
+                          Lihat Detail
+                        </Link>
+                      </div>
+                    );
+                  })}
+                </div>
+              </RevealCard>
+            </RevealSection>
+          ) : null}
+        </div>
+      )}
+    </AppShell>
+  );
+}

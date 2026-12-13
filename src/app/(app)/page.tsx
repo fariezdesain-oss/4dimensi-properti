@@ -1,0 +1,614 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { Plus, RotateCcw, Search } from "lucide-react";
+import { AppShell } from "@/components/layout/AppShell";
+import { RevealCard, RevealSection } from "@/components/motion";
+import { ProjectCoverArtwork } from "@/components/perumahan/ProjectCoverArtwork";
+import { formatBuildingStatus, formatRupiah } from "@/lib/format";
+
+export interface CatalogProjectCard {
+  id: string;
+  name: string;
+  area: string;
+  developerName: string;
+  housingType: "subsidi" | "komersil";
+  status: "active" | "sold_out";
+  unitsAvailable: number;
+  unitsTotal: number;
+  minPrice: number | null;
+  buildingStatuses: Array<"siap_huni" | "indent" | "siap_bangun">;
+  coverUrl: string | null;
+}
+
+interface FilterState {
+  q: string;
+  area: string;
+  housingType: "" | "subsidi" | "komersil";
+  buildingStatus: "" | "siap_huni" | "indent" | "siap_bangun";
+  availability: "" | "tersedia" | "terjual";
+  priceMax: "" | "200000000" | "350000000" | "500000000";
+}
+
+const DEFAULT_FILTERS: FilterState = {
+  q: "",
+  area: "",
+  housingType: "",
+  buildingStatus: "",
+  availability: "",
+  priceMax: "",
+};
+
+function parseFiltersFromSearch(searchStr: string): FilterState {
+  const sp = new URLSearchParams(searchStr);
+  const ht = sp.get("housing_type");
+  const bs = sp.get("building_status");
+  const av = sp.get("availability");
+  const pm = sp.get("price_max");
+  return {
+    q: sp.get("q") ?? "",
+    area: sp.get("area") ?? "",
+    housingType: ht === "subsidi" || ht === "komersil" ? ht : "",
+    buildingStatus:
+      bs === "siap_huni" || bs === "indent" || bs === "siap_bangun" ? bs : "",
+    availability: av === "tersedia" || av === "terjual" ? av : "",
+    priceMax:
+      pm === "200000000" || pm === "350000000" || pm === "500000000" ? pm : "",
+  };
+}
+
+function buildFilterSearchParams(filters: FilterState): URLSearchParams {
+  const sp = new URLSearchParams();
+  if (filters.q.trim()) sp.set("q", filters.q.trim());
+  if (filters.area) sp.set("area", filters.area);
+  if (filters.housingType) sp.set("housing_type", filters.housingType);
+  if (filters.buildingStatus) sp.set("building_status", filters.buildingStatus);
+  if (filters.availability) sp.set("availability", filters.availability);
+  if (filters.priceMax) sp.set("price_max", filters.priceMax);
+  return sp;
+}
+
+export default function BerandaPage() {
+  const [projects, setProjects] = useState<CatalogProjectCard[]>([]);
+  const [areas, setAreas] = useState<string[]>([]);
+  const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
+  const [searchInput, setSearchInput] = useState("");
+  const [hydratedFilters, setHydratedFilters] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const initial =
+        typeof window !== "undefined"
+          ? parseFiltersFromSearch(window.location.search)
+          : DEFAULT_FILTERS;
+      setFilters(initial);
+      setSearchInput(initial.q);
+      setHydratedFilters(true);
+    }, 0);
+
+    void (async () => {
+      try {
+        const res = await fetch("/api/projects/filters", { cache: "no-store" });
+        const data = (await res.json()) as { areas?: string[] };
+        if (res.ok && data.areas) {
+          setAreas(data.areas);
+        }
+      } catch {
+        // Daftar daerah opsional saat offline
+      }
+    })();
+
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!hydratedFilters) return;
+    const timer = setTimeout(() => {
+      setFilters((prev) =>
+        prev.q === searchInput ? prev : { ...prev, q: searchInput }
+      );
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput, hydratedFilters]);
+
+  const loadProjects = useCallback(async (active: FilterState) => {
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const qs = buildFilterSearchParams(active).toString();
+      const res = await fetch(`/api/projects${qs ? `?${qs}` : ""}`, {
+        cache: "no-store",
+      });
+      const data = (await res.json()) as {
+        projects?: CatalogProjectCard[];
+        error?: string;
+      };
+      if (!res.ok) {
+        setErrorMsg(data.error ?? "Gagal memuat katalog perumahan.");
+        return;
+      }
+      setProjects(data.projects ?? []);
+    } catch {
+      setErrorMsg(
+        "Tidak dapat terhubung ke server. Periksa koneksi internet Anda lalu muat ulang."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!hydratedFilters) return;
+    const qs = buildFilterSearchParams(filters).toString();
+    if (typeof window !== "undefined") {
+      const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+      window.history.replaceState(null, "", nextUrl);
+    }
+    const timer = window.setTimeout(() => {
+      void loadProjects(filters);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [filters, hydratedFilters, loadProjects]);
+
+  const filtered = projects;
+  const hasActiveFilter = Boolean(
+    filters.q.trim() ||
+      filters.area ||
+      filters.housingType ||
+      filters.buildingStatus ||
+      filters.availability ||
+      filters.priceMax
+  );
+
+  const activeProjectsCount = projects.filter(
+    (p) => p.status === "active"
+  ).length;
+  const totalAvailableUnits = projects.reduce(
+    (sum, p) => sum + p.unitsAvailable,
+    0
+  );
+
+  function handleResetFilters() {
+    setSearchInput("");
+    setFilters(DEFAULT_FILTERS);
+  }
+
+  return (
+    <AppShell
+      title="Katalog Perumahan"
+      subtitle="Katalog bersama tim sales, tersinkron ke seluruh jalur MCP"
+      actions={
+        <>
+          <Link href="/pengaturan/mcp" className="vk-btn hidden sm:inline-flex">
+            Jalur MCP
+          </Link>
+          <Link href="/perumahan/baru" className="vk-btn vk-btn--primary">
+            <Plus aria-hidden="true" />
+            <span>Tambah Perumahan</span>
+          </Link>
+        </>
+      }
+    >
+      <div className="bento-grid">
+        <RevealCard className="bento-tile bento-span-8" spotlight>
+          <div className="bento-search">
+            <Search
+              size={20}
+              style={{ color: "var(--vk-color-muted)" }}
+              aria-hidden="true"
+            />
+            <label htmlFor="cari-perumahan" className="sr-only">
+              Cari nama perumahan atau developer
+            </label>
+            <input
+              id="cari-perumahan"
+              type="search"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Cari nama perumahan, daerah, atau developer..."
+            />
+          </div>
+          <div
+            className="bento-chips"
+            role="group"
+            aria-label="Filter cepat katalog"
+          >
+            <button
+              type="button"
+              className="bento-chip"
+              aria-pressed={!hasActiveFilter}
+              onClick={handleResetFilters}
+            >
+              Semua
+            </button>
+            <button
+              type="button"
+              className="bento-chip"
+              aria-pressed={filters.housingType === "subsidi"}
+              onClick={() =>
+                setFilters((f) => ({
+                  ...f,
+                  housingType: f.housingType === "subsidi" ? "" : "subsidi",
+                }))
+              }
+            >
+              Subsidi
+            </button>
+            <button
+              type="button"
+              className="bento-chip"
+              aria-pressed={filters.housingType === "komersil"}
+              onClick={() =>
+                setFilters((f) => ({
+                  ...f,
+                  housingType: f.housingType === "komersil" ? "" : "komersil",
+                }))
+              }
+            >
+              Komersil
+            </button>
+            <button
+              type="button"
+              className="bento-chip"
+              aria-pressed={filters.buildingStatus === "siap_huni"}
+              onClick={() =>
+                setFilters((f) => ({
+                  ...f,
+                  buildingStatus:
+                    f.buildingStatus === "siap_huni" ? "" : "siap_huni",
+                }))
+              }
+            >
+              Siap Huni
+            </button>
+            <button
+              type="button"
+              className="bento-chip"
+              aria-pressed={filters.buildingStatus === "indent"}
+              onClick={() =>
+                setFilters((f) => ({
+                  ...f,
+                  buildingStatus: f.buildingStatus === "indent" ? "" : "indent",
+                }))
+              }
+            >
+              Indent
+            </button>
+            <button
+              type="button"
+              className="bento-chip"
+              aria-pressed={filters.availability === "tersedia"}
+              onClick={() =>
+                setFilters((f) => ({
+                  ...f,
+                  availability:
+                    f.availability === "tersedia" ? "" : "tersedia",
+                }))
+              }
+            >
+              Tersedia
+            </button>
+            <button
+              type="button"
+              className="bento-chip"
+              aria-pressed={filters.availability === "terjual"}
+              onClick={() =>
+                setFilters((f) => ({
+                  ...f,
+                  availability: f.availability === "terjual" ? "" : "terjual",
+                }))
+              }
+            >
+              Habis Terjual
+            </button>
+            <button
+              type="button"
+              className="bento-chip"
+              aria-pressed={filters.priceMax === "200000000"}
+              onClick={() =>
+                setFilters((f) => ({
+                  ...f,
+                  priceMax: f.priceMax === "200000000" ? "" : "200000000",
+                }))
+              }
+            >
+              Maks. 200 Juta
+            </button>
+            <button
+              type="button"
+              className="bento-chip"
+              aria-pressed={filters.priceMax === "500000000"}
+              onClick={() =>
+                setFilters((f) => ({
+                  ...f,
+                  priceMax: f.priceMax === "500000000" ? "" : "500000000",
+                }))
+              }
+            >
+              Maks. 500 Juta
+            </button>
+            {areas.map((areaName) => (
+              <button
+                key={areaName}
+                type="button"
+                className="bento-chip"
+                aria-pressed={filters.area === areaName}
+                onClick={() =>
+                  setFilters((f) => ({
+                    ...f,
+                    area: f.area === areaName ? "" : areaName,
+                  }))
+                }
+              >
+                {areaName}
+              </button>
+            ))}
+            {hasActiveFilter ? (
+              <button
+                type="button"
+                className="bento-chip"
+                onClick={handleResetFilters}
+              >
+                <RotateCcw aria-hidden="true" size={14} />
+                <span>Reset Filter</span>
+              </button>
+            ) : null}
+          </div>
+        </RevealCard>
+
+        <RevealCard className="bento-tile bento-tile--ink bento-span-4" spotlight>
+          <div className="bento-tile-head">
+            <span className="bento-badge bento-badge--ink">
+              Ringkasan Stok
+            </span>
+            <Link
+              href="/riwayat"
+              className="vk-btn vk-btn--ghost !min-h-[36px] !px-2.5 !text-white"
+            >
+              Lihat Riwayat
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <p className="bento-kpi" style={{ color: "#FFFFFF" }}>
+                {activeProjectsCount}
+              </p>
+              <p className="bento-muted" style={{ fontSize: "13px" }}>
+                Perumahan aktif
+              </p>
+            </div>
+            <div>
+              <p className="bento-kpi" style={{ color: "#FFFFFF" }}>
+                {totalAvailableUnits}
+              </p>
+              <p className="bento-muted" style={{ fontSize: "13px" }}>
+                Total unit tersedia
+              </p>
+            </div>
+          </div>
+        </RevealCard>
+      </div>
+
+      <RevealSection className="bento-grid mt-4" refreshKey={filtered.length}>
+        {loading ? (
+          <section
+            className="bento-tile bento-span-12"
+            data-state="loading"
+            role="status"
+          >
+            <h2 className="bento-tile-title">Sinkronisasi Katalog</h2>
+            <p className="bento-muted">
+              Memuat daftar perumahan terbaru dan sisa unit dari database tim...
+            </p>
+          </section>
+        ) : null}
+
+        {errorMsg ? (
+          <section
+            className="bento-tile bento-tile--warm bento-span-12"
+            data-state="error"
+            role="alert"
+          >
+            <h2 className="bento-tile-title">Gagal Memuat Katalog</h2>
+            <p className="bento-muted">{errorMsg}</p>
+            <div>
+              <button
+                type="button"
+                onClick={() => void loadProjects(filters)}
+                className="vk-btn"
+              >
+                Muat Ulang Data
+              </button>
+            </div>
+          </section>
+        ) : null}
+
+        {!loading && !errorMsg && filtered.length === 0 ? (
+          <section
+            className="bento-tile bento-tile--soft bento-span-12"
+            data-state="empty"
+          >
+            <h2 className="bento-tile-title">
+              {!hasActiveFilter
+                ? "Belum Ada Data Perumahan"
+                : "Filter Tidak Menemukan Hasil"}
+            </h2>
+            <p className="bento-muted">
+              {!hasActiveFilter
+                ? "Bila perumahan belum tercatat di katalog, tambahkan dalam 3 langkah ringkas dari HP."
+                : "Tidak ada perumahan yang cocok dengan kombinasi kata kunci dan filter saat ini."}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Link href="/perumahan/baru" className="vk-btn vk-btn--primary">
+                Tambah Perumahan
+              </Link>
+              {hasActiveFilter ? (
+                <button
+                  type="button"
+                  onClick={handleResetFilters}
+                  className="vk-btn"
+                >
+                  Reset Filter
+                </button>
+              ) : null}
+            </div>
+          </section>
+        ) : null}
+
+        {!loading &&
+          filtered.map((project, idx) => {
+            const spanClass =
+              idx === 0
+                ? "bento-span-7"
+                : idx === 1
+                  ? "bento-span-5"
+                  : "bento-span-4";
+            const isLowStock =
+              project.status === "active" &&
+              project.unitsAvailable > 0 &&
+              project.unitsAvailable <= 3;
+
+            return (
+              <RevealCard
+                key={project.id}
+                className={`bento-tile bento-tile--flush ${spanClass} vk-card`}
+                spotlight
+              >
+                <ProjectCoverArtwork
+                  housingType={project.housingType}
+                  status={project.status}
+                  name={project.name}
+                  coverUrl={project.coverUrl}
+                />
+                <div className="bento-pad">
+                  <div className="bento-tile-head">
+                    <div>
+                      <h2
+                        className="bento-tile-title"
+                        style={idx === 0 ? { fontSize: "20px" } : undefined}
+                      >
+                        {project.name}
+                      </h2>
+                      <p className="bento-muted">
+                        {project.area} · {project.developerName}
+                      </p>
+                    </div>
+                    <span
+                      className={`bento-badge ${
+                        project.status === "sold_out"
+                          ? "bento-badge--danger"
+                          : project.housingType === "subsidi"
+                            ? "bento-badge--subsidi"
+                            : "bento-badge--komersil"
+                      }`}
+                    >
+                      {project.status === "sold_out"
+                        ? "Habis Terjual"
+                        : project.housingType === "subsidi"
+                          ? "Subsidi"
+                          : "Komersil"}
+                    </span>
+                  </div>
+
+                  {idx === 0 ? (
+                    <div className="bento-meta-grid">
+                      <div className="bento-meta-item">
+                        <span className="bento-meta-label">Sisa Unit</span>
+                        <span className="bento-meta-val">
+                          {project.unitsAvailable} unit tersedia
+                        </span>
+                      </div>
+                      <div className="bento-meta-item">
+                        <span className="bento-meta-label">Mulai Harga</span>
+                        <span className="bento-meta-val bento-num">
+                          {formatRupiah(project.minPrice)}
+                        </span>
+                      </div>
+                      <div className="bento-meta-item">
+                        <span className="bento-meta-label">
+                          Status Bangunan
+                        </span>
+                        <span className="bento-meta-val">
+                          {project.buildingStatuses.length > 0
+                            ? project.buildingStatuses
+                                .map((s) => formatBuildingStatus(s))
+                                .join(" & ")
+                            : "-"}
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      {project.status === "sold_out" ? (
+                        <span className="bento-muted">
+                          0 dari {project.unitsTotal} unit
+                        </span>
+                      ) : (
+                        <span
+                          className={`bento-badge ${
+                            isLowStock ? "bento-badge--warn" : "bento-badge--ok"
+                          }`}
+                        >
+                          {isLowStock
+                            ? `Stok menipis: ${project.unitsAvailable} unit`
+                            : `${project.unitsAvailable} unit tersedia`}
+                        </span>
+                      )}
+                      <span className="bento-num">
+                        {formatRupiah(project.minPrice)}
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="mt-auto flex flex-wrap gap-2">
+                    <Link
+                      href={`/perumahan/${project.id}`}
+                      className={`vk-btn ${
+                        idx === 0
+                          ? "vk-btn--primary"
+                          : idx === 1
+                            ? "vk-btn--ink"
+                            : "vk-btn--block"
+                      }`}
+                    >
+                      {project.status === "sold_out"
+                        ? "Lihat Arsip Unit"
+                        : "Buka Detail"}
+                    </Link>
+                    {idx <= 1 ? (
+                      <Link
+                        href={`/perumahan/${project.id}/unit`}
+                        className="vk-btn"
+                      >
+                        Kelola Unit
+                      </Link>
+                    ) : null}
+                    {idx === 0 ? (
+                      <Link
+                        href={`/perumahan/${project.id}/brosur`}
+                        className="vk-btn"
+                      >
+                        Brosur
+                      </Link>
+                    ) : null}
+                  </div>
+                </div>
+              </RevealCard>
+            );
+          })}
+      </RevealSection>
+
+      <Link
+        href="/perumahan/baru"
+        className="vk-btn vk-btn--primary vk-btn--lg fixed bottom-[76px] right-4 z-25 shadow-lg lg:hidden"
+        aria-label="Tambah Perumahan Baru"
+      >
+        <Plus aria-hidden="true" />
+        <span>Perumahan</span>
+      </Link>
+    </AppShell>
+  );
+}

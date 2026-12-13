@@ -1,0 +1,861 @@
+"use client";
+
+import { useParams } from "next/navigation";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+} from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Camera,
+  CheckCircle2,
+  ImagePlus,
+  Star,
+  Trash2,
+} from "lucide-react";
+import { AppShell } from "@/components/layout/AppShell";
+import { RevealCard, RevealSection } from "@/components/motion";
+import { ProjectCoverArtwork } from "@/components/perumahan/ProjectCoverArtwork";
+import { AccessibleModal } from "@/components/ui/AccessibleModal";
+import { compressAndUploadPhoto } from "@/lib/image-upload";
+import { OFFLINE_MUTATION_MESSAGE, useOnlineStatus } from "@/lib/use-online-status";
+
+interface PhotoItem {
+  id: string;
+  url: string;
+  thumbnailUrl?: string;
+  fullUrl?: string;
+  width: number | null;
+  height: number | null;
+  sortOrder: number;
+  isCover: boolean;
+  unitListingId: string | null;
+  targetLabel: string;
+}
+
+interface UnitTargetOption {
+  id: string;
+  label: string;
+}
+
+interface QueueEntry {
+  localId: string;
+  file: File;
+  targetUnitId: string | null;
+  targetLabel: string;
+  fileName: string;
+  originalSizeKb: number;
+  status: "compressing" | "uploading" | "done" | "error";
+  progressText: string;
+}
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const SAMPLE_PHOTOS: PhotoItem[] = [
+  {
+    id: "sample-photo-1",
+    url: "",
+    width: 1200,
+    height: 750,
+    sortOrder: 0,
+    isCover: true,
+    unitListingId: null,
+    targetLabel: "Perumahan (Umum)",
+  },
+  {
+    id: "sample-photo-2",
+    url: "",
+    width: 1200,
+    height: 750,
+    sortOrder: 1,
+    isCover: false,
+    unitListingId: "sample-u1",
+    targetLabel: "Blok A · Tipe 36/72",
+  },
+];
+
+export default function FotoPerumahanPage() {
+  const params = useParams<{ id: string }>();
+  const projectId = params?.id ?? "contoh";
+  const isOnline = useOnlineStatus();
+
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const galleryInputRef = useRef<HTMLInputElement | null>(null);
+
+  const [projectName, setProjectName] = useState("Perumahan");
+  const [unitTargets, setUnitTargets] = useState<UnitTargetOption[]>([
+    { id: "sample-u1", label: "Blok A · Tipe 36/72" },
+  ]);
+  const [selectedTarget, setSelectedTarget] = useState("project");
+  const [photos, setPhotos] = useState<PhotoItem[]>([]);
+  const [queue, setQueue] = useState<QueueEntry[]>([]);
+
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [statusError, setStatusError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<PhotoItem | null>(null);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+
+    if (!UUID_RE.test(projectId)) {
+      setProjectName("Griya Asri Cibinong (Contoh)");
+      setPhotos(SAMPLE_PHOTOS);
+      setLoading(false);
+      return;
+    }
+
+    try {
+      const res = await fetch(`/api/projects/${projectId}`, {
+        cache: "no-store",
+      });
+      const data = (await res.json()) as {
+        project?: {
+          name?: string;
+          units?: Array<{
+            id: string;
+            blockName: string | null;
+            typeName: string;
+          }>;
+          photos?: Array<{
+            id: string;
+            url: string;
+            thumbnailUrl?: string;
+            fullUrl?: string;
+            width?: number | null;
+            height?: number | null;
+            sortOrder?: number;
+            isCover?: boolean;
+            unitListingId?: string | null;
+          }>;
+        };
+        error?: string;
+      };
+      if (!res.ok || !data.project) {
+        setLoadError(
+          data.error ?? "Gagal memuat galeri foto perumahan dari server."
+        );
+        return;
+      }
+
+      const unitList = data.project.units ?? [];
+      const mappedTargets = unitList.map((u) => ({
+        id: u.id,
+        label: u.blockName
+          ? `${u.blockName} · Tipe ${u.typeName}`
+          : `Tipe ${u.typeName}`,
+      }));
+      setProjectName(data.project.name ?? "Perumahan");
+      setUnitTargets(mappedTargets);
+
+      const unitMap = new Map(mappedTargets.map((u) => [u.id, u.label]));
+      const loadedPhotos = (data.project.photos ?? []).map((p, index) => ({
+        id: p.id,
+        url: p.thumbnailUrl ?? p.url,
+        thumbnailUrl: p.thumbnailUrl ?? p.url,
+        fullUrl: p.fullUrl ?? p.url,
+        width: p.width ?? 1200,
+        height: p.height ?? 750,
+        sortOrder: p.sortOrder ?? index,
+        isCover: Boolean(p.isCover),
+        unitListingId: p.unitListingId ?? null,
+        targetLabel: p.unitListingId
+          ? (unitMap.get(p.unitListingId) ?? "Unit Perumahan")
+          : "Perumahan (Umum)",
+      }));
+      setPhotos(loadedPhotos);
+    } catch {
+      setLoadError(
+        "Koneksi terputus saat memuat galeri foto. Periksa jaringan lalu coba ulang."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [projectId]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadData();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [loadData]);
+
+  async function processQueueItem(entry: QueueEntry, nextOrder: number, makeCover: boolean) {
+    setQueue((prev) =>
+      prev.map((q) =>
+        q.localId === entry.localId
+          ? {
+              ...q,
+              status: "compressing",
+              progressText: `Menyiapkan kompresi ${entry.fileName} (${entry.originalSizeKb} KB)...`,
+            }
+          : q
+      )
+    );
+
+    if (!UUID_RE.test(projectId)) {
+      const localUrl = URL.createObjectURL(entry.file);
+      const localItem: PhotoItem = {
+        id: `local-photo-${entry.localId}`,
+        url: localUrl,
+        width: 1200,
+        height: 750,
+        sortOrder: nextOrder,
+        isCover: makeCover,
+        unitListingId: entry.targetUnitId,
+        targetLabel: entry.targetLabel,
+      };
+      setPhotos((prev) => [...prev, localItem]);
+      setQueue((prev) =>
+        prev.map((q) =>
+          q.localId === entry.localId
+            ? {
+                ...q,
+                status: "done",
+                progressText: `${entry.fileName} selesai dipratinjau.`,
+              }
+            : q
+        )
+      );
+      return true;
+    }
+
+    try {
+      const uploaded = await compressAndUploadPhoto({
+        file: entry.file,
+        folder: `data-properti/${projectId}`,
+        onProgress: (info) => {
+          setQueue((prev) =>
+            prev.map((q) =>
+              q.localId === entry.localId
+                ? {
+                    ...q,
+                    status:
+                      info.stage === "compressing" ? "compressing" : "uploading",
+                    progressText: info.message,
+                  }
+                : q
+            )
+          );
+        },
+      });
+
+      const saveRes = await fetch("/api/photos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId,
+          unitListingId: entry.targetUnitId,
+          cloudinaryPublicId: uploaded.cloudinaryPublicId,
+          url: uploaded.url,
+          width: uploaded.width,
+          height: uploaded.height,
+          sortOrder: nextOrder,
+          isCover: makeCover,
+        }),
+      });
+
+      const saveJson = (await saveRes.json()) as {
+        photo?: {
+          id: string;
+          url: string;
+          thumbnailUrl?: string;
+          fullUrl?: string;
+          width: number | null;
+          height: number | null;
+          sortOrder: number;
+          isCover: boolean;
+          unitListingId: string | null;
+        };
+        error?: string;
+      };
+
+      if (!saveRes.ok || !saveJson.photo) {
+        throw new Error(
+          saveJson.error ?? "Gagal menyimpan metadata foto ke database."
+        );
+      }
+
+      const saved = saveJson.photo;
+      setPhotos((prev) => [
+        ...prev,
+        {
+          id: saved.id,
+          url: saved.thumbnailUrl ?? saved.url,
+          thumbnailUrl: saved.thumbnailUrl ?? saved.url,
+          fullUrl: saved.fullUrl ?? saved.url,
+          width: saved.width,
+          height: saved.height,
+          sortOrder: saved.sortOrder,
+          isCover: saved.isCover,
+          unitListingId: saved.unitListingId,
+          targetLabel: entry.targetLabel,
+        },
+      ]);
+
+      setQueue((prev) =>
+        prev.map((q) =>
+          q.localId === entry.localId
+            ? {
+                ...q,
+                status: "done",
+                progressText: `${entry.fileName} (${uploaded.originalSizeKb} KB -> ${uploaded.compressedSizeKb} KB) tersimpan.`,
+              }
+            : q
+        )
+      );
+      return true;
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Upload terputus. Periksa koneksi lalu tekan Coba Ulang.";
+      setQueue((prev) =>
+        prev.map((q) =>
+          q.localId === entry.localId
+            ? { ...q, status: "error", progressText: msg }
+            : q
+        )
+      );
+      setStatusError(msg);
+      return false;
+    }
+  }
+
+  async function handleSelectFiles(event: ChangeEvent<HTMLInputElement>) {
+    const fileList = event.target.files;
+    if (!fileList || fileList.length === 0) return;
+
+    setStatusError(null);
+    setSuccessMsg(null);
+
+    if (!isOnline) {
+      setStatusError(OFFLINE_MUTATION_MESSAGE);
+      event.target.value = "";
+      return;
+    }
+
+    const files = Array.from(fileList);
+    const invalidFile = files.find((f) => !f.type.startsWith("image/"));
+    if (invalidFile) {
+      setStatusError(
+        `File "${invalidFile.name}" bukan gambar. Pilih foto berformat JPG, PNG, atau WebP.`
+      );
+      event.target.value = "";
+      return;
+    }
+
+    const targetUnitId = selectedTarget === "project" ? null : selectedTarget;
+    const targetLabel =
+      selectedTarget === "project"
+        ? "Perumahan (Umum)"
+        : (unitTargets.find((t) => t.id === selectedTarget)?.label ??
+          "Unit Perumahan");
+
+    const newQueueItems: QueueEntry[] = files.map((file, idx) => ({
+      localId: `q-${Date.now()}-${idx}`,
+      file,
+      targetUnitId,
+      targetLabel,
+      fileName: file.name,
+      originalSizeKb: Math.max(1, Math.round(file.size / 1024)),
+      status: "compressing",
+      progressText: `Menunggu kompresi ${file.name}...`,
+    }));
+
+    setQueue((prev) => [
+      ...prev.filter((item) => item.status === "error"),
+      ...newQueueItems,
+    ]);
+    event.target.value = "";
+
+    let successCount = 0;
+    const baseOrder = photos.length;
+    for (let i = 0; i < newQueueItems.length; i++) {
+      const ok = await processQueueItem(
+        newQueueItems[i],
+        baseOrder + i,
+        baseOrder === 0 && i === 0
+      );
+      if (ok) successCount += 1;
+    }
+
+    if (successCount > 0) {
+      setSuccessMsg(
+        `${successCount} foto terkompres tersimpan. Thumbnail 600 px siap dipakai katalog dan agent AI.`
+      );
+    }
+  }
+
+  async function handleRetryQueueItem(entry: QueueEntry) {
+    setStatusError(null);
+    setSuccessMsg(null);
+    const ok = await processQueueItem(
+      entry,
+      photos.length,
+      photos.length === 0
+    );
+    if (ok) {
+      setSuccessMsg(`Foto ${entry.fileName} berhasil diunggah ulang.`);
+    }
+  }
+
+  async function handleSetCover(photoId: string) {
+    setStatusError(null);
+    setSuccessMsg(null);
+    if (!isOnline) {
+      setStatusError(OFFLINE_MUTATION_MESSAGE);
+      return;
+    }
+    const target = photos.find((p) => p.id === photoId);
+    if (!target) return;
+
+    if (UUID_RE.test(projectId) && UUID_RE.test(photoId)) {
+      const res = await fetch(`/api/photos/${photoId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isCover: true }),
+      });
+      if (!res.ok) {
+        setStatusError("Gagal menjadikan foto sampul. Periksa koneksi lalu coba lagi.");
+        return;
+      }
+    }
+
+    setPhotos((prev) =>
+      prev.map((p) => {
+        const sameScope = p.unitListingId === target.unitListingId;
+        if (!sameScope) return p;
+        return { ...p, isCover: p.id === photoId };
+      })
+    );
+    setSuccessMsg(`Foto urutan #${target.sortOrder + 1} dijadikan sampul.`);
+  }
+
+  async function handleMovePhoto(index: number, direction: -1 | 1) {
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= photos.length) return;
+    setStatusError(null);
+    if (!isOnline) {
+      setStatusError(OFFLINE_MUTATION_MESSAGE);
+      return;
+    }
+
+    const next = [...photos];
+    const current = next[index];
+    const swapped = next[targetIndex];
+    next[index] = { ...swapped, sortOrder: index };
+    next[targetIndex] = { ...current, sortOrder: targetIndex };
+
+    if (
+      UUID_RE.test(projectId) &&
+      UUID_RE.test(current.id) &&
+      UUID_RE.test(swapped.id)
+    ) {
+      const [r1, r2] = await Promise.all([
+        fetch(`/api/photos/${current.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sortOrder: targetIndex }),
+        }),
+        fetch(`/api/photos/${swapped.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sortOrder: index }),
+        }),
+      ]);
+      if (!r1.ok || !r2.ok) {
+        setStatusError("Gagal menyimpan urutan foto baru ke server.");
+        return;
+      }
+    }
+
+    setPhotos(next);
+    setSuccessMsg("Urutan foto berhasil diperbarui.");
+  }
+
+  async function handleConfirmDelete() {
+    if (!deleteTarget) return;
+    setStatusError(null);
+    if (!isOnline) {
+      setStatusError(OFFLINE_MUTATION_MESSAGE);
+      setDeleteTarget(null);
+      return;
+    }
+
+    if (UUID_RE.test(projectId) && UUID_RE.test(deleteTarget.id)) {
+      const res = await fetch(`/api/photos/${deleteTarget.id}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        setStatusError("Gagal menghapus foto dari server.");
+        setDeleteTarget(null);
+        return;
+      }
+    }
+
+    setPhotos((prev) =>
+      prev
+        .filter((item) => item.id !== deleteTarget.id)
+        .map((item, idx) => ({ ...item, sortOrder: idx }))
+    );
+    setSuccessMsg("Foto berhasil dihapus dari galeri.");
+    setDeleteTarget(null);
+  }
+
+  const isUploadingQueue = queue.some(
+    (q) => q.status === "compressing" || q.status === "uploading"
+  );
+
+  return (
+    <AppShell
+      title="Foto Perumahan"
+      subtitle={`${projectName} · Kompresi otomatis di browser dan upload aman Cloudinary`}
+      backHref={`/perumahan/${projectId}`}
+      backLabel="Kembali ke Detail Perumahan"
+    >
+      <div className="bento-grid">
+        <RevealSection className="bento-span-7">
+          <RevealCard className="bento-tile">
+            <h2 className="bento-tile-title">Unggah Foto Baru</h2>
+            <p className="bento-muted">
+              Ambil langsung dari kamera HP atau pilih dari galeri. Browser
+              mengompres ke lebar maksimal 1200 px sebelum diunggah.
+            </p>
+
+            <div className="bento-field">
+              <label className="bento-label" htmlFor="f-target">
+                Penempatan Foto
+              </label>
+              <select
+                className="bento-select"
+                id="f-target"
+                name="target"
+                value={selectedTarget}
+                onChange={(e) => setSelectedTarget(e.target.value)}
+              >
+                <option value="project">Perumahan (Umum)</option>
+                {unitTargets.map((target) => (
+                  <option key={target.id} value={target.id}>
+                    {target.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <input
+              ref={cameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={handleSelectFiles}
+              style={{ position: "absolute", opacity: 0, width: 1, height: 1 }}
+              aria-hidden="true"
+              tabIndex={-1}
+            />
+            <input
+              ref={galleryInputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={handleSelectFiles}
+              style={{ position: "absolute", opacity: 0, width: 1, height: 1 }}
+              aria-hidden="true"
+              tabIndex={-1}
+            />
+
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className="vk-btn vk-btn--primary vk-btn--lg"
+                onClick={() => cameraInputRef.current?.click()}
+              >
+                <Camera aria-hidden="true" />
+                <span>Ambil dari Kamera</span>
+              </button>
+              <button
+                type="button"
+                className="vk-btn vk-btn--lg"
+                onClick={() => galleryInputRef.current?.click()}
+              >
+                <ImagePlus aria-hidden="true" />
+                <span>Pilih dari Galeri</span>
+              </button>
+            </div>
+
+            {queue.length > 0 ? (
+              <div
+                style={{ display: "flex", flexDirection: "column", gap: 6 }}
+                aria-live="polite"
+              >
+                {queue.map((entry) => (
+                  <div
+                    key={entry.localId}
+                    className={`bento-banner ${
+                      entry.status === "error"
+                        ? "bento-banner--err"
+                        : entry.status === "done"
+                          ? "bento-banner--ok"
+                          : "bento-banner--info"
+                    }`}
+                    style={{
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                    }}
+                  >
+                    <span>{entry.progressText}</span>
+                    {entry.status === "error" ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleRetryQueueItem(entry)}
+                        className="vk-btn"
+                        style={{ minHeight: 36, padding: "0 12px" }}
+                      >
+                        Coba Ulang
+                      </button>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            ) : null}
+
+            {loading || isUploadingQueue ? (
+              <div
+                className="bento-banner bento-banner--info"
+                data-state="loading"
+                role="status"
+              >
+                <span>
+                  {isUploadingQueue
+                    ? "Mengompres gambar lalu menyiapkan unggahan..."
+                    : "Memuat daftar foto perumahan..."}
+                </span>
+              </div>
+            ) : null}
+
+            {successMsg ? (
+              <div
+                className="bento-banner bento-banner--ok"
+                data-state="success"
+                role="status"
+              >
+                <CheckCircle2 aria-hidden="true" style={{ flexShrink: 0 }} />
+                <span>{successMsg}</span>
+              </div>
+            ) : null}
+
+            {loadError || statusError ? (
+              <div
+                className="bento-banner bento-banner--err"
+                data-state="error"
+                role="alert"
+              >
+                <span>{statusError ?? loadError}</span>
+              </div>
+            ) : null}
+          </RevealCard>
+        </RevealSection>
+
+        <RevealSection className="bento-span-5">
+          <RevealCard className="bento-tile bento-tile--ink">
+            <span className="bento-badge bento-badge--ink">
+              Optimasi Foto Chat AI
+            </span>
+            <h2 className="bento-tile-title" style={{ color: "#FFFFFF" }}>
+              2 Ukuran Otomatis per Foto
+            </h2>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <div
+                style={{
+                  padding: 12,
+                  borderRadius: 14,
+                  background: "rgba(255,255,255,0.12)",
+                }}
+              >
+                <div style={{ fontSize: 12, color: "#DBEAFE" }}>
+                  Thumbnail Chat (Default MCP)
+                </div>
+                <div
+                  style={{ fontSize: 14, fontWeight: 700, color: "#FFFFFF" }}
+                >
+                  Lebar 600 px · q_auto, f_auto (~150 KB)
+                </div>
+              </div>
+              <div
+                style={{
+                  padding: 12,
+                  borderRadius: 14,
+                  background: "rgba(255,255,255,0.12)",
+                }}
+              >
+                <div style={{ fontSize: 12, color: "#DBEAFE" }}>
+                  Ukuran Penuh (Brosur / Detail)
+                </div>
+                <div
+                  style={{ fontSize: 14, fontWeight: 700, color: "#FFFFFF" }}
+                >
+                  Lebar 1200 px · q_auto, f_auto
+                </div>
+              </div>
+            </div>
+          </RevealCard>
+        </RevealSection>
+
+        {!loading && !loadError && photos.length === 0 ? (
+          <div className="bento-span-12">
+            <div className="bento-tile bento-tile--soft" data-state="empty">
+              <h2 className="bento-tile-title">Belum Ada Foto Perumahan</h2>
+              <p className="bento-muted">
+                Unggah foto tampak depan, ruang tamu, atau denah agar agent AI
+                bisa mengirim gambar rumah ke calon pembeli di WhatsApp.
+              </p>
+              <div>
+                <button
+                  type="button"
+                  onClick={() => galleryInputRef.current?.click()}
+                  className="vk-btn vk-btn--primary"
+                >
+                  <ImagePlus aria-hidden="true" />
+                  <span>Unggah Foto Pertama</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
+        {!loading &&
+          !loadError &&
+          photos.map((photo, index) => (
+            <RevealSection key={photo.id} className="bento-span-4">
+              <RevealCard className="bento-tile bento-tile--flush vk-card">
+                <div
+                  className="bento-media"
+                  style={{ aspectRatio: "16 / 10" }}
+                >
+                  {photo.url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={photo.url}
+                      alt={`Foto urutan ${index + 1} ${photo.targetLabel}`}
+                      width={640}
+                      height={400}
+                      style={{
+                        width: "100%",
+                        height: "100%",
+                        objectFit: "cover",
+                        display: "block",
+                      }}
+                    />
+                  ) : (
+                    <ProjectCoverArtwork
+                      housingType="subsidi"
+                      status="active"
+                      name={photo.targetLabel}
+                    />
+                  )}
+                </div>
+
+                <div className="bento-pad">
+                  <div className="bento-tile-head">
+                    <div>
+                      <strong>
+                        Urutan #{index + 1} · {photo.targetLabel}
+                      </strong>
+                      <p className="bento-muted">
+                        {photo.width ?? 1200}x{photo.height ?? 750} px
+                      </p>
+                    </div>
+                    {photo.isCover ? (
+                      <span className="bento-badge bento-badge--subsidi">
+                        <Star aria-hidden="true" size={12} />
+                        <span>Sampul</span>
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      className="vk-btn"
+                      disabled={photo.isCover}
+                      onClick={() => handleSetCover(photo.id)}
+                    >
+                      {photo.isCover ? "Sudah Sampul" : "Jadikan Sampul"}
+                    </button>
+                    <button
+                      type="button"
+                      className="vk-btn"
+                      disabled={index === 0}
+                      aria-label={`Naikkan urutan foto ${index + 1}`}
+                      onClick={() => handleMovePhoto(index, -1)}
+                    >
+                      <ArrowUp aria-hidden="true" />
+                      <span>Naik</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="vk-btn"
+                      disabled={index === photos.length - 1}
+                      aria-label={`Turunkan urutan foto ${index + 1}`}
+                      onClick={() => handleMovePhoto(index, 1)}
+                    >
+                      <ArrowDown aria-hidden="true" />
+                      <span>Turun</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="vk-btn vk-btn--ghost"
+                      style={{ color: "var(--vk-color-danger)" }}
+                      onClick={() => setDeleteTarget(photo)}
+                    >
+                      <Trash2 aria-hidden="true" />
+                      <span>Hapus</span>
+                    </button>
+                  </div>
+                </div>
+              </RevealCard>
+            </RevealSection>
+          ))}
+      </div>
+
+      <AccessibleModal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        title="Hapus Foto Ini?"
+      >
+        <p className="bento-muted">
+          Foto{" "}
+          <strong>
+            Urutan #{(deleteTarget?.sortOrder ?? 0) + 1} ·{" "}
+            {deleteTarget?.targetLabel ?? ""}
+          </strong>{" "}
+          akan dihapus dari katalog perumahan dan tidak lagi dikirim lewat jalur
+          MCP.
+        </p>
+        <div className="vk-modal-actions">
+          <button
+            type="button"
+            className="vk-btn"
+            onClick={() => setDeleteTarget(null)}
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            className="vk-btn vk-btn--danger"
+            onClick={handleConfirmDelete}
+          >
+            Hapus Foto
+          </button>
+        </div>
+      </AccessibleModal>
+    </AppShell>
+  );
+}

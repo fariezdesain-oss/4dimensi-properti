@@ -1,0 +1,247 @@
+import { z } from "zod";
+
+const emptyToNull = (val: unknown) => {
+  if (typeof val === "string" && val.trim() === "") return null;
+  return val;
+};
+
+export function isValidGoogleMapsUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return false;
+    }
+    const host = parsed.hostname.toLowerCase();
+    return (
+      host === "maps.app.goo.gl" ||
+      host === "goo.gl" ||
+      host === "maps.google.com" ||
+      host.endsWith(".google.com") ||
+      host.endsWith(".google.co.id") ||
+      host === "google.com" ||
+      host === "google.co.id"
+    );
+  } catch {
+    return false;
+  }
+}
+
+export const mapsUrlSchema = z.preprocess(
+  emptyToNull,
+  z
+    .string()
+    .url("Tautan Google Maps harus berupa URL yang valid.")
+    .refine(
+      isValidGoogleMapsUrl,
+      "Gunakan tautan resmi Google Maps (maps.app.goo.gl atau google.com/maps)."
+    )
+    .nullable()
+    .optional()
+);
+
+export const loginSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .min(1, "Email wajib diisi.")
+    .email("Format email tidak valid."),
+  password: z.string().min(1, "Password wajib diisi."),
+});
+
+export const registerSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(2, "Nama lengkap minimal 2 karakter.")
+      .max(100, "Nama lengkap maksimal 100 karakter."),
+    email: z
+      .string()
+      .trim()
+      .min(1, "Email wajib diisi.")
+      .email("Format email tidak valid."),
+    password: z
+      .string()
+      .min(8, "Password minimal 8 karakter.")
+      .max(128, "Password maksimal 128 karakter."),
+    confirmPassword: z.string().min(1, "Konfirmasi password wajib diisi."),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Konfirmasi password tidak cocok.",
+    path: ["confirmPassword"],
+  });
+
+export const developerSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "Nama developer wajib diisi (minimal 2 karakter).")
+    .max(150, "Nama developer maksimal 150 karakter."),
+  contactName: z.preprocess(
+    emptyToNull,
+    z.string().trim().max(120, "Nama kontak maksimal 120 karakter.").nullable().optional()
+  ),
+  phone: z.preprocess(
+    emptyToNull,
+    z.string().trim().max(40, "Nomor telepon maksimal 40 karakter.").nullable().optional()
+  ),
+  notes: z.preprocess(
+    emptyToNull,
+    z.string().trim().max(1000, "Catatan maksimal 1000 karakter.").nullable().optional()
+  ),
+});
+
+export const projectSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "Nama perumahan wajib diisi (minimal 2 karakter).")
+    .max(160, "Nama perumahan maksimal 160 karakter."),
+  developerId: z.string().uuid("Developer wajib dipilih."),
+  area: z
+    .string()
+    .trim()
+    .min(2, "Daerah atau kecamatan wajib diisi.")
+    .max(120, "Daerah maksimal 120 karakter."),
+  address: z.preprocess(
+    emptyToNull,
+    z.string().trim().max(400, "Alamat maksimal 400 karakter.").nullable().optional()
+  ),
+  mapsUrl: mapsUrlSchema,
+  housingType: z.enum(["subsidi", "komersil"], {
+    message: "Jenis perumahan harus Subsidi atau Komersil.",
+  }),
+  status: z.enum(["active", "sold_out"]).optional().default("active"),
+  description: z.preprocess(
+    emptyToNull,
+    z.string().trim().max(2000, "Deskripsi maksimal 2000 karakter.").nullable().optional()
+  ),
+});
+
+export const unitListingSchema = z
+  .object({
+    blockName: z.preprocess(
+      emptyToNull,
+      z.string().trim().max(60, "Nama blok maksimal 60 karakter.").nullable().optional()
+    ),
+    typeName: z
+      .string()
+      .trim()
+      .min(1, "Tipe unit wajib diisi (contoh: 36/72).")
+      .max(60, "Tipe unit maksimal 60 karakter."),
+    buildingStatus: z.enum(["siap_huni", "indent", "siap_bangun"], {
+      message: "Jenis bangunan harus siap_huni, indent, atau siap_bangun.",
+    }),
+    unitsTotal: z.coerce
+      .number()
+      .int("Jumlah total unit harus bilangan bulat.")
+      .min(0, "Jumlah total unit tidak boleh negatif."),
+    unitsAvailable: z.coerce
+      .number()
+      .int("Stok tersedia harus bilangan bulat.")
+      .min(0, "Stok tersedia tidak boleh negatif."),
+    price: z.preprocess(
+      (val) => {
+        if (val === "" || val === null || val === undefined) return null;
+        return val;
+      },
+      z.coerce
+        .number()
+        .nonnegative("Harga tidak boleh negatif.")
+        .nullable()
+        .optional()
+    ),
+    notes: z.preprocess(
+      emptyToNull,
+      z.string().trim().max(1000, "Catatan unit maksimal 1000 karakter.").nullable().optional()
+    ),
+    photo: z
+      .object({
+        cloudinaryPublicId: z.string().min(1),
+        url: z.string().url(),
+        width: z.number().int().positive().nullable().optional(),
+        height: z.number().int().positive().nullable().optional(),
+      })
+      .nullable()
+      .optional(),
+  })
+  .refine((data) => data.unitsAvailable <= data.unitsTotal, {
+    message: "Stok tersedia tidak boleh melebihi jumlah total unit.",
+    path: ["unitsAvailable"],
+  });
+
+export const paymentOptionSchema = z.object({
+  unitListingId: z.preprocess(
+    emptyToNull,
+    z.string().uuid("ID unit tidak valid.").nullable().optional()
+  ),
+  unitIndex: z.number().int().nonnegative().nullable().optional(),
+  method: z.enum(["kpr", "cash", "tempo"], {
+    message: "Metode pembayaran harus KPR, Cash, atau Tempo.",
+  }),
+  downPayment: z.preprocess(
+    (val) => (val === "" || val === null || val === undefined ? null : val),
+    z.coerce.number().nonnegative("DP tidak boleh negatif.").nullable().optional()
+  ),
+  tenorMonths: z.preprocess(
+    (val) => (val === "" || val === null || val === undefined ? null : val),
+    z.coerce
+      .number()
+      .int("Tenor harus bilangan bulat (bulan).")
+      .positive("Tenor minimal 1 bulan.")
+      .nullable()
+      .optional()
+  ),
+  installmentEstimate: z.preprocess(
+    (val) => (val === "" || val === null || val === undefined ? null : val),
+    z.coerce
+      .number()
+      .nonnegative("Estimasi cicilan tidak boleh negatif.")
+      .nullable()
+      .optional()
+  ),
+  notes: z.preprocess(
+    emptyToNull,
+    z.string().trim().max(600, "Catatan pembayaran maksimal 600 karakter.").nullable().optional()
+  ),
+});
+
+const basePhotoObjectSchema = z.object({
+  projectId: z.string().uuid().nullable().optional(),
+  unitListingId: z.string().uuid().nullable().optional(),
+  cloudinaryPublicId: z.string().min(1, "Public ID foto wajib diisi."),
+  url: z.string().url("URL foto tidak valid."),
+  width: z.number().int().positive().nullable().optional(),
+  height: z.number().int().positive().nullable().optional(),
+  sortOrder: z.number().int().nonnegative().optional().default(0),
+  isCover: z.boolean().optional().default(false),
+});
+
+export const photoInputSchema = basePhotoObjectSchema.refine(
+  (d) => Boolean(d.projectId || d.unitListingId),
+  {
+    message: "Foto harus terhubung ke perumahan atau unit.",
+  }
+);
+
+export const wizardSubmitSchema = z.object({
+  project: projectSchema,
+  units: z
+    .array(unitListingSchema)
+    .min(1, "Tambahkan minimal 1 tipe unit sebelum menyimpan."),
+  payments: z
+    .array(paymentOptionSchema)
+    .min(1, "Pilih minimal 1 metode pembayaran."),
+  coverPhoto: basePhotoObjectSchema
+    .omit({ projectId: true, unitListingId: true })
+    .nullable()
+    .optional(),
+});
+
+export const lowStockThresholdSchema = z.object({
+  lowStockThreshold: z.coerce
+    .number()
+    .int("Ambang stok harus bilangan bulat.")
+    .min(1, "Ambang stok minimal 1 unit.")
+    .max(100, "Ambang stok maksimal 100 unit."),
+});

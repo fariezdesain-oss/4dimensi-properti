@@ -1,0 +1,84 @@
+import { NextResponse } from "next/server";
+import { db } from "@/db";
+import { appSettings } from "@/db/schema";
+import { logActivity } from "@/lib/activity";
+import { parseJsonBody, zodErrorResponse } from "@/lib/api-utils";
+import { isGoogleSheetConfigured } from "@/lib/google-sheets";
+import { requireApiSession } from "@/lib/session";
+import { lowStockThresholdSchema } from "@/lib/validators";
+
+export const dynamic = "force-dynamic";
+
+const LOW_STOCK_KEY = "low_stock_threshold";
+const LAST_EXPORT_KEY = "last_google_sheet_export";
+
+async function readSettingsSummary() {
+  const rows = await db
+    .select({ key: appSettings.key, value: appSettings.value })
+    .from(appSettings);
+
+  const map = new Map(rows.map((r) => [r.key, r.value]));
+  const rawThreshold = Number(map.get(LOW_STOCK_KEY) ?? 3);
+  const lowStockThreshold =
+    Number.isInteger(rawThreshold) && rawThreshold >= 1 ? rawThreshold : 3;
+
+  const pushConfigured = Boolean(
+    process.env.VAPID_PUBLIC_KEY?.trim() &&
+      process.env.VAPID_PRIVATE_KEY?.trim()
+  );
+
+  return {
+    lowStockThreshold,
+    lastGoogleSheetExport: map.get(LAST_EXPORT_KEY) ?? null,
+    pushConfigured,
+    vapidPublicKey: pushConfigured ? process.env.VAPID_PUBLIC_KEY!.trim() : null,
+    googleSheetConfigured: isGoogleSheetConfigured(),
+  };
+}
+
+export async function GET(request: Request) {
+  const { session, errorResponse } = await requireApiSession(request.headers);
+  if (errorResponse || !session) return errorResponse;
+
+  const summary = await readSettingsSummary();
+  return NextResponse.json(summary);
+}
+
+export async function PATCH(request: Request) {
+  const { session, errorResponse } = await requireApiSession(request.headers);
+  if (errorResponse || !session) return errorResponse;
+
+  const body = await parseJsonBody(request);
+  if (!body.ok) return body.response;
+
+  const parsed = lowStockThresholdSchema.safeParse(body.data);
+  if (!parsed.success) return zodErrorResponse(parsed.error);
+
+  const nextValue = String(parsed.data.lowStockThreshold);
+  const [saved] = await db
+    .insert(appSettings)
+    .values({
+      key: LOW_STOCK_KEY,
+      value: nextValue,
+    })
+    .onConflictDoUpdate({
+      target: appSettings.key,
+      set: {
+        value: nextValue,
+        updatedAt: new Date(),
+      },
+    })
+    .returning({ id: appSettings.id });
+
+  await logActivity({
+    entityType: "settings",
+    entityId: saved.id,
+    action: "update",
+    actorId: session.user.id,
+    summary: `Mengubah ambang batas stok menipis menjadi <= ${nextValue} unit.`,
+  });
+
+  const summary = await readSettingsSummary();
+  return NextResponse.json(summary);
+}
+

@@ -1,0 +1,319 @@
+import { sql } from "drizzle-orm";
+import {
+  type AnyPgColumn,
+  boolean,
+  check,
+  index,
+  integer,
+  jsonb,
+  numeric,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { user } from "./auth-schema";
+
+export * from "./auth-schema";
+
+export const housingTypeEnum = pgEnum("housing_type", ["subsidi", "komersil"]);
+export const projectStatusEnum = pgEnum("project_status", [
+  "active",
+  "sold_out",
+]);
+export const buildingStatusEnum = pgEnum("building_status", [
+  "siap_huni",
+  "indent",
+  "siap_bangun",
+]);
+export const paymentMethodEnum = pgEnum("payment_method", [
+  "kpr",
+  "cash",
+  "tempo",
+]);
+export const unitSaleActionEnum = pgEnum("unit_sale_action", [
+  "sold",
+  "undo_sold",
+]);
+export const notificationTypeEnum = pgEnum("notification_type", [
+  "low_stock",
+  "unit_sold",
+]);
+
+export const developers = pgTable("developers", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  name: text("name").notNull(),
+  contactName: text("contact_name"),
+  phone: text("phone"),
+  notes: text("notes"),
+  createdBy: text("created_by").references(() => user.id, {
+    onDelete: "set null",
+  }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at")
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
+});
+
+export const projects = pgTable(
+  "projects",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    name: text("name").notNull(),
+    developerId: uuid("developer_id")
+      .notNull()
+      .references(() => developers.id, { onDelete: "restrict" }),
+    area: text("area").notNull(),
+    address: text("address"),
+    mapsUrl: text("maps_url"),
+    housingType: housingTypeEnum("housing_type").notNull(),
+    status: projectStatusEnum("status").default("active").notNull(),
+    description: text("description"),
+    coverPhotoId: uuid("cover_photo_id").references(
+      (): AnyPgColumn => photos.id,
+      { onDelete: "set null" }
+    ),
+    createdBy: text("created_by").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    updatedBy: text("updated_by").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("projects_area_idx").on(table.area),
+    index("projects_housing_type_idx").on(table.housingType),
+    index("projects_status_idx").on(table.status),
+  ]
+);
+
+export const unitListings = pgTable(
+  "unit_listings",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    blockName: text("block_name"),
+    typeName: text("type_name").notNull(),
+    buildingStatus: buildingStatusEnum("building_status").notNull(),
+    unitsTotal: integer("units_total").notNull(),
+    unitsAvailable: integer("units_available").notNull(),
+    price: numeric("price", { precision: 15, scale: 0 }),
+    notes: text("notes"),
+    createdBy: text("created_by").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    updatedBy: text("updated_by").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("unit_listings_project_id_idx").on(table.projectId),
+    index("unit_listings_building_status_idx").on(table.buildingStatus),
+    index("unit_listings_price_idx").on(table.price),
+    check(
+      "unit_listings_stock_check",
+      sql`${table.unitsTotal} >= 0 AND ${table.unitsAvailable} >= 0 AND ${table.unitsAvailable} <= ${table.unitsTotal}`
+    ),
+  ]
+);
+
+export const paymentOptions = pgTable(
+  "payment_options",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    unitListingId: uuid("unit_listing_id").references(() => unitListings.id, {
+      onDelete: "cascade",
+    }),
+    method: paymentMethodEnum("method").notNull(),
+    downPayment: numeric("down_payment", { precision: 15, scale: 0 }),
+    tenorMonths: integer("tenor_months"),
+    installmentEstimate: numeric("installment_estimate", {
+      precision: 15,
+      scale: 0,
+    }),
+    notes: text("notes"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [index("payment_options_project_id_idx").on(table.projectId)]
+);
+
+export const photos = pgTable(
+  "photos",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    projectId: uuid("project_id").references(() => projects.id, {
+      onDelete: "cascade",
+    }),
+    unitListingId: uuid("unit_listing_id").references(() => unitListings.id, {
+      onDelete: "cascade",
+    }),
+    cloudinaryPublicId: text("cloudinary_public_id").notNull(),
+    url: text("url").notNull(),
+    width: integer("width"),
+    height: integer("height"),
+    sortOrder: integer("sort_order").default(0).notNull(),
+    isCover: boolean("is_cover").default(false).notNull(),
+    uploadedBy: text("uploaded_by").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("photos_project_id_idx").on(table.projectId),
+    index("photos_unit_listing_id_idx").on(table.unitListingId),
+    check(
+      "photos_target_check",
+      sql`${table.projectId} IS NOT NULL OR ${table.unitListingId} IS NOT NULL`
+    ),
+  ]
+);
+
+export const mcpConnections = pgTable(
+  "mcp_connections",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    slug: text("slug").notNull().unique(),
+    keyPrefix: text("key_prefix").notNull(),
+    keyHash: text("key_hash").notNull(),
+    lastUsedAt: timestamp("last_used_at"),
+    revokedAt: timestamp("revoked_at"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("mcp_connections_user_id_idx").on(table.userId),
+    uniqueIndex("mcp_connections_active_user_idx")
+      .on(table.userId)
+      .where(sql`${table.revokedAt} IS NULL`),
+  ]
+);
+
+export const unitSaleEvents = pgTable(
+  "unit_sale_events",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    unitListingId: uuid("unit_listing_id")
+      .notNull()
+      .references(() => unitListings.id, { onDelete: "cascade" }),
+    action: unitSaleActionEnum("action").notNull(),
+    actorId: text("actor_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    occurredAt: timestamp("occurred_at").defaultNow().notNull(),
+  },
+  (table) => [index("unit_sale_events_unit_id_idx").on(table.unitListingId)]
+);
+
+export const activityLog = pgTable(
+  "activity_log",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    entityType: text("entity_type").notNull(),
+    entityId: text("entity_id").notNull(),
+    action: text("action").notNull(),
+    actorId: text("actor_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    summary: text("summary").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [index("activity_log_created_at_idx").on(table.createdAt)]
+);
+
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    type: notificationTypeEnum("type").notNull(),
+    projectId: uuid("project_id").references(() => projects.id, {
+      onDelete: "cascade",
+    }),
+    unitListingId: uuid("unit_listing_id").references(() => unitListings.id, {
+      onDelete: "cascade",
+    }),
+    actorId: text("actor_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    message: text("message").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [index("notifications_created_at_idx").on(table.createdAt)]
+);
+
+export const notificationReads = pgTable(
+  "notification_reads",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    notificationId: uuid("notification_id")
+      .notNull()
+      .references(() => notifications.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    readAt: timestamp("read_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("notification_reads_user_id_idx").on(table.userId),
+    uniqueIndex("notification_reads_notif_user_idx").on(
+      table.notificationId,
+      table.userId
+    ),
+  ]
+);
+
+export const appSettings = pgTable("app_settings", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  key: text("key").notNull().unique(),
+  value: text("value").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at")
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
+});
+
+export const pushSubscriptions = pgTable("push_subscriptions", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  endpoint: text("endpoint").notNull().unique(),
+  keys: jsonb("keys").$type<{ p256dh: string; auth: string }>().notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at")
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
+});

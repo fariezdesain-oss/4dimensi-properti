@@ -1,0 +1,98 @@
+import { NextResponse } from "next/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const {
+  mockRequireApiSession,
+  mockSelect,
+  mockInsert,
+  mockLogActivity,
+} = vi.hoisted(() => ({
+  mockRequireApiSession: vi.fn(),
+  mockSelect: vi.fn(),
+  mockInsert: vi.fn(),
+  mockLogActivity: vi.fn(),
+}));
+
+vi.mock("@/lib/session", () => ({
+  requireApiSession: mockRequireApiSession,
+}));
+
+vi.mock("@/db", () => ({
+  db: {
+    select: mockSelect,
+    insert: mockInsert,
+  },
+}));
+
+vi.mock("@/lib/activity", () => ({
+  logActivity: mockLogActivity,
+}));
+
+import { GET, PATCH } from "./route";
+
+describe("API Pengaturan Ambang Stok (T-039)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("menolak request tanpa sesi Better Auth dengan HTTP 401", async () => {
+    mockRequireApiSession.mockResolvedValue({
+      session: null,
+      errorResponse: NextResponse.json(
+        { error: "Sesi tidak ditemukan. Silakan masuk terlebih dahulu." },
+        { status: 401 }
+      ),
+    });
+
+    const getRes = await GET(new Request("http://localhost/api/settings"));
+    expect(getRes.status).toBe(401);
+
+    const patchRes = await PATCH(
+      new Request("http://localhost/api/settings", {
+        method: "PATCH",
+        body: JSON.stringify({ lowStockThreshold: 5 }),
+      })
+    );
+    expect(patchRes.status).toBe(401);
+  });
+
+  it("memvalidasi dan menyimpan low_stock_threshold serta mencatat aktivitas", async () => {
+    mockRequireApiSession.mockResolvedValue({
+      session: { user: { id: "sales-1", name: "Budi" } },
+      errorResponse: null,
+    });
+
+    const badRes = await PATCH(
+      new Request("http://localhost/api/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lowStockThreshold: 0 }),
+      })
+    );
+    expect(badRes.status).toBe(400);
+
+    mockInsert.mockReturnValueOnce({
+      values: () => ({
+        onConflictDoUpdate: () => ({
+          returning: async () => [{ id: "setting-1" }],
+        }),
+      }),
+    });
+    mockSelect.mockReturnValueOnce({
+      from: async () => [{ key: "low_stock_threshold", value: "5" }],
+    });
+
+    const okRes = await PATCH(
+      new Request("http://localhost/api/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lowStockThreshold: 5 }),
+      })
+    );
+    expect(okRes.status).toBe(200);
+    const data = await okRes.json();
+    expect(data.lowStockThreshold).toBe(5);
+    expect(mockLogActivity).toHaveBeenCalledTimes(1);
+  });
+});
+
