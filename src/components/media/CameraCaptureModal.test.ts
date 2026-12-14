@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { mapCameraErrorMessage } from "./CameraCaptureModal";
+import {
+  buildHighQualityVideoConstraints,
+  formatResolutionLabel,
+  mapCameraErrorMessage,
+} from "./CameraCaptureModal";
 
 function makeNamedError(name: string): Error {
   const err = new Error(name);
@@ -45,5 +49,27 @@ describe("mapCameraErrorMessage", () => {
 
     expect(msg).toContain("tombol di bawah");
     expect(msg).not.toContain("—");
+  });
+});
+
+describe("buildHighQualityVideoConstraints & formatResolutionLabel", () => {
+  it("meminta resolusi ideal sensor tertinggi perangkat sesuai facingMode", () => {
+    expect(buildHighQualityVideoConstraints("environment")).toEqual({
+      facingMode: { ideal: "environment" },
+      width: { ideal: 4096 },
+      height: { ideal: 3072 },
+    });
+    expect(buildHighQualityVideoConstraints("user")).toEqual({
+      facingMode: { ideal: "user" },
+      width: { ideal: 4096 },
+      height: { ideal: 3072 },
+    });
+  });
+
+  it("memformat label resolusi dengan aman untuk nilai valid maupun tidak valid", () => {
+    expect(formatResolutionLabel(3840, 2160)).toBe("3840x2160 px");
+    expect(formatResolutionLabel(1280.4, 720.2)).toBe("1280x720 px");
+    expect(formatResolutionLabel(0, 720)).toBe("");
+    expect(formatResolutionLabel(-1, 1080)).toBe("");
   });
 });

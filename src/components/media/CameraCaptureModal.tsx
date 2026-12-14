@@ -1,7 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Camera, ImagePlus, RefreshCw, SwitchCamera } from "lucide-react";
+import {
+  Camera,
+  ImagePlus,
+  RefreshCw,
+  Smartphone,
+  SwitchCamera,
+} from "lucide-react";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
 
 export type CameraFacingMode = "environment" | "user";
@@ -14,6 +20,55 @@ export interface CameraCaptureModalProps {
   onCapture: (file: File) => void;
   onFallbackFilePicker?: () => void;
   title?: string;
+}
+
+interface PhotoCapabilitiesLike {
+  imageWidth?: { min?: number; max?: number };
+  imageHeight?: { min?: number; max?: number };
+}
+
+interface ImageCaptureLike {
+  getPhotoCapabilities?: () => Promise<PhotoCapabilitiesLike>;
+  takePhoto: (photoSettings?: {
+    imageWidth?: number;
+    imageHeight?: number;
+  }) => Promise<Blob>;
+}
+
+type ImageCaptureConstructor = new (track: MediaStreamTrack) => ImageCaptureLike;
+
+interface ExtendedTrackCapabilities extends MediaTrackCapabilities {
+  focusMode?: string[];
+  exposureMode?: string[];
+  whiteBalanceMode?: string[];
+}
+
+type ExtendedTrackConstraintSet = MediaTrackConstraintSet & {
+  focusMode?: ConstrainDOMString;
+  exposureMode?: ConstrainDOMString;
+  whiteBalanceMode?: ConstrainDOMString;
+};
+
+export function buildHighQualityVideoConstraints(
+  facingMode: CameraFacingMode
+): MediaTrackConstraints {
+  return {
+    facingMode: { ideal: facingMode },
+    width: { ideal: 4096 },
+    height: { ideal: 3072 },
+  };
+}
+
+export function formatResolutionLabel(width: number, height: number): string {
+  if (
+    !Number.isFinite(width) ||
+    !Number.isFinite(height) ||
+    width <= 0 ||
+    height <= 0
+  ) {
+    return "";
+  }
+  return `${Math.round(width)}x${Math.round(height)} px`;
 }
 
 export function mapCameraErrorMessage(
@@ -55,6 +110,86 @@ function stopMediaStream(stream: MediaStream | null) {
   }
 }
 
+async function optimizeTrackQuality(track: MediaStreamTrack | undefined) {
+  if (!track || typeof track.getCapabilities !== "function") return;
+  try {
+    const caps = track.getCapabilities() as ExtendedTrackCapabilities;
+    const advancedEntry: ExtendedTrackConstraintSet = {};
+    if (caps.focusMode?.includes("continuous")) {
+      advancedEntry.focusMode = "continuous";
+    }
+    if (caps.exposureMode?.includes("continuous")) {
+      advancedEntry.exposureMode = "continuous";
+    }
+    if (caps.whiteBalanceMode?.includes("continuous")) {
+      advancedEntry.whiteBalanceMode = "continuous";
+    }
+    if (Object.keys(advancedEntry).length > 0) {
+      await track.applyConstraints({
+        advanced: [advancedEntry as MediaTrackConstraintSet],
+      });
+    }
+  } catch {
+    // Beberapa perangkat tidak mendukung kontrol lanjutan; abaikan dengan aman
+  }
+}
+
+async function captureHardwareStillPhoto(
+  track: MediaStreamTrack | undefined
+): Promise<Blob | null> {
+  if (
+    typeof window === "undefined" ||
+    !track ||
+    track.readyState !== "live"
+  ) {
+    return null;
+  }
+
+  const ImageCaptureCtor = (
+    window as unknown as { ImageCapture?: ImageCaptureConstructor }
+  ).ImageCapture;
+  if (typeof ImageCaptureCtor !== "function") {
+    return null;
+  }
+
+  try {
+    const capture = new ImageCaptureCtor(track);
+    let settings: { imageWidth?: number; imageHeight?: number } | undefined;
+
+    if (typeof capture.getPhotoCapabilities === "function") {
+      try {
+        const photoCaps = await capture.getPhotoCapabilities();
+        const maxW = photoCaps.imageWidth?.max;
+        const maxH = photoCaps.imageHeight?.max;
+        if (
+          typeof maxW === "number" &&
+          maxW > 0 &&
+          typeof maxH === "number" &&
+          maxH > 0
+        ) {
+          settings = { imageWidth: maxW, imageHeight: maxH };
+        }
+      } catch {
+        // Fallback ke takePhoto() standar jika capabilities gagal dibaca
+      }
+    }
+
+    const blob = settings
+      ? await capture.takePhoto(settings)
+      : await capture.takePhoto();
+
+    return blob && blob.size > 0 ? blob : null;
+  } catch {
+    return null;
+  }
+}
+
+function extensionForMime(mimeType: string): string {
+  if (mimeType === "image/png") return "png";
+  if (mimeType === "image/webp") return "webp";
+  return "jpg";
+}
+
 export function CameraCaptureModal({
   open,
   onClose,
@@ -69,6 +204,10 @@ export function CameraCaptureModal({
   const [facingMode, setFacingMode] = useState<CameraFacingMode>("environment");
   const [status, setStatus] = useState<CameraStatus>("starting");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [resolution, setResolution] = useState<{
+    width: number;
+    height: number;
+  } | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
 
   useEffect(() => {
@@ -103,6 +242,7 @@ export function CameraCaptureModal({
       stopActiveStream();
       setStatus("starting");
       setErrorMessage(null);
+      setResolution(null);
 
       const isSecure =
         typeof window === "undefined" ? true : window.isSecureContext;
@@ -120,19 +260,22 @@ export function CameraCaptureModal({
         let stream: MediaStream;
         try {
           stream = await navigator.mediaDevices.getUserMedia({
-            video: {
-              facingMode: { ideal: facingMode },
-              width: { ideal: 1280 },
-              height: { ideal: 960 },
-            },
+            video: buildHighQualityVideoConstraints(facingMode),
             audio: false,
           });
         } catch (err) {
           if (err instanceof Error && err.name === "OverconstrainedError") {
-            stream = await navigator.mediaDevices.getUserMedia({
-              video: true,
-              audio: false,
-            });
+            try {
+              stream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: { ideal: facingMode } },
+                audio: false,
+              });
+            } catch {
+              stream = await navigator.mediaDevices.getUserMedia({
+                video: true,
+                audio: false,
+              });
+            }
           } else {
             throw err;
           }
@@ -144,6 +287,27 @@ export function CameraCaptureModal({
         }
 
         streamRef.current = stream;
+        const videoTrack = stream.getVideoTracks()[0];
+        await optimizeTrackQuality(videoTrack);
+
+        if (cancelled) {
+          stopMediaStream(stream);
+          return;
+        }
+
+        const trackSettings = videoTrack?.getSettings?.();
+        if (
+          trackSettings?.width &&
+          trackSettings?.height &&
+          trackSettings.width > 0 &&
+          trackSettings.height > 0
+        ) {
+          setResolution({
+            width: trackSettings.width,
+            height: trackSettings.height,
+          });
+        }
+
         const video = videoRef.current;
         if (video) {
           video.srcObject = stream;
@@ -151,6 +315,12 @@ export function CameraCaptureModal({
             await video.play();
           } catch {
             // AutoPlay dapat tertahan di beberapa WebView sampai metadata siap
+          }
+          if (video.videoWidth > 0 && video.videoHeight > 0) {
+            setResolution({
+              width: video.videoWidth,
+              height: video.videoHeight,
+            });
           }
         }
 
@@ -173,14 +343,28 @@ export function CameraCaptureModal({
     };
   }, [open, facingMode, retryNonce, stopActiveStream]);
 
-  function handleCaptureFrame() {
+  async function handleCaptureFrame() {
     const video = videoRef.current;
     if (!video || status !== "ready") return;
 
     setStatus("capturing");
 
-    const width = video.videoWidth || 1280;
-    const height = video.videoHeight || 960;
+    const videoTrack = streamRef.current?.getVideoTracks()[0];
+    const stillBlob = await captureHardwareStillPhoto(videoTrack);
+    if (stillBlob) {
+      const mimeType = stillBlob.type || "image/jpeg";
+      const file = new File(
+        [stillBlob],
+        `kamera-${Date.now()}.${extensionForMime(mimeType)}`,
+        { type: mimeType }
+      );
+      handleClose();
+      onCapture(file);
+      return;
+    }
+
+    const width = video.videoWidth || resolution?.width || 1920;
+    const height = video.videoHeight || resolution?.height || 1080;
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
@@ -192,6 +376,8 @@ export function CameraCaptureModal({
       return;
     }
 
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
     ctx.drawImage(video, 0, 0, width, height);
 
     canvas.toBlob(
@@ -208,13 +394,17 @@ export function CameraCaptureModal({
         onCapture(file);
       },
       "image/jpeg",
-      0.92
+      0.96
     );
   }
 
   function handleToggleCamera() {
     setFacingMode((prev) => (prev === "environment" ? "user" : "environment"));
   }
+
+  const resLabel = resolution
+    ? formatResolutionLabel(resolution.width, resolution.height)
+    : "";
 
   return (
     <AccessibleModal
@@ -239,6 +429,12 @@ export function CameraCaptureModal({
           autoPlay
           playsInline
           muted
+          onLoadedMetadata={() => {
+            const v = videoRef.current;
+            if (v && v.videoWidth > 0 && v.videoHeight > 0) {
+              setResolution({ width: v.videoWidth, height: v.videoHeight });
+            }
+          }}
           style={{
             width: "100%",
             height: "100%",
@@ -263,7 +459,7 @@ export function CameraCaptureModal({
               background: "rgba(17, 16, 14, 0.72)",
             }}
           >
-            <span>Membuka kamera langsung...</span>
+            <span>Membuka kamera langsung resolusi terbaik...</span>
           </div>
         ) : null}
 
@@ -325,8 +521,9 @@ export function CameraCaptureModal({
       </div>
 
       <p className="bento-hint" style={{ margin: 0 }}>
-        Mode aktif: {facingMode === "environment" ? "Kamera Belakang" : "Kamera Depan"}.
-        Foto otomatis dikompres sebelum diunggah ke Cloudinary.
+        Mode aktif: {facingMode === "environment" ? "Kamera Belakang" : "Kamera Depan"}
+        {resLabel ? ` (${resLabel})` : ""}. Kualitas mengikuti sensor terbaik
+        perangkat Anda.
       </p>
 
       <div
@@ -343,6 +540,19 @@ export function CameraCaptureModal({
             <SwitchCamera aria-hidden="true" />
             <span>Ganti Kamera</span>
           </button>
+          {onFallbackFilePicker && status === "ready" ? (
+            <button
+              type="button"
+              className="vk-btn vk-btn--lg"
+              onClick={() => {
+                stopActiveStream();
+                onFallbackFilePicker();
+              }}
+            >
+              <Smartphone aria-hidden="true" />
+              <span>Kamera Bawaan HP</span>
+            </button>
+          ) : null}
           <button
             type="button"
             className="vk-btn vk-btn--ghost vk-btn--lg"
@@ -356,7 +566,9 @@ export function CameraCaptureModal({
           type="button"
           className="vk-btn vk-btn--primary vk-btn--lg"
           disabled={status !== "ready"}
-          onClick={handleCaptureFrame}
+          onClick={() => {
+            void handleCaptureFrame();
+          }}
         >
           <Camera aria-hidden="true" />
           <span>{status === "capturing" ? "Memproses..." : "Ambil Foto"}</span>

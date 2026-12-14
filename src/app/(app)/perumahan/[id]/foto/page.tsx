@@ -506,8 +506,9 @@ export default function FotoPerumahanPage() {
           <RevealCard className="bento-tile">
             <h2 className="bento-tile-title">Unggah Foto Baru</h2>
             <p className="bento-muted">
-              Ambil langsung dari kamera HP atau pilih dari galeri. Browser
-              mengompres ke lebar maksimal 1200 px sebelum diunggah.
+              Ambil langsung dari kamera perangkat atau pilih dari galeri.
+              Browser mengoptimalkan gambar hingga kualitas HD 2560 px sebelum
+              diunggah.
             </p>
 
             <div className="bento-field">
@@ -681,7 +682,7 @@ export default function FotoPerumahanPage() {
                 <div
                   style={{ fontSize: 14, fontWeight: 700, color: "#FFFFFF" }}
                 >
-                  Lebar 1200 px · q_auto, f_auto
+                  Resolusi HD hingga 2048 px · q_auto:best, f_auto
                 </div>
               </div>
             </div>

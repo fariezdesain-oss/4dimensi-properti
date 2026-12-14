@@ -46,12 +46,26 @@ export function getThumbnailUrl(
 }
 
 /**
- * URL ukuran penuh (lebar 1200 px, q_auto, f_auto untuk detail & brosur cetak).
+ * URL ukuran penuh (lebar 1200 px, q_auto, f_auto untuk detail & kompatibilitas agent AI).
  */
 export function getFullUrl(
   publicIdOrUrl: string,
   cloudName?: string
 ): string {
   return buildTransformedUrl(publicIdOrUrl, "w_1200,q_auto,f_auto", cloudName);
+}
+
+/**
+ * URL resolusi tinggi bersih (hingga lebar 2048 px tanpa upscale, q_auto:best) untuk halaman detail, galeri, dan brosur cetak.
+ */
+export function getHighResUrl(
+  publicIdOrUrl: string,
+  cloudName?: string
+): string {
+  return buildTransformedUrl(
+    publicIdOrUrl,
+    "w_2048,c_limit,q_auto:best,f_auto",
+    cloudName
+  );
 }
 

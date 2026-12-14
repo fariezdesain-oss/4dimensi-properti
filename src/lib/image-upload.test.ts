@@ -26,7 +26,7 @@ describe("Utilitas Kompresi & Signed Upload Klien (T-023)", () => {
     );
   });
 
-  it("meneruskan opsi kompresi maks 1200 px dan ~1 MB ke browser-image-compression", async () => {
+  it("meneruskan opsi kompresi kualitas tinggi (maks 2560 px, ~4 MB, quality 0.94) ke browser-image-compression", async () => {
     const rawFile = new File([new Uint8Array(4000)], "rumah.jpg", {
       type: "image/jpeg",
     });
@@ -44,11 +44,14 @@ describe("Utilitas Kompresi & Signed Upload Klien (T-023)", () => {
     expect(mockCompression).toHaveBeenCalledWith(
       rawFile,
       expect.objectContaining({
-        maxWidthOrHeight: 1200,
-        maxSizeMB: 1,
+        maxWidthOrHeight: 2560,
+        maxSizeMB: 4,
+        initialQuality: 0.94,
       })
     );
-    expect(DEFAULT_COMPRESSION_OPTIONS.maxWidthOrHeight).toBe(1200);
+    expect(DEFAULT_COMPRESSION_OPTIONS.maxWidthOrHeight).toBe(2560);
+    expect(DEFAULT_COMPRESSION_OPTIONS.maxSizeMB).toBe(4);
+    expect(DEFAULT_COMPRESSION_OPTIONS.initialQuality).toBe(0.94);
   });
 
   it("mengunggah langsung lewat signature /api/upload-sign dan melaporkan progres tahap demi tahap", async () => {

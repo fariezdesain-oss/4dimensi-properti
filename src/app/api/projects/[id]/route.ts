@@ -12,7 +12,7 @@ import {
 import { logActivity } from "@/lib/activity";
 import { parseJsonBody, validateUuid, zodErrorResponse } from "@/lib/api-utils";
 import { deleteCloudinaryAsset } from "@/lib/cloudinary";
-import { getFullUrl, getThumbnailUrl } from "@/lib/cloudinary-urls";
+import { getHighResUrl, getThumbnailUrl } from "@/lib/cloudinary-urls";
 import { clearMcpReadCache } from "@/lib/mcp-cache";
 import { requireApiSession } from "@/lib/session";
 import { updateProjectSchema } from "@/lib/validators";
@@ -99,8 +99,8 @@ export async function GET(
   return NextResponse.json({
     project: {
       ...row,
-      coverUrl: coverPhoto ? getThumbnailUrl(coverPhoto.url) : null,
-      coverFullUrl: coverPhoto ? getFullUrl(coverPhoto.url) : null,
+      coverUrl: coverPhoto ? getHighResUrl(coverPhoto.url) : null,
+      coverFullUrl: coverPhoto ? getHighResUrl(coverPhoto.url) : null,
       units: units.map((u) => ({
         ...u,
         price: u.price !== null ? Number(u.price) : null,
@@ -118,7 +118,7 @@ export async function GET(
       photos: projectPhotos.map((p) => ({
         ...p,
         thumbnailUrl: getThumbnailUrl(p.url),
-        fullUrl: getFullUrl(p.url),
+        fullUrl: getHighResUrl(p.url),
       })),
     },
   });

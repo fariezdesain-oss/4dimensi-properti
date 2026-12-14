@@ -19,6 +19,7 @@ vi.mock("@/db", () => ({
 
 import {
   getFullUrl,
+  getHighResUrl,
   getThumbnailUrl,
   signCloudinaryParams,
 } from "./cloudinary";
@@ -49,6 +50,9 @@ describe("Cloudinary Helpers, Signed Upload & API Foto (T-022)", () => {
     );
     expect(getFullUrl("data-properti/rumah-a", "demo-cloud")).toBe(
       "https://res.cloudinary.com/demo-cloud/image/upload/w_1200,q_auto,f_auto/data-properti/rumah-a"
+    );
+    expect(getHighResUrl("data-properti/rumah-a", "demo-cloud")).toBe(
+      "https://res.cloudinary.com/demo-cloud/image/upload/w_2048,c_limit,q_auto:best,f_auto/data-properti/rumah-a"
     );
     expect(
       getThumbnailUrl(

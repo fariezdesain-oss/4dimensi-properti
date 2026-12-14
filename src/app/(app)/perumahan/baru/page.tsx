@@ -107,7 +107,7 @@ export default function PerumahanBaruPage() {
 
     setErrorMsg(null);
     setUploadingPhoto(true);
-    setPhotoStatusMsg("Mengompres foto sampul di browser (maks. 1200 px)...");
+    setPhotoStatusMsg("Mengompres foto sampul (kualitas HD hingga 2560 px)...");
     const previewUrl = URL.createObjectURL(file);
 
     setCoverPhoto({
@@ -591,8 +591,8 @@ export default function PerumahanBaruPage() {
               </p>
             ) : (
               <span className="bento-hint">
-                Otomatis dikompres di browser (maks. 1200 px) sebelum diunggah ke
-                Cloudinary.
+                Otomatis dioptimalkan di browser (kualitas HD hingga 2560 px)
+                sebelum diunggah ke Cloudinary.
               </span>
             )}
           </div>

@@ -49,9 +49,9 @@ function detectOutputMimeType(file: File): string {
 }
 
 export const DEFAULT_COMPRESSION_OPTIONS = {
-  maxWidthOrHeight: 1200,
-  maxSizeMB: 1,
-  initialQuality: 0.86,
+  maxWidthOrHeight: 2560,
+  maxSizeMB: 4,
+  initialQuality: 0.94,
   useWebWorker: true,
 } as const;
 
@@ -195,7 +195,7 @@ export async function compressAndUploadPhoto(params: {
     onProgress?.({
       stage: "compressing",
       percent: Math.max(10, Math.round(pct * 0.45)),
-      message: `Mengompres gambar ${pct}% (maks. 1200 px)...`,
+      message: `Mengompres gambar ${pct}% (kualitas HD hingga 2560 px)...`,
     });
   });
 

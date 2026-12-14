@@ -8,7 +8,7 @@ import {
   unitListings,
 } from "@/db/schema";
 import { validateUuid } from "@/lib/api-utils";
-import { getFullUrl } from "@/lib/cloudinary-urls";
+import { getHighResUrl } from "@/lib/cloudinary-urls";
 
 export interface PublicBrochureUnit {
   id: string;
@@ -135,7 +135,7 @@ export async function getPublicBrochureById(
       housingType: row.housingType,
       status: row.status,
       description: row.description,
-      coverPhotoUrl: coverPhoto ? getFullUrl(coverPhoto.url) : null,
+      coverPhotoUrl: coverPhoto ? getHighResUrl(coverPhoto.url) : null,
       units: units.map((u) => ({
         ...u,
         price: u.price !== null ? Number(u.price) : null,
