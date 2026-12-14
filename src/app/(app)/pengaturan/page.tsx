@@ -318,7 +318,7 @@ export default function PengaturanPage() {
               {mcpSlug ? "Aktif" : "Belum Dibuat"}
             </span>
           </div>
-          <h2 className="bento-tile-title text-2xl text-white">
+          <h2 className="bento-tile-title text-xl text-white sm:text-2xl">
             Jalur MCP Pribadi Anda
           </h2>
           <p className="bento-muted">
@@ -327,7 +327,10 @@ export default function PengaturanPage() {
               : "Buat URL endpoint unik beserta API key pribadi untuk dihubungkan ke agent AI atau bot WhatsApp Anda."}
           </p>
           <div className="mt-auto flex flex-wrap gap-2">
-            <Link href="/pengaturan/mcp" className="vk-btn vk-btn--ink vk-btn--lg">
+            <Link
+              href="/pengaturan/mcp"
+              className="vk-btn vk-btn--ink vk-btn--lg w-full sm:w-auto"
+            >
               <KeyRound aria-hidden="true" />
               <span>Kelola URL &amp; API Key MCP</span>
             </Link>
@@ -343,9 +346,9 @@ export default function PengaturanPage() {
 
           <form
             onSubmit={handleThresholdSubmit}
-            className="flex flex-wrap items-end gap-3"
+            className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:gap-3"
           >
-            <div className="bento-field min-w-[160px] flex-1">
+            <div className="bento-field min-w-0 flex-1 sm:min-w-[160px]">
               <label className="bento-label" htmlFor="ambang-stok">
                 Batas Sisa Unit
               </label>
@@ -364,7 +367,7 @@ export default function PengaturanPage() {
             <button
               type="submit"
               disabled={savingThreshold || loadingSettings}
-              className="vk-btn vk-btn--primary vk-btn--lg"
+              className="vk-btn vk-btn--primary vk-btn--lg w-full sm:w-auto"
             >
               <Save aria-hidden="true" />
               <span>{savingThreshold ? "Menyimpan..." : "Simpan Ambang"}</span>
@@ -393,23 +396,21 @@ export default function PengaturanPage() {
         </RevealCard>
 
         <RevealCard className="bento-tile bento-span-6" spotlight>
-          <div className="bento-tile-head">
-            <div>
-              <h2 className="bento-tile-title">Ekspor Google Sheet (Satu Arah)</h2>
-              <p className="bento-muted">
-                Kirim salinan data perumahan, unit, harga, pembayaran, dan stok
-                terbaru dari aplikasi ke Google Sheet tim tanpa kontak developer
-                pribadi.
-              </p>
-            </div>
+          <div className="bento-tile-head flex-wrap items-center gap-2">
+            <h2 className="bento-tile-title">Ekspor Google Sheet (Satu Arah)</h2>
             <span
-              className={`bento-badge ${
+              className={`bento-badge shrink-0 ${
                 googleSheetConfigured ? "bento-badge--ok" : "bento-badge--warn"
               }`}
             >
               {googleSheetConfigured ? "Siap Ekspor" : "Env Belum Diisi"}
             </span>
           </div>
+          <p className="bento-muted">
+            Kirim salinan data perumahan, unit, harga, keterangan pembayaran, dan
+            stok terbaru dari aplikasi ke Google Sheet tim tanpa kontak developer
+            pribadi.
+          </p>
 
           <div className="bento-meta-item">
             <span className="bento-meta-label">Status Ekspor Terakhir</span>
@@ -421,7 +422,7 @@ export default function PengaturanPage() {
               type="button"
               disabled={exporting}
               onClick={() => void handleExportSheet()}
-              className="vk-btn vk-btn--ink vk-btn--lg"
+              className="vk-btn vk-btn--ink vk-btn--lg w-full sm:w-auto"
             >
               <FileSpreadsheet aria-hidden="true" />
               <span>
@@ -467,21 +468,27 @@ export default function PengaturanPage() {
             Akses cepat ke daftar developer properti dan riwayat konfirmasi terjual
             tim sales.
           </p>
-          <div className="mt-auto flex flex-wrap gap-2">
-            <Link href="/developer" className="vk-btn vk-btn--lg">
-              <Building2 aria-hidden="true" />
+          <div className="mt-auto grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+            <Link
+              href="/developer"
+              className="vk-btn vk-btn--lg !px-2.5 sm:!px-4 text-center"
+            >
+              <Building2 aria-hidden="true" className="shrink-0" />
               <span>Daftar Developer</span>
             </Link>
-            <Link href="/riwayat" className="vk-btn vk-btn--lg">
-              <Clock aria-hidden="true" />
+            <Link
+              href="/riwayat"
+              className="vk-btn vk-btn--lg !px-2.5 sm:!px-4 text-center"
+            >
+              <Clock aria-hidden="true" className="shrink-0" />
               <span>Riwayat Aktivitas</span>
             </Link>
           </div>
         </RevealCard>
 
         <RevealCard className="bento-tile bento-tile--soft bento-span-6" spotlight>
-          <div className="bento-tile-head">
-            <div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0 flex flex-col gap-1">
               <h2 className="bento-tile-title">Aplikasi PWA &amp; Mode Baca Offline</h2>
               <p className="bento-muted">
                 Pasang aplikasi ke layar utama HP agar cepat dibuka satu tangan.
@@ -491,7 +498,7 @@ export default function PengaturanPage() {
             <button
               type="button"
               onClick={handleInstallPwa}
-              className="vk-btn shrink-0"
+              className="vk-btn vk-btn--lg w-full sm:w-auto shrink-0"
             >
               <Smartphone aria-hidden="true" />
               <span>Pasang ke Layar Utama</span>
@@ -517,12 +524,12 @@ export default function PengaturanPage() {
           Sesi Anda di perangkat ini akan diakhiri. Jalur MCP pribadi Anda tetap
           berjalan normal untuk agent AI.
         </p>
-        <div className="vk-modal-actions">
+        <div className="vk-modal-actions" style={{ flexWrap: "wrap" }}>
           <button
             type="button"
             disabled={loggingOut}
             onClick={() => setLogoutOpen(false)}
-            className="vk-btn"
+            className="vk-btn vk-btn--lg"
           >
             Batal
           </button>
@@ -530,7 +537,7 @@ export default function PengaturanPage() {
             type="button"
             disabled={loggingOut}
             onClick={handleConfirmLogout}
-            className="vk-btn vk-btn--danger"
+            className="vk-btn vk-btn--danger vk-btn--lg"
           >
             {loggingOut ? "Keluar..." : "Ya, Keluar"}
           </button>
