@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
+import { AuthSplitShell } from "@/components/auth/AuthSplitShell";
 import { getServerSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +14,6 @@ export default async function AuthLayout({
   if (session) {
     redirect("/");
   }
-  return <>{children}</>;
+  return <AuthSplitShell>{children}</AuthSplitShell>;
 }
 

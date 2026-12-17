@@ -69,3 +69,17 @@ export function getHighResUrl(
   );
 }
 
+/**
+ * URL logo transparan (lebar maksimal 1024 px tanpa konversi ke JPEG) agar kanal alfa PNG/WebP tetap utuh.
+ */
+export function getLogoAssetUrl(
+  publicIdOrUrl: string,
+  cloudName?: string
+): string {
+  return buildTransformedUrl(
+    publicIdOrUrl,
+    "w_1024,c_limit,q_auto:best",
+    cloudName
+  );
+}
+

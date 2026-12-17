@@ -77,6 +77,38 @@ export async function compressImageForUpload(
   return compressed;
 }
 
+/**
+ * Siapkan file logo agar kanal alfa PNG/WebP tetap transparan tanpa dikonversi ke JPEG.
+ */
+export async function prepareLogoForUpload(
+  file: File,
+  onProgress?: (percent: number) => void
+): Promise<File> {
+  if (!file.type.startsWith("image/")) {
+    throw new Error(
+      `File "${file.name}" bukan gambar. Pilih file PNG, WebP, atau JPG.`
+    );
+  }
+
+  if (file.type === "image/png" || file.type === "image/webp") {
+    if (file.size <= 4 * 1024 * 1024) {
+      onProgress?.(100);
+      return file;
+    }
+    return imageCompression(file, {
+      maxWidthOrHeight: 1024,
+      maxSizeMB: 4,
+      fileType: "image/png",
+      useWebWorker: true,
+      onProgress: (pct) => {
+        onProgress?.(Math.min(100, Math.max(0, Math.round(pct))));
+      },
+    });
+  }
+
+  return compressImageForUpload(file, onProgress);
+}
+
 export async function requestCloudinarySignature(
   folder = "data-properti"
 ): Promise<SignedUploadPayload> {

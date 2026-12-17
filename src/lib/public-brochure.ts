@@ -4,10 +4,16 @@ import {
   developers,
   paymentOptions,
   photos,
+  projectBrochures,
   projects,
   unitListings,
 } from "@/db/schema";
 import { validateUuid } from "@/lib/api-utils";
+import {
+  brochurePayloadSchema,
+  buildDefaultBrochureState,
+  type BrochureState,
+} from "@/lib/brochure/schema";
 import { getHighResUrl } from "@/lib/cloudinary-urls";
 
 export interface PublicBrochureUnit {
@@ -30,7 +36,7 @@ export interface PublicBrochurePayment {
 export interface PublicBrochureProject {
   id: string;
   name: string;
-  developerName: string;
+  developerName: string | null;
   area: string;
   address: string | null;
   mapsUrl: string | null;
@@ -38,8 +44,11 @@ export interface PublicBrochureProject {
   status: "active" | "sold_out";
   description: string | null;
   coverPhotoUrl: string | null;
+  paymentNotes: string | null;
   units: PublicBrochureUnit[];
   payments: PublicBrochurePayment[];
+  brochure: BrochureState;
+  hasSavedBrochure: boolean;
 }
 
 export type PublicBrochureResult =
@@ -52,7 +61,8 @@ export type PublicBrochureResult =
  * (tanpa kontak pribadi developer, catatan internal tim, atau ID pelaku).
  */
 export async function getPublicBrochureById(
-  rawProjectId: string
+  rawProjectId: string,
+  options?: { defaultSalesName?: string | null }
 ): Promise<PublicBrochureResult> {
   const projectId = validateUuid(rawProjectId);
   if (!projectId) {
@@ -73,7 +83,7 @@ export async function getPublicBrochureById(
       coverPhotoId: projects.coverPhotoId,
     })
     .from(projects)
-    .innerJoin(developers, eq(projects.developerId, developers.id))
+    .leftJoin(developers, eq(projects.developerId, developers.id))
     .where(eq(projects.id, projectId))
     .limit(1);
 
@@ -81,7 +91,7 @@ export async function getPublicBrochureById(
     return { status: "not_found" };
   }
 
-  const [units, payments, projectPhotos] = await Promise.all([
+  const [units, payments, projectPhotos, savedBrochureRows] = await Promise.all([
     db
       .select({
         id: unitListings.id,
@@ -101,6 +111,7 @@ export async function getPublicBrochureById(
         downPayment: paymentOptions.downPayment,
         tenorMonths: paymentOptions.tenorMonths,
         installmentEstimate: paymentOptions.installmentEstimate,
+        notes: paymentOptions.notes,
       })
       .from(paymentOptions)
       .where(eq(paymentOptions.projectId, projectId)),
@@ -113,6 +124,15 @@ export async function getPublicBrochureById(
       .from(photos)
       .where(eq(photos.projectId, projectId))
       .orderBy(asc(photos.sortOrder)),
+    db
+      .select({
+        templateId: projectBrochures.templateId,
+        themeId: projectBrochures.themeId,
+        config: projectBrochures.config,
+      })
+      .from(projectBrochures)
+      .where(eq(projectBrochures.projectId, projectId))
+      .limit(1),
   ]);
 
   const coverPhoto =
@@ -123,31 +143,65 @@ export async function getPublicBrochureById(
     projectPhotos[0] ??
     null;
 
+  const coverPhotoUrl = coverPhoto ? getHighResUrl(coverPhoto.url) : null;
+  const fallbackGallery = projectPhotos
+    .filter((p) => !coverPhoto || p.id !== coverPhoto.id)
+    .slice(0, 5)
+    .map((p) => getHighResUrl(p.url));
+
+  const savedRow = savedBrochureRows[0] ?? null;
+  let brochure: BrochureState = buildDefaultBrochureState(
+    { coverPhotoUrl, galleryUrls: fallbackGallery },
+    options?.defaultSalesName
+  );
+  let hasSavedBrochure = false;
+
+  if (savedRow) {
+    const parsedSaved = brochurePayloadSchema.safeParse({
+      templateId: savedRow.templateId,
+      themeId: savedRow.themeId,
+      config: savedRow.config,
+    });
+    if (parsedSaved.success) {
+      brochure = parsedSaved.data;
+      hasSavedBrochure = true;
+    }
+  }
+
+  const paymentNotes =
+    payments.find((p) => typeof p.notes === "string" && p.notes.trim() !== "")
+      ?.notes ?? null;
+
   return {
     status: "ok",
     project: {
       id: row.id,
       name: row.name,
-      developerName: row.developerName,
+      developerName: row.developerName ?? null,
       area: row.area,
       address: row.address,
       mapsUrl: row.mapsUrl,
       housingType: row.housingType,
       status: row.status,
       description: row.description,
-      coverPhotoUrl: coverPhoto ? getHighResUrl(coverPhoto.url) : null,
+      coverPhotoUrl,
+      paymentNotes,
       units: units.map((u) => ({
         ...u,
         price: u.price !== null ? Number(u.price) : null,
       })),
       payments: payments.map((p) => ({
-        ...p,
+        id: p.id,
+        method: p.method,
         downPayment: p.downPayment !== null ? Number(p.downPayment) : null,
+        tenorMonths: p.tenorMonths,
         installmentEstimate:
           p.installmentEstimate !== null
             ? Number(p.installmentEstimate)
             : null,
       })),
+      brochure,
+      hasSavedBrochure,
     },
   };
 }

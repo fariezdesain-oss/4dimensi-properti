@@ -30,8 +30,8 @@ const PAYMENT_METHOD_CHOICES: Array<{ id: PaymentMethodKey; label: string }> = [
 interface ProjectDetailData {
   id: string;
   name: string;
-  developerId: string;
-  developerName: string;
+  developerId: string | null;
+  developerName: string | null;
   area: string;
   address: string | null;
   mapsUrl: string | null;
@@ -76,7 +76,7 @@ export default function DetailPerumahanPage() {
   const [editAddress, setEditAddress] = useState("");
   const [editMapsUrl, setEditMapsUrl] = useState("");
   const [editHousingType, setEditHousingType] = useState<"subsidi" | "komersil">(
-    "subsidi"
+    "komersil"
   );
   const [editStatus, setEditStatus] = useState<"active" | "sold_out">(
     "active"
@@ -146,7 +146,7 @@ export default function DetailPerumahanPage() {
   function openEditModal() {
     if (!detail) return;
     setEditName(detail.name);
-    setEditDeveloperId(detail.developerId);
+    setEditDeveloperId(detail.developerId ?? "");
     setEditArea(detail.area);
     setEditAddress(detail.address ?? "");
     setEditMapsUrl(detail.mapsUrl ?? "");
@@ -187,7 +187,7 @@ export default function DetailPerumahanPage() {
 
     const parsed = updateProjectSchema.safeParse({
       name: editName,
-      developerId: editDeveloperId || detail.developerId,
+      developerId: editDeveloperId || null,
       area: editArea,
       address: editAddress,
       mapsUrl: editMapsUrl,
@@ -276,7 +276,9 @@ export default function DetailPerumahanPage() {
       title={detail?.name ?? "Detail Perumahan"}
       subtitle={
         detail
-          ? `${detail.area} · ${detail.developerName}`
+          ? detail.developerName
+            ? `${detail.area} · ${detail.developerName}`
+            : detail.area
           : "Memuat informasi perumahan"
       }
       backHref="/"
@@ -400,7 +402,9 @@ export default function DetailPerumahanPage() {
                 </div>
 
                 {detail.description ? (
-                  <p className="bento-muted">{detail.description}</p>
+                  <p className="bento-muted whitespace-pre-wrap break-words">
+                    {detail.description}
+                  </p>
                 ) : null}
 
                 <div
@@ -552,16 +556,18 @@ export default function DetailPerumahanPage() {
 
           <div className="bento-field">
             <label className="bento-label" htmlFor="edit-proj-dev">
-              Developer
+              Developer (Opsional)
             </label>
             <select
               id="edit-proj-dev"
               className="bento-select"
               value={editDeveloperId}
               onChange={(e) => setEditDeveloperId(e.target.value)}
-              required
             >
-              {developers.length === 0 && detail ? (
+              <option value="">Tanpa developer (opsional)</option>
+              {developers.length === 0 &&
+              detail?.developerId &&
+              detail.developerName ? (
                 <option value={detail.developerId}>
                   {detail.developerName}
                 </option>
@@ -612,8 +618,8 @@ export default function DetailPerumahanPage() {
                   )
                 }
               >
-                <option value="subsidi">Subsidi</option>
                 <option value="komersil">Komersil</option>
+                <option value="subsidi">Subsidi</option>
               </select>
             </div>
             <div className="bento-field">
@@ -635,7 +641,7 @@ export default function DetailPerumahanPage() {
           </div>
           <div className="bento-field">
             <label className="bento-label" htmlFor="edit-proj-maps">
-              Tautan Google Maps
+              Tautan Google Maps (Opsional)
             </label>
             <input
               id="edit-proj-maps"
@@ -687,11 +693,11 @@ export default function DetailPerumahanPage() {
 
           <div className="bento-field">
             <label className="bento-label" htmlFor="edit-proj-desc">
-              Deskripsi Singkat
+              Deskripsi Singkat (Opsional)
             </label>
             <textarea
               id="edit-proj-desc"
-              className="bento-textarea"
+              className="bento-textarea whitespace-pre-wrap"
               value={editDescription}
               onChange={(e) => setEditDescription(e.target.value)}
             />

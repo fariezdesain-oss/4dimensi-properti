@@ -62,6 +62,29 @@ describe("validators (Bahasa Indonesia)", () => {
       expect(optionalBlock.data.blockName).toBeNull();
       expect(optionalBlock.data.price).toBeNull();
     }
+
+    const dottedUnit = unitListingSchema.safeParse({
+      typeName: "45/90",
+      buildingStatus: "siap_huni",
+      unitsTotal: 5,
+      unitsAvailable: 5,
+      price: "1.000.000",
+    });
+    expect(dottedUnit.success).toBe(true);
+    if (dottedUnit.success) {
+      expect(dottedUnit.data.price).toBe(1000000);
+    }
+
+    const dottedPayment = paymentOptionSchema.safeParse({
+      method: "kpr",
+      downPayment: "5.000.000",
+      installmentEstimate: "1.250.000",
+    });
+    expect(dottedPayment.success).toBe(true);
+    if (dottedPayment.success) {
+      expect(dottedPayment.data.downPayment).toBe(5000000);
+      expect(dottedPayment.data.installmentEstimate).toBe(1250000);
+    }
   });
 
   it("memvalidasi developer, project, payment, dan photo", () => {
@@ -83,6 +106,26 @@ describe("validators (Bahasa Indonesia)", () => {
         url: "https://res.cloudinary.com/demo/image/upload/v1/abc.jpg",
       }).success
     ).toBe(false);
+  });
+
+  it("membolehkan developerId dan mapsUrl kosong serta menjaga format paragraf deskripsi", () => {
+    const rawDescription =
+      "Paragraf pembuka keunggulan perumahan.\n\n  - 5 menit ke stasiun\n  - Bebas banjir\n\nParagraf penutup.";
+    const parsed = projectSchema.safeParse({
+      name: "Griya Mandiri",
+      developerId: "",
+      area: "Cibinong",
+      mapsUrl: "",
+      housingType: "komersil",
+      description: rawDescription.replace(/\n/g, "\r\n"),
+    });
+
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.developerId).toBeNull();
+      expect(parsed.data.mapsUrl).toBeNull();
+      expect(parsed.data.description).toBe(rawDescription);
+    }
   });
 });
 

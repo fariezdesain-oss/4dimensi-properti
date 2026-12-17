@@ -244,7 +244,7 @@ export function ProjectUnitsPanel({
                 setActionError(null);
                 setAddOpen(true);
               }}
-              className="vk-btn vk-btn--primary vk-btn--lg"
+              className="vk-btn vk-btn--primary"
             >
               <Plus aria-hidden="true" />
               <span>Tambah Unit</span>
@@ -284,7 +284,7 @@ export function ProjectUnitsPanel({
                 <button
                   type="button"
                   onClick={() => setAddOpen(true)}
-                  className="vk-btn vk-btn--primary vk-btn--lg"
+                  className="vk-btn vk-btn--primary"
                 >
                   <Plus aria-hidden="true" />
                   <span>Tambah Unit Pertama</span>
@@ -295,110 +295,134 @@ export function ProjectUnitsPanel({
         </RevealCard>
       </div>
 
-      {units.map((unit) => {
-        const isOut = unit.unitsAvailable <= 0;
-        const isLow = unit.unitsAvailable > 0 && unit.unitsAvailable <= 3;
+      {units.length > 0 ? (
+        <div className="dp-catalog-grid">
+          {units.map((unit) => {
+            const isOut = unit.unitsAvailable <= 0;
+            const isLow = unit.unitsAvailable > 0 && unit.unitsAvailable <= 3;
+            const unitLabel = formatUnitLabel(unit);
 
-        return (
-          <div key={unit.id} className="bento-span-6">
-            <RevealCard
-              className={`bento-tile bento-tile--flush vk-card ${
-                isLow ? "bento-tile--warm" : ""
-              }`}
-            >
-              {unit.photoUrl ? (
-                <div className="bento-media" style={{ aspectRatio: "4 / 3" }}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={unit.photoUrl}
-                    alt={`Foto ${formatUnitLabel(unit)}`}
-                    width={480}
-                    height={360}
-                  />
-                </div>
-              ) : null}
-
-              <div className="bento-pad">
-                <div className="bento-tile-head">
-                  <div>
-                    <h3 className="bento-tile-title">
-                      {formatUnitLabel(unit)}
-                    </h3>
-                    <p className="bento-muted">
-                      {formatBuildingStatus(unit.buildingStatus)} · Harga{" "}
-                      <span className="bento-num">
-                        {formatRupiah(unit.price)}
-                      </span>
-                    </p>
-                    {unit.notes ? (
-                      <p className="bento-hint" style={{ margin: "4px 0 0" }}>
-                        {unit.notes}
-                      </p>
-                    ) : null}
+            return (
+              <RevealCard
+                key={unit.id}
+                className={`bento-tile bento-tile--flush dp-catalog-card vk-card ${
+                  isLow ? "bento-tile--warm" : ""
+                }`}
+              >
+                {unit.photoUrl ? (
+                  <div className="bento-media">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={unit.photoUrl}
+                      alt={`Foto ${unitLabel}`}
+                      width={480}
+                      height={270}
+                    />
                   </div>
-                  <span
-                    className={`bento-badge ${
-                      isOut
-                        ? "bento-badge--danger"
-                        : isLow
-                          ? "bento-badge--warn"
-                          : "bento-badge--ok"
-                    }`}
-                  >
-                    {isOut
-                      ? `Habis (0 / ${unit.unitsTotal})`
-                      : isLow
-                        ? `Stok Menipis: ${unit.unitsAvailable} / ${unit.unitsTotal}`
-                        : `Sisa ${unit.unitsAvailable} / ${unit.unitsTotal}`}
-                  </span>
-                </div>
+                ) : null}
 
-                <div className="mt-auto flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    disabled={isOut || mutating}
-                    onClick={() => setSoldTarget(unit)}
-                    className={`vk-btn vk-btn--lg ${
-                      isLow ? "vk-btn--accent" : "vk-btn--primary"
-                    }`}
+                <div className="dp-catalog-body">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <h3
+                        className="bento-tile-title !text-[15px] !leading-[1.25] truncate"
+                        title={unitLabel}
+                      >
+                        {unitLabel}
+                      </h3>
+                      <p className="bento-muted !text-[12px] truncate mt-0.5">
+                        {formatBuildingStatus(unit.buildingStatus)}
+                      </p>
+                    </div>
+                    <span
+                      className={`bento-badge shrink-0 ${
+                        isOut
+                          ? "bento-badge--danger"
+                          : isLow
+                            ? "bento-badge--warn"
+                            : "bento-badge--ok"
+                      }`}
+                    >
+                      {isOut
+                        ? `Habis 0/${unit.unitsTotal}`
+                        : isLow
+                          ? `Menipis ${unit.unitsAvailable}/${unit.unitsTotal}`
+                          : `Sisa ${unit.unitsAvailable}/${unit.unitsTotal}`}
+                    </span>
+                  </div>
+
+                  <div
+                    className="flex items-center justify-between gap-2 pt-2"
+                    style={{ borderTop: "1px solid var(--vk-color-border)" }}
                   >
-                    <MinusCircle aria-hidden="true" />
-                    <span>Terjual 1 Unit</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={unit.unitsAvailable >= unit.unitsTotal || mutating}
-                    onClick={() => setUndoTarget(unit)}
-                    className="vk-btn vk-btn--lg"
-                  >
-                    <RotateCcw aria-hidden="true" />
-                    <span>Batalkan Terjual</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={mutating}
-                    onClick={() => setEditTarget(unit)}
-                    className="vk-btn vk-btn--lg"
-                  >
-                    <Edit3 aria-hidden="true" />
-                    <span>Ubah</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={mutating}
-                    onClick={() => setDeleteTarget(unit)}
-                    className="vk-btn vk-btn--ghost vk-btn--lg"
-                    style={{ color: "var(--vk-color-danger)" }}
-                  >
-                    <Trash2 aria-hidden="true" />
-                    <span>Hapus</span>
-                  </button>
+                    <span className="bento-num text-[13.5px] truncate">
+                      {formatRupiah(unit.price)}
+                    </span>
+                  </div>
+
+                  {unit.notes ? (
+                    <p
+                      className="bento-hint !text-[11.5px] line-clamp-2"
+                      style={{ margin: 0 }}
+                      title={unit.notes}
+                    >
+                      {unit.notes}
+                    </p>
+                  ) : null}
+
+                  <div className="mt-auto pt-1 flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={isOut || mutating}
+                      onClick={() => setSoldTarget(unit)}
+                      className={`vk-btn dp-catalog-btn flex-1 ${
+                        isLow ? "vk-btn--accent" : "vk-btn--primary"
+                      }`}
+                      title="Tandai terjual 1 unit"
+                    >
+                      <MinusCircle aria-hidden="true" />
+                      <span>Terjual 1</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={
+                        unit.unitsAvailable >= unit.unitsTotal || mutating
+                      }
+                      onClick={() => setUndoTarget(unit)}
+                      className="vk-btn dp-catalog-btn shrink-0 !px-2"
+                      aria-label={`Batalkan terjual ${unitLabel}`}
+                      title="Batalkan Terjual"
+                    >
+                      <RotateCcw aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={mutating}
+                      onClick={() => setEditTarget(unit)}
+                      className="vk-btn dp-catalog-btn shrink-0 !px-2"
+                      aria-label={`Ubah ${unitLabel}`}
+                      title="Ubah Unit"
+                    >
+                      <Edit3 aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={mutating}
+                      onClick={() => setDeleteTarget(unit)}
+                      className="vk-btn vk-btn--ghost dp-catalog-btn shrink-0 !px-2"
+                      style={{ color: "var(--vk-color-danger)" }}
+                      aria-label={`Hapus ${unitLabel}`}
+                      title="Hapus Unit"
+                    >
+                      <Trash2 aria-hidden="true" />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            </RevealCard>
-          </div>
-        );
-      })}
+              </RevealCard>
+            );
+          })}
+        </div>
+      ) : null}
 
       <UnitFormModal
         open={addOpen}

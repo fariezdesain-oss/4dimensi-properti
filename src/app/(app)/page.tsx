@@ -14,7 +14,7 @@ export interface CatalogProjectCard {
   id: string;
   name: string;
   area: string;
-  developerName: string;
+  developerName: string | null;
   housingType: "subsidi" | "komersil";
   status: "active" | "sold_out";
   unitCount?: number;
@@ -505,151 +505,119 @@ export default function BerandaPage() {
           </section>
         ) : null}
 
-        {!loading &&
-          filtered.map((project, idx) => {
-            const spanClass =
-              idx === 0
-                ? "bento-span-7"
-                : idx === 1
-                  ? "bento-span-5"
-                  : "bento-span-4";
-            const isLowStock =
-              project.status === "active" &&
-              project.unitsAvailable > 0 &&
-              project.unitsAvailable <= 3;
+        {!loading && filtered.length > 0 ? (
+          <div className="dp-catalog-grid">
+            {filtered.map((project) => {
+              const isLowStock =
+                project.status === "active" &&
+                project.unitsAvailable > 0 &&
+                project.unitsAvailable <= 3;
 
-            return (
-              <RevealCard
-                key={project.id}
-                className={`bento-tile bento-tile--flush ${spanClass} vk-card`}
-                spotlight
-              >
-                <ProjectCoverArtwork
-                  housingType={project.housingType}
-                  status={project.status}
-                  name={project.name}
-                  coverUrl={project.coverUrl}
-                />
-                <div className="bento-pad">
-                  <div className="bento-tile-head">
-                    <div>
-                      <h2
-                        className="bento-tile-title"
-                        style={idx === 0 ? { fontSize: "20px" } : undefined}
+              return (
+                <RevealCard
+                  key={project.id}
+                  className="bento-tile bento-tile--flush dp-catalog-card vk-card"
+                  spotlight
+                >
+                  <ProjectCoverArtwork
+                    housingType={project.housingType}
+                    status={project.status}
+                    name={project.name}
+                    coverUrl={project.coverUrl}
+                  />
+                  <div className="dp-catalog-body">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <h2 className="bento-tile-title !text-[15px] !leading-[1.25] truncate">
+                          {project.name}
+                        </h2>
+                        <p className="bento-muted !text-[12px] truncate mt-0.5">
+                          {project.developerName
+                            ? `${project.area} · ${project.developerName}`
+                            : project.area}
+                        </p>
+                      </div>
+                      <span
+                        className={`bento-badge shrink-0 ${
+                          project.status === "sold_out"
+                            ? "bento-badge--danger"
+                            : project.housingType === "subsidi"
+                              ? "bento-badge--subsidi"
+                              : "bento-badge--komersil"
+                        }`}
                       >
-                        {project.name}
-                      </h2>
-                      <p className="bento-muted">
-                        {project.area} · {project.developerName}
-                      </p>
-                    </div>
-                    <span
-                      className={`bento-badge ${
-                        project.status === "sold_out"
-                          ? "bento-badge--danger"
+                        {project.status === "sold_out"
+                          ? "Habis Terjual"
                           : project.housingType === "subsidi"
-                            ? "bento-badge--subsidi"
-                            : "bento-badge--komersil"
-                      }`}
-                    >
-                      {project.status === "sold_out"
-                        ? "Habis Terjual"
-                        : project.housingType === "subsidi"
-                          ? "Subsidi"
-                          : "Komersil"}
-                    </span>
-                  </div>
-
-                  {idx === 0 ? (
-                    <div className="bento-meta-grid">
-                      <div className="bento-meta-item">
-                        <span className="bento-meta-label">Sisa Unit</span>
-                        <span className="bento-meta-val">
-                          {project.unitsTotal === 0
-                            ? "Belum ada unit"
-                            : `${project.unitsAvailable} unit tersedia`}
-                        </span>
-                      </div>
-                      <div className="bento-meta-item">
-                        <span className="bento-meta-label">Mulai Harga</span>
-                        <span className="bento-meta-val bento-num">
-                          {formatRupiah(project.minPrice)}
-                        </span>
-                      </div>
-                      <div className="bento-meta-item">
-                        <span className="bento-meta-label">
-                          Status Bangunan
-                        </span>
-                        <span className="bento-meta-val">
-                          {project.buildingStatuses.length > 0
-                            ? project.buildingStatuses
-                                .map((s) => formatBuildingStatus(s))
-                                .join(" & ")
-                            : "-"}
-                        </span>
-                      </div>
+                            ? "Subsidi"
+                            : "Komersil"}
+                      </span>
                     </div>
-                  ) : (
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+
+                    <div
+                      className="flex items-center justify-between gap-2 pt-2"
+                      style={{ borderTop: "1px solid var(--vk-color-border)" }}
+                    >
+                      <span className="bento-num text-[13.5px] truncate">
+                        {formatRupiah(project.minPrice)}
+                      </span>
                       {project.unitsTotal === 0 ? (
-                        <span className="bento-badge">Belum ada unit</span>
+                        <span className="bento-badge shrink-0">
+                          Belum ada unit
+                        </span>
                       ) : project.status === "sold_out" ? (
-                        <span className="bento-muted">
-                          0 dari {project.unitsTotal} unit
+                        <span className="bento-muted !text-[12px] shrink-0">
+                          0/{project.unitsTotal} unit
                         </span>
                       ) : (
                         <span
-                          className={`bento-badge ${
+                          className={`bento-badge shrink-0 ${
                             isLowStock ? "bento-badge--warn" : "bento-badge--ok"
                           }`}
                         >
                           {isLowStock
-                            ? `Stok menipis: ${project.unitsAvailable} unit`
-                            : `${project.unitsAvailable} unit tersedia`}
+                            ? `Menipis: ${project.unitsAvailable}`
+                            : `${project.unitsAvailable} unit`}
                         </span>
                       )}
-                      <span className="bento-num">
-                        {formatRupiah(project.minPrice)}
-                      </span>
                     </div>
-                  )}
 
-                  <div className="mt-auto flex flex-wrap gap-2">
-                    <Link
-                      href={`/perumahan/${project.id}`}
-                      className={`vk-btn ${
-                        idx === 0
-                          ? "vk-btn--primary"
-                          : idx === 1
-                            ? "vk-btn--ink"
-                            : "vk-btn--block"
-                      }`}
-                    >
-                      {project.status === "sold_out"
-                        ? "Lihat Arsip Unit"
-                        : "Buka Detail"}
-                    </Link>
-                    {idx <= 1 ? (
+                    {project.buildingStatuses.length > 0 ? (
+                      <p className="bento-muted !text-[11.5px] truncate">
+                        {project.buildingStatuses
+                          .map((s) => formatBuildingStatus(s))
+                          .join(" · ")}
+                      </p>
+                    ) : null}
+
+                    <div className="mt-auto pt-1 flex items-center gap-1.5">
+                      <Link
+                        href={`/perumahan/${project.id}`}
+                        className="vk-btn vk-btn--primary dp-catalog-btn flex-1"
+                      >
+                        {project.status === "sold_out"
+                          ? "Arsip Unit"
+                          : "Detail"}
+                      </Link>
                       <Link
                         href={`/perumahan/${project.id}/unit`}
-                        className="vk-btn"
+                        className="vk-btn dp-catalog-btn"
                       >
-                        Kelola Unit
+                        Unit
                       </Link>
-                    ) : null}
-                    {idx === 0 ? (
                       <Link
                         href={`/perumahan/${project.id}/brosur`}
-                        className="vk-btn"
+                        className="vk-btn dp-catalog-btn"
                       >
                         Brosur
                       </Link>
-                    ) : null}
+                    </div>
                   </div>
-                </div>
-              </RevealCard>
-            );
-          })}
+                </RevealCard>
+              );
+            })}
+          </div>
+        ) : null}
       </RevealSection>
 
       <Link

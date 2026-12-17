@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
-import { AuthSplitShell } from "@/components/auth/AuthSplitShell";
 import { authClient } from "@/lib/auth-client";
 import { mapAuthErrorToIndonesian } from "@/lib/auth-errors";
 import { loginSchema } from "@/lib/validators";
@@ -54,13 +53,7 @@ export default function MasukPage() {
   }
 
   return (
-    <AuthSplitShell
-      mode="login"
-      formTitle="Selamat Datang Kembali"
-      formSubtitle="Masuk dengan akun sales untuk mengelola data perumahan, stok unit perum, dan jalur MCP pribadi."
-      heroHeadline="Satu sumber data perumahan dan unit perum untuk seluruh tim sales."
-      heroDescription="Catat developer, kelompok unit per blok, harga, foto lapangan, dan bagikan ringkasan ke agent AI melalui jalur MCP read-only."
-    >
+    <>
       <form onSubmit={handleSubmit} className="flex flex-col gap-3.5 lg:gap-3" noValidate>
         <div className="bento-field">
           <label className="bento-label" htmlFor="login-email">
@@ -165,6 +158,6 @@ export default function MasukPage() {
           Daftar akun baru
         </Link>
       </p>
-    </AuthSplitShell>
+    </>
   );
 }

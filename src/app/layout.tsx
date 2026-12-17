@@ -1,5 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, IBM_Plex_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import {
+  Fraunces,
+  IBM_Plex_Mono,
+  Montserrat,
+  PT_Serif,
+  Plus_Jakarta_Sans,
+  Poppins,
+  Source_Sans_3,
+} from "next/font/google";
 import type { ReactNode } from "react";
 import { MotionProvider } from "@/components/motion";
 import { SerwistClientProvider } from "@/components/pwa/SerwistClientProvider";
@@ -20,7 +28,33 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 const ibmPlexMono = IBM_Plex_Mono({
   subsets: ["latin"],
   variable: "--font-mono",
-  weight: ["500", "600"],
+  weight: ["400", "500", "600"],
+});
+
+const montserrat = Montserrat({
+  subsets: ["latin"],
+  variable: "--font-montserrat",
+  weight: ["300", "400", "500", "600", "700", "800", "900"],
+  style: ["normal", "italic"],
+});
+
+const poppins = Poppins({
+  subsets: ["latin"],
+  variable: "--font-poppins",
+  weight: ["300", "400", "500", "600", "700", "800", "900"],
+  style: ["normal", "italic"],
+});
+
+const sourceSans3 = Source_Sans_3({
+  subsets: ["latin"],
+  variable: "--font-source-sans",
+  weight: ["300", "400", "500", "600", "700", "800", "900"],
+});
+
+const ptSerif = PT_Serif({
+  subsets: ["latin"],
+  variable: "--font-pt-serif",
+  weight: ["400", "700"],
 });
 
 function resolveMetadataBase(): URL {
@@ -99,7 +133,7 @@ export default function RootLayout({
     <html
       lang="id"
       suppressHydrationWarning
-      className={`${fraunces.variable} ${plusJakartaSans.variable} ${ibmPlexMono.variable} h-full antialiased`}
+      className={`${fraunces.variable} ${plusJakartaSans.variable} ${ibmPlexMono.variable} ${montserrat.variable} ${poppins.variable} ${sourceSans3.variable} ${ptSerif.variable} antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />

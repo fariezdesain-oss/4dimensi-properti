@@ -2,16 +2,22 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Copy,
+  Download,
   ExternalLink,
   Printer,
   RefreshCw,
   Share2,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { BrochureContent } from "@/components/perumahan/BrochureContent";
+import {
+  BrochureStudio,
+  type StudioGalleryPhoto,
+} from "@/components/brochure/BrochureStudio";
+import { exportBrochureElementToPng } from "@/lib/brochure/export-png";
+import type { BrochureState } from "@/lib/brochure/schema";
 import { formatHousingType } from "@/lib/format";
 import type { PublicBrochureProject } from "@/lib/public-brochure";
 
@@ -24,11 +30,18 @@ export default function BrosurPerumahanPage() {
   const isValidId = UUID_RE.test(projectId);
 
   const [project, setProject] = useState<PublicBrochureProject | null>(null);
+  const [galleryPhotos, setGalleryPhotos] = useState<StudioGalleryPhoto[]>([]);
+  const [brochure, setBrochure] = useState<BrochureState | null>(null);
   const [loading, setLoading] = useState(isValidId);
+  const [saving, setSaving] = useState(false);
+  const [exportingPng, setExportingPng] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(
     isValidId ? null : "ID perumahan tidak valid."
   );
   const [shareMsg, setShareMsg] = useState<string | null>(null);
+
+  const canvasRef = useRef<HTMLDivElement>(null);
 
   const loadBrochure = useCallback(async () => {
     if (!UUID_RE.test(projectId)) {
@@ -41,25 +54,12 @@ export default function BrosurPerumahanPage() {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await fetch(`/api/projects/${projectId}`, {
+      const res = await fetch(`/api/projects/${projectId}/brochure`, {
         cache: "no-store",
       });
       const data = (await res.json()) as {
-        project?: {
-          id: string;
-          name: string;
-          developerName: string;
-          area: string;
-          address: string | null;
-          mapsUrl: string | null;
-          housingType: "subsidi" | "komersil";
-          status: "active" | "sold_out";
-          description: string | null;
-          coverFullUrl?: string | null;
-          coverUrl?: string | null;
-          units?: PublicBrochureProject["units"];
-          payments?: PublicBrochureProject["payments"];
-        };
+        project?: PublicBrochureProject;
+        galleryPhotos?: StudioGalleryPhoto[];
         error?: string;
       };
 
@@ -70,34 +70,10 @@ export default function BrosurPerumahanPage() {
         return;
       }
 
-      const raw = data.project;
-      setProject({
-        id: raw.id,
-        name: raw.name,
-        developerName: raw.developerName,
-        area: raw.area,
-        address: raw.address,
-        mapsUrl: raw.mapsUrl,
-        housingType: raw.housingType,
-        status: raw.status,
-        description: raw.description,
-        coverPhotoUrl: raw.coverFullUrl ?? raw.coverUrl ?? null,
-        units: (raw.units ?? []).map((u) => ({
-          id: u.id,
-          blockName: u.blockName,
-          typeName: u.typeName,
-          buildingStatus: u.buildingStatus,
-          unitsAvailable: u.unitsAvailable,
-          price: u.price,
-        })),
-        payments: (raw.payments ?? []).map((p) => ({
-          id: p.id,
-          method: p.method,
-          downPayment: p.downPayment,
-          tenorMonths: p.tenorMonths,
-          installmentEstimate: p.installmentEstimate,
-        })),
-      });
+      setProject(data.project);
+      setBrochure(data.project.brochure);
+      setGalleryPhotos(data.galleryPhotos ?? []);
+      setDirty(false);
     } catch {
       setErrorMsg(
         "Koneksi terputus saat mengambil data brosur. Periksa sinyal lalu tekan Muat Ulang."
@@ -118,13 +94,103 @@ export default function BrosurPerumahanPage() {
     return `${window.location.origin}/brosur/${projectId}`;
   }
 
-  async function handleCopyLink() {
+  async function saveBrochureToServer(): Promise<boolean> {
+    if (!brochure || !project) return false;
+    setSaving(true);
     setShareMsg(null);
+    setErrorMsg(null);
+    try {
+      const res = await fetch(`/api/projects/${project.id}/brochure`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(brochure),
+      });
+      const data = (await res.json()) as {
+        brochure?: BrochureState;
+        error?: string;
+      };
+      if (!res.ok || !data.brochure) {
+        setShareMsg(data.error ?? "Gagal menyimpan konfigurasi brosur.");
+        return false;
+      }
+      setBrochure(data.brochure);
+      setProject((prev) =>
+        prev ? { ...prev, brochure: data.brochure!, hasSavedBrochure: true } : prev
+      );
+      setDirty(false);
+      return true;
+    } catch {
+      setShareMsg(
+        "Koneksi bermasalah saat menyimpan brosur. Perubahan Anda tetap ada di layar, silakan coba lagi."
+      );
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleSaveBrochure() {
+    const saved = await saveBrochureToServer();
+    if (saved) {
+      setShareMsg(
+        "Konfigurasi brosur berhasil disimpan dan otomatis sinkron ke tautan publik."
+      );
+    }
+  }
+
+  async function handleOpenPublic() {
+    if (!project || !brochure || saving) return;
+    const publicUrl = getPublicShareUrl();
+    if (!dirty && project.hasSavedBrochure) {
+      window.open(publicUrl, "_blank", "noopener,noreferrer");
+      return;
+    }
+    const popup = window.open("about:blank", "_blank");
+    const saved = await saveBrochureToServer();
+    if (saved) {
+      if (popup) {
+        popup.opener = null;
+        popup.location.href = publicUrl;
+      } else {
+        window.open(publicUrl, "_blank", "noopener,noreferrer");
+      }
+      setShareMsg("Perubahan template disimpan dan dibuka di tampilan publik.");
+    } else if (popup) {
+      popup.close();
+    }
+  }
+
+  async function handleDownloadPng() {
+    if (!canvasRef.current || !project || !brochure || exportingPng) return;
+    setExportingPng(true);
+    setShareMsg(null);
+    try {
+      await exportBrochureElementToPng(
+        canvasRef.current,
+        brochure.config.titleOverride || project.name
+      );
+      setShareMsg("Gambar brosur PNG HD berhasil diunduh.");
+    } catch {
+      setShareMsg(
+        "Gagal mengekspor gambar PNG. Pastikan seluruh gambar sudah selesai dimuat."
+      );
+    } finally {
+      setExportingPng(false);
+    }
+  }
+
+  async function handleCopyLink() {
+    if (!project) return;
+    setShareMsg(null);
+    if (dirty || !project.hasSavedBrochure) {
+      const saved = await saveBrochureToServer();
+      if (!saved) return;
+    }
     const url = getPublicShareUrl();
     try {
       await navigator.clipboard.writeText(url);
       setShareMsg(
-        "Tautan brosur publik disalin. Pembeli dapat membukanya tanpa login."
+        "Tautan brosur publik disalin. Pembeli dapat membukanya sesuai template yang dipilih."
       );
     } catch {
       setShareMsg(`Bagikan tautan publik ini secara manual: ${url}`);
@@ -134,11 +200,15 @@ export default function BrosurPerumahanPage() {
   async function handleShare() {
     if (!project) return;
     setShareMsg(null);
+    if (dirty || !project.hasSavedBrochure) {
+      const saved = await saveBrochureToServer();
+      if (!saved) return;
+    }
     const shareUrl = getPublicShareUrl();
     if (typeof navigator !== "undefined" && navigator.share) {
       try {
         await navigator.share({
-          title: `Brosur ${project.name}`,
+          title: `Brosur ${brochure?.config.titleOverride || project.name}`,
           text: `${project.name} (${formatHousingType(project.housingType)}) di ${project.area}`,
           url: shareUrl,
         });
@@ -153,11 +223,11 @@ export default function BrosurPerumahanPage() {
 
   return (
     <AppShell
-      title="Brosur Perumahan"
+      title="Studio Brosur Perumahan"
       subtitle={
         project
-          ? `${project.name} · Ringkasan publik siap cetak atau dibagikan ke pelanggan`
-          : "Memuat ringkasan publik perumahan..."
+          ? `${project.name} · Atur template, gambar pendukung, deskripsi, dan ekspor ke publik/PDF/PNG`
+          : "Memuat studio penyusunan brosur perumahan..."
       }
       backHref={isValidId ? `/perumahan/${projectId}` : "/"}
       backLabel={
@@ -166,16 +236,15 @@ export default function BrosurPerumahanPage() {
       hideMobileNav
       actions={
         <>
-          <Link
-            href={`/brosur/${projectId}`}
-            target="_blank"
-            rel="noopener noreferrer"
+          <button
+            type="button"
+            onClick={() => void handleOpenPublic()}
+            disabled={!project || saving}
             className="vk-btn"
-            aria-disabled={!project}
           >
             <ExternalLink aria-hidden="true" />
             <span>Tampilan Publik</span>
-          </Link>
+          </button>
           <button
             type="button"
             onClick={handleCopyLink}
@@ -196,12 +265,21 @@ export default function BrosurPerumahanPage() {
           </button>
           <button
             type="button"
+            onClick={() => void handleDownloadPng()}
+            disabled={!project || exportingPng}
+            className="vk-btn"
+          >
+            <Download aria-hidden="true" />
+            <span>{exportingPng ? "Mengekspor..." : "Unduh PNG"}</span>
+          </button>
+          <button
+            type="button"
             onClick={() => window.print()}
             disabled={!project}
             className="vk-btn vk-btn--primary vk-btn--lg"
           >
             <Printer aria-hidden="true" />
-            <span>Cetak / Simpan PDF</span>
+            <span>Cetak / PDF A4</span>
           </button>
         </>
       }
@@ -218,12 +296,12 @@ export default function BrosurPerumahanPage() {
           data-state="loading"
           aria-busy="true"
         >
-          <h2 className="bento-tile-title">Menyiapkan Brosur</h2>
+          <h2 className="bento-tile-title">Menyiapkan Studio Brosur</h2>
           <p className="bento-muted">
-            Memuat foto resolusi penuh dan daftar harga terbaru...
+            Memuat template, galeri foto proyek, dan daftar harga terbaru...
           </p>
         </section>
-      ) : errorMsg || !project ? (
+      ) : errorMsg || !project || !brochure ? (
         <section
           className="bento-tile bento-tile--warm"
           data-state="error"
@@ -250,7 +328,19 @@ export default function BrosurPerumahanPage() {
           </div>
         </section>
       ) : (
-        <BrochureContent project={project} />
+        <BrochureStudio
+          project={project}
+          galleryPhotos={galleryPhotos}
+          brochure={brochure}
+          onChangeBrochure={(next) => {
+            setBrochure(next);
+            setDirty(true);
+          }}
+          onSaveBrochure={handleSaveBrochure}
+          saving={saving}
+          dirty={dirty}
+          canvasRef={canvasRef}
+        />
       )}
     </AppShell>
   );

@@ -1,0 +1,577 @@
+import type { CSSProperties } from "react";
+import { ProjectCoverArtwork } from "@/components/perumahan/ProjectCoverArtwork";
+import type { BrochurePalette } from "@/lib/brochure/manifests";
+import {
+  buildWhatsappHref,
+  type BrochureState,
+  type HeroFocus,
+} from "@/lib/brochure/schema";
+import {
+  formatBuildingStatus,
+  formatHousingType,
+  formatPaymentMethod,
+  formatPriceOverrideOutput,
+  formatRupiah,
+} from "@/lib/format";
+import type { PublicBrochureProject } from "@/lib/public-brochure";
+
+export interface BrochureTemplateProps {
+  project: PublicBrochureProject;
+  brochure: BrochureState;
+  palette: BrochurePalette;
+  qrDataUrl: string | null;
+}
+
+export interface ResolvedBrochureData {
+  displayTitle: string;
+  brandName: string;
+  brandTagline: string;
+  tagline: string;
+  subheadline: string;
+  promoBadge: string;
+  pillTag: string;
+  priceLabel: string;
+  priceText: string;
+  ctaLabel: string;
+  calloutText: string;
+  displayDescription: string;
+  secondaryHeading: string;
+  secondaryDescription: string;
+  features: string[];
+  benefits: Array<{ title: string; text: string }>;
+  heroSrc: string | null;
+  heroObjPos: string;
+  galleryItems: Array<{ url: string; label: string | null }>;
+  phonePrimary: string;
+  phoneSecondary: string | null;
+  waHref: string | null;
+  email: string | null;
+  website: string | null;
+  addressText: string;
+  visibleUnits: PublicBrochureProject["units"];
+  uniqueMethods: Array<"kpr" | "cash" | "tempo">;
+}
+
+function focusObjectPosition(focus: HeroFocus): string {
+  if (focus === "top") return "center top";
+  if (focus === "bottom") return "center bottom";
+  return "center center";
+}
+
+export function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.trim().replace("#", "");
+  if (/^[0-9a-fA-F]{6}$/.test(clean)) {
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+  if (/^[0-9a-fA-F]{3}$/.test(clean)) {
+    const r = parseInt(clean[0] + clean[0], 16);
+    const g = parseInt(clean[1] + clean[1], 16);
+    const b = parseInt(clean[2] + clean[2], 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+  return `rgba(0, 0, 0, ${alpha})`;
+}
+
+export function resolveBrochureData(
+  project: PublicBrochureProject,
+  brochure: BrochureState
+): ResolvedBrochureData {
+  const { config } = brochure;
+  const visibleUnits =
+    config.selectedUnitIds && config.selectedUnitIds.length > 0
+      ? project.units.filter((u) => config.selectedUnitIds?.includes(u.id))
+      : project.units;
+
+  const startingPrice =
+    visibleUnits
+      .map((u) => u.price)
+      .filter((p): p is number => typeof p === "number" && p > 0)
+      .sort((a, b) => a - b)[0] ?? null;
+
+  const displayTitle = config.titleOverride || project.name;
+  const brandName =
+    config.brand.brandName ||
+    (config.visibility.showDeveloper && project.developerName
+      ? project.developerName
+      : "Data Properti");
+  const brandTagline =
+    config.brand.brandTagline || formatHousingType(project.housingType);
+
+  const displayDescription =
+    config.descriptionOverride !== null
+      ? config.descriptionOverride
+      : (project.description ??
+        `Hunian ${formatHousingType(project.housingType).toLowerCase()} di kawasan ${project.area} dengan akses mudah dan lingkungan nyaman.`);
+
+  const defaultFeatures =
+    visibleUnits.length > 0
+      ? visibleUnits.slice(0, 6).map((u) => {
+          const prefix = u.blockName ? `${u.blockName} ` : "";
+          return `${prefix}Tipe ${u.typeName} (${formatBuildingStatus(u.buildingStatus)})`;
+        })
+      : [
+          `Kategori ${formatHousingType(project.housingType)}`,
+          `Lokasi ${project.area}`,
+          "Legalitas Jelas & Aman",
+          "Lingkungan Nyaman & Asri",
+        ];
+
+  const features =
+    config.highlights.length > 0 ? config.highlights : defaultFeatures;
+
+  const defaultBenefits = [
+    {
+      title: "Lokasi Strategis",
+      text: `Terletak di kawasan berkembang ${project.area}.`,
+    },
+    {
+      title: "Skema Fleksibel",
+      text: "Tersedia dukungan pembayaran KPR, Cash, maupun Tempo.",
+    },
+    {
+      title: "Siap Survey",
+      text: "Jadwalkan kunjungan lokasi bersama tim sales resmi.",
+    },
+  ];
+
+  const benefits = [0, 1, 2].map((idx) => ({
+    title: config.benefits[idx]?.title || defaultBenefits[idx].title,
+    text: config.benefits[idx]?.text || defaultBenefits[idx].text,
+  }));
+
+  const phonePrimary =
+    config.contact.whatsappNumber || "Hubungi Tim Sales";
+  const waHref = buildWhatsappHref(config.contact.whatsappNumber, displayTitle);
+
+  const addressText = project.address
+    ? `${project.address}, ${project.area}`
+    : project.area;
+
+  return {
+    displayTitle,
+    brandName,
+    brandTagline,
+    tagline: config.tagline || formatHousingType(project.housingType),
+    subheadline:
+      config.subheadline ||
+      `${project.area}${config.visibility.showDeveloper && project.developerName ? ` · ${project.developerName}` : ""}`,
+    promoBadge: config.promoBadge || "HARGA TERBAIK",
+    pillTag: config.pillTag || formatHousingType(project.housingType),
+    priceLabel: config.priceLabel || "Harga Mulai",
+    priceText: config.visibility.showPrice
+      ? config.priceOverride
+        ? formatPriceOverrideOutput(config.priceOverride)
+        : startingPrice !== null
+          ? formatRupiah(startingPrice)
+          : "Hubungi Sales"
+      : "Hubungi Sales",
+    ctaLabel: config.ctaLabel || "HUBUNGI KAMI",
+    calloutText:
+      config.calloutText || "Hunian Ideal Untuk Keluarga Masa Kini",
+    displayDescription,
+    secondaryHeading: config.secondaryHeading || "Keunggulan Kawasan",
+    secondaryDescription:
+      config.secondaryDescription ||
+      `Lingkungan tertata di ${project.area} dengan akses mudah ke fasilitas umum dan transportasi.`,
+    features,
+    benefits,
+    heroSrc: config.assets.heroPhotoUrl ?? project.coverPhotoUrl,
+    heroObjPos: focusObjectPosition(config.assets.heroFocus),
+    galleryItems: config.assets.galleryItems,
+    phonePrimary,
+    phoneSecondary: config.contact.secondaryPhone,
+    waHref,
+    email: config.contact.email,
+    website: config.contact.website,
+    addressText,
+    visibleUnits,
+    uniqueMethods: Array.from(new Set(project.payments.map((p) => p.method))),
+  };
+}
+
+export function BrochureImg({
+  src,
+  alt,
+  className = "h-full w-full object-cover",
+  objectPosition = "center center",
+}: {
+  src: string;
+  alt: string;
+  className?: string;
+  objectPosition?: string;
+}) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt={alt}
+      crossOrigin="anonymous"
+      className={className}
+      style={{ objectPosition }}
+    />
+  );
+}
+
+export function BrochureHeroSlot({
+  src,
+  alt,
+  objectPosition,
+  project,
+  className = "h-full w-full object-cover",
+}: {
+  src: string | null;
+  alt: string;
+  objectPosition: string;
+  project: PublicBrochureProject;
+  className?: string;
+}) {
+  if (src) {
+    return (
+      <BrochureImg
+        src={src}
+        alt={alt}
+        className={className}
+        objectPosition={objectPosition}
+      />
+    );
+  }
+  return (
+    <ProjectCoverArtwork
+      name={project.name}
+      housingType={project.housingType}
+      status={project.status}
+    />
+  );
+}
+
+export function BrochureLogoImg({
+  src,
+  alt,
+  baseHeight,
+  maxWidth,
+  maxHeight,
+  scale = 1,
+  style,
+}: {
+  src: string;
+  alt: string;
+  baseHeight: number;
+  maxWidth: number;
+  maxHeight?: number;
+  scale?: number;
+  style?: CSSProperties;
+}) {
+  const safeScale = Math.min(2.0, Math.max(0.5, Number.isFinite(scale) ? scale : 1));
+  const targetHeight = Math.round(baseHeight * safeScale);
+  const cappedHeight = maxHeight ? Math.min(targetHeight, maxHeight) : targetHeight;
+  const targetMaxWidth = Math.round(maxWidth * safeScale);
+
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt={alt}
+      crossOrigin="anonymous"
+      style={{
+        height: `${cappedHeight}px`,
+        width: "auto",
+        maxWidth: `${targetMaxWidth}px`,
+        objectFit: "contain",
+        flexShrink: 0,
+        background: "transparent",
+        border: "none",
+        borderRadius: 0,
+        padding: 0,
+        boxShadow: "none",
+        display: "block",
+        ...style,
+      }}
+    />
+  );
+}
+
+export function BrochureBrandMark({
+  logoUrl,
+  logoScale = 1,
+  brandName,
+  brandTagline,
+  textColor,
+  mutedColor,
+  iconColor,
+  compact = false,
+}: {
+  logoUrl: string | null;
+  logoScale?: number;
+  brandName: string;
+  brandTagline?: string | null;
+  textColor: string;
+  mutedColor?: string;
+  iconColor: string;
+  compact?: boolean;
+}) {
+  return (
+    <div className="flex items-center gap-2 min-w-0">
+      {logoUrl ? (
+        <BrochureLogoImg
+          src={logoUrl}
+          alt={`Logo ${brandName}`}
+          baseHeight={compact ? 28 : 36}
+          maxWidth={compact ? 84 : 108}
+          maxHeight={compact ? 48 : 64}
+          scale={logoScale}
+        />
+      ) : (
+        <svg
+          viewBox="0 0 36 36"
+          className={`${compact ? "h-7 w-7" : "h-8 w-8"} shrink-0`}
+          fill="none"
+          aria-hidden="true"
+        >
+          <path
+            d="M4 17L18 6L32 17V31H22V21H14V31H4V17Z"
+            stroke={iconColor}
+            strokeWidth="2.5"
+            strokeLinejoin="round"
+          />
+        </svg>
+      )}
+      <div className="min-w-0">
+        <div
+          className={`${compact ? "text-xs" : "text-[13px]"} font-extrabold uppercase tracking-wide leading-tight truncate`}
+          style={{ color: textColor }}
+        >
+          {brandName}
+        </div>
+        {brandTagline ? (
+          <div
+            className="text-[10px] leading-tight truncate"
+            style={{ color: mutedColor ?? textColor }}
+          >
+            {brandTagline}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+export function BrochureQrBadge({
+  qrDataUrl,
+  mapsUrl,
+  projectName,
+  size = 52,
+}: {
+  qrDataUrl: string | null;
+  mapsUrl: string | null;
+  projectName: string;
+  size?: number;
+}) {
+  if (!qrDataUrl || !mapsUrl) return null;
+  return (
+    <a
+      href={mapsUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="flex flex-col items-center gap-0.5 rounded-lg bg-white p-1 shrink-0 no-underline shadow-sm"
+      title="Buka lokasi di Google Maps"
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={qrDataUrl}
+        alt={`QR Google Maps ${projectName}`}
+        width={size}
+        height={size}
+        style={{ width: size, height: size }}
+        className="block"
+      />
+      <span className="text-[8.5px] font-bold text-[#182720]">Scan Lokasi</span>
+    </a>
+  );
+}
+
+export function BrochurePhoneLink({
+  phone,
+  waHref,
+  color,
+  className = "",
+}: {
+  phone: string;
+  waHref: string | null;
+  color: string;
+  className?: string;
+}) {
+  if (waHref) {
+    return (
+      <a
+        href={waHref}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={`no-underline hover:underline ${className}`}
+        style={{ color }}
+      >
+        {phone}
+      </a>
+    );
+  }
+  return (
+    <span className={className} style={{ color }}>
+      {phone}
+    </span>
+  );
+}
+
+export function OptionalUnitTableSection({
+  project,
+  brochure,
+  palette,
+}: {
+  project: PublicBrochureProject;
+  brochure: BrochureState;
+  palette: BrochurePalette;
+}) {
+  const { config } = brochure;
+  if (!config.visibility.showUnitTable) return null;
+
+  const data = resolveBrochureData(project, brochure);
+
+  return (
+    <section
+      aria-label="Daftar tipe unit dan skema pembayaran"
+      className="p-5 sm:p-6"
+      style={{
+        background: palette.bg,
+        borderTop: `1px solid ${palette.border}`,
+        color: palette.text,
+      }}
+    >
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+        <h3
+          className="text-xs font-extrabold uppercase tracking-wider"
+          style={{ color: palette.text }}
+        >
+          Daftar Tipe Unit &amp; Skema Pembayaran
+        </h3>
+        {config.visibility.showPayments && data.uniqueMethods.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {data.uniqueMethods.map((m) => (
+              <span
+                key={m}
+                className="rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold"
+                style={{
+                  background: palette.accent,
+                  color: palette.onAccent,
+                }}
+              >
+                {formatPaymentMethod(m)}
+              </span>
+            ))}
+          </div>
+        ) : null}
+      </div>
+
+      {data.visibleUnits.length === 0 ? (
+        <p className="text-xs" style={{ color: palette.muted }}>
+          Belum ada tipe unit yang dipilih untuk ditampilkan.
+        </p>
+      ) : (
+        <div
+          className="overflow-hidden rounded-xl"
+          style={{ border: `1px solid ${palette.border}` }}
+        >
+          <table className="w-full border-collapse text-left">
+            <thead>
+              <tr
+                style={{
+                  background: palette.surface,
+                  borderBottom: `1px solid ${palette.border}`,
+                }}
+              >
+                <th
+                  className="px-3 py-2 text-[10px] font-bold uppercase tracking-wider"
+                  style={{ color: palette.muted }}
+                >
+                  Tipe / Blok
+                </th>
+                <th
+                  className="px-3 py-2 text-[10px] font-bold uppercase tracking-wider"
+                  style={{ color: palette.muted }}
+                >
+                  Bangunan
+                </th>
+                {config.visibility.showStock ? (
+                  <th
+                    className="px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-right"
+                    style={{ color: palette.muted }}
+                  >
+                    Stok
+                  </th>
+                ) : null}
+                {config.visibility.showPrice ? (
+                  <th
+                    className="px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-right"
+                    style={{ color: palette.muted }}
+                  >
+                    Harga
+                  </th>
+                ) : null}
+              </tr>
+            </thead>
+            <tbody>
+              {data.visibleUnits.map((unit, idx) => (
+                <tr
+                  key={unit.id}
+                  style={{
+                    background: idx % 2 === 0 ? palette.bg : palette.surface,
+                    borderTop:
+                      idx > 0 ? `1px solid ${palette.border}` : undefined,
+                  }}
+                >
+                  <td
+                    className="px-3 py-2 text-xs font-semibold"
+                    style={{ color: palette.text }}
+                  >
+                    {unit.blockName ? `${unit.blockName} · ` : ""}
+                    {unit.typeName}
+                  </td>
+                  <td
+                    className="px-3 py-2 text-[11.5px]"
+                    style={{ color: palette.muted }}
+                  >
+                    {formatBuildingStatus(unit.buildingStatus)}
+                  </td>
+                  {config.visibility.showStock ? (
+                    <td
+                      className="px-3 py-2 text-right text-[11.5px] font-semibold"
+                      style={{ color: palette.text }}
+                    >
+                      {unit.unitsAvailable > 0
+                        ? `${unit.unitsAvailable} unit`
+                        : "Terjual"}
+                    </td>
+                  ) : null}
+                  {config.visibility.showPrice ? (
+                    <td
+                      className="px-3 py-2 text-right font-mono text-xs font-bold tabular-nums"
+                      style={{ color: palette.text }}
+                    >
+                      {formatRupiah(unit.price)}
+                    </td>
+                  ) : null}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {config.visibility.showPayments && project.paymentNotes ? (
+        <p className="mt-2 text-[11px]" style={{ color: palette.muted }}>
+          Catatan Pembayaran: {project.paymentNotes}
+        </p>
+      ) : null}
+    </section>
+  );
+}

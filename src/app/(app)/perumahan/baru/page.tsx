@@ -53,7 +53,7 @@ export default function PerumahanBaruPage() {
   const [address, setAddress] = useState("");
   const [mapsUrl, setMapsUrl] = useState("");
   const [housingType, setHousingType] = useState<"subsidi" | "komersil">(
-    "subsidi"
+    "komersil"
   );
   const [description, setDescription] = useState("");
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodKey[]>([]);
@@ -294,7 +294,7 @@ export default function PerumahanBaruPage() {
       backLabel="Kembali ke Katalog Perumahan"
       hideMobileNav
     >
-      <form onSubmit={handleSubmit} className="bento-grid pb-20" noValidate>
+      <form onSubmit={handleSubmit} className="bento-grid" noValidate>
         <RevealCard className="bento-tile bento-span-7" spotlight>
           <h2 className="bento-tile-title">Informasi Perumahan</h2>
 
@@ -316,7 +316,7 @@ export default function PerumahanBaruPage() {
 
           <div className="bento-field">
             <label className="bento-label" htmlFor="p-dev">
-              Developer
+              Developer (Opsional)
             </label>
             <div className="flex gap-2">
               <select
@@ -325,12 +325,11 @@ export default function PerumahanBaruPage() {
                 name="developer_id"
                 value={developerId}
                 onChange={(e) => setDeveloperId(e.target.value)}
-                required
               >
                 <option value="">
                   {loadingDevs
                     ? "Memuat daftar developer..."
-                    : "Pilih developer..."}
+                    : "Tanpa developer (opsional)"}
                 </option>
                 {developers.map((dev) => (
                   <option key={dev.id} value={dev.id}>
@@ -378,16 +377,6 @@ export default function PerumahanBaruPage() {
               >
                 <button
                   type="button"
-                  onClick={() => setHousingType("subsidi")}
-                  className={`vk-btn vk-btn--lg ${
-                    housingType === "subsidi" ? "vk-btn--primary" : ""
-                  }`}
-                  aria-pressed={housingType === "subsidi"}
-                >
-                  Subsidi
-                </button>
-                <button
-                  type="button"
                   onClick={() => setHousingType("komersil")}
                   className={`vk-btn vk-btn--lg ${
                     housingType === "komersil" ? "vk-btn--accent" : ""
@@ -395,6 +384,16 @@ export default function PerumahanBaruPage() {
                   aria-pressed={housingType === "komersil"}
                 >
                   Komersil
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHousingType("subsidi")}
+                  className={`vk-btn vk-btn--lg ${
+                    housingType === "subsidi" ? "vk-btn--primary" : ""
+                  }`}
+                  aria-pressed={housingType === "subsidi"}
+                >
+                  Subsidi
                 </button>
               </div>
             </div>
@@ -419,7 +418,7 @@ export default function PerumahanBaruPage() {
               Deskripsi Singkat (Opsional)
             </label>
             <textarea
-              className="bento-textarea"
+              className="bento-textarea whitespace-pre-wrap"
               id="p-desc"
               name="description"
               placeholder="Contoh: Dekat tol, bebas banjir, lingkungan asri..."
@@ -436,7 +435,7 @@ export default function PerumahanBaruPage() {
 
           <div className="bento-field">
             <label className="bento-label" htmlFor="p-maps">
-              Tautan Google Maps
+              Tautan Google Maps (Opsional)
             </label>
             <input
               className="bento-input"
@@ -620,13 +619,13 @@ export default function PerumahanBaruPage() {
         </RevealCard>
 
         <div className="bento-actionbar">
-          <Link href="/" className="vk-btn vk-btn--lg">
+          <Link href="/" className="vk-btn vk-btn--lg sm:min-w-[96px]">
             Batal
           </Link>
           <button
             type="submit"
             disabled={saving || uploadingPhoto}
-            className="vk-btn vk-btn--primary vk-btn--lg flex-1"
+            className="vk-btn vk-btn--primary vk-btn--lg flex-1 sm:flex-none sm:min-w-[184px] sm:px-6"
           >
             {uploadingPhoto
               ? "Mengunggah Foto..."

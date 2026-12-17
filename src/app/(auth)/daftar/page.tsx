@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2 } from "lucide-react";
-import { AuthSplitShell } from "@/components/auth/AuthSplitShell";
 import { authClient } from "@/lib/auth-client";
 import { mapAuthErrorToIndonesian } from "@/lib/auth-errors";
 import { registerSchema } from "@/lib/validators";
@@ -101,13 +100,7 @@ export default function DaftarPage() {
   }
 
   return (
-    <AuthSplitShell
-      mode="register"
-      formTitle="Buat Akun Sales Baru"
-      formSubtitle="Nama Anda tercatat pada riwayat input, pembaruan stok unit, dan URL MCP pribadi."
-      heroHeadline="Setiap sales memiliki jalur katalog dan API key MCP pribadi."
-      heroDescription="Daftarkan akun tim Anda agar seluruh pembaruan unit perum dan foto lapangan tetap sinkron dalam satu katalog bersama."
-    >
+    <>
       <form onSubmit={handleSubmit} className="flex flex-col gap-3 lg:gap-2.5" noValidate>
         <div className="bento-field">
           <label className="bento-label" htmlFor="reg-nama">
@@ -330,6 +323,6 @@ export default function DaftarPage() {
           Masuk di sini
         </Link>
       </p>
-    </AuthSplitShell>
+    </>
   );
 }

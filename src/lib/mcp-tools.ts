@@ -111,7 +111,7 @@ export async function executeCariPerumahan(
         coverPhotoId: projects.coverPhotoId,
       })
       .from(projects)
-      .innerJoin(developers, eq(projects.developerId, developers.id))
+      .leftJoin(developers, eq(projects.developerId, developers.id))
       .where(
         input.status === "semua" ? undefined : eq(projects.status, input.status)
       )
@@ -233,7 +233,7 @@ export async function executeCariPerumahan(
       results.push({
         id: proj.id,
         nama: proj.name,
-        developer: proj.developerName,
+        developer: proj.developerName ?? null,
         daerah: proj.area,
         jenis: proj.housingType,
         status: proj.status,
@@ -292,7 +292,7 @@ export async function executeDetailPerumahan(
         coverPhotoId: projects.coverPhotoId,
       })
       .from(projects)
-      .innerJoin(developers, eq(projects.developerId, developers.id))
+      .leftJoin(developers, eq(projects.developerId, developers.id))
       .where(input.project_id ? eq(projects.id, input.project_id) : undefined);
 
     const target = input.project_id
@@ -355,7 +355,7 @@ export async function executeDetailPerumahan(
       perumahan: {
         id: target.id,
         nama: target.name,
-        developer: target.developerName,
+        developer: target.developerName ?? null,
         daerah: target.area,
         alamat: target.address,
         jenis: target.housingType,

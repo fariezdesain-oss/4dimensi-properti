@@ -5,6 +5,7 @@ import { Camera, ImagePlus, Trash2 } from "lucide-react";
 import { CameraCaptureModal } from "@/components/media/CameraCaptureModal";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
 import { compressAndUploadPhoto } from "@/lib/image-upload";
+import { formatThousandDots, parseThousandDots } from "@/lib/format";
 import { OFFLINE_MUTATION_MESSAGE, useOnlineStatus } from "@/lib/use-online-status";
 import { unitListingSchema } from "@/lib/validators";
 
@@ -83,9 +84,7 @@ function UnitFormBody({
     initialUnit ? String(initialUnit.unitsAvailable) : "10"
   );
   const [price, setPrice] = useState(
-    initialUnit?.price !== null && initialUnit?.price !== undefined
-      ? String(initialUnit.price)
-      : ""
+    formatThousandDots(initialUnit?.price)
   );
   const [notes, setNotes] = useState(initialUnit?.notes ?? "");
 
@@ -187,7 +186,7 @@ function UnitFormBody({
       buildingStatus,
       unitsTotal,
       unitsAvailable,
-      price: price.trim() === "" ? null : price,
+      price: parseThousandDots(price),
       notes: notes.trim() || null,
       photo: uploadedPhoto ?? undefined,
     });
@@ -365,11 +364,11 @@ function UnitFormBody({
             <input
               id="uf-harga"
               className="bento-input bento-num"
-              type="number"
-              min={0}
-              placeholder="185000000"
+              type="text"
+              inputMode="numeric"
+              placeholder="185.000.000"
               value={price}
-              onChange={(e) => setPrice(e.target.value)}
+              onChange={(e) => setPrice(formatThousandDots(e.target.value))}
             />
           </div>
         </div>

@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
-import { Copy, Printer, RefreshCw, Share2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Copy, Download, Printer, RefreshCw, Share2 } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
-import { BrochureContent } from "@/components/perumahan/BrochureContent";
+import { BrochureCanvas } from "@/components/brochure/BrochureCanvas";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { exportBrochureElementToPng } from "@/lib/brochure/export-png";
 import { formatHousingType } from "@/lib/format";
 import type { PublicBrochureProject } from "@/lib/public-brochure";
 
@@ -20,10 +21,12 @@ export default function PublicBrosurPage() {
 
   const [project, setProject] = useState<PublicBrochureProject | null>(null);
   const [loading, setLoading] = useState(isValidId);
+  const [exportingPng, setExportingPng] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(
     isValidId ? null : "Tautan brosur perumahan tidak valid."
   );
   const [shareMsg, setShareMsg] = useState<string | null>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
 
   const loadBrochure = useCallback(async () => {
     if (!UUID_RE.test(projectId)) {
@@ -83,7 +86,7 @@ export default function PublicBrosurPage() {
     if (typeof navigator !== "undefined" && navigator.share) {
       try {
         await navigator.share({
-          title: `Brosur ${project.name}`,
+          title: `Brosur ${project.brochure.config.titleOverride || project.name}`,
           text: `${project.name} (${formatHousingType(project.housingType)}) di ${project.area}`,
           url: window.location.href,
         });
@@ -94,6 +97,25 @@ export default function PublicBrosurPage() {
       }
     }
     await handleCopyLink();
+  }
+
+  async function handleDownloadPng() {
+    if (!canvasRef.current || !project || exportingPng) return;
+    setExportingPng(true);
+    setShareMsg(null);
+    try {
+      await exportBrochureElementToPng(
+        canvasRef.current,
+        project.brochure.config.titleOverride || project.name
+      );
+      setShareMsg("Gambar brosur PNG HD berhasil diunduh.");
+    } catch {
+      setShareMsg(
+        "Gagal mengunduh gambar PNG. Pastikan seluruh gambar sudah dimuat."
+      );
+    } finally {
+      setExportingPng(false);
+    }
   }
 
   return (
@@ -131,12 +153,21 @@ export default function PublicBrosurPage() {
             </button>
             <button
               type="button"
+              onClick={() => void handleDownloadPng()}
+              disabled={!project || exportingPng}
+              className="vk-btn"
+            >
+              <Download aria-hidden="true" />
+              <span>{exportingPng ? "Mengekspor..." : "Unduh PNG"}</span>
+            </button>
+            <button
+              type="button"
               onClick={() => window.print()}
               disabled={!project}
               className="vk-btn vk-btn--primary vk-btn--lg"
             >
               <Printer aria-hidden="true" />
-              <span>Cetak / Simpan PDF</span>
+              <span>Cetak / PDF A4</span>
             </button>
           </div>
         </div>
@@ -160,6 +191,15 @@ export default function PublicBrosurPage() {
             >
               <Share2 aria-hidden="true" />
               <span>Bagikan</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleDownloadPng()}
+              disabled={exportingPng}
+              className="vk-btn"
+            >
+              <Download aria-hidden="true" />
+              <span>{exportingPng ? "Ekspor..." : "PNG"}</span>
             </button>
             <button
               type="button"
@@ -216,7 +256,11 @@ export default function PublicBrosurPage() {
             </div>
           </section>
         ) : (
-          <BrochureContent project={project} />
+          <BrochureCanvas
+            project={project}
+            brochure={project.brochure}
+            canvasRef={canvasRef}
+          />
         )}
       </main>
     </div>

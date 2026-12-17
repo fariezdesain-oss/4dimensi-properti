@@ -152,7 +152,7 @@ export async function GET(request: Request) {
       updatedAt: projects.updatedAt,
     })
     .from(projects)
-    .innerJoin(developers, eq(projects.developerId, developers.id))
+    .leftJoin(developers, eq(projects.developerId, developers.id))
     .where(conditions.length > 0 ? and(...conditions) : undefined)
     .orderBy(desc(projects.updatedAt));
 
@@ -290,7 +290,7 @@ export async function GET(request: Request) {
         id: p.id,
         name: p.name,
         developerId: p.developerId,
-        developerName: p.developerName,
+        developerName: p.developerName ?? null,
         area: p.area,
         address: p.address,
         mapsUrl: p.mapsUrl,
@@ -322,17 +322,19 @@ export async function POST(request: Request) {
     return zodErrorResponse(parsed.error);
   }
 
-  const [dev] = await db
-    .select({ id: developers.id, name: developers.name })
-    .from(developers)
-    .where(eq(developers.id, parsed.data.developerId))
-    .limit(1);
+  if (parsed.data.developerId) {
+    const [dev] = await db
+      .select({ id: developers.id, name: developers.name })
+      .from(developers)
+      .where(eq(developers.id, parsed.data.developerId))
+      .limit(1);
 
-  if (!dev) {
-    return NextResponse.json(
-      { error: "Developer yang dipilih tidak ditemukan." },
-      { status: 404 }
-    );
+    if (!dev) {
+      return NextResponse.json(
+        { error: "Developer yang dipilih tidak ditemukan." },
+        { status: 404 }
+      );
+    }
   }
 
   const uniqueMethods = parsed.data.paymentMethods
@@ -344,7 +346,7 @@ export async function POST(request: Request) {
       .insert(projects)
       .values({
         name: parsed.data.name,
-        developerId: parsed.data.developerId,
+        developerId: parsed.data.developerId ?? null,
         area: parsed.data.area,
         address: parsed.data.address ?? null,
         mapsUrl: parsed.data.mapsUrl ?? null,

@@ -52,7 +52,7 @@ export async function GET(
       updatedByName: user.name,
     })
     .from(projects)
-    .innerJoin(developers, eq(projects.developerId, developers.id))
+    .leftJoin(developers, eq(projects.developerId, developers.id))
     .leftJoin(user, eq(projects.updatedBy, user.id))
     .where(eq(projects.id, projectId))
     .limit(1);
@@ -180,7 +180,10 @@ export async function PATCH(
       .update(projects)
       .set({
         name: parsed.data.name ?? existing.name,
-        developerId: parsed.data.developerId ?? existing.developerId,
+        developerId:
+          parsed.data.developerId !== undefined
+            ? parsed.data.developerId
+            : existing.developerId,
         area: parsed.data.area ?? existing.area,
         address:
           parsed.data.address !== undefined

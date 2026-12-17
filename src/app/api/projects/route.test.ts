@@ -171,7 +171,7 @@ describe("API /api/projects & /api/developers", () => {
       if (selectCount === 1) {
         return {
           from: () => ({
-            innerJoin: () => ({
+            leftJoin: () => ({
               where: () => ({
                 orderBy: async () => [
                   {
@@ -350,7 +350,7 @@ describe("API /api/projects & /api/developers", () => {
       if (selectCount === 1) {
         return {
           from: () => ({
-            innerJoin: () => ({
+            leftJoin: () => ({
               where: () => ({
                 orderBy: async () => [
                   {

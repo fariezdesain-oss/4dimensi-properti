@@ -63,9 +63,9 @@ export const projects = pgTable(
   {
     id: uuid("id").defaultRandom().primaryKey(),
     name: text("name").notNull(),
-    developerId: uuid("developer_id")
-      .notNull()
-      .references(() => developers.id, { onDelete: "restrict" }),
+    developerId: uuid("developer_id").references(() => developers.id, {
+      onDelete: "restrict",
+    }),
     area: text("area").notNull(),
     address: text("address"),
     mapsUrl: text("maps_url"),
@@ -311,6 +311,25 @@ export const pushSubscriptions = pgTable("push_subscriptions", {
     .references(() => user.id, { onDelete: "cascade" }),
   endpoint: text("endpoint").notNull().unique(),
   keys: jsonb("keys").$type<{ p256dh: string; auth: string }>().notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at")
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
+});
+
+export const projectBrochures = pgTable("project_brochures", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  projectId: uuid("project_id")
+    .notNull()
+    .unique()
+    .references(() => projects.id, { onDelete: "cascade" }),
+  templateId: text("template_id").default("editorial_luxury").notNull(),
+  themeId: text("theme_id").default("forest_gold").notNull(),
+  config: jsonb("config").$type<Record<string, unknown>>().notNull(),
+  updatedBy: text("updated_by").references(() => user.id, {
+    onDelete: "set null",
+  }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at")
     .defaultNow()

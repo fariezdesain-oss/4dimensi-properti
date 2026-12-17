@@ -1,30 +1,80 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { LayoutGroup, motion, useReducedMotion } from "motion/react";
+import { usePathname } from "next/navigation";
+import type { PointerEvent, ReactNode } from "react";
+import {
+  LayoutGroup,
+  motion,
+  useMotionValue,
+  useReducedMotion,
+  useSpring,
+} from "motion/react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { SplitWordsHeading } from "@/components/motion";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
+type AuthMode = "login" | "register";
+
+const AUTH_COPY: Record<
+  AuthMode,
+  {
+    formTitle: string;
+    formSubtitle: string;
+    heroHeadline: string;
+    heroDescription: string;
+  }
+> = {
+  login: {
+    formTitle: "Selamat Datang Kembali",
+    formSubtitle:
+      "Masuk dengan akun sales untuk mengelola data perumahan, stok unit perum, dan jalur MCP pribadi.",
+    heroHeadline:
+      "Satu sumber data perumahan dan unit perum untuk seluruh tim sales.",
+    heroDescription:
+      "Catat developer, kelompok unit per blok, harga, foto lapangan, dan bagikan ringkasan ke agent AI melalui jalur MCP read-only.",
+  },
+  register: {
+    formTitle: "Buat Akun Sales Baru",
+    formSubtitle:
+      "Nama Anda tercatat pada riwayat input, pembaruan stok unit, dan URL MCP pribadi.",
+    heroHeadline:
+      "Setiap sales memiliki jalur katalog dan API key MCP pribadi.",
+    heroDescription:
+      "Daftarkan akun tim Anda agar seluruh pembaruan unit perum dan foto lapangan tetap sinkron dalam satu katalog bersama.",
+  },
+};
+
 interface AuthSplitShellProps {
-  mode: "login" | "register";
-  formTitle: string;
-  formSubtitle: string;
-  heroHeadline: string;
-  heroDescription: string;
   children: ReactNode;
 }
 
-export function AuthSplitShell({
-  mode,
-  formTitle,
-  formSubtitle,
-  heroHeadline,
-  heroDescription,
-  children,
-}: AuthSplitShellProps) {
+export function AuthSplitShell({ children }: AuthSplitShellProps) {
+  const pathname = usePathname();
+  const mode: AuthMode = pathname?.startsWith("/daftar") ? "register" : "login";
+  const { formTitle, formSubtitle, heroHeadline, heroDescription } =
+    AUTH_COPY[mode];
   const reduced = useReducedMotion();
+  const rawRotateX = useMotionValue(0);
+  const rawRotateY = useMotionValue(0);
+  const rotateX = useSpring(rawRotateX, { stiffness: 180, damping: 22, mass: 0.6 });
+  const rotateY = useSpring(rawRotateY, { stiffness: 180, damping: 22, mass: 0.6 });
+
+  function handleHousePointerMove(event: PointerEvent<HTMLDivElement>) {
+    if (reduced) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const px = (event.clientX - rect.left) / rect.width - 0.5;
+    const py = (event.clientY - rect.top) / rect.height - 0.5;
+    rawRotateY.set(px * 10);
+    rawRotateX.set(-py * 10);
+  }
+
+  function handleHousePointerLeave() {
+    rawRotateX.set(0);
+    rawRotateY.set(0);
+  }
 
   return (
     <main className="dp-auth-shell">
@@ -44,62 +94,44 @@ export function AuthSplitShell({
         </div>
 
         <div className="my-auto max-w-[480px] py-3 flex flex-col gap-4">
-          <svg
-            viewBox="0 0 360 165"
-            width={360}
-            height={165}
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-hidden="true"
-            className="w-full max-w-[460px] h-auto"
+          <motion.div
+            className="w-full max-w-[460px] select-none"
+            initial={reduced ? false : { opacity: 0, y: 16, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={
+              reduced
+                ? { duration: 0 }
+                : { duration: 0.55, ease: [0.22, 1, 0.36, 1] }
+            }
+            whileHover={reduced ? undefined : { y: -4 }}
+            onPointerMove={handleHousePointerMove}
+            onPointerLeave={handleHousePointerLeave}
+            style={
+              reduced
+                ? undefined
+                : {
+                    rotateX,
+                    rotateY,
+                    transformPerspective: 900,
+                  }
+            }
           >
-            <path
-              d="M20 148H340"
-              stroke="rgba(245, 242, 236, 0.25)"
-              strokeWidth="1.8"
+            <Image
+              src="/images/auth-hero-house.png"
+              alt="Visualisasi 3D rumah modern dua massa untuk katalog Data Properti"
+              width={997}
+              height={539}
+              loading="eager"
+              fetchPriority="high"
+              sizes="(min-width: 1024px) 460px, 100vw"
+              className="block w-full h-auto pointer-events-none"
+              style={{
+                filter: "drop-shadow(0 24px 26px rgba(0, 0, 0, 0.48))",
+              }}
             />
-            <path
-              d="M40 148V72L116 28L192 72V148"
-              stroke="#F5F2EC"
-              strokeWidth="2.4"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M176 148V52H308V148"
-              stroke="#C89B54"
-              strokeWidth="2.4"
-              strokeLinejoin="round"
-            />
-            <rect
-              x="97"
-              y="92"
-              width="38"
-              height="56"
-              stroke="#6EE7B7"
-              strokeWidth="2"
-            />
-            <rect
-              x="212"
-              y="76"
-              width="60"
-              height="26"
-              rx="5"
-              fill="rgba(110, 231, 183, 0.16)"
-              stroke="#6EE7B7"
-              strokeWidth="1.5"
-            />
-            <line
-              x1="212"
-              y1="118"
-              x2="272"
-              y2="118"
-              stroke="rgba(245, 242, 236, 0.35)"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-            />
-          </svg>
+          </motion.div>
 
-          <div className="flex flex-col gap-2">
+          <div key={mode} className="flex flex-col gap-2">
             <SplitWordsHeading
               text={heroHeadline}
               as="h2"
@@ -141,16 +173,7 @@ export function AuthSplitShell({
           <ThemeToggle />
         </header>
 
-        <motion.div
-          className="dp-auth-form-wrap"
-          initial={reduced ? false : { opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={
-            reduced
-              ? { duration: 0 }
-              : { duration: 0.32, ease: [0.22, 1, 0.36, 1] }
-          }
-        >
+        <div className="dp-auth-form-wrap">
           <LayoutGroup id="auth-mode-switcher">
             <nav
               className="dp-auth-switcher"
@@ -197,17 +220,29 @@ export function AuthSplitShell({
             </nav>
           </LayoutGroup>
 
-          <div className="flex flex-col gap-1">
-            <h1 className="bento-tile-title !text-[22px] lg:!text-[21px] !leading-[1.2]">
-              {formTitle}
-            </h1>
-            <p className="bento-muted" style={{ fontSize: "13px" }}>
-              {formSubtitle}
-            </p>
-          </div>
+          <motion.div
+            key={mode}
+            className="flex flex-col gap-3.5"
+            initial={reduced ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={
+              reduced
+                ? { duration: 0 }
+                : { duration: 0.24, ease: [0.22, 1, 0.36, 1] }
+            }
+          >
+            <div className="flex flex-col gap-1">
+              <h1 className="bento-tile-title !text-[22px] lg:!text-[21px] !leading-[1.2]">
+                {formTitle}
+              </h1>
+              <p className="bento-muted" style={{ fontSize: "13px" }}>
+                {formSubtitle}
+              </p>
+            </div>
 
-          {children}
-        </motion.div>
+            {children}
+          </motion.div>
+        </div>
       </section>
     </main>
   );

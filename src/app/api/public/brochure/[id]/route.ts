@@ -28,7 +28,7 @@ export async function GET(
     { project: result.project },
     {
       headers: {
-        "Cache-Control": "public, max-age=30, stale-while-revalidate=60",
+        "Cache-Control": "no-store, must-revalidate",
       },
     }
   );

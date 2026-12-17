@@ -1,0 +1,53 @@
+import type { TemplateManifest } from "@/lib/brochure/manifests";
+
+export const manifest: TemplateManifest = {
+  id: "navy_curve_amber",
+  name: "Biru Laut Kurva",
+  subtitle: "Kurva navy elegan, 2 foto bingkai kapsul ber-outline & gelombang footer",
+  formatLabel: "A4 Portrait",
+  aspectRatio: "210 / 297",
+  gallerySlotCount: 2,
+  galleryLabelsSupported: false,
+  defaultGalleryLabels: [
+    "Kamar Tidur",
+    "Dapur & Ruang Makan",
+  ],
+  gallerySlotLabels: [
+    "Foto Kapsul 1 (Kiri)",
+    "Foto Kapsul 2 (Kanan)",
+  ],
+  heroSlotLabel: "Foto Utama Properti (Atas dengan Lengkung Navy)",
+  gallerySlotDescription: "2 foto interior bertumpuk di kolom kiri berbingkai kapsul ganda.",
+  maxFeatures: 8,
+  defaultPalette: {
+    bg: "#FFFFFF",
+    surface: "#EAEBEB",
+    primary: "#0B3E52",
+    secondary: "#195C74",
+    accent: "#F2A71B",
+    onPrimary: "#FFFFFF",
+    onAccent: "#0B3E52",
+    text: "#252A30",
+    muted: "#4B525A",
+    border: "#CFD6DF",
+  },
+  contentFields: {
+    hasBrandTagline: true,
+    hasTagline: false,
+    hasSubheadline: true,
+    hasPromoBadge: false,
+    hasPillTag: false,
+    hasCtaLabel: false,
+    hasCalloutText: true,
+    hasSecondaryCopy: false,
+    hasBenefits: false,
+    hasSalesName: false,
+    hasSecondaryPhone: false,
+    hasEmail: true,
+    hasWebsite: true,
+  },
+  fieldLabels: {
+    subheadline: "Tagline / Subjudul Hero",
+    calloutText: "Slogan Kaki Brosur",
+  },
+};

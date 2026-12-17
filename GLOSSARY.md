@@ -18,4 +18,7 @@ Dokumen ini menyelaraskan istilah bahasa Indonesia di antarmuka pengguna dengan 
 | **Riwayat** | `activity_log` / `unit_sale_events` | Catatan kronologis siapa yang menginput/mengubah data maupun mengonfirmasi unit terjual. |
 | **Jalur MCP Saya** | `mcp_connections` | Endpoint MCP read-only pribadi per sales (`/api/mcp/[slug]`) dengan Bearer API key yang disimpan sebagai hash SHA-256. |
 | **Notifikasi** | `notifications` / `notification_reads` | Pemberitahuan dalam aplikasi untuk unit terjual dan stok menipis berdasarkan ambang batas (`low_stock_threshold`). |
-| **Brosur** | `/brosur/[id]` & `/perumahan/[id]/brosur` | Ringkasan publik siap cetak/bagikan untuk pelanggan, tanpa catatan internal maupun kontak pribadi pemilik. |
+| **Brosur** | `/brosur/[id]` & `/perumahan/[id]/brosur` | Ringkasan publik siap cetak/bagikan/ekspor PNG untuk pelanggan, tanpa catatan internal maupun kontak pribadi pemilik. |
+| **Studio Brosur** | `BrochureStudio` (`/perumahan/[id]/brosur`) | Editor penyusunan brosur perumahan bertahap: memilih template & tema warna, mengisi slot foto pendukung/denah/logo, mengatur deskripsi, poin keunggulan, unit, serta visibilitas seksi. |
+| **Konfigurasi Brosur** | `project_brochures` | Pengaturan aktif brosur per perumahan (template, tema, aset gambar, visibilitas, deskripsi kustom, dan kontak WhatsApp opsional) yang tersinkron ke tautan publik `/brosur/[id]`. |
+| **Template Brosur** | `template_id` | 10 tata letak A4 siap pakai (`teal_glass`, `navy_chevron`, `botanical_coral`, `diagonal_navy_gold`, `capsule_navy_gold`, `emerald_minimal`, `navy_curve_amber`, `mustard_slate`, `cyan_pentagon`, `lime_isometric`) beserta warna asli dan manifest slot aset/konten masing-masing. |

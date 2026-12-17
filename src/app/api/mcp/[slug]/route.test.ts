@@ -419,7 +419,7 @@ describe("Endpoint MCP /api/mcp/[slug] & Tool Awal (T-027)", () => {
       if (callIdx === 1) {
         return {
           from: () => ({
-            innerJoin: () => ({
+            leftJoin: () => ({
               where: () => ({
                 orderBy: async () => [],
               }),
@@ -430,7 +430,7 @@ describe("Endpoint MCP /api/mcp/[slug] & Tool Awal (T-027)", () => {
       if (callIdx === 2) {
         return {
           from: () => ({
-            innerJoin: () => ({
+            leftJoin: () => ({
               where: async () => [
                 {
                   id: "22222222-2222-4222-8222-222222222222",

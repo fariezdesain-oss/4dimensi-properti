@@ -12,6 +12,7 @@ import {
   compressAndUploadPhoto,
   compressImageForUpload,
   DEFAULT_COMPRESSION_OPTIONS,
+  prepareLogoForUpload,
 } from "./image-upload";
 
 describe("Utilitas Kompresi & Signed Upload Klien (T-023)", () => {
@@ -118,6 +119,35 @@ describe("Utilitas Kompresi & Signed Upload Klien (T-023)", () => {
     expect(stages).toContain("signing");
     expect(stages).toContain("uploading");
     expect(stages).toContain("done");
+  });
+
+  it("menjaga transparansi PNG/WebP logo tanpa mengonversi ke JPEG", async () => {
+    const pngLogo = new File([new Uint8Array(2048)], "logo.png", {
+      type: "image/png",
+    });
+
+    const preparedSmall = await prepareLogoForUpload(pngLogo);
+    expect(preparedSmall).toBe(pngLogo);
+    expect(mockCompression).not.toHaveBeenCalled();
+
+    const largeBytes = new Uint8Array(5 * 1024 * 1024);
+    const largePng = new File([largeBytes], "large-logo.png", {
+      type: "image/png",
+    });
+    const resizedPng = new File([new Uint8Array(1024)], "large-logo.png", {
+      type: "image/png",
+    });
+    mockCompression.mockResolvedValue(resizedPng);
+
+    const preparedLarge = await prepareLogoForUpload(largePng);
+    expect(preparedLarge).toBe(resizedPng);
+    expect(mockCompression).toHaveBeenCalledWith(
+      largePng,
+      expect.objectContaining({
+        maxWidthOrHeight: 1024,
+        fileType: "image/png",
+      })
+    );
   });
 });
 

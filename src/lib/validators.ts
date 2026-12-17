@@ -5,6 +5,13 @@ const emptyToNull = (val: unknown) => {
   return val;
 };
 
+const normalizeMultilineToNull = (val: unknown) => {
+  if (typeof val !== "string") return val;
+  const normalized = val.replace(/\r\n?/g, "\n");
+  if (normalized.trim() === "") return null;
+  return normalized;
+};
+
 export function isValidGoogleMapsUrl(value: string): boolean {
   try {
     const parsed = new URL(value);
@@ -97,7 +104,10 @@ export const projectSchema = z.object({
     .trim()
     .min(2, "Nama perumahan wajib diisi (minimal 2 karakter).")
     .max(160, "Nama perumahan maksimal 160 karakter."),
-  developerId: z.string().uuid("Developer wajib dipilih."),
+  developerId: z.preprocess(
+    emptyToNull,
+    z.string().uuid("ID developer tidak valid.").nullable().optional()
+  ),
   area: z
     .string()
     .trim()
@@ -113,10 +123,27 @@ export const projectSchema = z.object({
   }),
   status: z.enum(["active", "sold_out"]).optional().default("active"),
   description: z.preprocess(
-    emptyToNull,
-    z.string().trim().max(2000, "Deskripsi maksimal 2000 karakter.").nullable().optional()
+    normalizeMultilineToNull,
+    z
+      .string()
+      .max(5000, "Deskripsi maksimal 5000 karakter.")
+      .nullable()
+      .optional()
   ),
 });
+
+const preprocessMoney = (val: unknown): unknown => {
+  if (val === "" || val === null || val === undefined) return null;
+  if (typeof val === "string") {
+    const trimmed = val.trim();
+    if (trimmed === "") return null;
+    if (/^\d{1,3}(\.\d{3})+$/.test(trimmed)) {
+      return trimmed.replace(/\./g, "");
+    }
+    return trimmed;
+  }
+  return val;
+};
 
 export const unitListingSchema = z
   .object({
@@ -141,10 +168,7 @@ export const unitListingSchema = z
       .int("Stok tersedia harus bilangan bulat.")
       .min(0, "Stok tersedia tidak boleh negatif."),
     price: z.preprocess(
-      (val) => {
-        if (val === "" || val === null || val === undefined) return null;
-        return val;
-      },
+      preprocessMoney,
       z.coerce
         .number()
         .nonnegative("Harga tidak boleh negatif.")
@@ -180,7 +204,7 @@ export const paymentOptionSchema = z.object({
     message: "Metode pembayaran harus KPR, Cash, atau Tempo.",
   }),
   downPayment: z.preprocess(
-    (val) => (val === "" || val === null || val === undefined ? null : val),
+    preprocessMoney,
     z.coerce.number().nonnegative("DP tidak boleh negatif.").nullable().optional()
   ),
   tenorMonths: z.preprocess(
@@ -193,7 +217,7 @@ export const paymentOptionSchema = z.object({
       .optional()
   ),
   installmentEstimate: z.preprocess(
-    (val) => (val === "" || val === null || val === undefined ? null : val),
+    preprocessMoney,
     z.coerce
       .number()
       .nonnegative("Estimasi cicilan tidak boleh negatif.")

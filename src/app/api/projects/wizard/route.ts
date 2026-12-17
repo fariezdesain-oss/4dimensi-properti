@@ -35,14 +35,16 @@ export async function POST(request: Request) {
   const { project: projectData, units, payments, coverPhoto } = parsed.data;
 
   const txResult = await db.transaction(async (tx) => {
-    const [developer] = await tx
-      .select({ id: developers.id, name: developers.name })
-      .from(developers)
-      .where(eq(developers.id, projectData.developerId))
-      .limit(1);
+    if (projectData.developerId) {
+      const [developer] = await tx
+        .select({ id: developers.id, name: developers.name })
+        .from(developers)
+        .where(eq(developers.id, projectData.developerId))
+        .limit(1);
 
-    if (!developer) {
-      return { status: "developer_not_found" as const };
+      if (!developer) {
+        return { status: "developer_not_found" as const };
+      }
     }
 
     const totalAvailable = units.reduce(
@@ -56,7 +58,7 @@ export async function POST(request: Request) {
       .insert(projects)
       .values({
         name: projectData.name,
-        developerId: projectData.developerId,
+        developerId: projectData.developerId ?? null,
         area: projectData.area,
         address: projectData.address ?? null,
         mapsUrl: projectData.mapsUrl ?? null,
