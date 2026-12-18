@@ -9,7 +9,7 @@ import {
   type BrochureState,
 } from "@/lib/brochure/schema";
 import { getHighResUrl, getThumbnailUrl } from "@/lib/cloudinary-urls";
-import { getPublicBrochureById } from "@/lib/public-brochure";
+import { getUserProjectBrochure } from "@/lib/public-brochure";
 import { requireApiSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +30,7 @@ export async function GET(
     );
   }
 
-  const result = await getPublicBrochureById(projectId, {
+  const result = await getUserProjectBrochure(projectId, session.user.id, {
     defaultSalesName: session.user.name ?? null,
   });
 
@@ -62,6 +62,7 @@ export async function GET(
 
   return NextResponse.json({
     project: result.project,
+    brochureId: result.project.brochureId,
     galleryPhotos: projectPhotos.map((p) => ({
       id: p.id,
       url: p.url,
@@ -113,18 +114,19 @@ export async function PUT(
 
   const brochureData: BrochureState = parsed.data;
 
-  await db.transaction(async (tx) => {
-    await tx
+  const savedId = await db.transaction(async (tx) => {
+    const [upserted] = await tx
       .insert(projectBrochures)
       .values({
         projectId,
+        ownerId: session.user.id,
         templateId: brochureData.templateId,
         themeId: brochureData.themeId,
         config: brochureData.config as unknown as Record<string, unknown>,
         updatedBy: session.user.id,
       })
       .onConflictDoUpdate({
-        target: projectBrochures.projectId,
+        target: [projectBrochures.projectId, projectBrochures.ownerId],
         set: {
           templateId: brochureData.templateId,
           themeId: brochureData.themeId,
@@ -132,7 +134,8 @@ export async function PUT(
           updatedBy: session.user.id,
           updatedAt: new Date(),
         },
-      });
+      })
+      .returning({ id: projectBrochures.id });
 
     await logActivity(
       {
@@ -140,11 +143,13 @@ export async function PUT(
         entityId: projectId,
         action: "update",
         actorId: session.user.id,
-        summary: `Memperbarui konfigurasi brosur "${existingProject.name}" (${brochureData.templateId})`,
+        summary: `Memperbarui brosur pribadi "${existingProject.name}" (${brochureData.templateId})`,
       },
       tx
     );
+
+    return upserted?.id ?? null;
   });
 
-  return NextResponse.json({ brochure: brochureData });
+  return NextResponse.json({ brochure: brochureData, brochureId: savedId });
 }

@@ -33,7 +33,12 @@ const catalogRuntimeCaching: RuntimeCaching[] = [
       pathname.startsWith("/api/notifications") ||
       pathname.startsWith("/api/settings") ||
       pathname.startsWith("/api/export/") ||
-      pathname.startsWith("/api/push/"),
+      pathname.startsWith("/api/push/") ||
+      pathname.startsWith("/api/public/") ||
+      pathname === "/api/projects/my-layouts" ||
+      /^\/api\/projects\/[^/]+\/(brochure|public-share)(?:\/|$)/.test(
+        pathname
+      ),
     handler: new NetworkOnly(),
   },
   {
@@ -41,6 +46,8 @@ const catalogRuntimeCaching: RuntimeCaching[] = [
       pathname.startsWith("/pengaturan/mcp") ||
       pathname.startsWith("/masuk") ||
       pathname.startsWith("/daftar") ||
+      pathname.startsWith("/brosur/") ||
+      pathname.startsWith("/publik/") ||
       pathname.startsWith("/serwist/"),
     handler: new NetworkOnly(),
   },

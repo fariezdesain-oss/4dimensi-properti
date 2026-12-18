@@ -353,6 +353,8 @@ export async function POST(request: Request) {
         housingType: parsed.data.housingType,
         status: parsed.data.status,
         description: parsed.data.description ?? null,
+        siteplanUrl: parsed.data.siteplan?.url ?? null,
+        siteplanPublicId: parsed.data.siteplan?.cloudinaryPublicId ?? null,
         createdBy: session.user.id,
         updatedBy: session.user.id,
       })

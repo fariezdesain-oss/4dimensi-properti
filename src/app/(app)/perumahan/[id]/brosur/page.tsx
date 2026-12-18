@@ -30,6 +30,8 @@ export default function BrosurPerumahanPage() {
   const isValidId = UUID_RE.test(projectId);
 
   const [project, setProject] = useState<PublicBrochureProject | null>(null);
+  const [brochureId, setBrochureId] = useState<string | null>(null);
+  const [currentUserName, setCurrentUserName] = useState<string | null>(null);
   const [galleryPhotos, setGalleryPhotos] = useState<StudioGalleryPhoto[]>([]);
   const [brochure, setBrochure] = useState<BrochureState | null>(null);
   const [loading, setLoading] = useState(isValidId);
@@ -46,6 +48,7 @@ export default function BrosurPerumahanPage() {
   const loadBrochure = useCallback(async () => {
     if (!UUID_RE.test(projectId)) {
       setProject(null);
+      setBrochureId(null);
       setErrorMsg("ID perumahan tidak valid.");
       setLoading(false);
       return;
@@ -59,6 +62,8 @@ export default function BrosurPerumahanPage() {
       });
       const data = (await res.json()) as {
         project?: PublicBrochureProject;
+        brochureId?: string | null;
+        currentUserName?: string | null;
         galleryPhotos?: StudioGalleryPhoto[];
         error?: string;
       };
@@ -71,6 +76,8 @@ export default function BrosurPerumahanPage() {
       }
 
       setProject(data.project);
+      setBrochureId(data.brochureId ?? data.project.brochureId ?? null);
+      setCurrentUserName(data.currentUserName ?? null);
       setBrochure(data.project.brochure);
       setGalleryPhotos(data.galleryPhotos ?? []);
       setDirty(false);
@@ -90,12 +97,12 @@ export default function BrosurPerumahanPage() {
     return () => window.clearTimeout(timer);
   }, [loadBrochure]);
 
-  function getPublicShareUrl() {
-    return `${window.location.origin}/brosur/${projectId}`;
+  function getPublicShareUrl(targetBrochureId: string) {
+    return `${window.location.origin}/brosur/${targetBrochureId}`;
   }
 
-  async function saveBrochureToServer(): Promise<boolean> {
-    if (!brochure || !project) return false;
+  async function saveBrochureToServer(): Promise<string | null> {
+    if (!brochure || !project) return null;
     setSaving(true);
     setShareMsg(null);
     setErrorMsg(null);
@@ -107,54 +114,66 @@ export default function BrosurPerumahanPage() {
       });
       const data = (await res.json()) as {
         brochure?: BrochureState;
+        brochureId?: string | null;
         error?: string;
       };
       if (!res.ok || !data.brochure) {
         setShareMsg(data.error ?? "Gagal menyimpan konfigurasi brosur.");
-        return false;
+        return null;
       }
+      const nextBrochureId = data.brochureId ?? brochureId ?? null;
       setBrochure(data.brochure);
+      setBrochureId(nextBrochureId);
       setProject((prev) =>
-        prev ? { ...prev, brochure: data.brochure!, hasSavedBrochure: true } : prev
+        prev
+          ? {
+              ...prev,
+              brochureId: nextBrochureId,
+              brochure: data.brochure!,
+              hasSavedBrochure: true,
+            }
+          : prev
       );
       setDirty(false);
-      return true;
+      return nextBrochureId;
     } catch {
       setShareMsg(
         "Koneksi bermasalah saat menyimpan brosur. Perubahan Anda tetap ada di layar, silakan coba lagi."
       );
-      return false;
+      return null;
     } finally {
       setSaving(false);
     }
   }
 
   async function handleSaveBrochure() {
-    const saved = await saveBrochureToServer();
-    if (saved) {
+    const savedId = await saveBrochureToServer();
+    if (savedId) {
       setShareMsg(
-        "Konfigurasi brosur berhasil disimpan dan otomatis sinkron ke tautan publik."
+        "Konfigurasi brosur akun Anda berhasil disimpan dan tersinkron ke tautan publik pribadi."
       );
     }
   }
 
   async function handleOpenPublic() {
     if (!project || !brochure || saving) return;
-    const publicUrl = getPublicShareUrl();
-    if (!dirty && project.hasSavedBrochure) {
-      window.open(publicUrl, "_blank", "noopener,noreferrer");
+    if (!dirty && brochureId && project.hasSavedBrochure) {
+      window.open(getPublicShareUrl(brochureId), "_blank", "noopener,noreferrer");
       return;
     }
     const popup = window.open("about:blank", "_blank");
-    const saved = await saveBrochureToServer();
-    if (saved) {
+    const savedId = await saveBrochureToServer();
+    if (savedId) {
+      const publicUrl = getPublicShareUrl(savedId);
       if (popup) {
         popup.opener = null;
         popup.location.href = publicUrl;
       } else {
         window.open(publicUrl, "_blank", "noopener,noreferrer");
       }
-      setShareMsg("Perubahan template disimpan dan dibuka di tampilan publik.");
+      setShareMsg(
+        "Perubahan brosur akun Anda disimpan dan dibuka di tautan publik pribadi."
+      );
     } else if (popup) {
       popup.close();
     }
@@ -180,31 +199,33 @@ export default function BrosurPerumahanPage() {
   }
 
   async function handleCopyLink() {
-    if (!project) return;
+    if (!project || saving) return;
     setShareMsg(null);
-    if (dirty || !project.hasSavedBrochure) {
-      const saved = await saveBrochureToServer();
-      if (!saved) return;
+    let targetId = brochureId;
+    if (dirty || !project.hasSavedBrochure || !targetId) {
+      targetId = await saveBrochureToServer();
+      if (!targetId) return;
     }
-    const url = getPublicShareUrl();
+    const url = getPublicShareUrl(targetId);
     try {
       await navigator.clipboard.writeText(url);
       setShareMsg(
-        "Tautan brosur publik disalin. Pembeli dapat membukanya sesuai template yang dipilih."
+        "Tautan brosur publik pribadi akun Anda disalin. Pembeli melihat desain kreasi Anda sendiri."
       );
     } catch {
-      setShareMsg(`Bagikan tautan publik ini secara manual: ${url}`);
+      setShareMsg(`Bagikan tautan publik pribadi ini secara manual: ${url}`);
     }
   }
 
   async function handleShare() {
-    if (!project) return;
+    if (!project || saving) return;
     setShareMsg(null);
-    if (dirty || !project.hasSavedBrochure) {
-      const saved = await saveBrochureToServer();
-      if (!saved) return;
+    let targetId = brochureId;
+    if (dirty || !project.hasSavedBrochure || !targetId) {
+      targetId = await saveBrochureToServer();
+      if (!targetId) return;
     }
-    const shareUrl = getPublicShareUrl();
+    const shareUrl = getPublicShareUrl(targetId);
     if (typeof navigator !== "undefined" && navigator.share) {
       try {
         await navigator.share({
@@ -212,7 +233,7 @@ export default function BrosurPerumahanPage() {
           text: `${project.name} (${formatHousingType(project.housingType)}) di ${project.area}`,
           url: shareUrl,
         });
-        setShareMsg("Tautan brosur publik siap dibagikan.");
+        setShareMsg("Tautan brosur publik pribadi siap dibagikan.");
         return;
       } catch {
         // Fallback ke salin tautan bila user membatalkan dialog share native
@@ -226,7 +247,9 @@ export default function BrosurPerumahanPage() {
       title="Studio Brosur Perumahan"
       subtitle={
         project
-          ? `${project.name} · Atur template, gambar pendukung, deskripsi, dan ekspor ke publik/PDF/PNG`
+          ? currentUserName
+            ? `${project.name} · Kreasi pribadi akun ${currentUserName} (terpisah dari akun lain)`
+            : `${project.name} · Atur template, gambar pendukung, deskripsi, dan ekspor ke publik/PDF/PNG`
           : "Memuat studio penyusunan brosur perumahan..."
       }
       backHref={isValidId ? `/perumahan/${projectId}` : "/"}

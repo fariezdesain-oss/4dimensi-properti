@@ -297,12 +297,25 @@ export type BrochureState = z.infer<typeof brochurePayloadSchema>;
 export const DEFAULT_FOOTER_NOTE =
   "Harga, promo, dan ketersediaan unit dapat berubah sewaktu-waktu sesuai ketentuan developer.";
 
+export interface BrochureOwnerDefaults {
+  brandName?: string | null;
+  brandTagline?: string | null;
+  logoUrl?: string | null;
+  logoScale?: number;
+  salesName?: string | null;
+  whatsappNumber?: string | null;
+  secondaryPhone?: string | null;
+  email?: string | null;
+  website?: string | null;
+}
+
 export function buildDefaultBrochureState(
   input: {
     coverPhotoUrl?: string | null;
     galleryUrls?: string[];
   },
-  defaultSalesName?: string | null
+  defaultSalesName?: string | null,
+  ownerDefaults?: BrochureOwnerDefaults | null
 ): BrochureState {
   const galleryItems: BrochureGalleryItem[] = (input.galleryUrls ?? [])
     .slice(0, 5)
@@ -313,10 +326,14 @@ export function buildDefaultBrochureState(
     themeId: "template_default",
     config: {
       brand: {
-        brandName: null,
-        brandTagline: null,
-        logoUrl: null,
-        logoScale: 1,
+        brandName: ownerDefaults?.brandName?.trim() || null,
+        brandTagline: ownerDefaults?.brandTagline?.trim() || null,
+        logoUrl: ownerDefaults?.logoUrl?.trim() || null,
+        logoScale:
+          typeof ownerDefaults?.logoScale === "number" &&
+          Number.isFinite(ownerDefaults.logoScale)
+            ? Math.min(2, Math.max(0.5, ownerDefaults.logoScale))
+            : 1,
       },
       tagline: null,
       titleOverride: null,
@@ -354,11 +371,12 @@ export function buildDefaultBrochureState(
         showMapsQr: true,
       },
       contact: {
-        salesName: defaultSalesName?.trim() || null,
-        whatsappNumber: null,
-        secondaryPhone: null,
-        email: null,
-        website: null,
+        salesName:
+          ownerDefaults?.salesName?.trim() || defaultSalesName?.trim() || null,
+        whatsappNumber: ownerDefaults?.whatsappNumber?.trim() || null,
+        secondaryPhone: ownerDefaults?.secondaryPhone?.trim() || null,
+        email: ownerDefaults?.email?.trim() || null,
+        website: ownerDefaults?.website?.trim() || null,
         footerNote: DEFAULT_FOOTER_NOTE,
       },
     },

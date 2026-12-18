@@ -272,13 +272,24 @@ export const coverPhotoPayloadSchema = basePhotoObjectSchema
   .nullable()
   .optional();
 
+export const siteplanPayloadSchema = z
+  .object({
+    cloudinaryPublicId: z.string().min(1, "Public ID siteplan wajib diisi."),
+    url: z.string().url("URL siteplan tidak valid."),
+  })
+  .nullable()
+  .optional();
+
 export const createProjectSchema = projectSchema.extend({
   coverPhoto: coverPhotoPayloadSchema,
+  siteplan: siteplanPayloadSchema,
   paymentMethods: paymentMethodsArraySchema,
   paymentNotes: paymentNotesSchema,
 });
 
 export const updateProjectSchema = projectSchema.partial().extend({
+  siteplan: siteplanPayloadSchema,
+  removeSiteplan: z.boolean().optional(),
   paymentMethods: paymentMethodsArraySchema,
   paymentNotes: paymentNotesSchema,
 });

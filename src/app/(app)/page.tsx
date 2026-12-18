@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { Plus, RotateCcw, Search } from "lucide-react";
@@ -8,7 +9,14 @@ import { AppShell } from "@/components/layout/AppShell";
 import { RevealCard, RevealSection, StaggerGroup } from "@/components/motion";
 import { ProjectCoverArtwork } from "@/components/perumahan/ProjectCoverArtwork";
 import { UnitFormModal } from "@/components/perumahan/UnitFormModal";
+import { PublicLayoutPickerModal } from "@/components/public-project/PublicLayoutPickerModal";
 import { formatBuildingStatus, formatRupiah } from "@/lib/format";
+import {
+  DEFAULT_PUBLIC_LAYOUT_ID,
+  normalizePublicLayoutId,
+  type PublicProjectLayoutId,
+} from "@/lib/public-project-layouts";
+import { useOnlineStatus } from "@/lib/use-online-status";
 
 export interface CatalogProjectCard {
   id: string;
@@ -73,6 +81,8 @@ function buildFilterSearchParams(filters: FilterState): URLSearchParams {
 }
 
 export default function BerandaPage() {
+  const router = useRouter();
+  const isOnline = useOnlineStatus();
   const reduced = useReducedMotion();
   const [projects, setProjects] = useState<CatalogProjectCard[]>([]);
   const [areas, setAreas] = useState<string[]>([]);
@@ -83,6 +93,20 @@ export default function BerandaPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [addUnitOpen, setAddUnitOpen] = useState(false);
+  const [pickerProject, setPickerProject] =
+    useState<CatalogProjectCard | null>(null);
+  const [pickerSavedLayout, setPickerSavedLayout] =
+    useState<PublicProjectLayoutId | null>(null);
+  const [pickerHasSaved, setPickerHasSaved] = useState(false);
+  const [pickerLoading, setPickerLoading] = useState(false);
+  const [pickerSubmitting, setPickerSubmitting] = useState(false);
+  const [pickerError, setPickerError] = useState<string | null>(null);
+  const [myLayouts, setMyLayouts] = useState<
+    Record<string, { layoutId: PublicProjectLayoutId; shareId: string }>
+  >({});
+  const [myLatestLayout, setMyLatestLayout] =
+    useState<PublicProjectLayoutId>(DEFAULT_PUBLIC_LAYOUT_ID);
+  const [currentUserName, setCurrentUserName] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -97,13 +121,37 @@ export default function BerandaPage() {
 
     void (async () => {
       try {
-        const res = await fetch("/api/projects/filters", { cache: "no-store" });
-        const data = (await res.json()) as { areas?: string[] };
-        if (res.ok && data.areas) {
-          setAreas(data.areas);
+        const [filtersRes, myLayoutsRes] = await Promise.all([
+          fetch("/api/projects/filters", { cache: "no-store" }),
+          fetch("/api/projects/my-layouts", { cache: "no-store" }),
+        ]);
+        if (filtersRes.ok) {
+          const data = (await filtersRes.json()) as { areas?: string[] };
+          if (data.areas) {
+            setAreas(data.areas);
+          }
+        }
+        if (myLayoutsRes.ok) {
+          const myData = (await myLayoutsRes.json()) as {
+            layoutsByProjectId?: Record<
+              string,
+              { layoutId: PublicProjectLayoutId; shareId: string }
+            >;
+            latestLayoutId?: PublicProjectLayoutId;
+            currentUserName?: string | null;
+          };
+          if (myData.layoutsByProjectId) {
+            setMyLayouts(myData.layoutsByProjectId);
+          }
+          if (myData.latestLayoutId) {
+            setMyLatestLayout(normalizePublicLayoutId(myData.latestLayoutId));
+          }
+          if (myData.currentUserName !== undefined) {
+            setCurrentUserName(myData.currentUserName);
+          }
         }
       } catch {
-        // Daftar daerah opsional saat offline
+        // Daftar daerah & preferensi gaya opsional saat offline
       }
     })();
 
@@ -180,6 +228,102 @@ export default function BerandaPage() {
   function handleResetFilters() {
     setSearchInput("");
     setFilters(DEFAULT_FILTERS);
+  }
+
+  async function handleOpenLayoutPicker(project: CatalogProjectCard) {
+    const cachedMine = myLayouts[project.id];
+    setPickerProject(project);
+    setPickerSavedLayout(cachedMine?.layoutId ?? myLatestLayout);
+    setPickerHasSaved(Boolean(cachedMine?.shareId));
+    setPickerError(null);
+    setPickerLoading(true);
+    try {
+      const res = await fetch(`/api/projects/${project.id}/public-share`, {
+        cache: "no-store",
+      });
+      const data = (await res.json()) as {
+        share?: {
+          shareId: string | null;
+          layoutId?: PublicProjectLayoutId;
+        };
+        currentUserName?: string | null;
+      };
+      if (res.ok && data.share) {
+        if (data.share.layoutId) {
+          setPickerSavedLayout(normalizePublicLayoutId(data.share.layoutId));
+        }
+        setPickerHasSaved(Boolean(data.share.shareId));
+        if (data.currentUserName !== undefined) {
+          setCurrentUserName(data.currentUserName);
+        }
+      }
+    } catch {
+      // Abaikan kegagalan muat gaya tersimpan agar modal tetap bisa dipakai saat sinyal lemah
+    } finally {
+      setPickerLoading(false);
+    }
+  }
+
+  async function handleConfirmLayoutPicker(layoutId: PublicProjectLayoutId) {
+    if (!pickerProject) return;
+    const targetProject = pickerProject;
+    setPickerError(null);
+
+    if (!isOnline) {
+      setPickerProject(null);
+      router.push(`/perumahan/${targetProject.id}?layout=${layoutId}`);
+      return;
+    }
+
+    setPickerSubmitting(true);
+    try {
+      const res = await fetch(
+        `/api/projects/${targetProject.id}/public-share`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ layoutId }),
+        }
+      );
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as {
+          error?: string;
+        };
+        setPickerError(
+          errData.error ??
+            "Gagal menyimpan pilihan gaya tampilan. Silakan coba lagi."
+        );
+        return;
+      }
+
+      const data = (await res.json().catch(() => ({}))) as {
+        share?: { shareId: string | null; layoutId?: PublicProjectLayoutId };
+        currentUserName?: string | null;
+      };
+      const savedLayout = normalizePublicLayoutId(
+        data.share?.layoutId ?? layoutId
+      );
+      if (data.share?.shareId) {
+        const savedShareId = data.share.shareId;
+        setMyLayouts((prev) => ({
+          ...prev,
+          [targetProject.id]: { layoutId: savedLayout, shareId: savedShareId },
+        }));
+      }
+      setMyLatestLayout(savedLayout);
+      if (data.currentUserName !== undefined) {
+        setCurrentUserName(data.currentUserName);
+      }
+
+      setPickerProject(null);
+      router.push(`/perumahan/${targetProject.id}`);
+    } catch {
+      setPickerError(
+        "Koneksi terputus saat menyimpan gaya pilihan. Periksa jaringan lalu coba lagi."
+      );
+    } finally {
+      setPickerSubmitting(false);
+    }
   }
 
   return (
@@ -591,14 +735,15 @@ export default function BerandaPage() {
                     ) : null}
 
                     <div className="mt-auto pt-1 flex items-center gap-1.5">
-                      <Link
-                        href={`/perumahan/${project.id}`}
+                      <button
+                        type="button"
+                        onClick={() => void handleOpenLayoutPicker(project)}
                         className="vk-btn vk-btn--primary dp-catalog-btn flex-1"
                       >
                         {project.status === "sold_out"
                           ? "Arsip Unit"
                           : "Detail"}
-                      </Link>
+                      </button>
                       <Link
                         href={`/perumahan/${project.id}/unit`}
                         className="vk-btn dp-catalog-btn"
@@ -644,6 +789,25 @@ export default function BerandaPage() {
           setToastMsg(`Unit baru berhasil ditambahkan ke ${projName}.`);
           void loadProjects(filters);
         }}
+      />
+
+      <PublicLayoutPickerModal
+        open={Boolean(pickerProject)}
+        onClose={() => {
+          setPickerProject(null);
+          setPickerError(null);
+        }}
+        projectName={pickerProject?.name ?? ""}
+        projectArea={pickerProject?.area}
+        accountName={currentUserName}
+        hasSavedForProject={pickerHasSaved}
+        initialLayoutId={pickerSavedLayout ?? myLatestLayout}
+        savedLayoutId={pickerSavedLayout}
+        loadingDraft={pickerLoading}
+        submitting={pickerSubmitting}
+        errorMsg={pickerError}
+        confirmLabelPrefix="Buka Detail"
+        onConfirm={(chosenLayout) => void handleConfirmLayoutPicker(chosenLayout)}
       />
     </AppShell>
   );

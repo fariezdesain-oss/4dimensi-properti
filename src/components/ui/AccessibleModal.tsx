@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
 interface AccessibleModalProps {
@@ -8,6 +9,7 @@ interface AccessibleModalProps {
   onClose: () => void;
   title: string;
   children: ReactNode;
+  footer?: ReactNode;
   maxWidth?: string;
 }
 
@@ -19,20 +21,39 @@ export function AccessibleModal({
   onClose,
   title,
   children,
+  footer,
   maxWidth = "480px",
 }: AccessibleModalProps) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
 
     previousFocusRef.current = document.activeElement as HTMLElement | null;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+    window.dispatchEvent(new CustomEvent("vk:modal-lock", { detail: { delta: 1 } }));
 
     const focusTimer = window.setTimeout(() => {
       const dialog = dialogRef.current;
       if (!dialog) return;
+      if (dialog.contains(document.activeElement)) return;
+      const firstInput = dialog.querySelector<HTMLElement>(
+        "input:not([disabled]), textarea:not([disabled]), select:not([disabled])"
+      );
+      if (firstInput) {
+        firstInput.focus();
+        return;
+      }
       const focusables = dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
       if (focusables.length > 0) {
         focusables[0].focus();
@@ -44,7 +65,7 @@ export function AccessibleModal({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (event.key !== "Tab" || !dialogRef.current) return;
@@ -72,16 +93,22 @@ export function AccessibleModal({
     return () => {
       window.clearTimeout(focusTimer);
       document.removeEventListener("keydown", handleKeyDown);
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+      window.dispatchEvent(new CustomEvent("vk:modal-lock", { detail: { delta: -1 } }));
       previousFocusRef.current?.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
-  return (
+  return createPortal(
     <div
       className="vk-modal vk-modal--open"
       role="presentation"
+      data-lenis-prevent=""
+      data-lenis-prevent-wheel=""
+      data-lenis-prevent-touch=""
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           onClose();
@@ -95,6 +122,9 @@ export function AccessibleModal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
+        data-lenis-prevent=""
+        data-lenis-prevent-wheel=""
+        data-lenis-prevent-touch=""
         style={{ maxWidth }}
       >
         <div className="vk-modal-head">
@@ -103,16 +133,25 @@ export function AccessibleModal({
           </h2>
           <button
             type="button"
-            className="vk-btn vk-btn--icon vk-btn--ghost"
+            className="vk-btn vk-btn--icon vk-btn--ghost shrink-0"
             onClick={onClose}
             aria-label="Tutup dialog"
           >
             <X aria-hidden="true" />
           </button>
         </div>
-        {children}
+        <div
+          className="vk-modal-body"
+          data-lenis-prevent=""
+          data-lenis-prevent-wheel=""
+          data-lenis-prevent-touch=""
+        >
+          {children}
+        </div>
+        {footer ? <div className="vk-modal-foot">{footer}</div> : null}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

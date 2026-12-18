@@ -23,7 +23,11 @@ function getThemeServerSnapshot(): ThemeMode {
   return "light";
 }
 
-export function ThemeToggle() {
+export function ThemeToggle({
+  className = "vk-btn vk-btn--icon no-print",
+}: {
+  className?: string;
+} = {}) {
   const theme = useSyncExternalStore(
     subscribeTheme,
     getThemeSnapshot,
@@ -47,7 +51,7 @@ export function ThemeToggle() {
     <button
       type="button"
       onClick={handleToggle}
-      className="vk-btn vk-btn--icon no-print"
+      className={className}
       aria-label={isDark ? "Aktifkan mode terang" : "Aktifkan mode gelap"}
       aria-pressed={isDark}
       title={isDark ? "Mode Terang" : "Mode Gelap"}

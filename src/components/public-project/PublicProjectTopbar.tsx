@@ -1,0 +1,159 @@
+"use client";
+
+import Link from "next/link";
+import { Copy, FileText, Share2 } from "lucide-react";
+import { BrandLogo } from "@/components/brand/BrandLogo";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import type { PublicProjectLayoutId } from "@/lib/public-project-layouts";
+
+interface PublicProjectTopbarProps {
+  layoutId: PublicProjectLayoutId;
+  projectName?: string;
+  brochureId?: string | null;
+  siteplanUrl?: string | null;
+  mapsUrl?: string | null;
+  onOpenSiteplan?: () => void;
+  onCopyLink: () => void;
+  onShare: () => void;
+  disabled?: boolean;
+  insideSheet?: boolean;
+}
+
+export function PublicProjectTopbar({
+  layoutId,
+  projectName,
+  brochureId,
+  siteplanUrl,
+  mapsUrl,
+  onOpenSiteplan,
+  onCopyLink,
+  onShare,
+  disabled = false,
+  insideSheet = false,
+}: PublicProjectTopbarProps) {
+  const showTopbarBrochure =
+    (layoutId === "architectural_bento" || layoutId === "warm_tropical") &&
+    Boolean(brochureId);
+  const brochureLabel =
+    layoutId === "warm_tropical" ? "Buka Brosur A4" : "Lihat Brosur A4";
+
+  const innerContent = (
+    <>
+      <div className="min-w-0 flex items-center gap-2.5">
+        <BrandLogo size={30} />
+
+        {layoutId === "portal_modern" ? (
+          <span className="hidden sm:inline-flex items-center rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold bg-[#E6F4EE] text-[#134E3A] dark:bg-emerald-950/70 dark:text-emerald-200">
+            Katalog Publik
+          </span>
+        ) : null}
+
+        {layoutId === "compact_split" ? (
+          <span className="hidden sm:inline text-[13px] font-medium text-[#575049] dark:text-[#B5AEA3]">
+            · Katalog Publik
+          </span>
+        ) : null}
+
+        {layoutId === "architectural_bento" ? (
+          <span className="hidden sm:inline-flex items-center rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold bg-[#E6EFEA] text-[#1B4D3E] dark:bg-emerald-950/70 dark:text-emerald-200">
+            Tampilan Publik
+          </span>
+        ) : null}
+
+        <h1 className="sr-only">{projectName || "Detail Perumahan Publik"}</h1>
+      </div>
+
+      {layoutId === "zillow_premier" ? (
+        <nav
+          aria-label="Navigasi cepat halaman"
+          className="hidden lg:flex items-center gap-5 text-[13.5px] font-medium text-[#4A4640] dark:text-[#C5BFB6]"
+        >
+          <a
+            href="#galeri-foto"
+            className="py-1.5 border-b-2 border-[#144A35] text-[#144A35] dark:text-emerald-300 dark:border-emerald-400 font-semibold"
+          >
+            Galeri
+          </a>
+          <a
+            href="#tentang-perumahan"
+            className="py-1.5 hover:text-[#171412] dark:hover:text-white transition-colors"
+          >
+            Ringkasan
+          </a>
+          <a
+            href="#daftar-unit"
+            className="py-1.5 hover:text-[#171412] dark:hover:text-white transition-colors"
+          >
+            Tipe Unit
+          </a>
+          {siteplanUrl && onOpenSiteplan ? (
+            <button
+              type="button"
+              onClick={onOpenSiteplan}
+              className="py-1.5 bg-transparent border-0 text-inherit hover:text-[#171412] dark:hover:text-white cursor-pointer font-medium transition-colors"
+            >
+              Siteplan
+            </button>
+          ) : null}
+          {mapsUrl ? (
+            <a
+              href={mapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="py-1.5 hover:text-[#171412] dark:hover:text-white transition-colors"
+            >
+              Lokasi
+            </a>
+          ) : null}
+        </nav>
+      ) : null}
+
+      <div className="flex items-center gap-2 shrink-0">
+        <ThemeToggle className="dp-pub-btn dp-pub-btn--sm !w-[40px] sm:!w-[36px] !min-h-[40px] sm:!min-h-[36px] !px-0 no-print" />
+        {showTopbarBrochure && brochureId ? (
+          <Link
+            href={`/brosur/${brochureId}`}
+            className="dp-pub-btn dp-pub-btn--sm !min-h-[40px] sm:!min-h-[36px] hidden md:inline-flex"
+          >
+            <FileText size={15} aria-hidden="true" />
+            <span>{brochureLabel}</span>
+          </Link>
+        ) : null}
+        <button
+          type="button"
+          onClick={onCopyLink}
+          disabled={disabled}
+          className="dp-pub-btn dp-pub-btn--sm !min-h-[40px] sm:!min-h-[36px]"
+        >
+          <Copy aria-hidden="true" />
+          <span className="hidden sm:inline">Salin Tautan</span>
+        </button>
+        <button
+          type="button"
+          onClick={onShare}
+          disabled={disabled}
+          className="dp-pub-btn dp-pub-btn--sm !min-h-[40px] sm:!min-h-[36px]"
+        >
+          <Share2 aria-hidden="true" />
+          <span className="hidden sm:inline">Bagikan</span>
+        </button>
+      </div>
+    </>
+  );
+
+  if (insideSheet) {
+    return (
+      <header className="flex flex-wrap items-center justify-between gap-3 px-5 sm:px-6 py-3.5 bg-white dark:bg-[#1A1815] border-b border-[#E6E3DC] dark:border-white/10">
+        {innerContent}
+      </header>
+    );
+  }
+
+  return (
+    <header className="sticky top-0 z-20 w-full bg-white/95 dark:bg-[#161513]/95 backdrop-blur-md border-b border-[#E6E3DC] dark:border-white/10">
+      <div className="mx-auto w-full max-w-[1180px] px-4 sm:px-6 min-h-[58px] flex items-center justify-between gap-3">
+        {innerContent}
+      </div>
+    </header>
+  );
+}

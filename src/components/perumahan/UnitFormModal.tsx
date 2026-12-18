@@ -19,6 +19,7 @@ export interface UnitItem {
   price: number | null;
   notes?: string | null;
   photoUrl?: string | null;
+  photoFullUrl?: string | null;
 }
 
 export interface ProjectOption {
@@ -49,6 +50,7 @@ export interface UnitFormModalProps {
 }
 
 interface UnitFormBodyProps {
+  open: boolean;
   mode: "create" | "edit";
   fixedProjectId?: string;
   projects?: ProjectOption[];
@@ -58,6 +60,7 @@ interface UnitFormBodyProps {
 }
 
 function UnitFormBody({
+  open,
   mode,
   fixedProjectId,
   projects,
@@ -285,7 +288,42 @@ function UnitFormBody({
 
   return (
     <>
-      <form onSubmit={handleSubmit} className="vk-form-grid" noValidate>
+      <AccessibleModal
+        open={open}
+        onClose={onClose}
+        title={mode === "create" ? "Tambah Unit Perum" : "Ubah Data Unit Perum"}
+        maxWidth="540px"
+        footer={
+          <>
+            <button
+              type="button"
+              className="vk-btn vk-btn--lg"
+              disabled={submitting || uploadingPhoto}
+              onClick={onClose}
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              form="unit-form-modal-form"
+              className="vk-btn vk-btn--primary vk-btn--lg"
+              disabled={submitting || uploadingPhoto}
+            >
+              {submitting
+                ? "Menyimpan..."
+                : mode === "create"
+                  ? "Simpan Unit"
+                  : "Simpan Perubahan"}
+            </button>
+          </>
+        }
+      >
+        <form
+          id="unit-form-modal-form"
+          onSubmit={handleSubmit}
+          className="vk-form-grid"
+          noValidate
+        >
         {needsProjectPicker ? (
           <div className="bento-field">
             <label className="bento-label" htmlFor="uf-project">
@@ -513,29 +551,8 @@ function UnitFormBody({
             <span>{formError}</span>
           </div>
         ) : null}
-
-        <div className="vk-modal-actions" style={{ flexWrap: "wrap" }}>
-          <button
-            type="button"
-            className="vk-btn vk-btn--lg"
-            disabled={submitting || uploadingPhoto}
-            onClick={onClose}
-          >
-            Batal
-          </button>
-          <button
-            type="submit"
-            className="vk-btn vk-btn--primary vk-btn--lg"
-            disabled={submitting || uploadingPhoto}
-          >
-            {submitting
-              ? "Menyimpan..."
-              : mode === "create"
-                ? "Simpan Unit"
-                : "Simpan Perubahan"}
-          </button>
-        </div>
       </form>
+      </AccessibleModal>
 
       <CameraCaptureModal
         open={cameraOpen}
@@ -565,21 +582,15 @@ export function UnitFormModal({
   const formKey = `${mode}-${projectId ?? "picker"}-${initialUnit?.id ?? "new"}-${open ? "open" : "closed"}`;
 
   return (
-    <AccessibleModal
+    <UnitFormBody
+      key={formKey}
       open={open}
+      mode={mode}
+      fixedProjectId={projectId}
+      projects={projects}
+      initialUnit={initialUnit}
       onClose={onClose}
-      title={mode === "create" ? "Tambah Unit Perum" : "Ubah Data Unit Perum"}
-      maxWidth="540px"
-    >
-      <UnitFormBody
-        key={formKey}
-        mode={mode}
-        fixedProjectId={projectId}
-        projects={projects}
-        initialUnit={initialUnit}
-        onClose={onClose}
-        onSaved={onSaved}
-      />
-    </AccessibleModal>
+      onSaved={onSaved}
+    />
   );
 }

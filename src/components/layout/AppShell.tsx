@@ -173,7 +173,7 @@ export function AppShell({
           </Link>
         )}
 
-        <div className="min-w-0 flex-1">
+        <div className="min-w-[140px] flex-1">
           <SplitWordsHeading text={title} as="h1" className="bento-topbar-title" />
           {subtitle ? <p className="bento-topbar-sub">{subtitle}</p> : null}
         </div>
@@ -195,7 +195,7 @@ export function AppShell({
             ) : null}
           </Link>
           {actions ? (
-            <div className="hidden lg:flex lg:items-center lg:gap-2">
+            <div className="hidden lg:flex lg:flex-wrap lg:items-center lg:justify-end lg:gap-1.5">
               {actions}
             </div>
           ) : null}

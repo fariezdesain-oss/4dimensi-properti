@@ -1,0 +1,545 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { ChevronLeft, ChevronRight, FileText, Images, LayoutGrid } from "lucide-react";
+import { ProjectCoverArtwork } from "@/components/perumahan/ProjectCoverArtwork";
+import { formatHousingType } from "@/lib/format";
+import type { PublicProjectPhoto } from "@/lib/public-project";
+
+export type GalleryVariant =
+  | "mosaic_a"
+  | "mosaic_e"
+  | "hero_banner"
+  | "compact_c"
+  | "bento_d"
+  | "filmstrip_f";
+
+interface PublicPhotoGalleryProps {
+  variant: GalleryVariant;
+  projectName: string;
+  housingType: "subsidi" | "komersil";
+  status: "active" | "sold_out";
+  area: string;
+  address: string | null;
+  coverUrl: string | null;
+  photos: PublicProjectPhoto[];
+  onOpenLightbox: (index: number) => void;
+  brochureId?: string | null;
+  sectionId?: string;
+}
+
+export function PublicPhotoGallery({
+  variant,
+  projectName,
+  housingType,
+  status,
+  area,
+  address,
+  coverUrl,
+  photos,
+  onOpenLightbox,
+  brochureId,
+  sectionId = "galeri-foto",
+}: PublicPhotoGalleryProps) {
+  const [slideIdx, setSlideIdx] = useState(0);
+
+  const displayPhotos =
+    photos.length > 0
+      ? photos
+      : coverUrl
+        ? [
+            {
+              id: "cover",
+              fullUrl: coverUrl,
+              thumbnailUrl: coverUrl,
+              isCover: true,
+              unitListingId: null,
+            },
+          ]
+        : [];
+
+  if (variant === "hero_banner") {
+    const heroSrc = displayPhotos[0]?.fullUrl ?? coverUrl;
+    return (
+      <div
+        id={sectionId}
+        className="relative overflow-hidden rounded-2xl border border-[#E6E3DC] dark:border-white/12 bg-black/[0.04]"
+      >
+        {heroSrc ? (
+          <button
+            type="button"
+            onClick={() => onOpenLightbox(0)}
+            className="block w-full p-0 border-0 bg-transparent cursor-zoom-in text-left"
+            aria-label={`Perbesar foto ${projectName}`}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={heroSrc}
+              alt={projectName}
+              className="w-full h-[260px] sm:h-[350px] lg:h-[420px] object-cover"
+            />
+          </button>
+        ) : (
+          <div className="h-[260px] sm:h-[340px]">
+            <ProjectCoverArtwork
+              housingType={housingType}
+              status={status}
+              name={projectName}
+              coverUrl={null}
+            />
+          </div>
+        )}
+
+        <div
+          className="pointer-events-none absolute inset-x-0 bottom-0 p-5 sm:p-8 flex flex-wrap items-end justify-between gap-4"
+          style={{
+            background:
+              "linear-gradient(180deg, rgba(16, 32, 24, 0) 0%, rgba(16, 32, 24, 0.82) 100%)",
+          }}
+        >
+          <div className="min-w-0">
+            <div className="flex flex-wrap gap-1.5 mb-2.5">
+              <span className="inline-flex items-center rounded-full px-3 py-0.5 text-[11.5px] font-bold bg-white/95 text-[#18342A]">
+                {formatHousingType(housingType)}
+              </span>
+              <span
+                className={`inline-flex items-center rounded-full px-3 py-0.5 text-[11.5px] font-bold ${
+                  status === "sold_out"
+                    ? "bg-red-100 text-red-900"
+                    : "bg-[#E6F4EE] text-[#134E3A]"
+                }`}
+              >
+                {status === "sold_out" ? "Habis Terjual" : "Aktif Dijual"}
+              </span>
+            </div>
+            <h2 className="font-serif text-[28px] sm:text-[38px] font-bold leading-tight text-white">
+              {projectName}
+            </h2>
+            <p className="text-[13.5px] text-white/90 mt-1">
+              {address ? `${area} · ${address}` : area}
+            </p>
+          </div>
+
+          {displayPhotos.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => onOpenLightbox(0)}
+              className="pointer-events-auto dp-pub-btn dp-pub-btn--sm !bg-white !text-[#18342A] !border-white/90 shadow-md"
+            >
+              <Images size={15} aria-hidden="true" />
+              <span>Lihat Semua Foto ({displayPhotos.length})</span>
+            </button>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+
+  if (variant === "compact_c") {
+    const activePhoto = displayPhotos[slideIdx] ?? displayPhotos[0];
+    const stripPhotos = displayPhotos.slice(0, 5);
+    const extraCount = Math.max(0, displayPhotos.length - 5);
+    const stripCols =
+      stripPhotos.length === 2
+        ? "grid-cols-2"
+        : stripPhotos.length === 3
+          ? "grid-cols-3"
+          : stripPhotos.length === 4
+            ? "grid-cols-4"
+            : "grid-cols-5";
+
+    return (
+      <div id={sectionId} className="flex flex-col gap-2.5 h-full">
+        <div className="relative overflow-hidden rounded-xl border border-[#E6E3DC] dark:border-white/12 bg-black/[0.04] h-[235px] sm:h-[285px]">
+          {activePhoto ? (
+            <button
+              type="button"
+              onClick={() => onOpenLightbox(slideIdx)}
+              className="block w-full h-full p-0 border-0 bg-transparent cursor-zoom-in"
+              aria-label={`Perbesar foto ${projectName}`}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={activePhoto.fullUrl}
+                alt={projectName}
+                className="w-full h-full object-cover"
+              />
+            </button>
+          ) : (
+            <ProjectCoverArtwork
+              housingType={housingType}
+              status={status}
+              name={projectName}
+              coverUrl={null}
+            />
+          )}
+        </div>
+
+        {stripPhotos.length > 1 ? (
+          <div className={`grid ${stripCols} gap-2`}>
+            {stripPhotos.map((photo, idx) => {
+              const selected = idx === slideIdx;
+              const isLastWithMore = idx === 4 && extraCount > 0;
+              return (
+                <button
+                  key={photo.id}
+                  type="button"
+                  onClick={() =>
+                    isLastWithMore ? onOpenLightbox(idx) : setSlideIdx(idx)
+                  }
+                  className={`relative h-[64px] overflow-hidden rounded-lg p-0 bg-transparent cursor-pointer border-2 transition-opacity ${
+                    selected
+                      ? "border-[#268558] opacity-100"
+                      : "border-transparent opacity-80 hover:opacity-100"
+                  }`}
+                  aria-label={
+                    isLastWithMore
+                      ? `Lihat ${extraCount + 1} foto lainnya`
+                      : `Pilih foto ${idx + 1}`
+                  }
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={photo.thumbnailUrl}
+                    alt={`${projectName} #${idx + 1}`}
+                    className="w-full h-full object-cover"
+                  />
+                  {isLastWithMore ? (
+                    <span className="absolute inset-0 bg-black/55 text-white text-[11px] font-semibold flex items-center justify-center">
+                      +{extraCount} Foto
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  if (variant === "bento_d") {
+    const activePhoto = displayPhotos[slideIdx] ?? displayPhotos[0];
+    const thumbs = displayPhotos.slice(0, 3);
+    const extraCount = Math.max(0, displayPhotos.length - 3);
+    const thumbCols = thumbs.length === 2 ? "grid-cols-2" : "grid-cols-3";
+
+    return (
+      <div id={sectionId} className="flex flex-col gap-2.5 h-full">
+        <div className="relative overflow-hidden rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-black/[0.04] h-[240px] sm:h-[285px] lg:h-[305px]">
+          {activePhoto ? (
+            <button
+              type="button"
+              onClick={() => onOpenLightbox(slideIdx)}
+              className="block w-full h-full p-0 border-0 bg-transparent cursor-zoom-in"
+              aria-label={`Perbesar foto ${projectName}`}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={activePhoto.fullUrl}
+                alt={projectName}
+                className="w-full h-full object-cover"
+              />
+            </button>
+          ) : (
+            <ProjectCoverArtwork
+              housingType={housingType}
+              status={status}
+              name={projectName}
+              coverUrl={null}
+            />
+          )}
+        </div>
+
+        {thumbs.length > 1 ? (
+          <div className={`grid ${thumbCols} gap-2.5`}>
+            {thumbs.map((photo, idx) => {
+              const selected = idx === slideIdx;
+              const showMoreOverlay = idx === 2 && extraCount > 0;
+              return (
+                <button
+                  key={photo.id}
+                  type="button"
+                  onClick={() =>
+                    showMoreOverlay ? onOpenLightbox(idx) : setSlideIdx(idx)
+                  }
+                  className={`relative h-[76px] overflow-hidden rounded-xl p-0 bg-transparent cursor-pointer border-2 transition-opacity ${
+                    selected
+                      ? "border-[#134E3A] opacity-100"
+                      : "border-transparent opacity-80 hover:opacity-100"
+                  }`}
+                  aria-label={
+                    showMoreOverlay
+                      ? `Lihat ${displayPhotos.length} foto`
+                      : `Pilih foto ${idx + 1}`
+                  }
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={photo.thumbnailUrl}
+                    alt={`${projectName} #${idx + 1}`}
+                    className="w-full h-full object-cover"
+                  />
+                  {showMoreOverlay ? (
+                    <span className="absolute inset-0 bg-black/55 text-white text-[12px] font-semibold flex items-center justify-center">
+                      +{extraCount} Foto
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  if (variant === "filmstrip_f") {
+    const activePhoto = displayPhotos[slideIdx] ?? displayPhotos[0];
+    const thumbRow = displayPhotos.slice(0, 4);
+
+    return (
+      <div id={sectionId} className="flex flex-col gap-3">
+        <div className="relative overflow-hidden rounded-2xl border border-[#E6DEC8] dark:border-white/12 bg-black/[0.04]">
+          {activePhoto ? (
+            <button
+              type="button"
+              onClick={() => onOpenLightbox(slideIdx)}
+              className="block w-full p-0 border-0 bg-transparent cursor-zoom-in"
+              aria-label={`Perbesar foto ${projectName}`}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={activePhoto.fullUrl}
+                alt={projectName}
+                className="w-full h-[250px] sm:h-[350px] lg:h-[410px] object-cover"
+              />
+            </button>
+          ) : (
+            <div className="h-[250px] sm:h-[330px]">
+              <ProjectCoverArtwork
+                housingType={housingType}
+                status={status}
+                name={projectName}
+                coverUrl={null}
+              />
+            </div>
+          )}
+
+          {displayPhotos.length > 1 ? (
+            <>
+              <button
+                type="button"
+                onClick={() =>
+                  setSlideIdx(
+                    (slideIdx - 1 + displayPhotos.length) % displayPhotos.length
+                  )
+                }
+                className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/95 text-[#18342A] flex items-center justify-center shadow-md border border-black/10 cursor-pointer"
+                aria-label="Foto sebelumnya"
+              >
+                <ChevronLeft size={18} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setSlideIdx((slideIdx + 1) % displayPhotos.length)
+                }
+                className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/95 text-[#18342A] flex items-center justify-center shadow-md border border-black/10 cursor-pointer"
+                aria-label="Foto berikutnya"
+              >
+                <ChevronRight size={18} aria-hidden="true" />
+              </button>
+            </>
+          ) : null}
+
+          {displayPhotos.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => onOpenLightbox(slideIdx)}
+              className="absolute bottom-3 right-3 rounded-full bg-black/70 text-white px-3.5 py-1.5 text-[12px] font-medium backdrop-blur-sm border-0 cursor-pointer"
+            >
+              {slideIdx + 1} / {displayPhotos.length} Foto
+            </button>
+          ) : null}
+        </div>
+
+        {thumbRow.length > 1 ? (
+          <div className="flex items-center justify-center gap-2.5 overflow-x-auto pb-1">
+            {thumbRow.map((photo, idx) => {
+              const selected = idx === slideIdx;
+              return (
+                <button
+                  key={photo.id}
+                  type="button"
+                  onClick={() => setSlideIdx(idx)}
+                  className={`shrink-0 w-[112px] h-[70px] overflow-hidden rounded-xl p-0 bg-transparent cursor-pointer border-2 transition-all ${
+                    selected
+                      ? "border-[#134E3A] opacity-100 shadow-sm"
+                      : "border-transparent opacity-70 hover:opacity-100"
+                  }`}
+                  aria-label={`Tampilkan foto ${idx + 1}`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={photo.thumbnailUrl}
+                    alt={`${projectName} #${idx + 1}`}
+                    className="w-full h-full object-cover"
+                  />
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  // Mosaic A (8px gutter, 1 button) dan Mosaic E (3px hairline gap, dual buttons)
+  const isTightMosaic = variant === "mosaic_e";
+  const mainPhoto = displayPhotos[0];
+  const sidePhotos = displayPhotos.slice(1, 3);
+
+  return (
+    <div
+      id={sectionId}
+      className={`relative overflow-hidden rounded-2xl border border-[#E6E3DC] dark:border-white/12 ${
+        isTightMosaic ? "bg-white dark:bg-[#1A1815]" : "bg-black/[0.04]"
+      }`}
+    >
+      {displayPhotos.length <= 1 ? (
+        mainPhoto ? (
+          <button
+            type="button"
+            onClick={() => onOpenLightbox(0)}
+            className="block w-full p-0 border-0 bg-transparent cursor-zoom-in"
+            aria-label={`Perbesar foto ${projectName}`}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={mainPhoto.fullUrl}
+              alt={projectName}
+              className="w-full h-[250px] sm:h-[340px] lg:h-[380px] object-cover"
+            />
+          </button>
+        ) : (
+          <div className="h-[240px] sm:h-[300px]">
+            <ProjectCoverArtwork
+              housingType={housingType}
+              status={status}
+              name={projectName}
+              coverUrl={null}
+            />
+          </div>
+        )
+      ) : sidePhotos.length === 1 ? (
+        <div
+          className={`grid grid-cols-1 md:grid-cols-12 h-auto md:h-[380px] ${
+            isTightMosaic ? "gap-[3px]" : "gap-2"
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => onOpenLightbox(0)}
+            className="md:col-span-8 block w-full h-[220px] md:h-full p-0 border-0 bg-transparent cursor-zoom-in overflow-hidden"
+            aria-label={`Perbesar foto utama ${projectName}`}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={mainPhoto.fullUrl}
+              alt={projectName}
+              className="w-full h-full object-cover"
+            />
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenLightbox(1)}
+            className="md:col-span-4 block w-full h-[180px] md:h-full p-0 border-0 bg-transparent cursor-zoom-in overflow-hidden"
+            aria-label={`Perbesar foto kedua ${projectName}`}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={sidePhotos[0].fullUrl}
+              alt={`${projectName} 2`}
+              className="w-full h-full object-cover"
+            />
+          </button>
+        </div>
+      ) : (
+        <div
+          className={`grid grid-cols-1 md:grid-cols-12 h-auto md:h-[380px] ${
+            isTightMosaic ? "gap-[3px]" : "gap-2"
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => onOpenLightbox(0)}
+            className="md:col-span-8 block w-full h-[220px] md:h-full p-0 border-0 bg-transparent cursor-zoom-in overflow-hidden"
+            aria-label={`Perbesar foto utama ${projectName}`}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={mainPhoto.fullUrl}
+              alt={projectName}
+              className="w-full h-full object-cover"
+            />
+          </button>
+          <div
+            className={`md:col-span-4 grid grid-cols-2 md:grid-cols-1 h-[120px] md:h-full ${
+              isTightMosaic ? "gap-[3px]" : "gap-2"
+            }`}
+          >
+            {sidePhotos.map((photo, idx) => (
+              <button
+                key={photo.id}
+                type="button"
+                onClick={() => onOpenLightbox(idx + 1)}
+                className="block w-full h-full p-0 border-0 bg-transparent cursor-zoom-in overflow-hidden"
+                aria-label={`Perbesar foto ${idx + 2}`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={photo.thumbnailUrl}
+                  alt={`${projectName} #${idx + 2}`}
+                  className="w-full h-full object-cover"
+                />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="absolute bottom-3 right-3 flex flex-wrap items-center gap-1.5">
+        {displayPhotos.length > 0 ? (
+          <button
+            type="button"
+            onClick={() => onOpenLightbox(0)}
+            className="dp-pub-btn dp-pub-btn--sm !bg-white/95 !text-[#18342A] !border-white/90 shadow-md"
+          >
+            {isTightMosaic ? (
+              <LayoutGrid size={14} aria-hidden="true" />
+            ) : (
+              <Images size={14} aria-hidden="true" />
+            )}
+            <span>
+              {isTightMosaic
+                ? `Lihat Semua Foto (${displayPhotos.length})`
+                : `Lihat ${displayPhotos.length} Foto`}
+            </span>
+          </button>
+        ) : null}
+
+        {isTightMosaic && brochureId ? (
+          <Link
+            href={`/brosur/${brochureId}`}
+            className="dp-pub-btn dp-pub-btn--sm !bg-white/95 !text-[#18342A] !border-white/90 shadow-md"
+          >
+            <FileText size={14} aria-hidden="true" />
+            <span>Brosur A4</span>
+          </Link>
+        ) : null}
+      </div>
+    </div>
+  );
+}

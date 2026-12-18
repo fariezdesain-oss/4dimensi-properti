@@ -1,20 +1,25 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
-  Edit3,
-  MinusCircle,
   Plus,
   RotateCcw,
   Trash2,
 } from "lucide-react";
 import { RevealCard } from "@/components/motion";
+import {
+  UnitCatalogCard,
+  getUnitCatalogGridClass,
+} from "@/components/perumahan/UnitCatalogCard";
 import { UnitFormModal, type UnitItem } from "@/components/perumahan/UnitFormModal";
+import type { PublicUnitCardStyle } from "@/components/public-project/PublicUnitCatalog";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
-import { formatBuildingStatus, formatRupiah } from "@/lib/format";
 import { OFFLINE_MUTATION_MESSAGE, useOnlineStatus } from "@/lib/use-online-status";
+
+type UnitFilterKey = "all" | "available" | "siap_huni" | "indent" | "siap_bangun";
+type UnitSortKey = "default" | "price_asc" | "stock_desc";
 
 export interface ProjectUnitsPanelProps {
   projectId: string;
@@ -26,6 +31,11 @@ export interface ProjectUnitsPanelProps {
   ) => void;
   title?: string;
   subtitle?: string;
+  embedded?: boolean;
+  layoutMode?: "wide" | "column";
+  cardStyle?: PublicUnitCardStyle;
+  headingSerif?: boolean;
+  onOpenPhoto?: (url: string) => void;
 }
 
 export function formatUnitLabel(
@@ -43,12 +53,19 @@ export function ProjectUnitsPanel({
   onUnitsChanged,
   title = "Daftar Unit Perum",
   subtitle,
+  embedded = false,
+  layoutMode = "wide",
+  cardStyle = "portal",
+  headingSerif = false,
+  onOpenPhoto,
 }: ProjectUnitsPanelProps) {
   const isOnline = useOnlineStatus();
 
   const [mutating, setMutating] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [filter, setFilter] = useState<UnitFilterKey>("all");
+  const [sortBy, setSortBy] = useState<UnitSortKey>("default");
 
   const [addOpen, setAddOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<UnitItem | null>(null);
@@ -58,6 +75,35 @@ export function ProjectUnitsPanel({
 
   const totalAvailable = units.reduce((sum, u) => sum + u.unitsAvailable, 0);
   const totalUnits = units.reduce((sum, u) => sum + u.unitsTotal, 0);
+  const showControls = embedded && units.length >= 5;
+
+  const visibleUnits = useMemo(() => {
+    const filtered = !embedded
+      ? units
+      : units.filter((u) => {
+          if (filter === "available") return u.unitsAvailable > 0;
+          if (
+            filter === "siap_huni" ||
+            filter === "indent" ||
+            filter === "siap_bangun"
+          ) {
+            return u.buildingStatus === filter;
+          }
+          return true;
+        });
+
+    if (embedded && sortBy === "price_asc") {
+      return [...filtered].sort((a, b) => {
+        const pa = a.price ?? Number.MAX_SAFE_INTEGER;
+        const pb = b.price ?? Number.MAX_SAFE_INTEGER;
+        return pa - pb;
+      });
+    }
+    if (embedded && sortBy === "stock_desc") {
+      return [...filtered].sort((a, b) => b.unitsAvailable - a.unitsAvailable);
+    }
+    return filtered;
+  }, [units, embedded, filter, sortBy]);
 
   async function handleConfirmDelete() {
     if (!deleteTarget) return;
@@ -226,8 +272,231 @@ export function ProjectUnitsPanel({
     }
   }
 
+  const renderUnitActions = (unit: UnitItem) => {
+    const isOut = unit.unitsAvailable <= 0;
+    const isLow = unit.unitsAvailable > 0 && unit.unitsAvailable <= 3;
+    const unitLabel = formatUnitLabel(unit);
+
+    return (
+      <>
+        <button
+          type="button"
+          disabled={isOut || mutating}
+          onClick={() => setSoldTarget(unit)}
+          className={`vk-btn dp-catalog-btn flex-1 ${
+            isLow ? "vk-btn--accent" : "vk-btn--primary"
+          }`}
+          title="Tandai terjual 1 unit"
+        >
+          <span>Terjual 1</span>
+        </button>
+        <button
+          type="button"
+          disabled={mutating}
+          onClick={() => setEditTarget(unit)}
+          className="vk-btn dp-catalog-btn shrink-0"
+          aria-label={`Ubah ${unitLabel}`}
+          title="Ubah Unit"
+        >
+          <span>Ubah</span>
+        </button>
+        <button
+          type="button"
+          disabled={unit.unitsAvailable >= unit.unitsTotal || mutating}
+          onClick={() => setUndoTarget(unit)}
+          className="vk-btn dp-catalog-btn shrink-0 !px-2"
+          aria-label={`Batalkan terjual ${unitLabel}`}
+          title="Batalkan Terjual"
+        >
+          <RotateCcw aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          disabled={mutating}
+          onClick={() => setDeleteTarget(unit)}
+          className="vk-btn vk-btn--ghost dp-catalog-btn shrink-0 !px-2"
+          style={{ color: "var(--vk-color-danger)" }}
+          aria-label={`Hapus ${unitLabel}`}
+          title="Hapus Unit"
+        >
+          <Trash2 aria-hidden="true" />
+        </button>
+      </>
+    );
+  };
+
+  const renderEmbeddedSection = () => {
+    const filterChoices: Array<{ id: UnitFilterKey; label: string }> = [
+      { id: "all", label: `Semua (${units.length})` },
+      { id: "available", label: "Tersedia" },
+      { id: "siap_huni", label: "Siap Huni" },
+      { id: "indent", label: "Indent" },
+      { id: "siap_bangun", label: "Siap Bangun" },
+    ];
+
+    const gridClassName = getUnitCatalogGridClass(
+      layoutMode,
+      visibleUnits.length
+    );
+
+    const headingClass = headingSerif
+      ? "font-serif text-[19px] font-bold text-[#18342A] dark:text-[#6EE7B7]"
+      : "font-serif text-[19px] font-bold text-[#171412] dark:text-[#F5F2EC]";
+
+    const headingLabel =
+      cardStyle === "compact_row"
+        ? "Daftar Tipe & Unit Tersedia"
+        : "Pilihan Tipe & Unit";
+
+    return (
+      <section id="daftar-unit" className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-end justify-between gap-2.5">
+          <div>
+            <h2 className={headingClass}>{headingLabel}</h2>
+            <p className="text-[13px] text-[#575049] dark:text-[#B5AEA3] mt-0.5">
+              {units.length === 0
+                ? "Belum ada unit perum yang dicatat."
+                : `${units.length} kelompok unit (${totalAvailable} tersedia dari ${totalUnits} unit)`}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {showControls ? (
+              <>
+                <label htmlFor="internal-unit-sort" className="sr-only">
+                  Urutkan unit
+                </label>
+                <select
+                  id="internal-unit-sort"
+                  className="bento-select !w-auto !min-h-[34px] !py-1 !text-[12.5px]"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as UnitSortKey)}
+                >
+                  <option value="default">Urutan Default</option>
+                  <option value="price_asc">Harga Termurah</option>
+                  <option value="stock_desc">Stok Terbanyak</option>
+                </select>
+              </>
+            ) : null}
+
+            <button
+              type="button"
+              onClick={() => {
+                setActionError(null);
+                setAddOpen(true);
+              }}
+              className="dp-pub-btn dp-pub-btn--primary dp-pub-btn--sm"
+            >
+              <Plus aria-hidden="true" />
+              <span>Tambah Unit</span>
+            </button>
+          </div>
+        </div>
+
+        {showControls ? (
+          <div
+            className="flex flex-wrap gap-1.5"
+            role="group"
+            aria-label="Filter tipe unit"
+          >
+            {filterChoices.map((choice) => {
+              const active = filter === choice.id;
+              return (
+                <button
+                  key={choice.id}
+                  type="button"
+                  onClick={() => setFilter(choice.id)}
+                  className={`bento-chip !min-h-[32px] !px-3 !text-[12px] ${
+                    active ? "!font-semibold" : ""
+                  }`}
+                  aria-pressed={active}
+                >
+                  {choice.label}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+
+        {successMsg ? (
+          <div
+            className="bento-banner bento-banner--ok"
+            data-state="success"
+            role="status"
+          >
+            <CheckCircle2 aria-hidden="true" style={{ flexShrink: 0 }} />
+            <span>{successMsg}</span>
+          </div>
+        ) : null}
+
+        {actionError ? (
+          <div
+            className="bento-banner bento-banner--err"
+            data-state="error"
+            role="alert"
+          >
+            <AlertTriangle aria-hidden="true" style={{ flexShrink: 0 }} />
+            <span>{actionError}</span>
+          </div>
+        ) : null}
+
+        {units.length === 0 ? (
+          <div
+            className="rounded-2xl border border-[#E6E3DC] dark:border-white/12 bg-white dark:bg-[#1A1815] p-5 flex flex-col gap-3"
+            data-state="empty"
+          >
+            <p className="text-[13.5px] text-[#575049] dark:text-[#B5AEA3]">
+              Belum ada unit perum untuk perumahan ini. Tambahkan blok atau tipe unit agar harga, foto unit, dan ketersediaan stok langsung tampil di gaya pilihan ini maupun tautan publik.
+            </p>
+            <div>
+              <button
+                type="button"
+                onClick={() => setAddOpen(true)}
+                className="dp-pub-btn dp-pub-btn--primary dp-pub-btn--sm"
+              >
+                <Plus aria-hidden="true" />
+                <span>Tambah Unit Pertama</span>
+              </button>
+            </div>
+          </div>
+        ) : visibleUnits.length === 0 ? (
+          <div className="rounded-2xl border border-[#E6E3DC] dark:border-white/12 bg-white dark:bg-[#1A1815] p-4 flex flex-col gap-2.5">
+            <p className="text-[13.5px] text-[#575049] dark:text-[#B5AEA3]">
+              Tidak ada unit yang cocok dengan filter ini.
+            </p>
+            <div>
+              <button
+                type="button"
+                onClick={() => setFilter("all")}
+                className="dp-pub-btn dp-pub-btn--sm"
+              >
+                Tampilkan Semua Unit
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className={gridClassName}>
+            {visibleUnits.map((unit) => (
+              <UnitCatalogCard
+                key={unit.id}
+                unit={unit}
+                projectName={projectName}
+                onOpenPhoto={onOpenPhoto}
+                actions={renderUnitActions(unit)}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+    );
+  };
+
   return (
-    <div className="bento-grid">
+    <>
+      {embedded ? (
+        renderEmbeddedSection()
+      ) : (
+        <div className="bento-grid">
       <div className="bento-span-12">
         <RevealCard className="bento-tile" spotlight>
           <div className="bento-tile-head">
@@ -297,132 +566,20 @@ export function ProjectUnitsPanel({
 
       {units.length > 0 ? (
         <div className="dp-catalog-grid">
-          {units.map((unit) => {
-            const isOut = unit.unitsAvailable <= 0;
-            const isLow = unit.unitsAvailable > 0 && unit.unitsAvailable <= 3;
-            const unitLabel = formatUnitLabel(unit);
-
-            return (
-              <RevealCard
-                key={unit.id}
-                className={`bento-tile bento-tile--flush dp-catalog-card vk-card ${
-                  isLow ? "bento-tile--warm" : ""
-                }`}
-              >
-                {unit.photoUrl ? (
-                  <div className="bento-media">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={unit.photoUrl}
-                      alt={`Foto ${unitLabel}`}
-                      width={480}
-                      height={270}
-                    />
-                  </div>
-                ) : null}
-
-                <div className="dp-catalog-body">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <h3
-                        className="bento-tile-title !text-[15px] !leading-[1.25] truncate"
-                        title={unitLabel}
-                      >
-                        {unitLabel}
-                      </h3>
-                      <p className="bento-muted !text-[12px] truncate mt-0.5">
-                        {formatBuildingStatus(unit.buildingStatus)}
-                      </p>
-                    </div>
-                    <span
-                      className={`bento-badge shrink-0 ${
-                        isOut
-                          ? "bento-badge--danger"
-                          : isLow
-                            ? "bento-badge--warn"
-                            : "bento-badge--ok"
-                      }`}
-                    >
-                      {isOut
-                        ? `Habis 0/${unit.unitsTotal}`
-                        : isLow
-                          ? `Menipis ${unit.unitsAvailable}/${unit.unitsTotal}`
-                          : `Sisa ${unit.unitsAvailable}/${unit.unitsTotal}`}
-                    </span>
-                  </div>
-
-                  <div
-                    className="flex items-center justify-between gap-2 pt-2"
-                    style={{ borderTop: "1px solid var(--vk-color-border)" }}
-                  >
-                    <span className="bento-num text-[13.5px] truncate">
-                      {formatRupiah(unit.price)}
-                    </span>
-                  </div>
-
-                  {unit.notes ? (
-                    <p
-                      className="bento-hint !text-[11.5px] line-clamp-2"
-                      style={{ margin: 0 }}
-                      title={unit.notes}
-                    >
-                      {unit.notes}
-                    </p>
-                  ) : null}
-
-                  <div className="mt-auto pt-1 flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      disabled={isOut || mutating}
-                      onClick={() => setSoldTarget(unit)}
-                      className={`vk-btn dp-catalog-btn flex-1 ${
-                        isLow ? "vk-btn--accent" : "vk-btn--primary"
-                      }`}
-                      title="Tandai terjual 1 unit"
-                    >
-                      <MinusCircle aria-hidden="true" />
-                      <span>Terjual 1</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={
-                        unit.unitsAvailable >= unit.unitsTotal || mutating
-                      }
-                      onClick={() => setUndoTarget(unit)}
-                      className="vk-btn dp-catalog-btn shrink-0 !px-2"
-                      aria-label={`Batalkan terjual ${unitLabel}`}
-                      title="Batalkan Terjual"
-                    >
-                      <RotateCcw aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={mutating}
-                      onClick={() => setEditTarget(unit)}
-                      className="vk-btn dp-catalog-btn shrink-0 !px-2"
-                      aria-label={`Ubah ${unitLabel}`}
-                      title="Ubah Unit"
-                    >
-                      <Edit3 aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={mutating}
-                      onClick={() => setDeleteTarget(unit)}
-                      className="vk-btn vk-btn--ghost dp-catalog-btn shrink-0 !px-2"
-                      style={{ color: "var(--vk-color-danger)" }}
-                      aria-label={`Hapus ${unitLabel}`}
-                      title="Hapus Unit"
-                    >
-                      <Trash2 aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-              </RevealCard>
-            );
-          })}
+          {units.map((unit) => (
+            <UnitCatalogCard
+              key={unit.id}
+              unit={unit}
+              projectName={projectName}
+              onOpenPhoto={onOpenPhoto}
+              actions={renderUnitActions(unit)}
+              animate
+            />
+          ))}
         </div>
       ) : null}
+    </div>
+      )}
 
       <UnitFormModal
         open={addOpen}
@@ -548,6 +705,6 @@ export function ProjectUnitsPanel({
           </button>
         </div>
       </AccessibleModal>
-    </div>
+    </>
   );
 }

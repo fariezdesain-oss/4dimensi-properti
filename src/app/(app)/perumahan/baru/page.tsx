@@ -10,7 +10,7 @@ import {
   type ChangeEvent,
   type FormEvent,
 } from "react";
-import { Camera, ImagePlus, Plus, Trash2 } from "lucide-react";
+import { Camera, ImagePlus, Map as MapIcon, Plus, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { CameraCaptureModal } from "@/components/media/CameraCaptureModal";
 import { RevealCard, RevealSection } from "@/components/motion";
@@ -59,10 +59,17 @@ export default function PerumahanBaruPage() {
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodKey[]>([]);
   const [paymentNotes, setPaymentNotes] = useState("");
   const [coverPhoto, setCoverPhoto] = useState<CoverPhotoDraft | null>(null);
+  const [siteplanDraft, setSiteplanDraft] = useState<CoverPhotoDraft | null>(
+    null
+  );
 
   const [saving, setSaving] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [photoStatusMsg, setPhotoStatusMsg] = useState<string | null>(null);
+  const [uploadingSiteplan, setUploadingSiteplan] = useState(false);
+  const [siteplanStatusMsg, setSiteplanStatusMsg] = useState<string | null>(
+    null
+  );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const cameraFallbackInputRef = useRef<HTMLInputElement | null>(null);
@@ -152,6 +159,55 @@ export default function PerumahanBaruPage() {
     await processCoverFile(file);
   }
 
+  async function handleSiteplanSelect(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    if (!isOnline) {
+      setErrorMsg(OFFLINE_MUTATION_MESSAGE);
+      return;
+    }
+
+    setErrorMsg(null);
+    setUploadingSiteplan(true);
+    setSiteplanStatusMsg("Mengompres gambar siteplan (HD hingga 2560 px)...");
+    const previewUrl = URL.createObjectURL(file);
+    setSiteplanDraft({
+      cloudinaryPublicId: `draft-sp-${Date.now()}`,
+      url: previewUrl,
+      previewUrl,
+    });
+
+    try {
+      const uploaded = await compressAndUploadPhoto({
+        file,
+        folder: "data-properti/siteplans",
+        onProgress: (info) => setSiteplanStatusMsg(info.message),
+      });
+      setSiteplanDraft({
+        cloudinaryPublicId: uploaded.cloudinaryPublicId,
+        url: uploaded.url,
+        width: uploaded.width,
+        height: uploaded.height,
+        previewUrl,
+      });
+      setSiteplanStatusMsg(
+        `Siteplan terkompres (${uploaded.compressedSizeKb} KB) siap disimpan.`
+      );
+    } catch (err) {
+      setSiteplanDraft(null);
+      setSiteplanStatusMsg(null);
+      setErrorMsg(
+        err instanceof Error
+          ? `${err.message} Isian data perumahan tetap terjaga.`
+          : "Gagal mengunggah gambar siteplan."
+      );
+    } finally {
+      setUploadingSiteplan(false);
+    }
+  }
+
   function togglePaymentMethod(method: PaymentMethodKey) {
     setPaymentMethods((prev) =>
       prev.includes(method)
@@ -217,8 +273,8 @@ export default function PerumahanBaruPage() {
     event.preventDefault();
     setErrorMsg(null);
 
-    if (uploadingPhoto) {
-      setErrorMsg("Tunggu sebentar, unggahan foto sampul masih berlangsung.");
+    if (uploadingPhoto || uploadingSiteplan) {
+      setErrorMsg("Tunggu sebentar, unggahan gambar masih berlangsung.");
       return;
     }
 
@@ -239,6 +295,14 @@ export default function PerumahanBaruPage() {
           }
         : null;
 
+    const validSiteplan =
+      siteplanDraft && !siteplanDraft.cloudinaryPublicId.startsWith("draft-")
+        ? {
+            cloudinaryPublicId: siteplanDraft.cloudinaryPublicId,
+            url: siteplanDraft.url,
+          }
+        : null;
+
     const parsed = createProjectSchema.safeParse({
       name,
       developerId,
@@ -248,6 +312,7 @@ export default function PerumahanBaruPage() {
       housingType,
       description,
       coverPhoto: validCoverPhoto,
+      siteplan: validSiteplan,
       paymentMethods,
       paymentNotes: paymentNotes.trim() || null,
     });
@@ -592,6 +657,69 @@ export default function PerumahanBaruPage() {
               <span className="bento-hint">
                 Otomatis dioptimalkan di browser (kualitas HD hingga 2560 px)
                 sebelum diunggah ke Cloudinary.
+              </span>
+            )}
+          </div>
+
+          <div className="bento-field">
+            <span className="bento-label">
+              Gambar Siteplan Kawasan (Opsional)
+            </span>
+            {siteplanDraft?.previewUrl || siteplanDraft?.url ? (
+              <div className="overflow-hidden rounded-xl border border-black/10 bg-black/[0.03] max-h-[220px]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={siteplanDraft.previewUrl ?? siteplanDraft.url}
+                  alt="Pratinjau siteplan kawasan"
+                  className="w-full max-h-[220px] object-contain"
+                />
+              </div>
+            ) : null}
+
+            <div className="flex flex-wrap gap-2">
+              <label
+                className="vk-btn"
+                aria-disabled={uploadingSiteplan}
+              >
+                <MapIcon aria-hidden="true" />
+                <span>
+                  {uploadingSiteplan
+                    ? "Mengunggah..."
+                    : siteplanDraft
+                      ? "Ganti Siteplan"
+                      : "Unggah Siteplan"}
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  disabled={uploadingSiteplan}
+                  onChange={handleSiteplanSelect}
+                  className="sr-only"
+                />
+              </label>
+              {siteplanDraft ? (
+                <button
+                  type="button"
+                  className="vk-btn vk-btn--ghost"
+                  disabled={uploadingSiteplan}
+                  onClick={() => {
+                    setSiteplanDraft(null);
+                    setSiteplanStatusMsg(null);
+                  }}
+                  style={{ color: "var(--vk-color-danger)" }}
+                >
+                  <Trash2 aria-hidden="true" />
+                  <span>Hapus Siteplan</span>
+                </button>
+              ) : null}
+            </div>
+            {siteplanStatusMsg ? (
+              <p className="bento-hint" role="status">
+                {siteplanStatusMsg}
+              </p>
+            ) : (
+              <span className="bento-hint">
+                Opsional. Menampilkan peta blok &amp; kavling perumahan dengan fitur zoom pada halaman Tampilan Publik.
               </span>
             )}
           </div>

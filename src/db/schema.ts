@@ -76,6 +76,8 @@ export const projects = pgTable(
       (): AnyPgColumn => photos.id,
       { onDelete: "set null" }
     ),
+    siteplanUrl: text("siteplan_url"),
+    siteplanPublicId: text("siteplan_public_id"),
     createdBy: text("created_by").references(() => user.id, {
       onDelete: "set null",
     }),
@@ -318,21 +320,61 @@ export const pushSubscriptions = pgTable("push_subscriptions", {
     .notNull(),
 });
 
-export const projectBrochures = pgTable("project_brochures", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  projectId: uuid("project_id")
-    .notNull()
-    .unique()
-    .references(() => projects.id, { onDelete: "cascade" }),
-  templateId: text("template_id").default("editorial_luxury").notNull(),
-  themeId: text("theme_id").default("forest_gold").notNull(),
-  config: jsonb("config").$type<Record<string, unknown>>().notNull(),
-  updatedBy: text("updated_by").references(() => user.id, {
-    onDelete: "set null",
-  }),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at")
-    .defaultNow()
-    .$onUpdate(() => new Date())
-    .notNull(),
-});
+export const projectBrochures = pgTable(
+  "project_brochures",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    templateId: text("template_id").default("teal_glass").notNull(),
+    themeId: text("theme_id").default("template_default").notNull(),
+    config: jsonb("config").$type<Record<string, unknown>>().notNull(),
+    updatedBy: text("updated_by").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("project_brochures_project_owner_idx").on(
+      table.projectId,
+      table.ownerId
+    ),
+    index("project_brochures_owner_id_idx").on(table.ownerId),
+  ]
+);
+
+export const publicProjectShares = pgTable(
+  "public_project_shares",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    salesName: text("sales_name"),
+    whatsappNumber: text("whatsapp_number"),
+    layoutId: text("layout_id").default("portal_modern").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("public_project_shares_project_owner_idx").on(
+      table.projectId,
+      table.ownerId
+    ),
+    index("public_project_shares_owner_id_idx").on(table.ownerId),
+  ]
+);

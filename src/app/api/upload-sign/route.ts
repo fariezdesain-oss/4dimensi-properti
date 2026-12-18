@@ -1,6 +1,7 @@
+import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { parseJsonBody, zodErrorResponse } from "@/lib/api-utils";
+import { zodErrorResponse } from "@/lib/api-utils";
 import { createSignedUploadPayload } from "@/lib/cloudinary";
 import { requireApiSession } from "@/lib/session";
 
@@ -19,20 +20,36 @@ const signRequestSchema = z
   .optional()
   .default({ folder: "data-properti" });
 
+function hashOwnerFolderSegment(userId: string): string {
+  return crypto.createHash("sha256").update(userId).digest("hex").slice(0, 12);
+}
+
 export async function POST(request: Request) {
-  const { errorResponse } = await requireApiSession(request.headers);
-  if (errorResponse) return errorResponse;
+  const { session, errorResponse } = await requireApiSession(request.headers);
+  if (errorResponse || !session) return errorResponse;
 
   let folder = "data-properti";
-  const contentLength = request.headers.get("content-length");
-  if (contentLength && Number(contentLength) > 0) {
-    const body = await parseJsonBody(request);
-    if (!body.ok) return body.response;
-    const parsed = signRequestSchema.safeParse(body.data);
+  const rawBody = (await request.text()).trim();
+  if (rawBody !== "") {
+    let json: unknown;
+    try {
+      json = JSON.parse(rawBody);
+    } catch {
+      return NextResponse.json(
+        { error: "Format JSON tidak valid." },
+        { status: 400 }
+      );
+    }
+    const parsed = signRequestSchema.safeParse(json);
     if (!parsed.success) {
       return zodErrorResponse(parsed.error);
     }
     folder = parsed.data.folder;
+  }
+
+  // Isolasi aset unggahan brosur (logo & foto pendukung) per akun di Cloudinary
+  if (folder === "data-properti/brosur") {
+    folder = `data-properti/brosur/${hashOwnerFolderSegment(session.user.id)}`;
   }
 
   const payload = createSignedUploadPayload(folder);

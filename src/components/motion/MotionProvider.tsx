@@ -21,6 +21,7 @@ export function MotionProvider({
   const pathname = usePathname();
   const reduced = useReducedMotion();
   const lenisRef = useRef<Lenis | null>(null);
+  const modalLockCountRef = useRef(0);
 
   useEffect(() => {
     if (reduced || !lenisEnabled) return;
@@ -30,6 +31,19 @@ export function MotionProvider({
     lenis.on("scroll", ScrollTrigger.update);
     gsap.ticker.add(onTick);
     gsap.ticker.lagSmoothing(0);
+
+    const handleModalLock = (event: Event) => {
+      const custom = event as CustomEvent<{ delta?: number }>;
+      const delta = custom.detail?.delta ?? 0;
+      modalLockCountRef.current = Math.max(0, modalLockCountRef.current + delta);
+      if (modalLockCountRef.current > 0) {
+        lenis.stop();
+      } else {
+        lenis.start();
+        lenis.resize();
+      }
+    };
+    window.addEventListener("vk:modal-lock", handleModalLock);
 
     let rafId = 0;
     const resizeObserver = new ResizeObserver(() => {
@@ -42,6 +56,7 @@ export function MotionProvider({
     resizeObserver.observe(document.body);
 
     return () => {
+      window.removeEventListener("vk:modal-lock", handleModalLock);
       cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
       gsap.ticker.remove(onTick);

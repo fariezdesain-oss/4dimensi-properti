@@ -1,0 +1,424 @@
+import { and, asc, desc, eq } from "drizzle-orm";
+import { db } from "@/db";
+import {
+  developers,
+  paymentOptions,
+  photos,
+  projectBrochures,
+  projects,
+  publicProjectShares,
+  unitListings,
+} from "@/db/schema";
+import { validateUuid } from "@/lib/api-utils";
+import { brochurePayloadSchema } from "@/lib/brochure/schema";
+import { getHighResUrl, getThumbnailUrl } from "@/lib/cloudinary-urls";
+import {
+  DEFAULT_PUBLIC_LAYOUT_ID,
+  normalizePublicLayoutId,
+  type PublicProjectLayoutId,
+} from "@/lib/public-project-layouts";
+
+export interface PublicProjectPhoto {
+  id: string;
+  thumbnailUrl: string;
+  fullUrl: string;
+  isCover: boolean;
+  unitListingId: string | null;
+}
+
+export interface PublicProjectUnit {
+  id: string;
+  blockName: string | null;
+  typeName: string;
+  buildingStatus: "siap_huni" | "indent" | "siap_bangun";
+  unitsTotal: number;
+  unitsAvailable: number;
+  price: number | null;
+  notes: string | null;
+  photoUrl: string | null;
+  photoFullUrl: string | null;
+}
+
+export interface PublicProjectPayment {
+  id: string;
+  method: "kpr" | "cash" | "tempo";
+  downPayment: number | null;
+  tenorMonths: number | null;
+  installmentEstimate: number | null;
+  notes: string | null;
+}
+
+export interface PublicProjectSalesContact {
+  salesName: string | null;
+  whatsappNumber: string | null;
+}
+
+export interface PublicProjectDetailData {
+  id: string;
+  shareId: string | null;
+  layoutId: PublicProjectLayoutId;
+  brochureId: string | null;
+  name: string;
+  developerName: string | null;
+  area: string;
+  address: string | null;
+  mapsUrl: string | null;
+  housingType: "subsidi" | "komersil";
+  status: "active" | "sold_out";
+  description: string | null;
+  coverUrl: string | null;
+  coverFullUrl: string | null;
+  siteplanUrl: string | null;
+  siteplanThumbnailUrl: string | null;
+  photos: PublicProjectPhoto[];
+  units: PublicProjectUnit[];
+  payments: PublicProjectPayment[];
+  salesContact: PublicProjectSalesContact | null;
+}
+
+export type PublicProjectResult =
+  | { status: "invalid_id" }
+  | { status: "not_found" }
+  | { status: "ok"; project: PublicProjectDetailData };
+
+export type UserProjectShareDraftResult =
+  | { status: "invalid_id" }
+  | { status: "not_found" }
+  | {
+      status: "ok";
+      share: {
+        shareId: string | null;
+        layoutId: PublicProjectLayoutId;
+        salesName: string | null;
+        whatsappNumber: string | null;
+        brochureId: string | null;
+      };
+    };
+
+async function loadProjectPublicBase(projectId: string) {
+  const [row] = await db
+    .select({
+      id: projects.id,
+      name: projects.name,
+      developerName: developers.name,
+      area: projects.area,
+      address: projects.address,
+      mapsUrl: projects.mapsUrl,
+      housingType: projects.housingType,
+      status: projects.status,
+      description: projects.description,
+      coverPhotoId: projects.coverPhotoId,
+      siteplanUrl: projects.siteplanUrl,
+    })
+    .from(projects)
+    .leftJoin(developers, eq(projects.developerId, developers.id))
+    .where(eq(projects.id, projectId))
+    .limit(1);
+
+  if (!row) {
+    return null;
+  }
+
+  const [units, payments, projectPhotos] = await Promise.all([
+    db
+      .select({
+        id: unitListings.id,
+        blockName: unitListings.blockName,
+        typeName: unitListings.typeName,
+        buildingStatus: unitListings.buildingStatus,
+        unitsTotal: unitListings.unitsTotal,
+        unitsAvailable: unitListings.unitsAvailable,
+        price: unitListings.price,
+        notes: unitListings.notes,
+      })
+      .from(unitListings)
+      .where(eq(unitListings.projectId, projectId))
+      .orderBy(asc(unitListings.blockName), asc(unitListings.typeName)),
+    db
+      .select({
+        id: paymentOptions.id,
+        method: paymentOptions.method,
+        downPayment: paymentOptions.downPayment,
+        tenorMonths: paymentOptions.tenorMonths,
+        installmentEstimate: paymentOptions.installmentEstimate,
+        notes: paymentOptions.notes,
+      })
+      .from(paymentOptions)
+      .where(eq(paymentOptions.projectId, projectId)),
+    db
+      .select({
+        id: photos.id,
+        url: photos.url,
+        isCover: photos.isCover,
+        unitListingId: photos.unitListingId,
+        sortOrder: photos.sortOrder,
+      })
+      .from(photos)
+      .where(eq(photos.projectId, projectId))
+      .orderBy(asc(photos.sortOrder)),
+  ]);
+
+  const coverPhoto =
+    (row.coverPhotoId
+      ? projectPhotos.find((p) => p.id === row.coverPhotoId)
+      : null) ??
+    projectPhotos.find((p) => p.isCover) ??
+    projectPhotos[0] ??
+    null;
+
+  const unitThumbMap = new Map<string, string>();
+  const unitFullMap = new Map<string, string>();
+  for (const photo of projectPhotos) {
+    if (photo.unitListingId && !unitThumbMap.has(photo.unitListingId)) {
+      unitThumbMap.set(photo.unitListingId, getThumbnailUrl(photo.url));
+      unitFullMap.set(photo.unitListingId, getHighResUrl(photo.url));
+    }
+  }
+
+  return {
+    id: row.id,
+    name: row.name,
+    developerName: row.developerName ?? null,
+    area: row.area,
+    address: row.address,
+    mapsUrl: row.mapsUrl,
+    housingType: row.housingType,
+    status: row.status,
+    description: row.description,
+    coverUrl: coverPhoto ? getHighResUrl(coverPhoto.url) : null,
+    coverFullUrl: coverPhoto ? getHighResUrl(coverPhoto.url) : null,
+    siteplanUrl: row.siteplanUrl ? getHighResUrl(row.siteplanUrl) : null,
+    siteplanThumbnailUrl: row.siteplanUrl
+      ? getThumbnailUrl(row.siteplanUrl)
+      : null,
+    photos: projectPhotos.map((p) => ({
+      id: p.id,
+      thumbnailUrl: getThumbnailUrl(p.url),
+      fullUrl: getHighResUrl(p.url),
+      isCover: p.isCover,
+      unitListingId: p.unitListingId,
+    })),
+    units: units.map((u) => ({
+      ...u,
+      price: u.price !== null ? Number(u.price) : null,
+      photoUrl: unitThumbMap.get(u.id) ?? null,
+      photoFullUrl: unitFullMap.get(u.id) ?? null,
+    })),
+    payments: payments.map((p) => ({
+      id: p.id,
+      method: p.method,
+      downPayment: p.downPayment !== null ? Number(p.downPayment) : null,
+      tenorMonths: p.tenorMonths,
+      installmentEstimate:
+        p.installmentEstimate !== null
+          ? Number(p.installmentEstimate)
+          : null,
+      notes: p.notes,
+    })),
+  };
+}
+
+/**
+ * Mengambil konfigurasi Tampilan Publik Detail milik akun tertentu untuk suatu perumahan.
+ * Bila belum pernah disimpan, otomatis mewarisi nama & nomor WhatsApp dari bagikan atau brosur terakhir akun tersebut.
+ */
+export async function getUserProjectShareDraft(
+  rawProjectId: string,
+  ownerId: string,
+  defaultSalesName?: string | null
+): Promise<UserProjectShareDraftResult> {
+  const projectId = validateUuid(rawProjectId);
+  if (!projectId) {
+    return { status: "invalid_id" };
+  }
+
+  const [projectRows, existingShareRows, brochureRows] = await Promise.all([
+    db
+      .select({ id: projects.id })
+      .from(projects)
+      .where(eq(projects.id, projectId))
+      .limit(1),
+    db
+      .select({
+        id: publicProjectShares.id,
+        layoutId: publicProjectShares.layoutId,
+        salesName: publicProjectShares.salesName,
+        whatsappNumber: publicProjectShares.whatsappNumber,
+      })
+      .from(publicProjectShares)
+      .where(
+        and(
+          eq(publicProjectShares.projectId, projectId),
+          eq(publicProjectShares.ownerId, ownerId)
+        )
+      )
+      .limit(1),
+    db
+      .select({ id: projectBrochures.id })
+      .from(projectBrochures)
+      .where(
+        and(
+          eq(projectBrochures.projectId, projectId),
+          eq(projectBrochures.ownerId, ownerId)
+        )
+      )
+      .limit(1),
+  ]);
+
+  if (!projectRows[0]) {
+    return { status: "not_found" };
+  }
+
+  const brochureId = brochureRows[0]?.id ?? null;
+  const existingShare = existingShareRows[0] ?? null;
+
+  if (existingShare) {
+    return {
+      status: "ok",
+      share: {
+        shareId: existingShare.id,
+        layoutId: normalizePublicLayoutId(existingShare.layoutId),
+        salesName: existingShare.salesName ?? defaultSalesName?.trim() ?? null,
+        whatsappNumber: existingShare.whatsappNumber ?? null,
+        brochureId,
+      },
+    };
+  }
+
+  const [latestShareRows, latestBrochureRows] = await Promise.all([
+    db
+      .select({
+        layoutId: publicProjectShares.layoutId,
+        salesName: publicProjectShares.salesName,
+        whatsappNumber: publicProjectShares.whatsappNumber,
+      })
+      .from(publicProjectShares)
+      .where(eq(publicProjectShares.ownerId, ownerId))
+      .orderBy(desc(publicProjectShares.updatedAt))
+      .limit(1),
+    db
+      .select({
+        templateId: projectBrochures.templateId,
+        themeId: projectBrochures.themeId,
+        config: projectBrochures.config,
+      })
+      .from(projectBrochures)
+      .where(eq(projectBrochures.ownerId, ownerId))
+      .orderBy(desc(projectBrochures.updatedAt))
+      .limit(1),
+  ]);
+
+  let inheritedSalesName =
+    latestShareRows[0]?.salesName?.trim() || defaultSalesName?.trim() || null;
+  let inheritedWhatsapp =
+    latestShareRows[0]?.whatsappNumber?.trim() || null;
+
+  if (!inheritedWhatsapp && latestBrochureRows[0]) {
+    const parsedBrochure = brochurePayloadSchema.safeParse({
+      templateId: latestBrochureRows[0].templateId,
+      themeId: latestBrochureRows[0].themeId,
+      config: latestBrochureRows[0].config,
+    });
+    if (parsedBrochure.success) {
+      inheritedWhatsapp =
+        parsedBrochure.data.config.contact.whatsappNumber?.trim() || null;
+      if (!latestShareRows[0]?.salesName?.trim()) {
+        inheritedSalesName =
+          parsedBrochure.data.config.contact.salesName?.trim() ||
+          inheritedSalesName;
+      }
+    }
+  }
+
+  return {
+    status: "ok",
+    share: {
+      shareId: null,
+      layoutId: normalizePublicLayoutId(latestShareRows[0]?.layoutId),
+      salesName: inheritedSalesName,
+      whatsappNumber: inheritedWhatsapp,
+      brochureId,
+    },
+  };
+}
+
+/**
+ * Mengambil data detail perumahan yang aman ditampilkan ke klien publik
+ * (tanpa kontak pribadi developer, catatan internal developer, maupun ID penginput).
+ * Prioritas 1: mencari berdasarkan `public_project_shares.id` unik per akun.
+ * Prioritas 2: fallback ke `projects.id` untuk tampilan bawaan bersih.
+ */
+export async function getPublicProjectById(
+  rawId: string
+): Promise<PublicProjectResult> {
+  const id = validateUuid(rawId);
+  if (!id) {
+    return { status: "invalid_id" };
+  }
+
+  const [shareRow] = await db
+    .select({
+      id: publicProjectShares.id,
+      projectId: publicProjectShares.projectId,
+      ownerId: publicProjectShares.ownerId,
+      layoutId: publicProjectShares.layoutId,
+      salesName: publicProjectShares.salesName,
+      whatsappNumber: publicProjectShares.whatsappNumber,
+    })
+    .from(publicProjectShares)
+    .where(eq(publicProjectShares.id, id))
+    .limit(1);
+
+  if (shareRow) {
+    const [base, brochureRows] = await Promise.all([
+      loadProjectPublicBase(shareRow.projectId),
+      db
+        .select({ id: projectBrochures.id })
+        .from(projectBrochures)
+        .where(
+          and(
+            eq(projectBrochures.projectId, shareRow.projectId),
+            eq(projectBrochures.ownerId, shareRow.ownerId)
+          )
+        )
+        .limit(1),
+    ]);
+
+    if (!base) {
+      return { status: "not_found" };
+    }
+
+    const salesName = shareRow.salesName?.trim() || null;
+    const whatsappNumber = shareRow.whatsappNumber?.trim() || null;
+
+    return {
+      status: "ok",
+      project: {
+        ...base,
+        shareId: shareRow.id,
+        layoutId: normalizePublicLayoutId(shareRow.layoutId),
+        brochureId: brochureRows[0]?.id ?? null,
+        salesContact:
+          salesName || whatsappNumber
+            ? { salesName, whatsappNumber }
+            : null,
+      },
+    };
+  }
+
+  const base = await loadProjectPublicBase(id);
+  if (!base) {
+    return { status: "not_found" };
+  }
+
+  return {
+    status: "ok",
+    project: {
+      ...base,
+      shareId: null,
+      layoutId: DEFAULT_PUBLIC_LAYOUT_ID,
+      brochureId: null,
+      salesContact: null,
+    },
+  };
+}

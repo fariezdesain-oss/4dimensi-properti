@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+  --font-sans: var(--font-body), "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-serif: var(--font-display), "Fraunces", Georgia, serif;
+  --font-mono: var(--font-mono), "IBM Plex Mono", ui-monospace, monospace;
+}
+
 :root {
   color-scheme: light;
   --vk-color-bg: #FFFFFF;
@@ -100,8 +108,15 @@ html[data-theme="dark"] {
     box-sizing: border-box;
   }
 
+  html {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
   body {
     margin: 0;
+    max-width: 100%;
+    overflow-x: clip;
     background: var(--vk-color-surface);
     color: var(--vk-color-text);
     font-family: var(--vk-font-body);
@@ -149,8 +164,10 @@ html[data-theme="dark"] {
   width: 100%;
   max-width: 100%;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
+  row-gap: 6px;
   min-height: 56px;
   padding: 6px 14px;
   background: var(--vk-topbar-bg);
@@ -195,9 +212,11 @@ html[data-theme="dark"] {
 
 .bento-topbar-actions {
   margin-left: auto;
-  flex-shrink: 0;
+  flex-shrink: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
   flex-wrap: wrap;
 }
@@ -1040,11 +1059,12 @@ html[data-theme="dark"] {
 .vk-modal {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: 100;
   display: none;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: 12px 16px;
+  overflow: hidden;
   background: var(--vk-backdrop-bg);
 }
 
@@ -1056,31 +1076,63 @@ html[data-theme="dark"] {
 .vk-modal-dialog {
   width: 100%;
   max-width: 460px;
-  max-height: calc(100vh - 32px);
-  overflow-y: auto;
+  max-height: min(90dvh, 760px);
+  overflow: hidden;
   background: var(--vk-color-bg);
   border: 1px solid var(--vk-color-border);
   border-radius: 18px;
-  padding: 20px;
+  padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 0;
   box-shadow: var(--vk-shadow-modal);
 }
 
 .vk-modal-head {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--vk-color-border);
+  background: var(--vk-color-bg);
+}
+
+.vk-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.vk-modal-foot {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--vk-color-border);
+  background: var(--vk-color-bg);
 }
 
 .vk-modal-title {
   margin: 0;
   font-family: var(--vk-font-display);
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 700;
   color: var(--vk-color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .vk-form-grid {
@@ -1331,7 +1383,9 @@ html[data-theme="dark"] {
     line-height: 1.45;
   }
   .bento-shell--nav {
-    padding-left: 204px;
+    width: auto;
+    margin-left: 204px;
+    padding-left: 0;
   }
   .bento-nav {
     top: 10px;
@@ -1393,8 +1447,9 @@ html[data-theme="dark"] {
   }
   .bento-topbar-title {
     font-size: 17.5px;
-    overflow: visible;
-    white-space: normal;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .bento-topbar-sub {
     display: block;
@@ -1409,8 +1464,8 @@ html[data-theme="dark"] {
     font-size: 11.5px;
   }
   .bento-main {
-    max-width: 1280px;
-    padding: 12px 18px 28px;
+    max-width: 1140px;
+    padding: 12px 16px 28px;
   }
   .bento-grid {
     grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -1474,7 +1529,6 @@ html[data-theme="dark"] {
     font-size: 12px;
   }
   .vk-modal-dialog {
-    padding: 16px;
     border-radius: 14px;
   }
   .bento-kpi {
@@ -1644,6 +1698,174 @@ html[data-theme="dark"] {
     gap: 10px;
   }
 }
+
+.dp-pub-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 15px;
+  border-radius: 10px;
+  border: 1px solid #DFDCD3;
+  background: #FFFFFF;
+  color: #171412;
+  font-family: var(--vk-font-body);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    transform 110ms var(--vk-ease-tactile),
+    box-shadow 140ms ease;
+}
+
+html[data-theme="dark"] .dp-pub-btn {
+  background: #1F1D1A;
+  border-color: #36322C;
+  color: #F5F2EC;
+}
+
+.dp-pub-btn svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.dp-pub-btn:hover:not(:disabled) {
+  background: #F4F2EC;
+  border-color: #C9C3B5;
+}
+
+html[data-theme="dark"] .dp-pub-btn:hover:not(:disabled) {
+  background: #2A2723;
+  border-color: #4A443C;
+}
+
+.dp-pub-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.dp-pub-btn:focus-visible {
+  outline: 2px solid var(--vk-focus-ring);
+  outline-offset: 2px;
+}
+
+.dp-pub-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.dp-pub-btn--lg {
+  min-height: 44px;
+  padding: 0 18px;
+  font-size: 14px;
+  border-radius: 11px;
+}
+
+.dp-pub-btn--sm {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  border-radius: 9px;
+}
+
+.dp-pub-btn--primary {
+  background: #134E3A;
+  border-color: #134E3A;
+  color: #FFFFFF;
+}
+
+.dp-pub-btn--primary:hover:not(:disabled),
+html[data-theme="dark"] .dp-pub-btn--primary:hover:not(:disabled) {
+  background: #0F3F2F;
+  border-color: #0F3F2F;
+  color: #FFFFFF;
+}
+
+html[data-theme="dark"] .dp-pub-btn--primary {
+  background: #134E3A;
+  border-color: #1B634A;
+  color: #FFFFFF;
+}
+
+.dp-pub-btn--emerald {
+  background: #268558;
+  border-color: #268558;
+  color: #FFFFFF;
+}
+
+.dp-pub-btn--emerald:hover:not(:disabled),
+html[data-theme="dark"] .dp-pub-btn--emerald:hover:not(:disabled) {
+  background: #1F6E48;
+  border-color: #1F6E48;
+  color: #FFFFFF;
+}
+
+html[data-theme="dark"] .dp-pub-btn--emerald {
+  background: #268558;
+  border-color: #2F9B68;
+  color: #FFFFFF;
+}
+
+.dp-pub-btn--white,
+html[data-theme="dark"] .dp-pub-btn--white {
+  background: #FFFFFF;
+  border-color: #FFFFFF;
+  color: #144A35;
+  font-weight: 700;
+}
+
+.dp-pub-btn--white:hover:not(:disabled),
+html[data-theme="dark"] .dp-pub-btn--white:hover:not(:disabled) {
+  background: #F1F7F4;
+  border-color: #F1F7F4;
+  color: #144A35;
+}
+
+.dp-pub-btn--ghost-light,
+html[data-theme="dark"] .dp-pub-btn--ghost-light {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #FFFFFF;
+}
+
+.dp-pub-btn--ghost-light:hover:not(:disabled),
+html[data-theme="dark"] .dp-pub-btn--ghost-light:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.42);
+  color: #FFFFFF;
+}
+
+.dp-pub-btn--outline-green {
+  background: transparent;
+  border-color: #144A35;
+  color: #144A35;
+}
+
+.dp-pub-btn--outline-green:hover:not(:disabled) {
+  background: rgba(20, 74, 53, 0.06);
+  border-color: #144A35;
+}
+
+html[data-theme="dark"] .dp-pub-btn--outline-green {
+  background: transparent;
+  border-color: #6EE7B7;
+  color: #6EE7B7;
+}
+
+html[data-theme="dark"] .dp-pub-btn--outline-green:hover:not(:disabled) {
+  background: rgba(110, 231, 183, 0.12);
+  border-color: #6EE7B7;
+}
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1651,6 +1873,7 @@ html[data-theme="dark"] {
   .bento-tile,
   .bento-media img,
   .vk-btn,
+  .dp-pub-btn,
   .bento-chip,
   .bento-nav-item,
   .dp-tab {
@@ -1658,6 +1881,8 @@ html[data-theme="dark"] {
   }
   .vk-btn:hover:not(:disabled),
   .vk-btn:active:not(:disabled),
+  .dp-pub-btn:hover:not(:disabled),
+  .dp-pub-btn:active:not(:disabled),
   .bento-chip:active,
   .bento-nav-item:active,
   .dp-tab:active,
@@ -1691,6 +1916,7 @@ html[data-theme="dark"] {
     backdrop-filter: none;
   }
   .bento-shell--nav {
+    margin-left: 0 !important;
     padding-left: 0 !important;
   }
   .bento-main {

@@ -48,6 +48,8 @@ export async function GET(
       status: projects.status,
       description: projects.description,
       coverPhotoId: projects.coverPhotoId,
+      siteplanUrl: projects.siteplanUrl,
+      siteplanPublicId: projects.siteplanPublicId,
       updatedAt: projects.updatedAt,
       updatedByName: user.name,
     })
@@ -90,9 +92,11 @@ export async function GET(
     null;
 
   const unitPhotoMap = new Map<string, string>();
+  const unitFullPhotoMap = new Map<string, string>();
   for (const photo of projectPhotos) {
     if (photo.unitListingId && !unitPhotoMap.has(photo.unitListingId)) {
       unitPhotoMap.set(photo.unitListingId, getThumbnailUrl(photo.url));
+      unitFullPhotoMap.set(photo.unitListingId, getHighResUrl(photo.url));
     }
   }
 
@@ -101,10 +105,15 @@ export async function GET(
       ...row,
       coverUrl: coverPhoto ? getHighResUrl(coverPhoto.url) : null,
       coverFullUrl: coverPhoto ? getHighResUrl(coverPhoto.url) : null,
+      siteplanUrl: row.siteplanUrl ? getHighResUrl(row.siteplanUrl) : null,
+      siteplanThumbnailUrl: row.siteplanUrl
+        ? getThumbnailUrl(row.siteplanUrl)
+        : null,
       units: units.map((u) => ({
         ...u,
         price: u.price !== null ? Number(u.price) : null,
         photoUrl: unitPhotoMap.get(u.id) ?? null,
+        photoFullUrl: unitFullPhotoMap.get(u.id) ?? null,
       })),
       payments: payments.map((pay) => ({
         ...pay,
@@ -175,6 +184,29 @@ export async function PATCH(
     }
   }
 
+  const incomingSiteplan = parsed.data.siteplan;
+  const shouldRemoveSiteplan = Boolean(parsed.data.removeSiteplan);
+  let nextSiteplanUrl = existing.siteplanUrl;
+  let nextSiteplanPublicId = existing.siteplanPublicId;
+  let oldSiteplanToDelete: string | null = null;
+
+  if (incomingSiteplan) {
+    nextSiteplanUrl = incomingSiteplan.url;
+    nextSiteplanPublicId = incomingSiteplan.cloudinaryPublicId;
+    if (
+      existing.siteplanPublicId &&
+      existing.siteplanPublicId !== incomingSiteplan.cloudinaryPublicId
+    ) {
+      oldSiteplanToDelete = existing.siteplanPublicId;
+    }
+  } else if (shouldRemoveSiteplan || incomingSiteplan === null) {
+    if (existing.siteplanPublicId) {
+      oldSiteplanToDelete = existing.siteplanPublicId;
+    }
+    nextSiteplanUrl = null;
+    nextSiteplanPublicId = null;
+  }
+
   const updated = await db.transaction(async (tx) => {
     const [row] = await tx
       .update(projects)
@@ -199,6 +231,8 @@ export async function PATCH(
           parsed.data.description !== undefined
             ? parsed.data.description
             : existing.description,
+        siteplanUrl: nextSiteplanUrl,
+        siteplanPublicId: nextSiteplanPublicId,
         updatedBy: session.user.id,
       })
       .where(eq(projects.id, projectId))
@@ -265,8 +299,20 @@ export async function PATCH(
     return row;
   });
 
+  if (oldSiteplanToDelete) {
+    await deleteCloudinaryAsset(oldSiteplanToDelete);
+  }
+
   clearMcpReadCache();
-  return NextResponse.json({ project: updated });
+  return NextResponse.json({
+    project: {
+      ...updated,
+      siteplanUrl: updated.siteplanUrl ? getHighResUrl(updated.siteplanUrl) : null,
+      siteplanThumbnailUrl: updated.siteplanUrl
+        ? getThumbnailUrl(updated.siteplanUrl)
+        : null,
+    },
+  });
 }
 
 export async function DELETE(
@@ -316,7 +362,11 @@ export async function DELETE(
       tx
     );
 
-    return projectPhotoRows.map((p) => p.cloudinaryPublicId);
+    const idsToDelete = projectPhotoRows.map((p) => p.cloudinaryPublicId);
+    if (existing.siteplanPublicId) {
+      idsToDelete.push(existing.siteplanPublicId);
+    }
+    return idsToDelete;
   });
 
   if (deleted.length > 0) {
