@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ExternalLink, FileText, Map, MessageCircle } from "lucide-react";
+import { SalesAvatar } from "@/components/public-project/SalesAvatar";
 import { formatRupiah } from "@/lib/format";
 import type { PublicProjectSalesContact } from "@/lib/public-project";
 
@@ -17,13 +18,6 @@ interface PublicSalesCardProps {
   siteplanUrl: string | null;
   onOpenSiteplan?: () => void;
   sticky?: boolean;
-}
-
-function getInitials(name: string | null | undefined): string {
-  if (!name?.trim()) return "MS";
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 }
 
 export function PublicSalesCard({
@@ -102,16 +96,15 @@ export function PublicSalesCard({
               : "border-[#EAE7DF] dark:border-white/10"
           }`}
         >
-          <div
+          <SalesAvatar
+            name={salesContact.salesName}
+            avatarUrl={salesContact.salesAvatarUrl}
             className={`w-11 h-11 rounded-full shrink-0 flex items-center justify-center font-bold text-[13px] ${
               isDark
                 ? "bg-[#EBF4EE] text-[#144A35]"
                 : "bg-[#1B4D3E] text-white"
             }`}
-            aria-hidden="true"
-          >
-            {getInitials(salesContact.salesName)}
-          </div>
+          />
           <div className="min-w-0 flex-1">
             <p
               className={`font-semibold text-[14.5px] truncate ${
@@ -164,7 +157,7 @@ export function PublicSalesCard({
                 }`}
               >
                 <FileText size={15} aria-hidden="true" />
-                <span>Brosur A4</span>
+                <span>Cek Brosur</span>
               </Link>
             ) : null}
             {mapsUrl ? (

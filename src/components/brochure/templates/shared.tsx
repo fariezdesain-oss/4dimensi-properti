@@ -1,4 +1,6 @@
-import type { CSSProperties } from "react";
+"use client";
+
+import { useState, type CSSProperties } from "react";
 import { ProjectCoverArtwork } from "@/components/perumahan/ProjectCoverArtwork";
 import type { BrochurePalette } from "@/lib/brochure/manifests";
 import {
@@ -192,6 +194,17 @@ export function resolveBrochureData(
   };
 }
 
+export function withCorsCacheKey(src: string): string {
+  if (!/^https?:\/\//i.test(src)) return src;
+  try {
+    const url = new URL(src);
+    url.searchParams.set("cors", "1");
+    return url.toString();
+  } catch {
+    return src;
+  }
+}
+
 export function BrochureImg({
   src,
   alt,
@@ -203,12 +216,18 @@ export function BrochureImg({
   className?: string;
   objectPosition?: string;
 }) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const useNoCors = failedSrc === src;
+
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={src}
+      src={useNoCors ? src : withCorsCacheKey(src)}
       alt={alt}
-      crossOrigin="anonymous"
+      crossOrigin={useNoCors ? undefined : "anonymous"}
+      onError={() => {
+        if (!useNoCors) setFailedSrc(src);
+      }}
       className={className}
       style={{ objectPosition }}
     />
@@ -269,12 +288,18 @@ export function BrochureLogoImg({
   const cappedHeight = maxHeight ? Math.min(targetHeight, maxHeight) : targetHeight;
   const targetMaxWidth = Math.round(maxWidth * safeScale);
 
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const useNoCors = failedSrc === src;
+
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={src}
+      src={useNoCors ? src : withCorsCacheKey(src)}
       alt={alt}
-      crossOrigin="anonymous"
+      crossOrigin={useNoCors ? undefined : "anonymous"}
+      onError={() => {
+        if (!useNoCors) setFailedSrc(src);
+      }}
       style={{
         height: `${cappedHeight}px`,
         width: "auto",

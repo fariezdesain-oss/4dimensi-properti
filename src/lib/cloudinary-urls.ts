@@ -83,3 +83,17 @@ export function getLogoAssetUrl(
   );
 }
 
+/**
+ * URL foto profil kotak (256x256 px) dengan crop otomatis berfokus pada wajah.
+ */
+export function getAvatarUrl(
+  publicIdOrUrl: string,
+  cloudName?: string
+): string {
+  return buildTransformedUrl(
+    publicIdOrUrl,
+    "w_256,h_256,c_fill,g_face,q_auto,f_auto",
+    cloudName
+  );
+}
+

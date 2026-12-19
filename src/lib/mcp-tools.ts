@@ -37,9 +37,9 @@ export const cariPerumahanInputShape = {
     .optional()
     .describe("Filter nama daerah/kecamatan atau kata kunci nama perumahan."),
   jenis: z
-    .enum(["subsidi", "komersil"])
+    .enum(["subsidi", "komersil", "campuran"])
     .optional()
-    .describe("Jenis perumahan: subsidi atau komersil."),
+    .describe("Jenis perumahan: subsidi, komersil, atau campuran (keduanya)."),
   tipe: z
     .string()
     .trim()
@@ -119,7 +119,16 @@ export async function executeCariPerumahan(
 
     const areaFilter = input.daerah?.toLowerCase();
     const filteredProjects = projectRows.filter((proj) => {
-      if (input.jenis && proj.housingType !== input.jenis) return false;
+      if (input.jenis) {
+        if (input.jenis === "campuran") {
+          if (proj.housingType !== "campuran") return false;
+        } else if (
+          proj.housingType !== input.jenis &&
+          proj.housingType !== "campuran"
+        ) {
+          return false;
+        }
+      }
       if (areaFilter) {
         const hay = `${proj.name} ${proj.area} ${proj.address ?? ""}`.toLowerCase();
         if (!hay.includes(areaFilter)) return false;

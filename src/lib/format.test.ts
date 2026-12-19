@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatHousingType,
   formatPriceOverrideInput,
   formatPriceOverrideOutput,
   formatRupiah,
   formatThousandDots,
+  hasHousingType,
   parseThousandDots,
+  toggleHousingTypeSelection,
 } from "./format";
 
 describe("format harga bertitik otomatis Indonesia", () => {
@@ -41,5 +44,23 @@ describe("format harga bertitik otomatis Indonesia", () => {
     expect(formatPriceOverrideOutput("1.000.000")).toBe("Rp 1.000.000");
     expect(formatPriceOverrideOutput("1000000")).toBe("Rp 1.000.000");
     expect(formatPriceOverrideOutput("Mulai 350000000")).toBe("Mulai 350.000.000");
+  });
+
+  it("mendukung pilih salah satu atau keduanya untuk Jenis Perumahan (komersil, subsidi, campuran)", () => {
+    expect(toggleHousingTypeSelection("komersil", "subsidi")).toBe("campuran");
+    expect(toggleHousingTypeSelection("subsidi", "komersil")).toBe("campuran");
+    expect(toggleHousingTypeSelection("campuran", "komersil")).toBe("subsidi");
+    expect(toggleHousingTypeSelection("campuran", "subsidi")).toBe("komersil");
+    // Minimal 1 tetap terpilih
+    expect(toggleHousingTypeSelection("komersil", "komersil")).toBe("komersil");
+    expect(toggleHousingTypeSelection("subsidi", "subsidi")).toBe("subsidi");
+
+    expect(hasHousingType("campuran", "komersil")).toBe(true);
+    expect(hasHousingType("campuran", "subsidi")).toBe(true);
+    expect(hasHousingType("komersil", "subsidi")).toBe(false);
+
+    expect(formatHousingType("komersil")).toBe("Komersil");
+    expect(formatHousingType("subsidi")).toBe("Subsidi");
+    expect(formatHousingType("campuran")).toBe("Komersil & Subsidi");
   });
 });

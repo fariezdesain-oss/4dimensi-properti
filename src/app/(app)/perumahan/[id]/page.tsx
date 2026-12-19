@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -23,7 +30,15 @@ import { PublicLayoutWireframe } from "@/components/public-project/PublicLayoutW
 import { PublicProjectRenderer } from "@/components/public-project/PublicProjectRenderer";
 import { SiteplanLightboxModal } from "@/components/public-project/SiteplanCard";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
+import { authClient } from "@/lib/auth-client";
+import { getAvatarUrl } from "@/lib/cloudinary-urls";
+import {
+  hasHousingType,
+  toggleHousingTypeSelection,
+  type HousingType,
+} from "@/lib/format";
 import { compressAndUploadPhoto } from "@/lib/image-upload";
+import { mergeProjectGalleryPhotos } from "@/lib/unit-assets";
 import type { PublicProjectDetailData } from "@/lib/public-project";
 import {
   DEFAULT_PUBLIC_LAYOUT_ID,
@@ -56,7 +71,7 @@ interface ProjectDetailData {
   area: string;
   address: string | null;
   mapsUrl: string | null;
-  housingType: "subsidi" | "komersil";
+  housingType: HousingType;
   status: "active" | "sold_out";
   description: string | null;
   updatedByName: string | null;
@@ -87,6 +102,7 @@ export default function DetailPerumahanPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const isOnline = useOnlineStatus();
+  const { data: session } = authClient.useSession();
   const projectId = params?.id ?? "";
 
   const [detail, setDetail] = useState<ProjectDetailData | null>(null);
@@ -124,9 +140,8 @@ export default function DetailPerumahanPage() {
   const [editArea, setEditArea] = useState("");
   const [editAddress, setEditAddress] = useState("");
   const [editMapsUrl, setEditMapsUrl] = useState("");
-  const [editHousingType, setEditHousingType] = useState<"subsidi" | "komersil">(
-    "komersil"
-  );
+  const [editHousingType, setEditHousingType] =
+    useState<HousingType>("komersil");
   const [editStatus, setEditStatus] = useState<"active" | "sold_out">(
     "active"
   );
@@ -631,13 +646,17 @@ export default function DetailPerumahanPage() {
   }
 
   const units = detail?.units ?? [];
-  const photos = detail?.photos ?? [];
+  const photos = useMemo(
+    () =>
+      mergeProjectGalleryPhotos(detail?.photos ?? [], detail?.units ?? []),
+    [detail]
+  );
 
   function openLightboxByUrl(targetUrl: string | null) {
     if (!targetUrl) return;
     if (photos.length === 0) return;
     const idx = photos.findIndex(
-      (p) => p.fullUrl === targetUrl || p.thumbnailUrl === targetUrl || p.url === targetUrl
+      (p) => p.fullUrl === targetUrl || p.thumbnailUrl === targetUrl
     );
     setLightboxIndex(idx >= 0 ? idx : 0);
   }
@@ -665,17 +684,12 @@ export default function DetailPerumahanPage() {
         housingType: detail.housingType,
         status: detail.status,
         description: detail.description,
-        coverUrl: detail.coverUrl,
-        coverFullUrl: detail.coverFullUrl ?? detail.coverUrl,
+        coverUrl: detail.coverUrl ?? photos[0]?.fullUrl ?? null,
+        coverFullUrl:
+          detail.coverFullUrl ?? detail.coverUrl ?? photos[0]?.fullUrl ?? null,
         siteplanUrl: detail.siteplanUrl,
         siteplanThumbnailUrl: detail.siteplanThumbnailUrl,
-        photos: detail.photos.map((p) => ({
-          id: p.id,
-          thumbnailUrl: p.thumbnailUrl ?? p.url,
-          fullUrl: p.fullUrl ?? p.url,
-          isCover: p.isCover,
-          unitListingId: p.unitListingId,
-        })),
+        photos,
         units: detail.units.map((u) => ({
           id: u.id,
           blockName: u.blockName,
@@ -699,13 +713,22 @@ export default function DetailPerumahanPage() {
           installmentEstimate: p.installmentEstimate,
           notes: p.notes,
         })),
-        salesContact:
-          shareSalesName.trim() || shareWhatsapp.trim()
-            ? {
-                salesName: shareSalesName.trim() || null,
-                whatsappNumber: shareWhatsapp.trim() || null,
-              }
-            : null,
+        salesContact: (() => {
+          const resolvedSalesName =
+            shareSalesName.trim() || session?.user?.name?.trim() || null;
+          const resolvedWhatsapp = shareWhatsapp.trim() || null;
+          const resolvedAvatar = session?.user?.image
+            ? getAvatarUrl(session.user.image)
+            : null;
+          if (!resolvedSalesName && !resolvedWhatsapp && !resolvedAvatar) {
+            return null;
+          }
+          return {
+            salesName: resolvedSalesName,
+            whatsappNumber: resolvedWhatsapp,
+            salesAvatarUrl: resolvedAvatar,
+          };
+        })(),
       }
     : null;
 
@@ -999,22 +1022,48 @@ export default function DetailPerumahanPage() {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="bento-field">
-              <label className="bento-label" htmlFor="edit-proj-type">
-                Jenis
-              </label>
-              <select
-                id="edit-proj-type"
-                className="bento-select"
-                value={editHousingType}
-                onChange={(e) =>
-                  setEditHousingType(
-                    e.target.value as "subsidi" | "komersil"
-                  )
-                }
+              <span className="bento-label">Jenis Perumahan</span>
+              <div
+                className="grid grid-cols-2 gap-2"
+                role="group"
+                aria-label="Pilih jenis perumahan (bisa pilih salah satu atau keduanya)"
               >
-                <option value="komersil">Komersil</option>
-                <option value="subsidi">Subsidi</option>
-              </select>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setEditHousingType((prev) =>
+                      toggleHousingTypeSelection(prev, "komersil")
+                    )
+                  }
+                  className={`vk-btn ${
+                    hasHousingType(editHousingType, "komersil")
+                      ? "vk-btn--accent"
+                      : ""
+                  }`}
+                  aria-pressed={hasHousingType(editHousingType, "komersil")}
+                >
+                  Komersil
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setEditHousingType((prev) =>
+                      toggleHousingTypeSelection(prev, "subsidi")
+                    )
+                  }
+                  className={`vk-btn ${
+                    hasHousingType(editHousingType, "subsidi")
+                      ? "vk-btn--primary"
+                      : ""
+                  }`}
+                  aria-pressed={hasHousingType(editHousingType, "subsidi")}
+                >
+                  Subsidi
+                </button>
+              </div>
+              <span className="bento-hint">
+                Bisa pilih salah satu atau keduanya.
+              </span>
             </div>
             <div className="bento-field">
               <label className="bento-label" htmlFor="edit-proj-status">
@@ -1363,7 +1412,7 @@ export default function DetailPerumahanPage() {
             <div className="overflow-hidden rounded-xl bg-black/5">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={activeLightboxPhoto.fullUrl ?? activeLightboxPhoto.url}
+                src={activeLightboxPhoto.fullUrl}
                 alt={`Foto ${detail?.name ?? "Perumahan"}`}
                 className="w-full max-h-[68vh] object-contain mx-auto"
               />

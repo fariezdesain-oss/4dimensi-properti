@@ -1,8 +1,10 @@
-import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { zodErrorResponse } from "@/lib/api-utils";
-import { createSignedUploadPayload } from "@/lib/cloudinary";
+import {
+  createSignedUploadPayload,
+  hashOwnerFolderSegment,
+} from "@/lib/cloudinary";
 import { requireApiSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -19,10 +21,6 @@ const signRequestSchema = z
   })
   .optional()
   .default({ folder: "data-properti" });
-
-function hashOwnerFolderSegment(userId: string): string {
-  return crypto.createHash("sha256").update(userId).digest("hex").slice(0, 12);
-}
 
 export async function POST(request: Request) {
   const { session, errorResponse } = await requireApiSession(request.headers);
@@ -47,9 +45,12 @@ export async function POST(request: Request) {
     folder = parsed.data.folder;
   }
 
-  // Isolasi aset unggahan brosur (logo & foto pendukung) per akun di Cloudinary
-  if (folder === "data-properti/brosur") {
-    folder = `data-properti/brosur/${hashOwnerFolderSegment(session.user.id)}`;
+  // Isolasi aset unggahan brosur & profil per akun di Cloudinary
+  if (
+    folder === "data-properti/brosur" ||
+    folder === "data-properti/profil"
+  ) {
+    folder = `${folder}/${hashOwnerFolderSegment(session.user.id)}`;
   }
 
   const payload = createSignedUploadPayload(folder);

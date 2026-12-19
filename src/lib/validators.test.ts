@@ -4,6 +4,7 @@ import {
   isValidGoogleMapsUrl,
   paymentOptionSchema,
   photoInputSchema,
+  profileUpdateSchema,
   projectSchema,
   registerSchema,
   unitListingSchema,
@@ -99,6 +100,13 @@ describe("validators (Bahasa Indonesia)", () => {
         housingType: "subsidi",
       }).success
     ).toBe(true);
+    expect(
+      projectSchema.safeParse({
+        name: "Griya Campuran",
+        area: "Magelang",
+        housingType: "campuran",
+      }).success
+    ).toBe(true);
     expect(paymentOptionSchema.safeParse({ method: "kpr" }).success).toBe(true);
     expect(
       photoInputSchema.safeParse({
@@ -126,6 +134,54 @@ describe("validators (Bahasa Indonesia)", () => {
       expect(parsed.data.mapsUrl).toBeNull();
       expect(parsed.data.description).toBe(rawDescription);
     }
+  });
+
+  it("memvalidasi profileUpdateSchema (nama 2-80 karakter dan URL foto HTTPS atau null)", () => {
+    const valid = profileUpdateSchema.safeParse({
+      name: "  Prazo Pratama  ",
+      image: "https://res.cloudinary.com/demo/image/upload/v1/profil.webp",
+    });
+    expect(valid.success).toBe(true);
+    if (valid.success) {
+      expect(valid.data.name).toBe("Prazo Pratama");
+      expect(valid.data.image).toBe(
+        "https://res.cloudinary.com/demo/image/upload/v1/profil.webp"
+      );
+    }
+
+    const removePhoto = profileUpdateSchema.safeParse({
+      name: "Prazo",
+      image: null,
+    });
+    expect(removePhoto.success).toBe(true);
+    if (removePhoto.success) {
+      expect(removePhoto.data.image).toBeNull();
+    }
+
+    expect(profileUpdateSchema.safeParse({ name: "Prazo" }).success).toBe(true);
+    expect(profileUpdateSchema.safeParse({ name: "   " }).success).toBe(false);
+    expect(profileUpdateSchema.safeParse({ name: "A" }).success).toBe(false);
+    expect(
+      profileUpdateSchema.safeParse({ name: "A".repeat(81) }).success
+    ).toBe(false);
+    expect(
+      profileUpdateSchema.safeParse({
+        name: "Prazo",
+        image: "javascript:alert(1)",
+      }).success
+    ).toBe(false);
+    expect(
+      profileUpdateSchema.safeParse({
+        name: "Prazo",
+        image: "http://example.com/a.jpg",
+      }).success
+    ).toBe(false);
+    expect(
+      profileUpdateSchema.safeParse({
+        name: "Prazo",
+        image: "not-a-url",
+      }).success
+    ).toBe(false);
   });
 });
 

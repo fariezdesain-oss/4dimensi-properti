@@ -18,9 +18,11 @@ vi.mock("@/db", () => ({
 }));
 
 import {
+  extractOwnedCloudinaryPublicId,
   getFullUrl,
   getHighResUrl,
   getThumbnailUrl,
+  hashOwnerFolderSegment,
   signCloudinaryParams,
 } from "./cloudinary";
 import { POST as postUploadSign } from "../app/api/upload-sign/route";
@@ -181,6 +183,61 @@ describe("Cloudinary Helpers, Signed Upload & API Foto (T-022)", () => {
     );
     expect(patchRes.status).toBe(200);
     expect(updatedCoverIds).toContain(PHOTO_ID);
+  });
+
+  it("mengekstrak public_id milik folder profil user saja dan menolak folder akun lain", () => {
+    const ownerHash = hashOwnerFolderSegment("sales-1");
+    const otherHash = hashOwnerFolderSegment("sales-2");
+    const ownedPrefix = `data-properti/profil/${ownerHash}/`;
+
+    expect(
+      extractOwnedCloudinaryPublicId(
+        `https://res.cloudinary.com/demo-cloud/image/upload/w_256,h_256,c_fill,g_face,q_auto,f_auto/v1700000000/data-properti/profil/${ownerHash}/avatar-1.webp`,
+        ownedPrefix
+      )
+    ).toBe(`data-properti/profil/${ownerHash}/avatar-1`);
+
+    expect(
+      extractOwnedCloudinaryPublicId(
+        `https://res.cloudinary.com/demo-cloud/image/upload/data-properti/profil/${ownerHash}/avatar-2.png?v=1`,
+        ownedPrefix
+      )
+    ).toBe(`data-properti/profil/${ownerHash}/avatar-2`);
+
+    expect(
+      extractOwnedCloudinaryPublicId(
+        `https://res.cloudinary.com/demo-cloud/image/upload/v1/data-properti/profil/${otherHash}/avatar-1.webp`,
+        ownedPrefix
+      )
+    ).toBeNull();
+
+    expect(
+      extractOwnedCloudinaryPublicId(
+        "https://example.com/avatar.webp",
+        ownedPrefix
+      )
+    ).toBeNull();
+    expect(extractOwnedCloudinaryPublicId(null, ownedPrefix)).toBeNull();
+  });
+
+  it("POST /api/upload-sign mengisolasi folder data-properti/profil per akun", async () => {
+    mockRequireApiSession.mockResolvedValueOnce({
+      session: { user: { id: "sales-1", name: "Prazo" } },
+      errorResponse: null,
+    });
+
+    const res = await postUploadSign(
+      new Request("http://localhost/api/upload-sign", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ folder: "data-properti/profil" }),
+      })
+    );
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as { folder: string };
+    expect(json.folder).toBe(
+      `data-properti/profil/${hashOwnerFolderSegment("sales-1")}`
+    );
   });
 });
 

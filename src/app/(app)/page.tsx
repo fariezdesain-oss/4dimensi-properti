@@ -9,7 +9,12 @@ import { AppShell } from "@/components/layout/AppShell";
 import { RevealCard, RevealSection, StaggerGroup } from "@/components/motion";
 import { ProjectCoverArtwork } from "@/components/perumahan/ProjectCoverArtwork";
 import { PublicLayoutPickerModal } from "@/components/public-project/PublicLayoutPickerModal";
-import { formatBuildingStatus, formatRupiah } from "@/lib/format";
+import {
+  formatBuildingStatus,
+  formatHousingType,
+  formatRupiah,
+  type HousingType,
+} from "@/lib/format";
 import {
   DEFAULT_PUBLIC_LAYOUT_ID,
   normalizePublicLayoutId,
@@ -22,7 +27,7 @@ export interface CatalogProjectCard {
   name: string;
   area: string;
   developerName: string | null;
-  housingType: "subsidi" | "komersil";
+  housingType: HousingType;
   status: "active" | "sold_out";
   unitCount?: number;
   unitsAvailable: number;
@@ -675,9 +680,7 @@ export default function BerandaPage() {
                       >
                         {project.status === "sold_out"
                           ? "Habis Terjual"
-                          : project.housingType === "subsidi"
-                            ? "Subsidi"
-                            : "Komersil"}
+                          : formatHousingType(project.housingType)}
                       </span>
                     </div>
 

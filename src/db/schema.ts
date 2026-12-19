@@ -18,7 +18,11 @@ import { user } from "./auth-schema";
 
 export * from "./auth-schema";
 
-export const housingTypeEnum = pgEnum("housing_type", ["subsidi", "komersil"]);
+export const housingTypeEnum = pgEnum("housing_type", [
+  "subsidi",
+  "komersil",
+  "campuran",
+]);
 export const projectStatusEnum = pgEnum("project_status", [
   "active",
   "sold_out",

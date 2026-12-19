@@ -8,16 +8,25 @@ import {
   projects,
   publicProjectShares,
   unitListings,
+  user,
 } from "@/db/schema";
 import { validateUuid } from "@/lib/api-utils";
 import { brochurePayloadSchema } from "@/lib/brochure/schema";
-import { getHighResUrl, getThumbnailUrl } from "@/lib/cloudinary-urls";
+import type { HousingType } from "@/lib/format";
+import {
+  getAvatarUrl,
+  getHighResUrl,
+  getThumbnailUrl,
+} from "@/lib/cloudinary-urls";
 import {
   DEFAULT_PUBLIC_LAYOUT_ID,
   normalizePublicLayoutId,
   type PublicProjectLayoutId,
 } from "@/lib/public-project-layouts";
-import type { UnitMediaItem } from "@/lib/unit-assets";
+import {
+  mergeProjectGalleryPhotos,
+  type UnitMediaItem,
+} from "@/lib/unit-assets";
 import { loadUnitAssetsMapForProject } from "@/lib/unit-assets-db";
 
 export interface PublicProjectPhoto {
@@ -56,6 +65,7 @@ export interface PublicProjectPayment {
 export interface PublicProjectSalesContact {
   salesName: string | null;
   whatsappNumber: string | null;
+  salesAvatarUrl?: string | null;
 }
 
 export interface PublicProjectDetailData {
@@ -68,7 +78,7 @@ export interface PublicProjectDetailData {
   area: string;
   address: string | null;
   mapsUrl: string | null;
-  housingType: "subsidi" | "komersil";
+  housingType: HousingType;
   status: "active" | "sold_out";
   description: string | null;
   coverUrl: string | null;
@@ -187,6 +197,36 @@ async function loadProjectPublicBase(projectId: string) {
     }
   }
 
+  const mappedProjectPhotos = projectPhotos.map((p) => ({
+    id: p.id,
+    thumbnailUrl: getThumbnailUrl(p.url),
+    fullUrl: getHighResUrl(p.url),
+    isCover: p.isCover,
+    unitListingId: p.unitListingId,
+  }));
+
+  const mappedUnits = units.map((u) => {
+    const assets = unitAssetsMap.get(u.id);
+    const unitPhotos = assets?.unitPhotos ?? [];
+    const floorPlans = assets?.floorPlans ?? [];
+    return {
+      ...u,
+      price: u.price !== null ? Number(u.price) : null,
+      photoUrl: unitPhotos[0]?.thumbnailUrl ?? unitThumbMap.get(u.id) ?? null,
+      photoFullUrl: unitPhotos[0]?.fullUrl ?? unitFullMap.get(u.id) ?? null,
+      unitPhotos,
+      floorPlans,
+    };
+  });
+
+  const mergedPhotos = mergeProjectGalleryPhotos(
+    mappedProjectPhotos,
+    mappedUnits
+  );
+  const resolvedCoverUrl = coverPhoto
+    ? getHighResUrl(coverPhoto.url)
+    : (mergedPhotos[0]?.fullUrl ?? null);
+
   return {
     id: row.id,
     name: row.name,
@@ -197,32 +237,14 @@ async function loadProjectPublicBase(projectId: string) {
     housingType: row.housingType,
     status: row.status,
     description: row.description,
-    coverUrl: coverPhoto ? getHighResUrl(coverPhoto.url) : null,
-    coverFullUrl: coverPhoto ? getHighResUrl(coverPhoto.url) : null,
+    coverUrl: resolvedCoverUrl,
+    coverFullUrl: resolvedCoverUrl,
     siteplanUrl: row.siteplanUrl ? getHighResUrl(row.siteplanUrl) : null,
     siteplanThumbnailUrl: row.siteplanUrl
       ? getThumbnailUrl(row.siteplanUrl)
       : null,
-    photos: projectPhotos.map((p) => ({
-      id: p.id,
-      thumbnailUrl: getThumbnailUrl(p.url),
-      fullUrl: getHighResUrl(p.url),
-      isCover: p.isCover,
-      unitListingId: p.unitListingId,
-    })),
-    units: units.map((u) => {
-      const assets = unitAssetsMap.get(u.id);
-      const unitPhotos = assets?.unitPhotos ?? [];
-      const floorPlans = assets?.floorPlans ?? [];
-      return {
-        ...u,
-        price: u.price !== null ? Number(u.price) : null,
-        photoUrl: unitPhotos[0]?.thumbnailUrl ?? unitThumbMap.get(u.id) ?? null,
-        photoFullUrl: unitPhotos[0]?.fullUrl ?? unitFullMap.get(u.id) ?? null,
-        unitPhotos,
-        floorPlans,
-      };
-    }),
+    photos: mergedPhotos,
+    units: mappedUnits,
     payments: payments.map((p) => ({
       id: p.id,
       method: p.method,
@@ -389,7 +411,7 @@ export async function getPublicProjectById(
     .limit(1);
 
   if (shareRow) {
-    const [base, brochureRows] = await Promise.all([
+    const [base, brochureRows, ownerRows] = await Promise.all([
       loadProjectPublicBase(shareRow.projectId),
       db
         .select({ id: projectBrochures.id })
@@ -401,14 +423,23 @@ export async function getPublicProjectById(
           )
         )
         .limit(1),
+      db
+        .select({ name: user.name, image: user.image })
+        .from(user)
+        .where(eq(user.id, shareRow.ownerId))
+        .limit(1),
     ]);
 
     if (!base) {
       return { status: "not_found" };
     }
 
-    const salesName = shareRow.salesName?.trim() || null;
+    const salesName =
+      shareRow.salesName?.trim() || ownerRows[0]?.name?.trim() || null;
     const whatsappNumber = shareRow.whatsappNumber?.trim() || null;
+    const salesAvatarUrl = ownerRows[0]?.image
+      ? getAvatarUrl(ownerRows[0].image)
+      : null;
 
     return {
       status: "ok",
@@ -418,8 +449,8 @@ export async function getPublicProjectById(
         layoutId: normalizePublicLayoutId(shareRow.layoutId),
         brochureId: brochureRows[0]?.id ?? null,
         salesContact:
-          salesName || whatsappNumber
-            ? { salesName, whatsappNumber }
+          salesName || whatsappNumber || salesAvatarUrl
+            ? { salesName, whatsappNumber, salesAvatarUrl }
             : null,
       },
     };

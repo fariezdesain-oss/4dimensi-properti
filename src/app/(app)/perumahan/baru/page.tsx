@@ -15,6 +15,11 @@ import { AppShell } from "@/components/layout/AppShell";
 import { CameraCaptureModal } from "@/components/media/CameraCaptureModal";
 import { RevealCard, RevealSection } from "@/components/motion";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
+import {
+  hasHousingType,
+  toggleHousingTypeSelection,
+  type HousingType,
+} from "@/lib/format";
 import { compressAndUploadPhoto } from "@/lib/image-upload";
 import { OFFLINE_MUTATION_MESSAGE, useOnlineStatus } from "@/lib/use-online-status";
 import { createProjectSchema, developerSchema } from "@/lib/validators";
@@ -52,9 +57,7 @@ export default function PerumahanBaruPage() {
   const [area, setArea] = useState("");
   const [address, setAddress] = useState("");
   const [mapsUrl, setMapsUrl] = useState("");
-  const [housingType, setHousingType] = useState<"subsidi" | "komersil">(
-    "komersil"
-  );
+  const [housingType, setHousingType] = useState<HousingType>("komersil");
   const [description, setDescription] = useState("");
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodKey[]>([]);
   const [paymentNotes, setPaymentNotes] = useState("");
@@ -438,29 +441,44 @@ export default function PerumahanBaruPage() {
               <div
                 className="grid grid-cols-2 gap-2"
                 role="group"
-                aria-label="Pilih jenis perumahan"
+                aria-label="Pilih jenis perumahan (bisa pilih salah satu atau keduanya)"
               >
                 <button
                   type="button"
-                  onClick={() => setHousingType("komersil")}
+                  onClick={() =>
+                    setHousingType((prev) =>
+                      toggleHousingTypeSelection(prev, "komersil")
+                    )
+                  }
                   className={`vk-btn vk-btn--lg ${
-                    housingType === "komersil" ? "vk-btn--accent" : ""
+                    hasHousingType(housingType, "komersil")
+                      ? "vk-btn--accent"
+                      : ""
                   }`}
-                  aria-pressed={housingType === "komersil"}
+                  aria-pressed={hasHousingType(housingType, "komersil")}
                 >
                   Komersil
                 </button>
                 <button
                   type="button"
-                  onClick={() => setHousingType("subsidi")}
+                  onClick={() =>
+                    setHousingType((prev) =>
+                      toggleHousingTypeSelection(prev, "subsidi")
+                    )
+                  }
                   className={`vk-btn vk-btn--lg ${
-                    housingType === "subsidi" ? "vk-btn--primary" : ""
+                    hasHousingType(housingType, "subsidi")
+                      ? "vk-btn--primary"
+                      : ""
                   }`}
-                  aria-pressed={housingType === "subsidi"}
+                  aria-pressed={hasHousingType(housingType, "subsidi")}
                 >
                   Subsidi
                 </button>
               </div>
+              <span className="bento-hint">
+                Bisa pilih salah satu atau keduanya.
+              </span>
             </div>
           </div>
 

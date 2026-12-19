@@ -118,8 +118,8 @@ export const projectSchema = z.object({
     z.string().trim().max(400, "Alamat maksimal 400 karakter.").nullable().optional()
   ),
   mapsUrl: mapsUrlSchema,
-  housingType: z.enum(["subsidi", "komersil"], {
-    message: "Jenis perumahan harus Subsidi atau Komersil.",
+  housingType: z.enum(["subsidi", "komersil", "campuran"], {
+    message: "Jenis perumahan harus Subsidi, Komersil, atau Komersil & Subsidi.",
   }),
   status: z.enum(["active", "sold_out"]).optional().default("active"),
   description: z.preprocess(
@@ -401,4 +401,29 @@ export const lowStockThresholdSchema = z.object({
     .int("Ambang stok harus bilangan bulat.")
     .min(1, "Ambang stok minimal 1 unit.")
     .max(100, "Ambang stok maksimal 100 unit."),
+});
+
+export const profileUpdateSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "Nama wajib diisi minimal 2 karakter.")
+    .max(80, "Nama maksimal 80 karakter."),
+  image: z.preprocess(
+    emptyToNull,
+    z
+      .string()
+      .trim()
+      .max(500, "URL foto profil maksimal 500 karakter.")
+      .refine((val) => {
+        try {
+          const parsed = new URL(val);
+          return parsed.protocol === "https:";
+        } catch {
+          return false;
+        }
+      }, "URL foto profil harus berupa tautan HTTPS yang valid.")
+      .nullable()
+      .optional()
+  ),
 });

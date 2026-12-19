@@ -1,5 +1,7 @@
+import type { HousingType } from "@/lib/format";
+
 interface ProjectCoverArtworkProps {
-  housingType: "subsidi" | "komersil";
+  housingType: HousingType;
   status: "active" | "sold_out";
   name: string;
   coverUrl?: string | null;
@@ -68,7 +70,7 @@ export function ProjectCoverArtwork({
     );
   }
 
-  if (housingType === "komersil") {
+  if (housingType === "komersil" || housingType === "campuran") {
     return (
       <div
         className="bento-media"

@@ -36,8 +36,9 @@ const projectsQuerySchema = z
     housing_type: z.preprocess(
       emptyToUndefined,
       z
-        .enum(["subsidi", "komersil"], {
-          message: "Filter jenis perumahan harus subsidi atau komersil.",
+        .enum(["subsidi", "komersil", "campuran"], {
+          message:
+            "Filter jenis perumahan harus subsidi, komersil, atau campuran.",
         })
         .optional()
     ),
@@ -119,7 +120,13 @@ export async function GET(request: Request) {
     conditions.push(ilike(projects.area, `%${query.area}%`));
   }
   if (query.housing_type) {
-    conditions.push(eq(projects.housingType, query.housing_type));
+    if (query.housing_type === "campuran") {
+      conditions.push(eq(projects.housingType, "campuran"));
+    } else {
+      conditions.push(
+        inArray(projects.housingType, [query.housing_type, "campuran"])
+      );
+    }
   }
   if (query.availability === "tersedia") {
     conditions.push(eq(projects.status, "active"));

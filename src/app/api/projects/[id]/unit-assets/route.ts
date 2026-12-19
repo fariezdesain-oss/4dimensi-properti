@@ -5,7 +5,10 @@ import { projectUnitAssets, projects, unitListings } from "@/db/schema";
 import { parseJsonBody, validateUuid, zodErrorResponse } from "@/lib/api-utils";
 import { getHighResUrl, getThumbnailUrl } from "@/lib/cloudinary-urls";
 import { requireApiSession } from "@/lib/session";
-import { normalizeBlockKey } from "@/lib/unit-assets";
+import {
+  buildExistingUnitCodesByBlock,
+  normalizeBlockKey,
+} from "@/lib/unit-assets";
 import { projectUnitAssetCreateSchema } from "@/lib/validators";
 
 export const dynamic = "force-dynamic";
@@ -51,7 +54,10 @@ export async function GET(
       .where(eq(projectUnitAssets.projectId, projectId))
       .orderBy(desc(projectUnitAssets.createdAt)),
     db
-      .select({ blockName: unitListings.blockName })
+      .select({
+        blockName: unitListings.blockName,
+        unitCode: unitListings.unitCode,
+      })
       .from(unitListings)
       .where(eq(unitListings.projectId, projectId))
       .orderBy(asc(unitListings.blockName)),
@@ -70,6 +76,8 @@ export async function GET(
   existingBlocks.sort((a, b) =>
     a.localeCompare(b, "id", { numeric: true, sensitivity: "base" })
   );
+
+  const existingUnitCodesByBlock = buildExistingUnitCodesByBlock(blockRows);
 
   const serializeAsset = (row: (typeof assetRows)[number]) => ({
     id: row.id,
@@ -95,6 +103,7 @@ export async function GET(
     {
       project,
       existingBlocks,
+      existingUnitCodesByBlock,
       unitPhotos,
       floorPlans,
     },

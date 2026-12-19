@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
-  Building2,
   CheckCircle2,
   ExternalLink,
   FileText,
@@ -16,9 +15,11 @@ import {
   Tag,
   Wallet,
 } from "lucide-react";
+import { ProjectStatusBadges } from "@/components/public-project/ProjectStatusBadges";
 import { PublicPhotoGallery } from "@/components/public-project/PublicPhotoGallery";
 import { PublicProjectTopbar } from "@/components/public-project/PublicProjectTopbar";
 import { PublicSalesCard } from "@/components/public-project/PublicSalesCard";
+import { SalesAvatar } from "@/components/public-project/SalesAvatar";
 import {
   PublicUnitCatalog,
   type PublicUnitCardStyle,
@@ -51,13 +52,6 @@ interface PublicProjectRendererProps {
   hideInsideSheetTopbar?: boolean;
   hideMobileStickyBar?: boolean;
   compact?: boolean;
-}
-
-function getInitials(name: string | null | undefined): string {
-  if (!name?.trim()) return "PR";
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 }
 
 function getProjectStats(project: PublicProjectDetailData) {
@@ -313,9 +307,11 @@ export function PublicProjectRenderer({
                 <aside className="rounded-2xl border border-[#E6E3DC] dark:border-white/12 bg-white dark:bg-[#1A1815] p-5 shadow-[0_6px_24px_rgba(23,20,18,0.05)] flex flex-col gap-4">
                   {project.salesContact ? (
                     <div className="flex items-center gap-3">
-                      <div className="w-11 h-11 rounded-full shrink-0 flex items-center justify-center font-bold text-[13.5px] bg-[#134E3A] text-white">
-                        {getInitials(project.salesContact.salesName)}
-                      </div>
+                      <SalesAvatar
+                        name={project.salesContact.salesName}
+                        avatarUrl={project.salesContact.salesAvatarUrl}
+                        className="w-11 h-11 rounded-full shrink-0 flex items-center justify-center font-bold text-[13.5px] bg-[#134E3A] text-white"
+                      />
                       <div className="min-w-0">
                         <p className="font-semibold text-[15px] truncate">
                           {project.salesContact.salesName || "Konsultan Pemasaran"}
@@ -355,7 +351,7 @@ export function PublicProjectRenderer({
                         className="dp-pub-btn w-full justify-center"
                       >
                         <FileText size={15} aria-hidden="true" />
-                        <span>Buka Brosur A4</span>
+                        <span>Cek Brosur</span>
                       </Link>
                     ) : null}
                   </div>
@@ -419,28 +415,12 @@ export function PublicProjectRenderer({
 
                 <div className="min-w-0 rounded-2xl border border-[#E6E3DC] dark:border-white/12 bg-white dark:bg-[#1A1815] p-5 shadow-[0_2px_10px_rgba(23,20,18,0.03)] flex flex-col gap-3.5">
                   <div>
-                    <div className="flex flex-wrap gap-1.5 mb-2">
-                      <span
-                        className={`bento-badge ${
-                          project.housingType === "subsidi"
-                            ? "bento-badge--subsidi"
-                            : "bento-badge--komersil"
-                        }`}
-                      >
-                        {formatHousingType(project.housingType)}
-                      </span>
-                      <span
-                        className={`bento-badge ${
-                          project.status === "sold_out"
-                            ? "bento-badge--danger"
-                            : "bento-badge--ok"
-                        }`}
-                      >
-                        {project.status === "sold_out"
-                          ? "Habis Terjual"
-                          : "Aktif Dijual"}
-                      </span>
-                    </div>
+                    <ProjectStatusBadges
+                      layoutId="compact_split"
+                      housingType={project.housingType}
+                      status={project.status}
+                      className="mb-2"
+                    />
                     <h2 className="font-serif text-[26px] sm:text-[28px] font-bold leading-tight text-[#171412] dark:text-[#F5F2EC]">
                       {project.name}
                     </h2>
@@ -484,9 +464,11 @@ export function PublicProjectRenderer({
                   <div className="mt-auto pt-3 border-t border-[#EAE7DF] dark:border-white/10 flex flex-col gap-2.5">
                     {project.salesContact ? (
                       <div className="flex items-center gap-2.5">
-                        <span className="w-8 h-8 rounded-full bg-[#268558] text-white text-[11.5px] font-bold flex items-center justify-center shrink-0">
-                          {getInitials(project.salesContact.salesName)}
-                        </span>
+                        <SalesAvatar
+                          name={project.salesContact.salesName}
+                          avatarUrl={project.salesContact.salesAvatarUrl}
+                          className="w-8 h-8 rounded-full bg-[#268558] text-white text-[11.5px] font-bold flex items-center justify-center shrink-0"
+                        />
                         <span className="text-[13px] font-medium truncate">
                           {project.salesContact.salesName || "Tim Pemasaran"}
                           {project.salesContact.whatsappNumber
@@ -522,7 +504,7 @@ export function PublicProjectRenderer({
                             className="dp-pub-btn dp-pub-btn--sm justify-center"
                           >
                             <FileText size={14} aria-hidden="true" />
-                            <span>Buka Brosur A4</span>
+                            <span>Cek Brosur</span>
                           </Link>
                         ) : null}
                         {project.mapsUrl ? (
@@ -610,16 +592,12 @@ export function PublicProjectRenderer({
 
               <div className={`min-w-0 rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-white dark:bg-[#1A1815] ${compact ? "p-4 sm:p-5 gap-3" : "p-5 sm:p-6 gap-4"} shadow-[0_2px_10px_rgba(23,20,18,0.03)] flex flex-col justify-between`}>
                 <div>
-                  <div className="flex flex-wrap gap-1.5 mb-2.5">
-                    <span className="rounded-full px-3 py-0.5 text-[11.5px] font-semibold bg-[#FCEEE6] text-[#9A3412] dark:bg-amber-950/70 dark:text-amber-200">
-                      {formatHousingType(project.housingType)}
-                    </span>
-                    <span className="rounded-full px-3 py-0.5 text-[11.5px] font-semibold bg-[#E6F4EE] text-[#134E3A] dark:bg-emerald-950/70 dark:text-emerald-200">
-                      {project.status === "sold_out"
-                        ? "Habis Terjual"
-                        : "Aktif Dijual"}
-                    </span>
-                  </div>
+                  <ProjectStatusBadges
+                    layoutId="architectural_bento"
+                    housingType={project.housingType}
+                    status={project.status}
+                    className="mb-2.5"
+                  />
                   <h2 className="font-serif text-[28px] sm:text-[32px] font-bold leading-[1.15] text-[#171412] dark:text-[#F5F2EC]">
                     {project.name}
                   </h2>
@@ -749,9 +727,11 @@ export function PublicProjectRenderer({
 
               <div className="rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-white dark:bg-[#1A1815] p-4 shadow-[0_2px_10px_rgba(23,20,18,0.03)] flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-10 h-10 rounded-full bg-[#134E3A] text-white font-bold text-[12.5px] flex items-center justify-center shrink-0">
-                    {getInitials(project.salesContact?.salesName)}
-                  </span>
+                  <SalesAvatar
+                    name={project.salesContact?.salesName}
+                    avatarUrl={project.salesContact?.salesAvatarUrl}
+                    className="w-10 h-10 rounded-full bg-[#134E3A] text-white font-bold text-[12.5px] flex items-center justify-center shrink-0"
+                  />
                   <div className="min-w-0">
                     <span className="text-[11px] font-medium text-[#575049] dark:text-[#B5AEA3] block">
                       Konsultan Pemasaran
@@ -841,26 +821,12 @@ export function PublicProjectRenderer({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
               <div className="min-w-0 lg:col-span-8 flex flex-col gap-5">
                 <header>
-                  <div className="flex flex-wrap items-center gap-1.5 mb-2">
-                    <span
-                      className={`bento-badge ${
-                        project.housingType === "subsidi"
-                          ? "bento-badge--subsidi"
-                          : "bento-badge--komersil"
-                      }`}
-                    >
-                      {formatHousingType(project.housingType)}
-                    </span>
-                    <span
-                      className={`bento-badge ${
-                        project.status === "sold_out"
-                          ? "bento-badge--danger"
-                          : "bento-badge--ok"
-                      }`}
-                    >
-                      · {project.status === "sold_out" ? "Habis Terjual" : "Aktif Dijual"}
-                    </span>
-                  </div>
+                  <ProjectStatusBadges
+                    layoutId="zillow_premier"
+                    housingType={project.housingType}
+                    status={project.status}
+                    className="mb-2"
+                  />
                   <h2 className="font-serif text-[28px] sm:text-[32px] font-bold leading-tight text-[#171412] dark:text-[#F5F2EC]">
                     {project.name}
                   </h2>
@@ -990,23 +956,12 @@ export function PublicProjectRenderer({
           <div className="flex flex-col gap-6">
             {/* Header Terpusat Khas Warm Living (Persis Ref F) */}
             <header className="text-center flex flex-col items-center gap-2.5 max-w-[760px] mx-auto">
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <span className="rounded-full px-3 py-0.5 text-[11.5px] font-semibold bg-[#E4EDE7] text-[#134E3A] dark:bg-emerald-950/70 dark:text-emerald-200">
-                  {formatHousingType(project.housingType)}
-                </span>
-                <span
-                  className={`rounded-full px-3 py-0.5 text-[11.5px] font-semibold ${
-                    project.status === "sold_out"
-                      ? "bg-red-100 text-red-800 dark:bg-red-950/70 dark:text-red-200"
-                      : "bg-[#EFE5D1] text-[#6B4E16] dark:bg-amber-950/70 dark:text-amber-200"
-                  }`}
-                >
-                  {project.status === "sold_out" ? "Habis Terjual" : "Aktif Dijual"}
-                </span>
-                <span className="rounded-full px-3 py-0.5 text-[11.5px] font-medium bg-[#ECE7DC] text-[#3F3A32] dark:bg-white/10 dark:text-[#F5F2EC]">
-                  {project.area}
-                </span>
-              </div>
+              <ProjectStatusBadges
+                layoutId="warm_tropical"
+                housingType={project.housingType}
+                status={project.status}
+                area={project.area}
+              />
 
               <h2 className="font-serif text-[30px] sm:text-[38px] font-bold leading-tight tracking-tight text-[#171412] dark:text-[#F5F2EC]">
                 {project.name}
@@ -1130,9 +1085,11 @@ export function PublicProjectRenderer({
 
                   {project.salesContact ? (
                     <div className="flex items-center gap-3 pt-3.5 border-t border-[#EAE2D0] dark:border-white/10">
-                      <span className="w-11 h-11 rounded-full bg-[#DCEAE1] text-[#134E3A] font-bold text-[13px] flex items-center justify-center shrink-0">
-                        {getInitials(project.salesContact.salesName)}
-                      </span>
+                      <SalesAvatar
+                        name={project.salesContact.salesName}
+                        avatarUrl={project.salesContact.salesAvatarUrl}
+                        className="w-11 h-11 rounded-full bg-[#DCEAE1] text-[#134E3A] font-bold text-[13px] flex items-center justify-center shrink-0"
+                      />
                       <div className="min-w-0">
                         <p className="font-semibold text-[14.5px] truncate">
                           {project.salesContact.salesName || "Konsultan Pemasaran"}
@@ -1165,7 +1122,7 @@ export function PublicProjectRenderer({
                         className="dp-pub-btn w-full justify-center"
                       >
                         <FileText size={15} aria-hidden="true" />
-                        <span>Unduh / Lihat Brosur A4</span>
+                        <span>Cek Brosur</span>
                       </Link>
                     ) : null}
                   </div>
@@ -1195,32 +1152,12 @@ export function PublicProjectRenderer({
           <div className="flex flex-col gap-5">
             {/* Judul & Alamat di atas Galeri dengan inline link Maps (Persis Ref A) */}
             <header className="flex flex-col gap-1.5">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span
-                  className={`bento-badge ${
-                    project.housingType === "subsidi"
-                      ? "bento-badge--subsidi"
-                      : "bento-badge--komersil"
-                  }`}
-                >
-                  {formatHousingType(project.housingType)}
-                </span>
-                <span
-                  className={`bento-badge ${
-                    project.status === "sold_out"
-                      ? "bento-badge--danger"
-                      : "bento-badge--ok"
-                  }`}
-                >
-                  {project.status === "sold_out" ? "Habis Terjual" : "Aktif Dijual"}
-                </span>
-                {project.developerName ? (
-                  <span className="bento-badge">
-                    <Building2 size={12} aria-hidden="true" />
-                    <span>{project.developerName}</span>
-                  </span>
-                ) : null}
-              </div>
+              <ProjectStatusBadges
+                layoutId="portal_modern"
+                housingType={project.housingType}
+                status={project.status}
+                developerName={project.developerName}
+              />
 
               <h2 className="font-serif text-[28px] sm:text-[34px] font-bold leading-tight text-[#171412] dark:text-[#F5F2EC]">
                 {project.name}

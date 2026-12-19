@@ -4,7 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, FileText, Images, LayoutGrid } from "lucide-react";
 import { ProjectCoverArtwork } from "@/components/perumahan/ProjectCoverArtwork";
-import { formatHousingType } from "@/lib/format";
+import { ProjectStatusBadges } from "@/components/public-project/ProjectStatusBadges";
+import type { HousingType } from "@/lib/format";
 import type { PublicProjectPhoto } from "@/lib/public-project";
 
 export type GalleryVariant =
@@ -18,7 +19,7 @@ export type GalleryVariant =
 interface PublicPhotoGalleryProps {
   variant: GalleryVariant;
   projectName: string;
-  housingType: "subsidi" | "komersil";
+  housingType: HousingType;
   status: "active" | "sold_out";
   area: string;
   address: string | null;
@@ -99,20 +100,12 @@ export function PublicPhotoGallery({
           }}
         >
           <div className="min-w-0">
-            <div className="flex flex-wrap gap-1.5 mb-2.5">
-              <span className="inline-flex items-center rounded-full px-3 py-0.5 text-[11.5px] font-bold bg-white/95 text-[#18342A]">
-                {formatHousingType(housingType)}
-              </span>
-              <span
-                className={`inline-flex items-center rounded-full px-3 py-0.5 text-[11.5px] font-bold ${
-                  status === "sold_out"
-                    ? "bg-red-100 text-red-900"
-                    : "bg-[#E6F4EE] text-[#134E3A]"
-                }`}
-              >
-                {status === "sold_out" ? "Habis Terjual" : "Aktif Dijual"}
-              </span>
-            </div>
+            <ProjectStatusBadges
+              layoutId="editorial_luxury"
+              housingType={housingType}
+              status={status}
+              className="mb-2.5"
+            />
             <h2 className="font-serif text-[28px] sm:text-[38px] font-bold leading-tight text-white">
               {projectName}
             </h2>
@@ -536,7 +529,7 @@ export function PublicPhotoGallery({
             className="dp-pub-btn dp-pub-btn--sm !bg-white/95 !text-[#18342A] !border-white/90 shadow-md"
           >
             <FileText size={14} aria-hidden="true" />
-            <span>Brosur A4</span>
+            <span>Cek Brosur</span>
           </Link>
         ) : null}
       </div>

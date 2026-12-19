@@ -35,6 +35,7 @@ import { POST } from "./route";
 
 function makeTxMock(opts: {
   existingBlocks?: Array<string | null>;
+  existingUnits?: Array<{ blockName: string | null; unitCode?: string | null }>;
   assets?: Array<{
     id: string;
     projectId: string;
@@ -45,6 +46,16 @@ function makeTxMock(opts: {
 }) {
   let selectCall = 0;
   const insertValues = vi.fn();
+  const existingRows =
+    opts.existingUnits !== undefined
+      ? opts.existingUnits.map((u) => ({
+          blockName: u.blockName,
+          unitCode: u.unitCode ?? null,
+        }))
+      : (opts.existingBlocks ?? []).map((blockName) => ({
+          blockName,
+          unitCode: null,
+        }));
 
   const tx = {
     select: () => ({
@@ -57,9 +68,7 @@ function makeTxMock(opts: {
             };
           }
           if (selectCall === 2) {
-            return Promise.resolve(
-              (opts.existingBlocks ?? []).map((blockName) => ({ blockName }))
-            );
+            return Promise.resolve(existingRows);
           }
           return Promise.resolve(opts.assets ?? []);
         },
@@ -259,5 +268,136 @@ describe("POST /api/projects/[id]/units/batch", () => {
     expect(data.count).toBe(1);
     expect(data.units[0].blockName).toBe("Blok A");
     expect(insertValues).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects duplicate unitCode against existing DB unit in the same block with 409", async () => {
+    const { tx } = makeTxMock({
+      existingUnits: [{ blockName: "Blok A", unitCode: "A5" }],
+    });
+    mocks.transaction.mockImplementation(async (cb: (t: unknown) => unknown) =>
+      cb(tx)
+    );
+
+    const req = new Request(`http://localhost/api/projects/${PROJECT_ID}/units/batch`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        allowExistingBlock: true,
+        units: [
+          {
+            blockName: "blok a",
+            unitCode: "a5",
+            typeName: "40/100",
+            buildingStatus: "siap_bangun",
+          },
+        ],
+      }),
+    });
+
+    const res = await POST(req, { params: Promise.resolve({ id: PROJECT_ID }) });
+    const data = (await res.json()) as {
+      error: string;
+      unitCodeErrors: Record<string, string>;
+    };
+
+    expect(res.status).toBe(409);
+    expect(data.error).toContain("sudah ada");
+    expect(data.unitCodeErrors["0"]).toContain("sudah ada");
+  });
+
+  it("rejects duplicate unitCode within the same batch request with 409", async () => {
+    const { tx } = makeTxMock({ existingUnits: [] });
+    mocks.transaction.mockImplementation(async (cb: (t: unknown) => unknown) =>
+      cb(tx)
+    );
+
+    const req = new Request(`http://localhost/api/projects/${PROJECT_ID}/units/batch`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        units: [
+          {
+            blockName: "Blok A",
+            unitCode: "A6",
+            typeName: "40/100",
+            buildingStatus: "siap_bangun",
+          },
+          {
+            blockName: "Blok A",
+            unitCode: "a6",
+            typeName: "40/100",
+            buildingStatus: "siap_bangun",
+          },
+        ],
+      }),
+    });
+
+    const res = await POST(req, { params: Promise.resolve({ id: PROJECT_ID }) });
+    const data = (await res.json()) as {
+      error: string;
+      unitCodeErrors: Record<string, string>;
+    };
+
+    expect(res.status).toBe(409);
+    expect(data.error).toContain("duplikat");
+    expect(data.unitCodeErrors["1"]).toContain("duplikat");
+  });
+
+  it("allows the same unitCode on a different block", async () => {
+    const { tx } = makeTxMock({
+      existingUnits: [{ blockName: "Blok A", unitCode: "A1" }],
+    });
+    mocks.transaction.mockImplementation(async (cb: (t: unknown) => unknown) =>
+      cb(tx)
+    );
+
+    const req = new Request(`http://localhost/api/projects/${PROJECT_ID}/units/batch`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        units: [
+          {
+            blockName: "Blok B",
+            unitCode: "A1",
+            typeName: "40/100",
+            buildingStatus: "siap_bangun",
+          },
+        ],
+      }),
+    });
+
+    const res = await POST(req, { params: Promise.resolve({ id: PROJECT_ID }) });
+    expect(res.status).toBe(201);
+  });
+
+  it("allows multiple units with null unitCode in the same block", async () => {
+    const { tx } = makeTxMock({ existingUnits: [] });
+    mocks.transaction.mockImplementation(async (cb: (t: unknown) => unknown) =>
+      cb(tx)
+    );
+
+    const req = new Request(`http://localhost/api/projects/${PROJECT_ID}/units/batch`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        units: [
+          {
+            blockName: "Blok B",
+            unitCode: null,
+            typeName: "40/100",
+            buildingStatus: "siap_bangun",
+          },
+          {
+            blockName: "Blok B",
+            unitCode: null,
+            typeName: "40/100",
+            buildingStatus: "siap_bangun",
+          },
+        ],
+      }),
+    });
+
+    const res = await POST(req, { params: Promise.resolve({ id: PROJECT_ID }) });
+    expect(res.status).toBe(201);
   });
 });

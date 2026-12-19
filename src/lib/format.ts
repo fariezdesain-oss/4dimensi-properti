@@ -111,10 +111,35 @@ export function formatBuildingStatus(
   }
 }
 
+export type HousingType = "subsidi" | "komersil" | "campuran";
+
+export function hasHousingType(
+  value: HousingType | string,
+  target: "komersil" | "subsidi"
+): boolean {
+  return value === target || value === "campuran";
+}
+
+export function toggleHousingTypeSelection(
+  current: HousingType,
+  clicked: "komersil" | "subsidi"
+): HousingType {
+  if (clicked === "komersil") {
+    if (current === "komersil") return "komersil";
+    if (current === "subsidi") return "campuran";
+    return "subsidi";
+  }
+  if (current === "subsidi") return "subsidi";
+  if (current === "komersil") return "campuran";
+  return "komersil";
+}
+
 export function formatHousingType(
-  type: "subsidi" | "komersil" | string
+  type: HousingType | string
 ): string {
-  return type === "subsidi" ? "Subsidi" : "Komersil";
+  if (type === "subsidi") return "Subsidi";
+  if (type === "campuran") return "Komersil & Subsidi";
+  return "Komersil";
 }
 
 export function formatPaymentMethod(

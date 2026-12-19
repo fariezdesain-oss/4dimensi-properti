@@ -9,13 +9,15 @@ import { UnitMediaLightbox } from "@/components/perumahan/UnitMediaLightbox";
 import { normalizeWhatsappNumber } from "@/lib/brochure/schema";
 import type { PublicProjectUnit } from "@/lib/public-project";
 import {
+  UNIT_CATALOG_SORT_OPTIONS,
   groupUnitsByBlock,
+  sortUnitsCatalog,
   type UnitAssetKind,
+  type UnitCatalogSortKey,
   type UnitMediaItem,
 } from "@/lib/unit-assets";
 
 type UnitFilterKey = "all" | "available" | "siap_huni" | "indent" | "siap_bangun";
-type UnitSortKey = "default" | "price_asc" | "stock_desc";
 
 export type PublicUnitCardStyle =
   | "portal"
@@ -77,7 +79,7 @@ export function PublicUnitCatalog({
   sectionId = "daftar-unit",
 }: PublicUnitCatalogProps) {
   const [filter, setFilter] = useState<UnitFilterKey>("all");
-  const [sortBy, setSortBy] = useState<UnitSortKey>("default");
+  const [sortBy, setSortBy] = useState<UnitCatalogSortKey>("default");
   const [lightboxUnit, setLightboxUnit] = useState<{
     unit: PublicProjectUnit;
     tab: UnitAssetKind;
@@ -100,17 +102,7 @@ export function PublicUnitCatalog({
       return true;
     });
 
-    if (sortBy === "price_asc") {
-      return [...filtered].sort((a, b) => {
-        const pa = a.price ?? Number.MAX_SAFE_INTEGER;
-        const pb = b.price ?? Number.MAX_SAFE_INTEGER;
-        return pa - pb;
-      });
-    }
-    if (sortBy === "stock_desc") {
-      return [...filtered].sort((a, b) => b.unitsAvailable - a.unitsAvailable);
-    }
-    return filtered;
+    return sortUnitsCatalog(filtered, sortBy);
   }, [units, filter, sortBy]);
 
   const filterChoices: Array<{ id: UnitFilterKey; label: string }> = [
@@ -168,11 +160,13 @@ export function PublicUnitCatalog({
               id="pub-unit-sort"
               className="bento-select !w-auto !min-h-[34px] !py-1 !text-[12.5px]"
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as UnitSortKey)}
+              onChange={(e) => setSortBy(e.target.value as UnitCatalogSortKey)}
             >
-              <option value="default">Urutan Default</option>
-              <option value="price_asc">Harga Termurah</option>
-              <option value="stock_desc">Stok Terbanyak</option>
+              {UNIT_CATALOG_SORT_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
             </select>
           </div>
         ) : null}

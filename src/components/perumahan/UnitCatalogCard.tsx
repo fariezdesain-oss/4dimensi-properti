@@ -199,7 +199,9 @@ export function UnitCatalogCard({
         </p>
 
         {actions ? (
-          <div className="mt-auto pt-1 flex items-center gap-1.5">{actions}</div>
+          <div className="mt-auto pt-1 flex flex-wrap items-center gap-1 min-w-0">
+            {actions}
+          </div>
         ) : null}
       </div>
     </>

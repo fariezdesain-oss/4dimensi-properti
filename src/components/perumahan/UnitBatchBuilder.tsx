@@ -27,8 +27,10 @@ import { UnitMediaLightbox } from "@/components/perumahan/UnitMediaLightbox";
 import { formatThousandDots, parseThousandDots } from "@/lib/format";
 import { compressAndUploadPhoto } from "@/lib/image-upload";
 import {
-  incrementUnitCode,
+  findLastUnitCode,
   normalizeBlockKey,
+  suggestNextAvailableUnitCode,
+  validateBatchUnitCodes,
   type ProjectUnitAssetItem,
   type UnitAssetKind,
   type UnitMediaItem,
@@ -44,6 +46,7 @@ export interface BatchProjectOption {
 interface DraftUnitRow {
   localId: string;
   unitCode: string;
+  unitCodeAutoFilled?: boolean;
   typeName: string;
   buildingStatus: "siap_huni" | "indent" | "siap_bangun";
   priceInput: string;
@@ -94,6 +97,9 @@ export function UnitBatchBuilder({
   const [loadingAssets, setLoadingAssets] = useState(false);
   const [assetsError, setAssetsError] = useState<string | null>(null);
   const [existingBlocks, setExistingBlocks] = useState<string[]>([]);
+  const [existingUnitCodesByBlock, setExistingUnitCodesByBlock] = useState<
+    Record<string, string[]>
+  >({});
   const [unitPhotos, setUnitPhotos] = useState<ProjectUnitAssetItem[]>([]);
   const [floorPlans, setFloorPlans] = useState<ProjectUnitAssetItem[]>([]);
 
@@ -111,6 +117,9 @@ export function UnitBatchBuilder({
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [rowErrors, setRowErrors] = useState<Record<number, string>>({});
+  const [serverUnitCodeErrors, setServerUnitCodeErrors] = useState<
+    Record<number, string>
+  >({});
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const [previewLightbox, setPreviewLightbox] = useState<{
@@ -131,6 +140,7 @@ export function UnitBatchBuilder({
       });
       const data = (await res.json()) as {
         existingBlocks?: string[];
+        existingUnitCodesByBlock?: Record<string, string[]>;
         unitPhotos?: ProjectUnitAssetItem[];
         floorPlans?: ProjectUnitAssetItem[];
         error?: string;
@@ -142,6 +152,7 @@ export function UnitBatchBuilder({
         return;
       }
       setExistingBlocks(data.existingBlocks ?? []);
+      setExistingUnitCodesByBlock(data.existingUnitCodesByBlock ?? {});
       setUnitPhotos(data.unitPhotos ?? []);
       setFloorPlans(data.floorPlans ?? []);
     } catch {
@@ -164,20 +175,35 @@ export function UnitBatchBuilder({
   function handleProjectChange(nextId: string) {
     setSelectedProjectId(nextId);
     setExistingBlocks([]);
+    setExistingUnitCodesByBlock({});
     setUnitPhotos([]);
     setFloorPlans([]);
     setSessionBlock("");
     setAllowExistingBlock(false);
     setRows([createEmptyRow()]);
     setRowErrors({});
+    setServerUnitCodeErrors({});
     setSubmitError(null);
     setSuccessMsg(null);
     setUploadStatusMsg(null);
   }
 
+  function clearAutoFilledUnitCodes() {
+    setRows((prev) => {
+      if (!prev.some((row) => row.unitCodeAutoFilled)) return prev;
+      return prev.map((row) =>
+        row.unitCodeAutoFilled
+          ? { ...row, unitCode: "", unitCodeAutoFilled: false }
+          : row
+      );
+    });
+  }
+
   function handleSessionBlockChange(nextBlock: string) {
     setSessionBlock(nextBlock);
     setAllowExistingBlock(false);
+    setServerUnitCodeErrors({});
+    clearAutoFilledUnitCodes();
   }
 
   const sessionBlockDuplicate = useMemo(() => {
@@ -195,6 +221,82 @@ export function UnitBatchBuilder({
   const isBlockedByDuplicate = Boolean(
     sessionBlockDuplicate && !allowExistingBlock
   );
+
+  const activeBlockName =
+    sessionBlockDuplicate && allowExistingBlock
+      ? sessionBlockDuplicate.existingLabel
+      : sessionBlock.trim() || null;
+
+  const activeBlockExistingCodes = useMemo(
+    () => existingUnitCodesByBlock[normalizeBlockKey(activeBlockName)] ?? [],
+    [existingUnitCodesByBlock, activeBlockName]
+  );
+
+  const lastExistingUnitCode = useMemo(
+    () => findLastUnitCode(activeBlockExistingCodes),
+    [activeBlockExistingCodes]
+  );
+
+  const nextSuggestedUnitCode = useMemo(
+    () => suggestNextAvailableUnitCode(activeBlockExistingCodes),
+    [activeBlockExistingCodes]
+  );
+
+  const liveUnitCodeErrors = useMemo(
+    () =>
+      validateBatchUnitCodes(
+        existingUnitCodesByBlock,
+        rows.map((row) => ({
+          blockName: activeBlockName,
+          unitCode: row.unitCode,
+        }))
+      ).errorsByIndex,
+    [existingUnitCodesByBlock, rows, activeBlockName]
+  );
+
+  const mergedUnitCodeErrors = useMemo(
+    () => ({
+      ...serverUnitCodeErrors,
+      ...liveUnitCodeErrors,
+    }),
+    [serverUnitCodeErrors, liveUnitCodeErrors]
+  );
+
+  const hasUnitCodeErrors = Object.keys(mergedUnitCodeErrors).length > 0;
+
+  function handleConfirmExistingBlock() {
+    if (!sessionBlockDuplicate) return;
+    const existingLabel = sessionBlockDuplicate.existingLabel;
+    const existingCodes =
+      existingUnitCodesByBlock[normalizeBlockKey(existingLabel)] ?? [];
+    setAllowExistingBlock(true);
+    setSessionBlock(existingLabel);
+    setServerUnitCodeErrors({});
+    setSubmitError(null);
+    setRows((prev) => {
+      const usedSoFar = [
+        ...existingCodes,
+        ...prev.map((row) => row.unitCode).filter((code) => code.trim()),
+      ];
+      return prev.map((row) => {
+        if (row.unitCode.trim()) return row;
+        const next = suggestNextAvailableUnitCode(usedSoFar);
+        if (!next) return row;
+        usedSoFar.push(next);
+        return {
+          ...row,
+          unitCode: next,
+          unitCodeAutoFilled: true,
+        };
+      });
+    });
+  }
+
+  function handleCancelExistingBlock() {
+    setAllowExistingBlock(false);
+    setServerUnitCodeErrors({});
+    clearAutoFilledUnitCodes();
+  }
 
   async function uploadAssetFiles(files: File[], kind: UnitAssetKind) {
     if (!activeProject?.id || files.length === 0) return;
@@ -362,17 +464,38 @@ export function UnitBatchBuilder({
   }
 
   function handleAddEmptyRow() {
-    setRows((prev) => [...prev, createEmptyRow()]);
+    setRows((prev) => {
+      if (sessionBlockDuplicate && allowExistingBlock) {
+        const nextCode = suggestNextAvailableUnitCode([
+          ...activeBlockExistingCodes,
+          ...prev.map((r) => r.unitCode),
+        ]);
+        return [
+          ...prev,
+          {
+            ...createEmptyRow(),
+            unitCode: nextCode,
+            unitCodeAutoFilled: Boolean(nextCode),
+          },
+        ];
+      }
+      return [...prev, createEmptyRow()];
+    });
   }
 
   function handleDuplicateRow(sourceIndex: number) {
     const source = rows[sourceIndex];
     if (!source) return;
     rowCounter += 1;
+    const nextCode = suggestNextAvailableUnitCode(
+      [...activeBlockExistingCodes, ...rows.map((r) => r.unitCode)],
+      source.unitCode
+    );
     const duplicated: DraftUnitRow = {
       ...source,
       localId: `draft-${Date.now()}-${rowCounter}`,
-      unitCode: incrementUnitCode(source.unitCode),
+      unitCode: nextCode,
+      unitCodeAutoFilled: Boolean(nextCode),
       photoAssetIds: [...source.photoAssetIds],
       floorPlanAssetIds: [...source.floorPlanAssetIds],
     };
@@ -398,6 +521,7 @@ export function UnitBatchBuilder({
     setSubmitError(null);
     setSuccessMsg(null);
     setRowErrors({});
+    setServerUnitCodeErrors({});
 
     if (!isOnline) {
       setSubmitError(OFFLINE_MUTATION_MESSAGE);
@@ -407,6 +531,13 @@ export function UnitBatchBuilder({
     if (isBlockedByDuplicate && sessionBlockDuplicate) {
       setSubmitError(
         `${sessionBlockDuplicate.message} Klik "Tambah Unit ke ${sessionBlockDuplicate.existingLabel}" atau ganti nama blok.`
+      );
+      return;
+    }
+
+    if (hasUnitCodeErrors) {
+      setSubmitError(
+        "Perbaiki kode unit yang duplikat pada baris yang ditandai merah sebelum menyimpan."
       );
       return;
     }
@@ -459,9 +590,21 @@ export function UnitBatchBuilder({
         count?: number;
         error?: string;
         blockErrors?: Record<string, string>;
+        unitCodeErrors?: Record<string, string>;
       };
 
       if (!res.ok) {
+        if (data.unitCodeErrors && Object.keys(data.unitCodeErrors).length > 0) {
+          const mappedErrors: Record<number, string> = {};
+          for (const [k, msg] of Object.entries(data.unitCodeErrors)) {
+            const idx = Number(k);
+            if (Number.isInteger(idx)) {
+              mappedErrors[idx] = msg;
+            }
+          }
+          setServerUnitCodeErrors(mappedErrors);
+          void loadProjectAssets(activeProject.id);
+        }
         setSubmitError(
           data.error ?? "Gagal menyimpan daftar unit. Periksa kembali isian Anda."
         );
@@ -589,7 +732,7 @@ export function UnitBatchBuilder({
                   <button
                     type="button"
                     disabled={isBusy}
-                    onClick={() => setAllowExistingBlock(true)}
+                    onClick={handleConfirmExistingBlock}
                     className="vk-btn dp-catalog-btn"
                   >
                     <Plus size={13} aria-hidden="true" />
@@ -607,12 +750,15 @@ export function UnitBatchBuilder({
                 <span className="text-[12px] font-medium text-[#134E3A] dark:text-[#6EE7B7]">
                   Menambahkan unit baru ke{" "}
                   <strong>{sessionBlockDuplicate.existingLabel}</strong> yang
-                  sudah ada.
+                  sudah ada
+                  {lastExistingUnitCode && nextSuggestedUnitCode
+                    ? ` (kode terakhir: ${lastExistingUnitCode}, otomatis dilanjutkan dari ${nextSuggestedUnitCode}).`
+                    : "."}
                 </span>
                 <button
                   type="button"
                   disabled={isBusy}
-                  onClick={() => setAllowExistingBlock(false)}
+                  onClick={handleCancelExistingBlock}
                   className="bg-transparent border-0 p-0 text-[12px] font-semibold underline text-[#575049] dark:text-[#B5AEA3] cursor-pointer"
                 >
                   Batalkan
@@ -880,12 +1026,13 @@ export function UnitBatchBuilder({
         <div className="flex flex-col gap-3">
           {rows.map((row, idx) => {
             const typeErr = rowErrors[idx];
+            const unitCodeErr = mergedUnitCodeErrors[idx];
 
             return (
               <article
                 key={row.localId}
                 className={`bento-tile flex flex-col gap-3 ${
-                  typeErr ? "!border-[#B91C1C]" : ""
+                  typeErr || unitCodeErr ? "!border-[#B91C1C]" : ""
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--vk-color-border)]">
@@ -937,14 +1084,32 @@ export function UnitBatchBuilder({
                     <input
                       id={`${row.localId}-code`}
                       type="text"
-                      className="bento-input"
+                      className={`bento-input ${
+                        unitCodeErr ? "!border-[#B91C1C]" : ""
+                      }`}
+                      aria-invalid={Boolean(unitCodeErr)}
                       placeholder="Mis. A1"
                       value={row.unitCode}
-                      onChange={(e) =>
-                        updateRow(row.localId, { unitCode: e.target.value })
-                      }
+                      onChange={(e) => {
+                        updateRow(row.localId, {
+                          unitCode: e.target.value,
+                          unitCodeAutoFilled: false,
+                        });
+                        if (serverUnitCodeErrors[idx]) {
+                          setServerUnitCodeErrors((prev) => {
+                            const copy = { ...prev };
+                            delete copy[idx];
+                            return copy;
+                          });
+                        }
+                      }}
                       disabled={isBusy}
                     />
+                    {unitCodeErr ? (
+                      <span className="bento-err" role="alert">
+                        {unitCodeErr}
+                      </span>
+                    ) : null}
                   </div>
 
                   <div className="bento-field">
@@ -1217,6 +1382,10 @@ export function UnitBatchBuilder({
                 Klik &quot;Tambah Unit ke {sessionBlockDuplicate.existingLabel}
                 &quot; atau ganti nama blok.
               </p>
+            ) : hasUnitCodeErrors ? (
+              <p className="text-[12px] text-[#B91C1C] dark:text-[#FCA5A5] truncate">
+                Perbaiki kode unit duplikat sebelum menyimpan.
+              </p>
             ) : sessionBlockDuplicate && allowExistingBlock ? (
               <p className="text-[12px] text-[#134E3A] dark:text-[#6EE7B7] truncate">
                 Akan ditambahkan ke {sessionBlockDuplicate.existingLabel} yang
@@ -1235,7 +1404,12 @@ export function UnitBatchBuilder({
             </Link>
             <button
               type="button"
-              disabled={isBusy || !activeProject || isBlockedByDuplicate}
+              disabled={
+                isBusy ||
+                !activeProject ||
+                isBlockedByDuplicate ||
+                hasUnitCodeErrors
+              }
               onClick={() => void handleSaveAll()}
               className="vk-btn vk-btn--primary"
             >

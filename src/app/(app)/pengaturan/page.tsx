@@ -9,13 +9,16 @@ import {
   FileSpreadsheet,
   KeyRound,
   LogOut,
+  Pencil,
   Save,
   Smartphone,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { RevealCard, RevealSection } from "@/components/motion";
+import { ProfileEditModal } from "@/components/settings/ProfileEditModal";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
 import { authClient } from "@/lib/auth-client";
+import { getAvatarUrl } from "@/lib/cloudinary-urls";
 import { formatDateTimeId } from "@/lib/format";
 import { OFFLINE_MUTATION_MESSAGE, useOnlineStatus } from "@/lib/use-online-status";
 import { lowStockThresholdSchema } from "@/lib/validators";
@@ -60,9 +63,22 @@ function formatLastExportLabel(raw: string | null): string {
 export default function PengaturanPage() {
   const router = useRouter();
   const isOnline = useOnlineStatus();
-  const { data: session } = authClient.useSession();
+  const { data: session, refetch: refetchSession } = authClient.useSession();
 
-  const userName = session?.user?.name ?? "Tim Sales Properti";
+  const [profileOverride, setProfileOverride] = useState<{
+    name: string;
+    image: string | null;
+  } | null>(null);
+  const [avatarFailedSrc, setAvatarFailedSrc] = useState<string | null>(null);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [profileMsg, setProfileMsg] = useState<string | null>(null);
+
+  const userName =
+    profileOverride?.name ?? session?.user?.name ?? "Tim Sales Properti";
+  const userImage =
+    profileOverride !== null
+      ? profileOverride.image
+      : (session?.user?.image ?? null);
   const userEmail = session?.user?.email ?? "Memuat email akun...";
 
   const [mcpSlug, setMcpSlug] = useState<string | null>(null);
@@ -282,33 +298,64 @@ export default function PengaturanPage() {
         </button>
       }
     >
+      {profileMsg ? (
+        <div className="bento-banner bento-banner--ok mb-3" role="status">
+          <span>{profileMsg}</span>
+        </div>
+      ) : null}
+
       <RevealSection className="bento-grid">
-        <RevealCard className="bento-tile bento-tile--ink bento-span-5" spotlight>
-          <span className="bento-badge bento-badge--ink self-start">
-            Akun Sales Aktif
-          </span>
-          <div className="flex items-center gap-3.5">
-            <div
-              className="flex h-13 w-13 shrink-0 items-center justify-center rounded-2xl text-xl font-extrabold text-white"
-              style={{
-                backgroundColor: "var(--vk-color-primary)",
-                fontFamily: "var(--vk-font-display)",
-              }}
-              aria-hidden="true"
-            >
-              {getInitials(userName)}
+        <RevealCard className="bento-tile bento-tile--ink bento-span-5 !p-0" spotlight>
+          <button
+            type="button"
+            onClick={() => {
+              setProfileMsg(null);
+              setProfileModalOpen(true);
+            }}
+            className="flex h-full w-full flex-col gap-3 rounded-[inherit] border-0 bg-transparent p-4 sm:p-5 text-left text-inherit cursor-pointer transition hover:ring-2 hover:ring-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/45"
+            aria-label="Edit nama dan foto profil akun sales"
+          >
+            <div className="flex w-full items-center justify-between gap-2">
+              <span className="bento-badge bento-badge--ink">
+                Akun Sales Aktif
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11.5px] font-semibold text-white/90">
+                <Pencil size={12} aria-hidden="true" />
+                <span>Ubah Profil</span>
+              </span>
             </div>
-            <div className="min-w-0">
-              <h2 className="bento-tile-title truncate text-xl text-white">
-                {userName}
-              </h2>
-              <p className="bento-muted truncate">{userEmail}</p>
+            <div className="flex items-center gap-3.5">
+              <div
+                className="flex h-13 w-13 shrink-0 items-center justify-center overflow-hidden rounded-2xl text-xl font-extrabold text-white"
+                style={{
+                  backgroundColor: "var(--vk-color-primary)",
+                  fontFamily: "var(--vk-font-display)",
+                }}
+              >
+                {userImage && avatarFailedSrc !== userImage ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={getAvatarUrl(userImage)}
+                    alt={`Foto profil ${userName}`}
+                    onError={() => setAvatarFailedSrc(userImage)}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <span aria-hidden="true">{getInitials(userName)}</span>
+                )}
+              </div>
+              <div className="min-w-0">
+                <h2 className="bento-tile-title truncate text-xl text-white">
+                  {userName}
+                </h2>
+                <p className="bento-muted truncate">{userEmail}</p>
+              </div>
             </div>
-          </div>
-          <p className="bento-muted mt-auto">
-            Sesi dikelola aman oleh Better Auth. Nama Anda tercatat otomatis setiap
-            kali menginput perumahan atau menandai unit terjual.
-          </p>
+            <p className="bento-muted mt-auto">
+              Sesi dikelola aman oleh Better Auth. Nama Anda tercatat otomatis
+              setiap kali menginput perumahan atau menandai unit terjual.
+            </p>
+          </button>
         </RevealCard>
 
         <RevealCard className="bento-tile bento-tile--primary bento-span-7" spotlight>
@@ -543,6 +590,21 @@ export default function PengaturanPage() {
           </button>
         </div>
       </AccessibleModal>
+
+      <ProfileEditModal
+        open={profileModalOpen}
+        initialName={userName}
+        initialImage={userImage}
+        email={userEmail}
+        onClose={() => setProfileModalOpen(false)}
+        onSaved={(updated) => {
+          setProfileOverride(updated);
+          setAvatarFailedSrc(null);
+          setProfileMsg("Profil akun sales berhasil diperbarui.");
+          void refetchSession();
+          router.refresh();
+        }}
+      />
     </AppShell>
   );
 }

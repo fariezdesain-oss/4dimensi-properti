@@ -13,8 +13,10 @@ import { getHighResUrl, getThumbnailUrl } from "@/lib/cloudinary-urls";
 import { serializeUnitListing, syncProjectStatus } from "@/lib/project-status";
 import { requireApiSession } from "@/lib/session";
 import {
+  buildExistingUnitCodesByBlock,
   normalizeBlockKey,
   validateBatchBlocks,
+  validateBatchUnitCodes,
   type UnitMediaItem,
 } from "@/lib/unit-assets";
 import { batchCreateUnitsSchema } from "@/lib/validators";
@@ -60,7 +62,10 @@ export async function POST(
     }
 
     const existingBlockRows = await tx
-      .select({ blockName: unitListings.blockName })
+      .select({
+        blockName: unitListings.blockName,
+        unitCode: unitListings.unitCode,
+      })
       .from(unitListings)
       .where(eq(unitListings.projectId, projectId));
 
@@ -90,6 +95,39 @@ export async function POST(
       if (key && !canonicalBlockMap.has(key)) {
         canonicalBlockMap.set(key, block.trim().replace(/\s+/g, " "));
       }
+    }
+
+    const resolvedItems = items.map((item) => {
+      const normalizedKey = normalizeBlockKey(item.blockName);
+      const resolvedBlock =
+        allowExistingBlock && normalizedKey && canonicalBlockMap.has(normalizedKey)
+          ? canonicalBlockMap.get(normalizedKey)!
+          : item.blockName ?? null;
+      return {
+        item,
+        resolvedBlock,
+      };
+    });
+
+    const existingUnitCodesByBlock =
+      buildExistingUnitCodesByBlock(existingBlockRows);
+    const unitCodeCheck = validateBatchUnitCodes(
+      existingUnitCodesByBlock,
+      resolvedItems.map(({ item, resolvedBlock }) => ({
+        blockName: resolvedBlock,
+        unitCode: item.unitCode,
+      }))
+    );
+
+    if (unitCodeCheck.hasErrors) {
+      const firstMessage =
+        Object.values(unitCodeCheck.errorsByIndex)[0] ??
+        "Terdapat kode unit duplikat pada input unit.";
+      return {
+        status: "duplicate_unit_code" as const,
+        error: firstMessage,
+        unitCodeErrors: unitCodeCheck.errorsByIndex,
+      };
     }
 
     const requestedAssetIds = Array.from(
@@ -163,29 +201,22 @@ export async function POST(
     const createdUnits = await tx
       .insert(unitListings)
       .values(
-        items.map((item) => {
-          const normalizedKey = normalizeBlockKey(item.blockName);
-          const resolvedBlock =
-            allowExistingBlock && normalizedKey && canonicalBlockMap.has(normalizedKey)
-              ? canonicalBlockMap.get(normalizedKey)!
-              : item.blockName ?? null;
-          return {
-            projectId,
-            blockName: resolvedBlock,
-            unitCode: item.unitCode ?? null,
-            typeName: item.typeName,
-            buildingStatus: item.buildingStatus,
-            unitsTotal: 1,
-            unitsAvailable: 1,
-            price:
-              item.price !== null && item.price !== undefined
-                ? String(item.price)
-                : null,
-            notes: item.notes ?? null,
-            createdBy: session.user.id,
-            updatedBy: session.user.id,
-          };
-        })
+        resolvedItems.map(({ item, resolvedBlock }) => ({
+          projectId,
+          blockName: resolvedBlock,
+          unitCode: item.unitCode ?? null,
+          typeName: item.typeName,
+          buildingStatus: item.buildingStatus,
+          unitsTotal: 1,
+          unitsAvailable: 1,
+          price:
+            item.price !== null && item.price !== undefined
+              ? String(item.price)
+              : null,
+          notes: item.notes ?? null,
+          createdBy: session.user.id,
+          updatedBy: session.user.id,
+        }))
       )
       .returning();
 
@@ -294,6 +325,12 @@ export async function POST(
   if (txResult.status === "duplicate_block") {
     return NextResponse.json(
       { error: txResult.error, blockErrors: txResult.blockErrors },
+      { status: 409 }
+    );
+  }
+  if (txResult.status === "duplicate_unit_code") {
+    return NextResponse.json(
+      { error: txResult.error, unitCodeErrors: txResult.unitCodeErrors },
       { status: 409 }
     );
   }

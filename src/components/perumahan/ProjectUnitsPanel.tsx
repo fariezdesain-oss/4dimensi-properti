@@ -19,14 +19,16 @@ import { UnitMediaLightbox } from "@/components/perumahan/UnitMediaLightbox";
 import type { PublicUnitCardStyle } from "@/components/public-project/PublicUnitCatalog";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
 import {
+  UNIT_CATALOG_SORT_OPTIONS,
   groupUnitsByBlock,
+  sortUnitsCatalog,
   type UnitAssetKind,
+  type UnitCatalogSortKey,
   type UnitMediaItem,
 } from "@/lib/unit-assets";
 import { OFFLINE_MUTATION_MESSAGE, useOnlineStatus } from "@/lib/use-online-status";
 
 type UnitFilterKey = "all" | "available" | "siap_huni" | "indent" | "siap_bangun";
-type UnitSortKey = "default" | "price_asc" | "stock_desc";
 
 export interface ProjectUnitsPanelProps {
   projectId: string;
@@ -75,7 +77,7 @@ export function ProjectUnitsPanel({
   const [actionError, setActionError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [filter, setFilter] = useState<UnitFilterKey>("all");
-  const [sortBy, setSortBy] = useState<UnitSortKey>("default");
+  const [sortBy, setSortBy] = useState<UnitCatalogSortKey>("default");
 
   const [editTarget, setEditTarget] = useState<UnitItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<UnitItem | null>(null);
@@ -108,17 +110,7 @@ export function ProjectUnitsPanel({
           return true;
         });
 
-    if (embedded && sortBy === "price_asc") {
-      return [...filtered].sort((a, b) => {
-        const pa = a.price ?? Number.MAX_SAFE_INTEGER;
-        const pb = b.price ?? Number.MAX_SAFE_INTEGER;
-        return pa - pb;
-      });
-    }
-    if (embedded && sortBy === "stock_desc") {
-      return [...filtered].sort((a, b) => b.unitsAvailable - a.unitsAvailable);
-    }
-    return filtered;
+    return sortUnitsCatalog(filtered, embedded ? sortBy : "default");
   }, [units, embedded, filter, sortBy]);
 
   async function handleConfirmDelete() {
@@ -311,27 +303,42 @@ export function ProjectUnitsPanel({
     const isOut = unit.unitsAvailable <= 0;
     const isSingle = unit.unitsTotal === 1;
     const isLow = !isSingle && unit.unitsAvailable > 0 && unit.unitsAvailable <= 3;
+    const canUndo = unit.unitsAvailable < unit.unitsTotal;
     const unitLabel = formatUnitLabel(unit);
     const hasFloorPlan = (unit.floorPlans?.length ?? 0) > 0;
 
     return (
       <>
-        <button
-          type="button"
-          disabled={isOut || mutating}
-          onClick={() => setSoldTarget(unit)}
-          className={`vk-btn dp-catalog-btn flex-1 ${
-            isLow ? "vk-btn--accent" : "vk-btn--primary"
-          }`}
-          title={isSingle ? "Tandai unit ini terjual" : "Tandai terjual 1 unit"}
-        >
-          <span>{isSingle ? "Terjual" : "Terjual 1"}</span>
-        </button>
+        {isSingle && isOut ? (
+          <button
+            type="button"
+            disabled={mutating}
+            onClick={() => setUndoTarget(unit)}
+            className="vk-btn dp-catalog-btn flex-1 min-w-[84px] !px-2"
+            aria-label={`Batalkan terjual ${unitLabel}`}
+            title="Batalkan Terjual"
+          >
+            <RotateCcw size={13} aria-hidden="true" />
+            <span>Batal</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            disabled={isOut || mutating}
+            onClick={() => setSoldTarget(unit)}
+            className={`vk-btn dp-catalog-btn flex-1 min-w-[64px] !px-2 ${
+              isLow ? "vk-btn--accent" : "vk-btn--primary"
+            }`}
+            title={isSingle ? "Tandai unit ini terjual" : "Tandai terjual 1 unit"}
+          >
+            <span>{isSingle ? "Terjual" : "Terjual 1"}</span>
+          </button>
+        )}
         {hasFloorPlan ? (
           <button
             type="button"
             onClick={() => openUnitMedia(unit, "floor_plan")}
-            className="vk-btn dp-catalog-btn shrink-0"
+            className="vk-btn dp-catalog-btn shrink-0 !px-2"
             title="Lihat denah unit"
           >
             <span>Denah</span>
@@ -341,32 +348,34 @@ export function ProjectUnitsPanel({
           type="button"
           disabled={mutating}
           onClick={() => setEditTarget(unit)}
-          className="vk-btn dp-catalog-btn shrink-0"
+          className="vk-btn dp-catalog-btn shrink-0 !px-2"
           aria-label={`Ubah ${unitLabel}`}
           title="Ubah Unit"
         >
           <span>Ubah</span>
         </button>
-        <button
-          type="button"
-          disabled={unit.unitsAvailable >= unit.unitsTotal || mutating}
-          onClick={() => setUndoTarget(unit)}
-          className="vk-btn dp-catalog-btn shrink-0 !px-2"
-          aria-label={`Batalkan terjual ${unitLabel}`}
-          title="Batalkan Terjual"
-        >
-          <RotateCcw aria-hidden="true" />
-        </button>
+        {canUndo && !isSingle ? (
+          <button
+            type="button"
+            disabled={mutating}
+            onClick={() => setUndoTarget(unit)}
+            className="vk-btn dp-catalog-btn shrink-0 !px-2"
+            aria-label={`Batalkan terjual ${unitLabel}`}
+            title="Batalkan Terjual"
+          >
+            <RotateCcw size={14} aria-hidden="true" />
+          </button>
+        ) : null}
         <button
           type="button"
           disabled={mutating}
           onClick={() => setDeleteTarget(unit)}
-          className="vk-btn vk-btn--ghost dp-catalog-btn shrink-0 !px-2"
+          className="vk-btn dp-catalog-btn shrink-0 !px-2 !border-[#FECACA] dark:!border-[#7F1D1D] !bg-[#FEF2F2] dark:!bg-[#450A0A]/50 hover:!bg-[#FEE2E2] dark:hover:!bg-[#7F1D1D]/60"
           style={{ color: "var(--vk-color-danger)" }}
           aria-label={`Hapus ${unitLabel}`}
           title="Hapus Unit"
         >
-          <Trash2 aria-hidden="true" />
+          <Trash2 size={14} aria-hidden="true" />
         </button>
       </>
     );
@@ -416,11 +425,13 @@ export function ProjectUnitsPanel({
                   id="internal-unit-sort"
                   className="bento-select !w-auto !min-h-[34px] !py-1 !text-[12.5px]"
                   value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as UnitSortKey)}
+                  onChange={(e) => setSortBy(e.target.value as UnitCatalogSortKey)}
                 >
-                  <option value="default">Urutan Default</option>
-                  <option value="price_asc">Harga Termurah</option>
-                  <option value="stock_desc">Stok Terbanyak</option>
+                  {UNIT_CATALOG_SORT_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
                 </select>
               </>
             ) : null}

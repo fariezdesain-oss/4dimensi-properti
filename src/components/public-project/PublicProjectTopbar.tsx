@@ -34,8 +34,7 @@ export function PublicProjectTopbar({
   const showTopbarBrochure =
     (layoutId === "architectural_bento" || layoutId === "warm_tropical") &&
     Boolean(brochureId);
-  const brochureLabel =
-    layoutId === "warm_tropical" ? "Buka Brosur A4" : "Lihat Brosur A4";
+  const brochureLabel = "Cek Brosur";
 
   const innerContent = (
     <>

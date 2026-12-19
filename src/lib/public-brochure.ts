@@ -16,6 +16,7 @@ import {
   type BrochureState,
 } from "@/lib/brochure/schema";
 import { getHighResUrl } from "@/lib/cloudinary-urls";
+import type { HousingType } from "@/lib/format";
 
 export interface PublicBrochureUnit {
   id: string;
@@ -42,7 +43,7 @@ export interface PublicBrochureProject {
   area: string;
   address: string | null;
   mapsUrl: string | null;
-  housingType: "subsidi" | "komersil";
+  housingType: HousingType;
   status: "active" | "sold_out";
   description: string | null;
   coverPhotoUrl: string | null;
@@ -65,7 +66,7 @@ interface ProjectBaseData {
   area: string;
   address: string | null;
   mapsUrl: string | null;
-  housingType: "subsidi" | "komersil";
+  housingType: HousingType;
   status: "active" | "sold_out";
   description: string | null;
   coverPhotoUrl: string | null;

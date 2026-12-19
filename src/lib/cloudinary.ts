@@ -65,6 +65,60 @@ export function createSignedUploadPayload(folder = "data-properti") {
   };
 }
 
+export function hashOwnerFolderSegment(userId: string): string {
+  return crypto.createHash("sha256").update(userId).digest("hex").slice(0, 12);
+}
+
+export function extractOwnedCloudinaryPublicId(
+  url: string | null | undefined,
+  expectedFolderPrefix: string
+): string | null {
+  const trimmed = (url ?? "").trim();
+  if (!trimmed) return null;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  if (parsed.hostname !== "res.cloudinary.com") return null;
+
+  const marker = "/image/upload/";
+  const idx = parsed.pathname.indexOf(marker);
+  if (idx === -1) return null;
+
+  let rest = parsed.pathname.slice(idx + marker.length);
+  // Hapus segmen transformasi Cloudinary (mis. w_256,h_256,c_fill,g_face,q_auto,f_auto/)
+  while (/^[a-z]{1,3}_[^/]+\//i.test(rest)) {
+    rest = rest.replace(/^[a-z]{1,3}_[^/]+\//i, "");
+  }
+  // Hapus segmen versi opsional (mis. v1700000000/)
+  rest = rest.replace(/^v\d+\//, "");
+  // Hapus ekstensi file
+  rest = rest.replace(/\.[^/.]+$/, "");
+
+  const decoded = rest
+    .split("/")
+    .map((segment) => {
+      try {
+        return decodeURIComponent(segment);
+      } catch {
+        return segment;
+      }
+    })
+    .join("/");
+
+  const normalizedPrefix = expectedFolderPrefix.endsWith("/")
+    ? expectedFolderPrefix
+    : `${expectedFolderPrefix}/`;
+  if (!decoded.startsWith(normalizedPrefix) || decoded.length <= normalizedPrefix.length) {
+    return null;
+  }
+
+  return decoded;
+}
+
 export async function deleteCloudinaryAsset(publicId: string): Promise<boolean> {
   const config = getCloudinaryServerConfig();
   if (!config || !publicId || publicId.startsWith("draft-")) {

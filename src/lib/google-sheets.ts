@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import {
   formatBuildingStatus,
   formatHousingType,
+  type HousingType,
   formatPaymentMethod,
   formatRupiah,
 } from "@/lib/format";
@@ -18,7 +19,7 @@ export interface SheetExportProject {
   developerName: string;
   area: string;
   address: string | null;
-  housingType: "subsidi" | "komersil";
+  housingType: HousingType;
   status: "active" | "sold_out";
   mapsUrl: string | null;
 }
