@@ -8,7 +8,6 @@ import { Plus, RotateCcw, Search } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { RevealCard, RevealSection, StaggerGroup } from "@/components/motion";
 import { ProjectCoverArtwork } from "@/components/perumahan/ProjectCoverArtwork";
-import { UnitFormModal } from "@/components/perumahan/UnitFormModal";
 import { PublicLayoutPickerModal } from "@/components/public-project/PublicLayoutPickerModal";
 import { formatBuildingStatus, formatRupiah } from "@/lib/format";
 import {
@@ -91,8 +90,6 @@ export default function BerandaPage() {
   const [hydratedFilters, setHydratedFilters] = useState(false);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
-  const [addUnitOpen, setAddUnitOpen] = useState(false);
   const [pickerProject, setPickerProject] =
     useState<CatalogProjectCard | null>(null);
   const [pickerSavedLayout, setPickerSavedLayout] =
@@ -335,15 +332,10 @@ export default function BerandaPage() {
           <Link href="/pengaturan/mcp" className="vk-btn">
             Jalur MCP
           </Link>
-          <button
-            type="button"
-            className="vk-btn"
-            disabled={projects.length === 0}
-            onClick={() => setAddUnitOpen(true)}
-          >
+          <Link href="/unit/tambah" className="vk-btn">
             <Plus aria-hidden="true" />
             <span>Tambah Unit</span>
-          </button>
+          </Link>
           <Link
             href="/perumahan/baru"
             className="vk-btn vk-btn--primary hidden lg:inline-flex"
@@ -354,15 +346,6 @@ export default function BerandaPage() {
         </>
       }
     >
-      {toastMsg ? (
-        <div
-          className="bento-banner bento-banner--ok mb-4"
-          data-state="success"
-          role="status"
-        >
-          <span>{toastMsg}</span>
-        </div>
-      ) : null}
       <StaggerGroup className="bento-grid">
         <RevealCard className="bento-tile bento-span-8" spotlight>
           <div className="bento-search">
@@ -773,23 +756,6 @@ export default function BerandaPage() {
         <Plus aria-hidden="true" />
         <span>Perumahan</span>
       </Link>
-
-      <UnitFormModal
-        open={addUnitOpen}
-        onClose={() => setAddUnitOpen(false)}
-        mode="create"
-        projects={projects.map((p) => ({
-          id: p.id,
-          name: p.name,
-          area: p.area,
-        }))}
-        onSaved={({ projectId }) => {
-          const projName =
-            projects.find((p) => p.id === projectId)?.name ?? "perumahan";
-          setToastMsg(`Unit baru berhasil ditambahkan ke ${projName}.`);
-          void loadProjects(filters);
-        }}
-      />
 
       <PublicLayoutPickerModal
         open={Boolean(pickerProject)}

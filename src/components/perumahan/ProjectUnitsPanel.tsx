@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -14,8 +15,14 @@ import {
   getUnitCatalogGridClass,
 } from "@/components/perumahan/UnitCatalogCard";
 import { UnitFormModal, type UnitItem } from "@/components/perumahan/UnitFormModal";
+import { UnitMediaLightbox } from "@/components/perumahan/UnitMediaLightbox";
 import type { PublicUnitCardStyle } from "@/components/public-project/PublicUnitCatalog";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
+import {
+  groupUnitsByBlock,
+  type UnitAssetKind,
+  type UnitMediaItem,
+} from "@/lib/unit-assets";
 import { OFFLINE_MUTATION_MESSAGE, useOnlineStatus } from "@/lib/use-online-status";
 
 type UnitFilterKey = "all" | "available" | "siap_huni" | "indent" | "siap_bangun";
@@ -39,11 +46,14 @@ export interface ProjectUnitsPanelProps {
 }
 
 export function formatUnitLabel(
-  unit: Pick<UnitItem, "blockName" | "typeName">
+  unit: Pick<UnitItem, "blockName" | "unitCode" | "typeName">
 ): string {
-  return unit.blockName
-    ? `${unit.blockName} · Tipe ${unit.typeName}`
-    : `Tipe ${unit.typeName}`;
+  const code = unit.unitCode?.trim();
+  const block = unit.blockName?.trim();
+  if (code) {
+    return block ? `${block} · ${code} (Tipe ${unit.typeName})` : `${code} (Tipe ${unit.typeName})`;
+  }
+  return block ? `${block} · Tipe ${unit.typeName}` : `Tipe ${unit.typeName}`;
 }
 
 export function ProjectUnitsPanel({
@@ -67,15 +77,21 @@ export function ProjectUnitsPanel({
   const [filter, setFilter] = useState<UnitFilterKey>("all");
   const [sortBy, setSortBy] = useState<UnitSortKey>("default");
 
-  const [addOpen, setAddOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<UnitItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<UnitItem | null>(null);
   const [soldTarget, setSoldTarget] = useState<UnitItem | null>(null);
   const [undoTarget, setUndoTarget] = useState<UnitItem | null>(null);
+  const [lightboxUnit, setLightboxUnit] = useState<{
+    unit: UnitItem;
+    tab: UnitAssetKind;
+  } | null>(null);
 
   const totalAvailable = units.reduce((sum, u) => sum + u.unitsAvailable, 0);
   const totalUnits = units.reduce((sum, u) => sum + u.unitsTotal, 0);
   const showControls = embedded && units.length >= 5;
+  const addUnitHref = embedded
+    ? `/perumahan/${projectId}/unit/tambah`
+    : `/perumahan/${projectId}/unit/tambah?from=unit`;
 
   const visibleUnits = useMemo(() => {
     const filtered = !embedded
@@ -188,6 +204,9 @@ export function ProjectUnitsPanel({
       const updatedUnit: UnitItem = {
         ...data.unit,
         photoUrl: soldTarget.photoUrl ?? data.unit.photoUrl ?? null,
+        photoFullUrl: soldTarget.photoFullUrl ?? data.unit.photoFullUrl ?? null,
+        unitPhotos: soldTarget.unitPhotos ?? data.unit.unitPhotos ?? [],
+        floorPlans: soldTarget.floorPlans ?? data.unit.floorPlans ?? [],
       };
       const nextUnits = units.map((item) =>
         item.id === soldTarget.id ? updatedUnit : item
@@ -252,6 +271,9 @@ export function ProjectUnitsPanel({
       const updatedUnit: UnitItem = {
         ...data.unit,
         photoUrl: undoTarget.photoUrl ?? data.unit.photoUrl ?? null,
+        photoFullUrl: undoTarget.photoFullUrl ?? data.unit.photoFullUrl ?? null,
+        unitPhotos: undoTarget.unitPhotos ?? data.unit.unitPhotos ?? [],
+        floorPlans: undoTarget.floorPlans ?? data.unit.floorPlans ?? [],
       };
       const nextUnits = units.map((item) =>
         item.id === undoTarget.id ? updatedUnit : item
@@ -272,10 +294,25 @@ export function ProjectUnitsPanel({
     }
   }
 
+  const openUnitMedia = (unit: UnitItem, tab: UnitAssetKind) => {
+    const hasRichMedia =
+      (unit.unitPhotos?.length ?? 0) > 0 || (unit.floorPlans?.length ?? 0) > 0;
+    if (hasRichMedia) {
+      setLightboxUnit({ unit, tab });
+      return;
+    }
+    const targetUrl = unit.photoFullUrl ?? unit.photoUrl;
+    if (targetUrl && onOpenPhoto) {
+      onOpenPhoto(targetUrl);
+    }
+  };
+
   const renderUnitActions = (unit: UnitItem) => {
     const isOut = unit.unitsAvailable <= 0;
-    const isLow = unit.unitsAvailable > 0 && unit.unitsAvailable <= 3;
+    const isSingle = unit.unitsTotal === 1;
+    const isLow = !isSingle && unit.unitsAvailable > 0 && unit.unitsAvailable <= 3;
     const unitLabel = formatUnitLabel(unit);
+    const hasFloorPlan = (unit.floorPlans?.length ?? 0) > 0;
 
     return (
       <>
@@ -286,10 +323,20 @@ export function ProjectUnitsPanel({
           className={`vk-btn dp-catalog-btn flex-1 ${
             isLow ? "vk-btn--accent" : "vk-btn--primary"
           }`}
-          title="Tandai terjual 1 unit"
+          title={isSingle ? "Tandai unit ini terjual" : "Tandai terjual 1 unit"}
         >
-          <span>Terjual 1</span>
+          <span>{isSingle ? "Terjual" : "Terjual 1"}</span>
         </button>
+        {hasFloorPlan ? (
+          <button
+            type="button"
+            onClick={() => openUnitMedia(unit, "floor_plan")}
+            className="vk-btn dp-catalog-btn shrink-0"
+            title="Lihat denah unit"
+          >
+            <span>Denah</span>
+          </button>
+        ) : null}
         <button
           type="button"
           disabled={mutating}
@@ -334,10 +381,7 @@ export function ProjectUnitsPanel({
       { id: "siap_bangun", label: "Siap Bangun" },
     ];
 
-    const gridClassName = getUnitCatalogGridClass(
-      layoutMode,
-      visibleUnits.length
-    );
+    const blockGroups = groupUnitsByBlock(visibleUnits);
 
     const headingClass = headingSerif
       ? "font-serif text-[19px] font-bold text-[#18342A] dark:text-[#6EE7B7]"
@@ -356,7 +400,9 @@ export function ProjectUnitsPanel({
             <p className="text-[13px] text-[#575049] dark:text-[#B5AEA3] mt-0.5">
               {units.length === 0
                 ? "Belum ada unit perum yang dicatat."
-                : `${units.length} kelompok unit (${totalAvailable} tersedia dari ${totalUnits} unit)`}
+                : `${totalAvailable} tersedia dari ${totalUnits} unit${
+                    blockGroups.length > 1 ? ` · ${blockGroups.length} blok` : ""
+                  }`}
             </p>
           </div>
 
@@ -379,17 +425,13 @@ export function ProjectUnitsPanel({
               </>
             ) : null}
 
-            <button
-              type="button"
-              onClick={() => {
-                setActionError(null);
-                setAddOpen(true);
-              }}
+            <Link
+              href={addUnitHref}
               className="dp-pub-btn dp-pub-btn--primary dp-pub-btn--sm"
             >
               <Plus aria-hidden="true" />
               <span>Tambah Unit</span>
-            </button>
+            </Link>
           </div>
         </div>
 
@@ -449,14 +491,13 @@ export function ProjectUnitsPanel({
               Belum ada unit perum untuk perumahan ini. Tambahkan blok atau tipe unit agar harga, foto unit, dan ketersediaan stok langsung tampil di gaya pilihan ini maupun tautan publik.
             </p>
             <div>
-              <button
-                type="button"
-                onClick={() => setAddOpen(true)}
+              <Link
+                href={addUnitHref}
                 className="dp-pub-btn dp-pub-btn--primary dp-pub-btn--sm"
               >
                 <Plus aria-hidden="true" />
                 <span>Tambah Unit Pertama</span>
-              </button>
+              </Link>
             </div>
           </div>
         ) : visibleUnits.length === 0 ? (
@@ -475,16 +516,46 @@ export function ProjectUnitsPanel({
             </div>
           </div>
         ) : (
-          <div className={gridClassName}>
-            {visibleUnits.map((unit) => (
-              <UnitCatalogCard
-                key={unit.id}
-                unit={unit}
-                projectName={projectName}
-                onOpenPhoto={onOpenPhoto}
-                actions={renderUnitActions(unit)}
-              />
-            ))}
+          <div className="flex flex-col gap-6">
+            {groupUnitsByBlock(visibleUnits).map((group, gIdx, arr) => {
+              const groupGridClass = getUnitCatalogGridClass(
+                layoutMode,
+                group.units.length
+              );
+              const showGroupHeader = arr.length > 1 || Boolean(group.label);
+              return (
+                <div
+                  key={group.key || "tanpa-blok"}
+                  className={`flex flex-col gap-2.5 ${
+                    gIdx > 0
+                      ? "pt-5 border-t border-[#E6E3DC] dark:border-white/12"
+                      : ""
+                  }`}
+                >
+                  {showGroupHeader ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-[13.5px] text-[#171412] dark:text-[#F5F2EC]">
+                        {group.label ?? "Tanpa Blok"}
+                      </span>
+                      <span className="bento-muted !text-[12px]">
+                        {group.totalAvailable} tersedia dari {group.totalUnits} unit
+                      </span>
+                    </div>
+                  ) : null}
+                  <div className={groupGridClass}>
+                    {group.units.map((unit) => (
+                      <UnitCatalogCard
+                        key={unit.id}
+                        unit={unit}
+                        projectName={projectName}
+                        onOpenPhoto={() => openUnitMedia(unit, "unit_photo")}
+                        actions={renderUnitActions(unit)}
+                      />
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </section>
@@ -504,20 +575,13 @@ export function ProjectUnitsPanel({
               <h2 className="bento-tile-title">{title}</h2>
               <p className="bento-muted">
                 {subtitle ??
-                  `${units.length} kelompok unit (${totalAvailable} tersedia dari ${totalUnits} unit) di ${projectName}`}
+                  `${totalAvailable} tersedia dari ${totalUnits} unit di ${projectName}`}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setActionError(null);
-                setAddOpen(true);
-              }}
-              className="vk-btn vk-btn--primary"
-            >
+            <Link href={addUnitHref} className="vk-btn vk-btn--primary">
               <Plus aria-hidden="true" />
               <span>Tambah Unit</span>
-            </button>
+            </Link>
           </div>
 
           {successMsg ? (
@@ -546,18 +610,14 @@ export function ProjectUnitsPanel({
             <div className="bento-state" data-state="empty">
               <p className="bento-muted">
                 Belum ada unit perum yang dicatat untuk perumahan ini.
-                Tambahkan blok atau tipe unit agar stok dan harga bisa dibagikan
-                ke tim dan agent AI.
+                Tambahkan foto, denah, dan unit 1-per-1 agar stok dan harga
+                terakumulasi otomatis.
               </p>
               <div>
-                <button
-                  type="button"
-                  onClick={() => setAddOpen(true)}
-                  className="vk-btn vk-btn--primary"
-                >
+                <Link href={addUnitHref} className="vk-btn vk-btn--primary">
                   <Plus aria-hidden="true" />
                   <span>Tambah Unit Pertama</span>
-                </button>
+                </Link>
               </div>
             </div>
           ) : null}
@@ -565,33 +625,75 @@ export function ProjectUnitsPanel({
       </div>
 
       {units.length > 0 ? (
-        <div className="dp-catalog-grid">
-          {units.map((unit) => (
-            <UnitCatalogCard
-              key={unit.id}
-              unit={unit}
-              projectName={projectName}
-              onOpenPhoto={onOpenPhoto}
-              actions={renderUnitActions(unit)}
-              animate
-            />
-          ))}
+        <div className="bento-span-12 flex flex-col gap-6">
+          {groupUnitsByBlock(units).map((group, gIdx, arr) => {
+            const showGroupHeader = arr.length > 1 || Boolean(group.label);
+            return (
+              <div
+                key={group.key || "tanpa-blok"}
+                className={`flex flex-col gap-2.5 ${
+                  gIdx > 0
+                    ? "pt-5 border-t border-[var(--vk-color-border)]"
+                    : ""
+                }`}
+              >
+                {showGroupHeader ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-[14px]">
+                      {group.label ?? "Tanpa Blok"}
+                    </span>
+                    <span className="bento-muted !text-[12px]">
+                      {group.totalAvailable} tersedia dari {group.totalUnits} unit
+                    </span>
+                  </div>
+                ) : null}
+                <div className="dp-catalog-grid">
+                  {group.units.map((unit) => (
+                    <UnitCatalogCard
+                      key={unit.id}
+                      unit={unit}
+                      projectName={projectName}
+                      onOpenPhoto={() => openUnitMedia(unit, "unit_photo")}
+                      actions={renderUnitActions(unit)}
+                      animate
+                    />
+                  ))}
+                </div>
+              </div>
+            );
+          })}
         </div>
       ) : null}
     </div>
       )}
 
-      <UnitFormModal
-        open={addOpen}
-        onClose={() => setAddOpen(false)}
-        mode="create"
-        projectId={projectId}
-        onSaved={({ unit, projectStatus }) => {
-          const nextUnits = [...units, unit];
-          const msg = `Unit ${formatUnitLabel(unit)} berhasil ditambahkan.`;
-          setSuccessMsg(msg);
-          onUnitsChanged(nextUnits, { projectStatus, message: msg });
-        }}
+      <UnitMediaLightbox
+        open={Boolean(lightboxUnit)}
+        onClose={() => setLightboxUnit(null)}
+        title={lightboxUnit ? formatUnitLabel(lightboxUnit.unit) : ""}
+        subtitle={projectName}
+        unitPhotos={
+          lightboxUnit
+            ? lightboxUnit.unit.unitPhotos?.length
+              ? lightboxUnit.unit.unitPhotos
+              : lightboxUnit.unit.photoUrl
+                ? ([
+                    {
+                      id: lightboxUnit.unit.id,
+                      assetId: lightboxUnit.unit.id,
+                      kind: "unit_photo",
+                      label: null,
+                      thumbnailUrl: lightboxUnit.unit.photoUrl,
+                      fullUrl:
+                        lightboxUnit.unit.photoFullUrl ??
+                        lightboxUnit.unit.photoUrl,
+                    },
+                  ] as UnitMediaItem[])
+                : []
+            : []
+        }
+        floorPlans={lightboxUnit?.unit.floorPlans ?? []}
+        initialTab={lightboxUnit?.tab ?? "unit_photo"}
       />
 
       <UnitFormModal
@@ -616,12 +718,23 @@ export function ProjectUnitsPanel({
         title="Konfirmasi Unit Terjual?"
       >
         <p className="bento-muted">
-          Stok{" "}
-          <strong>{soldTarget ? formatUnitLabel(soldTarget) : ""}</strong> pada{" "}
-          <strong>{projectName}</strong> akan berkurang{" "}
-          <strong>1 unit</strong> (dari {soldTarget?.unitsAvailable ?? 0} menjadi{" "}
-          {Math.max(0, (soldTarget?.unitsAvailable ?? 1) - 1)}). Nama Anda dan
-          waktu konfirmasi dicatat di riwayat.
+          {soldTarget?.unitsTotal === 1 ? (
+            <>
+              Unit <strong>{formatUnitLabel(soldTarget)}</strong> pada{" "}
+              <strong>{projectName}</strong> akan ditandai{" "}
+              <strong>Terjual</strong>. Total stok perumahan akan diperbarui
+              otomatis dan dicatat di riwayat.
+            </>
+          ) : (
+            <>
+              Stok{" "}
+              <strong>{soldTarget ? formatUnitLabel(soldTarget) : ""}</strong>{" "}
+              pada <strong>{projectName}</strong> akan berkurang{" "}
+              <strong>1 unit</strong> (dari {soldTarget?.unitsAvailable ?? 0}{" "}
+              menjadi {Math.max(0, (soldTarget?.unitsAvailable ?? 1) - 1)}). Nama
+              Anda dan waktu konfirmasi dicatat di riwayat.
+            </>
+          )}
         </p>
         <div className="vk-modal-actions" style={{ flexWrap: "wrap" }}>
           <button
@@ -649,11 +762,20 @@ export function ProjectUnitsPanel({
         title="Batalkan Status Terjual?"
       >
         <p className="bento-muted">
-          Stok{" "}
-          <strong>{undoTarget ? formatUnitLabel(undoTarget) : ""}</strong> akan
-          dikembalikan <strong>+1 unit</strong> (dari{" "}
-          {undoTarget?.unitsAvailable ?? 0} menjadi{" "}
-          {(undoTarget?.unitsAvailable ?? 0) + 1}).
+          {undoTarget?.unitsTotal === 1 ? (
+            <>
+              Status unit <strong>{formatUnitLabel(undoTarget)}</strong> akan
+              dikembalikan menjadi <strong>Tersedia</strong>.
+            </>
+          ) : (
+            <>
+              Stok{" "}
+              <strong>{undoTarget ? formatUnitLabel(undoTarget) : ""}</strong>{" "}
+              akan dikembalikan <strong>+1 unit</strong> (dari{" "}
+              {undoTarget?.unitsAvailable ?? 0} menjadi{" "}
+              {(undoTarget?.unitsAvailable ?? 0) + 1}).
+            </>
+          )}
         </p>
         <div className="vk-modal-actions" style={{ flexWrap: "wrap" }}>
           <button
@@ -670,7 +792,11 @@ export function ProjectUnitsPanel({
             disabled={mutating}
             onClick={handleConfirmUndoSold}
           >
-            {mutating ? "Menyimpan..." : "Ya, Kembalikan 1 Stok"}
+            {mutating
+              ? "Menyimpan..."
+              : undoTarget?.unitsTotal === 1
+                ? "Ya, Kembalikan Tersedia"
+                : "Ya, Kembalikan 1 Stok"}
           </button>
         </div>
       </AccessibleModal>
@@ -678,13 +804,15 @@ export function ProjectUnitsPanel({
       <AccessibleModal
         open={Boolean(deleteTarget)}
         onClose={() => !mutating && setDeleteTarget(null)}
-        title="Hapus Kelompok Unit?"
+        title={
+          deleteTarget?.unitsTotal === 1 ? "Hapus Unit?" : "Hapus Kelompok Unit?"
+        }
       >
         <p className="bento-muted">
-          Kelompok unit{" "}
+          Unit{" "}
           <strong>{deleteTarget ? formatUnitLabel(deleteTarget) : ""}</strong>{" "}
-          beserta foto unitnya akan dihapus permanen dari{" "}
-          <strong>{projectName}</strong>.
+          akan dihapus permanen dari <strong>{projectName}</strong>. Foto dan
+          denah pada pustaka perumahan tetap aman dan tidak ikut terhapus.
         </p>
         <div className="vk-modal-actions" style={{ flexWrap: "wrap" }}>
           <button

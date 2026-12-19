@@ -1,13 +1,20 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { photos, projects, unitListings } from "@/db/schema";
+import {
+  photos,
+  projectUnitAssets,
+  projects,
+  unitListingAssets,
+  unitListings,
+} from "@/db/schema";
 import { logActivity } from "@/lib/activity";
 import { parseJsonBody, validateUuid, zodErrorResponse } from "@/lib/api-utils";
 import { deleteCloudinaryAsset } from "@/lib/cloudinary";
-import { getThumbnailUrl } from "@/lib/cloudinary-urls";
+import { getHighResUrl, getThumbnailUrl } from "@/lib/cloudinary-urls";
 import { serializeUnitListing, syncProjectStatus } from "@/lib/project-status";
 import { requireApiSession } from "@/lib/session";
+import type { UnitMediaItem } from "@/lib/unit-assets";
 import { unitListingSchema } from "@/lib/validators";
 
 export const dynamic = "force-dynamic";
@@ -52,6 +59,8 @@ export async function PATCH(
     const mergedCandidate = {
       blockName:
         "blockName" in patch ? patch.blockName : existing.blockName,
+      unitCode:
+        "unitCode" in patch ? patch.unitCode : existing.unitCode,
       typeName:
         "typeName" in patch ? patch.typeName : existing.typeName,
       buildingStatus:
@@ -72,6 +81,9 @@ export async function PATCH(
             : null,
       notes: "notes" in patch ? patch.notes : existing.notes,
       photo: "photo" in patch ? patch.photo : undefined,
+      photoAssetIds: "photoAssetIds" in patch ? patch.photoAssetIds : undefined,
+      floorPlanAssetIds:
+        "floorPlanAssetIds" in patch ? patch.floorPlanAssetIds : undefined,
     };
 
     const parsed = unitListingSchema.safeParse(mergedCandidate);
@@ -84,6 +96,7 @@ export async function PATCH(
       .update(unitListings)
       .set({
         blockName: data.blockName ?? null,
+        unitCode: data.unitCode ?? null,
         typeName: data.typeName,
         buildingStatus: data.buildingStatus,
         unitsTotal: data.unitsTotal,
@@ -101,6 +114,160 @@ export async function PATCH(
 
     let oldPhotoPublicIds: string[] = [];
     let resultingPhotoUrl: string | null = null;
+    let resultingPhotoFullUrl: string | null = null;
+    let unitPhotos: UnitMediaItem[] = [];
+    let floorPlans: UnitMediaItem[] = [];
+
+    if ("photoAssetIds" in patch || "floorPlanAssetIds" in patch) {
+      const currentRelations = await tx
+        .select({
+          assetId: unitListingAssets.assetId,
+          kind: projectUnitAssets.kind,
+        })
+        .from(unitListingAssets)
+        .innerJoin(
+          projectUnitAssets,
+          eq(unitListingAssets.assetId, projectUnitAssets.id)
+        )
+        .where(eq(unitListingAssets.unitListingId, unitId))
+        .orderBy(asc(unitListingAssets.sortOrder));
+
+      const nextPhotoIds =
+        "photoAssetIds" in patch
+          ? Array.from(new Set(data.photoAssetIds ?? []))
+          : currentRelations
+              .filter((r) => r.kind === "unit_photo")
+              .map((r) => r.assetId);
+      const nextFloorPlanIds =
+        "floorPlanAssetIds" in patch
+          ? Array.from(new Set(data.floorPlanAssetIds ?? []))
+          : currentRelations
+              .filter((r) => r.kind === "floor_plan")
+              .map((r) => r.assetId);
+
+      const allRequested = Array.from(
+        new Set([...nextPhotoIds, ...nextFloorPlanIds])
+      );
+
+      if (allRequested.length > 0) {
+        const assetRows = await tx
+          .select({
+            id: projectUnitAssets.id,
+            projectId: projectUnitAssets.projectId,
+            kind: projectUnitAssets.kind,
+            label: projectUnitAssets.label,
+            url: projectUnitAssets.url,
+          })
+          .from(projectUnitAssets)
+          .where(inArray(projectUnitAssets.id, allRequested));
+
+        const assetMap = new Map(assetRows.map((a) => [a.id, a]));
+        for (const idItem of nextPhotoIds) {
+          const found = assetMap.get(idItem);
+          if (
+            !found ||
+            found.projectId !== updated.projectId ||
+            found.kind !== "unit_photo"
+          ) {
+            return {
+              status: "invalid_asset" as const,
+              error:
+                "Ada foto unit yang tidak valid atau bukan milik perumahan ini.",
+            };
+          }
+        }
+        for (const idItem of nextFloorPlanIds) {
+          const found = assetMap.get(idItem);
+          if (
+            !found ||
+            found.projectId !== updated.projectId ||
+            found.kind !== "floor_plan"
+          ) {
+            return {
+              status: "invalid_asset" as const,
+              error:
+                "Ada denah yang tidak valid atau bukan milik perumahan ini.",
+            };
+          }
+        }
+
+        await tx
+          .delete(unitListingAssets)
+          .where(eq(unitListingAssets.unitListingId, unitId));
+
+        await tx.insert(unitListingAssets).values([
+          ...nextPhotoIds.map((assetId, idx) => ({
+            unitListingId: unitId,
+            assetId,
+            sortOrder: idx,
+          })),
+          ...nextFloorPlanIds.map((assetId, idx) => ({
+            unitListingId: unitId,
+            assetId,
+            sortOrder: nextPhotoIds.length + idx,
+          })),
+        ]);
+
+        unitPhotos = nextPhotoIds.map((assetId) => {
+          const found = assetMap.get(assetId)!;
+          return {
+            id: `${unitId}:${found.id}`,
+            assetId: found.id,
+            kind: "unit_photo" as const,
+            label: found.label,
+            thumbnailUrl: getThumbnailUrl(found.url),
+            fullUrl: getHighResUrl(found.url),
+          };
+        });
+        floorPlans = nextFloorPlanIds.map((assetId) => {
+          const found = assetMap.get(assetId)!;
+          return {
+            id: `${unitId}:${found.id}`,
+            assetId: found.id,
+            kind: "floor_plan" as const,
+            label: found.label,
+            thumbnailUrl: getThumbnailUrl(found.url),
+            fullUrl: getHighResUrl(found.url),
+          };
+        });
+      } else {
+        await tx
+          .delete(unitListingAssets)
+          .where(eq(unitListingAssets.unitListingId, unitId));
+      }
+    } else {
+      const relationRows = await tx
+        .select({
+          relationId: unitListingAssets.id,
+          assetId: projectUnitAssets.id,
+          kind: projectUnitAssets.kind,
+          label: projectUnitAssets.label,
+          url: projectUnitAssets.url,
+        })
+        .from(unitListingAssets)
+        .innerJoin(
+          projectUnitAssets,
+          eq(unitListingAssets.assetId, projectUnitAssets.id)
+        )
+        .where(eq(unitListingAssets.unitListingId, unitId))
+        .orderBy(asc(unitListingAssets.sortOrder));
+
+      for (const rel of relationRows) {
+        const mediaItem: UnitMediaItem = {
+          id: rel.relationId,
+          assetId: rel.assetId,
+          kind: rel.kind,
+          label: rel.label,
+          thumbnailUrl: getThumbnailUrl(rel.url),
+          fullUrl: getHighResUrl(rel.url),
+        };
+        if (rel.kind === "floor_plan") {
+          floorPlans.push(mediaItem);
+        } else {
+          unitPhotos.push(mediaItem);
+        }
+      }
+    }
 
     if ("photo" in patch) {
       const existingPhotos = await tx
@@ -124,6 +291,7 @@ export async function PATCH(
           uploadedBy: session.user.id,
         });
         resultingPhotoUrl = getThumbnailUrl(data.photo.url);
+        resultingPhotoFullUrl = getHighResUrl(data.photo.url);
       }
     } else {
       const [existingPhoto] = await tx
@@ -133,6 +301,7 @@ export async function PATCH(
         .orderBy(asc(photos.sortOrder))
         .limit(1);
       resultingPhotoUrl = existingPhoto ? getThumbnailUrl(existingPhoto.url) : null;
+      resultingPhotoFullUrl = existingPhoto ? getHighResUrl(existingPhoto.url) : null;
     }
 
     const sync = await syncProjectStatus(
@@ -148,8 +317,8 @@ export async function PATCH(
       .limit(1);
 
     const unitLabel = updated.blockName
-      ? `${updated.blockName} · Tipe ${updated.typeName}`
-      : `Tipe ${updated.typeName}`;
+      ? `${updated.blockName} · ${updated.unitCode ? `${updated.unitCode} · ` : ""}Tipe ${updated.typeName}`
+      : `${updated.unitCode ? `${updated.unitCode} · ` : ""}Tipe ${updated.typeName}`;
 
     await logActivity(
       {
@@ -166,7 +335,10 @@ export async function PATCH(
       status: "ok" as const,
       unit: {
         ...serializeUnitListing(updated),
-        photoUrl: resultingPhotoUrl,
+        photoUrl: unitPhotos[0]?.thumbnailUrl ?? resultingPhotoUrl,
+        photoFullUrl: unitPhotos[0]?.fullUrl ?? resultingPhotoFullUrl,
+        unitPhotos,
+        floorPlans,
       },
       projectStatus: sync.status,
       totalAvailable: sync.totalAvailable,
@@ -182,6 +354,9 @@ export async function PATCH(
   }
   if (txResult.status === "invalid") {
     return zodErrorResponse(txResult.error);
+  }
+  if (txResult.status === "invalid_asset") {
+    return NextResponse.json({ error: txResult.error }, { status: 400 });
   }
 
   if (txResult.oldPhotoPublicIds.length > 0) {

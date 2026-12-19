@@ -1,17 +1,29 @@
 "use client";
 
-import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { Camera, ImagePlus, Trash2 } from "lucide-react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
+import { Camera, Check, ImagePlus, LayoutGrid, Trash2 } from "lucide-react";
 import { CameraCaptureModal } from "@/components/media/CameraCaptureModal";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
 import { compressAndUploadPhoto } from "@/lib/image-upload";
 import { formatThousandDots, parseThousandDots } from "@/lib/format";
+import type {
+  ProjectUnitAssetItem,
+  UnitAssetKind,
+  UnitMediaItem,
+} from "@/lib/unit-assets";
 import { OFFLINE_MUTATION_MESSAGE, useOnlineStatus } from "@/lib/use-online-status";
 import { unitListingSchema } from "@/lib/validators";
 
 export interface UnitItem {
   id: string;
   blockName: string | null;
+  unitCode?: string | null;
   typeName: string;
   buildingStatus: "siap_huni" | "indent" | "siap_bangun";
   unitsTotal: number;
@@ -20,6 +32,8 @@ export interface UnitItem {
   notes?: string | null;
   photoUrl?: string | null;
   photoFullUrl?: string | null;
+  unitPhotos?: UnitMediaItem[];
+  floorPlans?: UnitMediaItem[];
 }
 
 export interface ProjectOption {
@@ -76,20 +90,39 @@ function UnitFormBody({
     fixedProjectId ?? projects?.[0]?.id ?? ""
   );
   const [blockName, setBlockName] = useState(initialUnit?.blockName ?? "");
+  const [unitCode, setUnitCode] = useState(initialUnit?.unitCode ?? "");
   const [typeName, setTypeName] = useState(initialUnit?.typeName ?? "");
   const [buildingStatus, setBuildingStatus] = useState<
     UnitItem["buildingStatus"]
   >(initialUnit?.buildingStatus ?? "siap_huni");
   const [unitsTotal, setUnitsTotal] = useState(
-    initialUnit ? String(initialUnit.unitsTotal) : "10"
+    initialUnit ? String(initialUnit.unitsTotal) : "1"
   );
   const [unitsAvailable, setUnitsAvailable] = useState(
-    initialUnit ? String(initialUnit.unitsAvailable) : "10"
+    initialUnit ? String(initialUnit.unitsAvailable) : "1"
   );
   const [price, setPrice] = useState(
     formatThousandDots(initialUnit?.price)
   );
   const [notes, setNotes] = useState(initialUnit?.notes ?? "");
+
+  const isSingleUnitEdit = mode === "edit" && initialUnit?.unitsTotal === 1;
+  const activeProjectId = fixedProjectId ?? selectedProjectId;
+
+  const [poolPhotos, setPoolPhotos] = useState<ProjectUnitAssetItem[]>([]);
+  const [poolFloorPlans, setPoolFloorPlans] = useState<ProjectUnitAssetItem[]>(
+    []
+  );
+  const [poolLoaded, setPoolLoaded] = useState(false);
+  const [selectedPhotoIds, setSelectedPhotoIds] = useState<string[]>(() =>
+    (initialUnit?.unitPhotos ?? []).map((p) => p.assetId)
+  );
+  const [selectedFloorPlanIds, setSelectedFloorPlanIds] = useState<string[]>(
+    () => (initialUnit?.floorPlans ?? []).map((p) => p.assetId)
+  );
+  const [poolUploadingKind, setPoolUploadingKind] =
+    useState<UnitAssetKind | null>(null);
+  const floorPlanInputRef = useRef<HTMLInputElement | null>(null);
 
   const [uploadedPhoto, setUploadedPhoto] = useState<UploadedUnitPhoto | null>(
     null
@@ -106,6 +139,100 @@ function UnitFormBody({
   const [formError, setFormError] = useState<string | null>(null);
 
   const needsProjectPicker = mode === "create" && !fixedProjectId;
+
+  useEffect(() => {
+    if (!open || mode !== "edit" || !activeProjectId) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch(
+          `/api/projects/${activeProjectId}/unit-assets`,
+          { cache: "no-store" }
+        );
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          unitPhotos?: ProjectUnitAssetItem[];
+          floorPlans?: ProjectUnitAssetItem[];
+        };
+        if (cancelled) return;
+        setPoolPhotos(data.unitPhotos ?? []);
+        setPoolFloorPlans(data.floorPlans ?? []);
+        setPoolLoaded(true);
+      } catch {
+        // Pustaka opsional saat offline
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, mode, activeProjectId]);
+
+  async function uploadPoolFiles(files: File[], kind: UnitAssetKind) {
+    if (!activeProjectId || files.length === 0) return;
+    if (!isOnline) {
+      setFormError(OFFLINE_MUTATION_MESSAGE);
+      return;
+    }
+
+    setFormError(null);
+    setPoolUploadingKind(kind);
+    setPhotoStatusMsg(
+      `Mengunggah ${files.length} ${kind === "floor_plan" ? "denah" : "foto"} ke pustaka perumahan...`
+    );
+
+    try {
+      for (const file of files) {
+        const uploaded = await compressAndUploadPhoto({
+          file,
+          folder: `data-properti/projects/${activeProjectId}/unit-assets`,
+        });
+        const label = file.name.replace(/\.[^/.]+$/, "").trim().slice(0, 80) || null;
+        const res = await fetch(
+          `/api/projects/${activeProjectId}/unit-assets`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              kind,
+              label,
+              cloudinaryPublicId: uploaded.cloudinaryPublicId,
+              url: uploaded.url,
+              width: uploaded.width,
+              height: uploaded.height,
+            }),
+          }
+        );
+        const data = (await res.json()) as {
+          asset?: ProjectUnitAssetItem;
+          error?: string;
+        };
+        if (!res.ok || !data.asset) {
+          throw new Error(data.error ?? "Gagal menyimpan aset ke pustaka.");
+        }
+        const savedAsset = data.asset;
+        if (kind === "floor_plan") {
+          setPoolFloorPlans((prev) => [savedAsset, ...prev]);
+          setSelectedFloorPlanIds((prev) =>
+            prev.includes(savedAsset.id) ? prev : [...prev, savedAsset.id]
+          );
+        } else {
+          setPoolPhotos((prev) => [savedAsset, ...prev]);
+          setSelectedPhotoIds((prev) =>
+            prev.includes(savedAsset.id) ? prev : [...prev, savedAsset.id]
+          );
+        }
+      }
+      setPhotoStatusMsg(
+        `${kind === "floor_plan" ? "Denah" : "Foto"} berhasil ditambahkan ke pustaka & dipilih.`
+      );
+    } catch (err) {
+      setFormError(
+        err instanceof Error ? err.message : "Gagal mengunggah aset unit."
+      );
+    } finally {
+      setPoolUploadingKind(null);
+    }
+  }
 
   async function processUnitFile(file: File) {
     if (!isOnline) {
@@ -167,8 +294,8 @@ function UnitFormBody({
     event.preventDefault();
     setFormError(null);
 
-    if (uploadingPhoto) {
-      setFormError("Tunggu sebentar, unggahan foto unit masih berlangsung.");
+    if (uploadingPhoto || poolUploadingKind) {
+      setFormError("Tunggu sebentar, unggahan foto/denah masih berlangsung.");
       return;
     }
 
@@ -185,10 +312,13 @@ function UnitFormBody({
 
     const parsed = unitListingSchema.safeParse({
       blockName: blockName.trim() || null,
+      unitCode: unitCode.trim() || null,
       typeName,
       buildingStatus,
-      unitsTotal,
-      unitsAvailable,
+      unitsTotal: isSingleUnitEdit ? 1 : unitsTotal,
+      unitsAvailable: isSingleUnitEdit
+        ? (initialUnit?.unitsAvailable ?? 1)
+        : unitsAvailable,
       price: parseThousandDots(price),
       notes: notes.trim() || null,
       photo: uploadedPhoto ?? undefined,
@@ -209,6 +339,7 @@ function UnitFormBody({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             blockName: parsed.data.blockName ?? null,
+            unitCode: parsed.data.unitCode ?? null,
             typeName: parsed.data.typeName,
             buildingStatus: parsed.data.buildingStatus,
             unitsTotal: parsed.data.unitsTotal,
@@ -243,6 +374,7 @@ function UnitFormBody({
 
       const patchPayload: Record<string, unknown> = {
         blockName: parsed.data.blockName ?? null,
+        unitCode: parsed.data.unitCode ?? null,
         typeName: parsed.data.typeName,
         buildingStatus: parsed.data.buildingStatus,
         unitsTotal: parsed.data.unitsTotal,
@@ -250,6 +382,10 @@ function UnitFormBody({
         price: parsed.data.price ?? null,
         notes: parsed.data.notes ?? null,
       };
+      if (poolLoaded || selectedPhotoIds.length > 0 || selectedFloorPlanIds.length > 0) {
+        patchPayload.photoAssetIds = selectedPhotoIds;
+        patchPayload.floorPlanAssetIds = selectedFloorPlanIds;
+      }
       if (uploadedPhoto) {
         patchPayload.photo = uploadedPhoto;
       } else if (photoCleared) {
@@ -298,7 +434,7 @@ function UnitFormBody({
             <button
               type="button"
               className="vk-btn vk-btn--lg"
-              disabled={submitting || uploadingPhoto}
+              disabled={submitting || uploadingPhoto || Boolean(poolUploadingKind)}
               onClick={onClose}
             >
               Batal
@@ -307,7 +443,7 @@ function UnitFormBody({
               type="submit"
               form="unit-form-modal-form"
               className="vk-btn vk-btn--primary vk-btn--lg"
-              disabled={submitting || uploadingPhoto}
+              disabled={submitting || uploadingPhoto || Boolean(poolUploadingKind)}
             >
               {submitting
                 ? "Menyimpan..."
@@ -346,7 +482,7 @@ function UnitFormBody({
           </div>
         ) : null}
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="bento-field">
             <label className="bento-label" htmlFor="uf-blok">
               Blok (Opsional)
@@ -358,6 +494,19 @@ function UnitFormBody({
               placeholder="Contoh: Blok A"
               value={blockName}
               onChange={(e) => setBlockName(e.target.value)}
+            />
+          </div>
+          <div className="bento-field">
+            <label className="bento-label" htmlFor="uf-kode">
+              No. / Kode Unit
+            </label>
+            <input
+              id="uf-kode"
+              className="bento-input"
+              type="text"
+              placeholder="Contoh: A1"
+              value={unitCode}
+              onChange={(e) => setUnitCode(e.target.value)}
             />
           </div>
           <div className="bento-field">
@@ -411,36 +560,38 @@ function UnitFormBody({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div className="bento-field">
-            <label className="bento-label" htmlFor="uf-total">
-              Jumlah Total Unit
-            </label>
-            <input
-              id="uf-total"
-              className="bento-input bento-num"
-              type="number"
-              min={0}
-              value={unitsTotal}
-              onChange={(e) => setUnitsTotal(e.target.value)}
-              required
-            />
+        {!isSingleUnitEdit ? (
+          <div className="grid grid-cols-2 gap-3">
+            <div className="bento-field">
+              <label className="bento-label" htmlFor="uf-total">
+                Jumlah Total Unit
+              </label>
+              <input
+                id="uf-total"
+                className="bento-input bento-num"
+                type="number"
+                min={0}
+                value={unitsTotal}
+                onChange={(e) => setUnitsTotal(e.target.value)}
+                required
+              />
+            </div>
+            <div className="bento-field">
+              <label className="bento-label" htmlFor="uf-stok">
+                Stok Tersedia
+              </label>
+              <input
+                id="uf-stok"
+                className="bento-input bento-num"
+                type="number"
+                min={0}
+                value={unitsAvailable}
+                onChange={(e) => setUnitsAvailable(e.target.value)}
+                required
+              />
+            </div>
           </div>
-          <div className="bento-field">
-            <label className="bento-label" htmlFor="uf-stok">
-              Stok Tersedia
-            </label>
-            <input
-              id="uf-stok"
-              className="bento-input bento-num"
-              type="number"
-              min={0}
-              value={unitsAvailable}
-              onChange={(e) => setUnitsAvailable(e.target.value)}
-              required
-            />
-          </div>
-        </div>
+        ) : null}
 
         <div className="bento-field">
           <label className="bento-label" htmlFor="uf-notes">
@@ -456,91 +607,258 @@ function UnitFormBody({
           />
         </div>
 
-        <div className="bento-field">
-          <span className="bento-label">Foto Tipe Unit (Opsional)</span>
-          {photoPreviewUrl ? (
-            <div className="flex flex-col gap-2">
-              <div
-                className="bento-media"
-                style={{ aspectRatio: "4 / 3", maxHeight: 190 }}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={photoPreviewUrl}
-                  alt="Pratinjau foto unit"
-                  width={480}
-                  height={360}
-                />
-              </div>
-              <div>
+        {mode === "edit" ? (
+          <div className="flex flex-col gap-3 pt-2 border-t border-[var(--vk-color-border)]">
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="bento-label">
+                  Foto Unit dari Pustaka ({selectedPhotoIds.length} dipilih)
+                </span>
                 <button
                   type="button"
-                  className="vk-btn vk-btn--ghost"
-                  onClick={handleClearPhoto}
-                  disabled={uploadingPhoto}
-                  style={{ color: "var(--vk-color-danger)" }}
+                  disabled={Boolean(poolUploadingKind)}
+                  onClick={() => galleryInputRef.current?.click()}
+                  className="vk-btn dp-catalog-btn"
                 >
-                  <Trash2 aria-hidden="true" />
-                  <span>Hapus Foto Unit</span>
+                  <ImagePlus size={13} aria-hidden="true" />
+                  <span>
+                    {poolUploadingKind === "unit_photo"
+                      ? "Mengunggah..."
+                      : "Tambah Foto"}
+                  </span>
                 </button>
               </div>
+              {poolPhotos.length === 0 ? (
+                <p className="bento-hint" style={{ margin: 0 }}>
+                  Belum ada foto pada pustaka perumahan ini.
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {poolPhotos.map((asset) => {
+                    const orderIdx = selectedPhotoIds.indexOf(asset.id);
+                    const selected = orderIdx !== -1;
+                    return (
+                      <button
+                        key={asset.id}
+                        type="button"
+                        onClick={() =>
+                          setSelectedPhotoIds((prev) =>
+                            prev.includes(asset.id)
+                              ? prev.filter((id) => id !== asset.id)
+                              : [...prev, asset.id]
+                          )
+                        }
+                        className={`relative w-16 h-12 rounded-lg overflow-hidden border-2 p-0 cursor-pointer ${
+                          selected
+                            ? "border-[#134E3A] ring-2 ring-[#134E3A]/30"
+                            : "border-[var(--vk-color-border)] opacity-75"
+                        }`}
+                        aria-pressed={selected}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={asset.thumbnailUrl}
+                          alt={asset.label ?? "Foto unit"}
+                          className="w-full h-full object-cover"
+                        />
+                        {selected ? (
+                          <span className="absolute top-0.5 left-0.5 rounded bg-[#134E3A] text-white text-[10px] font-bold px-1 leading-tight">
+                            #{orderIdx + 1}
+                          </span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              <input
+                ref={galleryInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                disabled={Boolean(poolUploadingKind)}
+                onChange={(e) => {
+                  const files = e.target.files ? Array.from(e.target.files) : [];
+                  e.target.value = "";
+                  if (files.length > 0) void uploadPoolFiles(files, "unit_photo");
+                }}
+                className="sr-only"
+                aria-hidden="true"
+                tabIndex={-1}
+              />
             </div>
-          ) : null}
 
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="vk-btn vk-btn--lg"
-              disabled={uploadingPhoto}
-              onClick={() => setCameraOpen(true)}
-            >
-              <Camera aria-hidden="true" />
-              <span>{uploadingPhoto ? "Mengunggah..." : "Kamera"}</span>
-            </button>
-            <button
-              type="button"
-              className="vk-btn vk-btn--lg"
-              disabled={uploadingPhoto}
-              onClick={() => galleryInputRef.current?.click()}
-            >
-              <ImagePlus aria-hidden="true" />
-              <span>Galeri</span>
-            </button>
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="bento-label">
+                  Denah dari Pustaka ({selectedFloorPlanIds.length} dipilih)
+                </span>
+                <button
+                  type="button"
+                  disabled={Boolean(poolUploadingKind)}
+                  onClick={() => floorPlanInputRef.current?.click()}
+                  className="vk-btn dp-catalog-btn"
+                >
+                  <LayoutGrid size={13} aria-hidden="true" />
+                  <span>
+                    {poolUploadingKind === "floor_plan"
+                      ? "Mengunggah..."
+                      : "Tambah Denah"}
+                  </span>
+                </button>
+              </div>
+              {poolFloorPlans.length === 0 ? (
+                <p className="bento-hint" style={{ margin: 0 }}>
+                  Belum ada denah pada pustaka perumahan ini.
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {poolFloorPlans.map((asset) => {
+                    const selected = selectedFloorPlanIds.includes(asset.id);
+                    return (
+                      <button
+                        key={asset.id}
+                        type="button"
+                        onClick={() =>
+                          setSelectedFloorPlanIds((prev) =>
+                            prev.includes(asset.id)
+                              ? prev.filter((id) => id !== asset.id)
+                              : [...prev, asset.id]
+                          )
+                        }
+                        className={`relative w-16 h-12 rounded-lg overflow-hidden border-2 p-0 cursor-pointer ${
+                          selected
+                            ? "border-[#134E3A] ring-2 ring-[#134E3A]/30"
+                            : "border-[var(--vk-color-border)] opacity-75"
+                        }`}
+                        aria-pressed={selected}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={asset.thumbnailUrl}
+                          alt={asset.label ?? "Denah"}
+                          className="w-full h-full object-cover"
+                        />
+                        {selected ? (
+                          <span className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-[#134E3A] text-white flex items-center justify-center">
+                            <Check size={10} aria-hidden="true" />
+                          </span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              <input
+                ref={floorPlanInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                disabled={Boolean(poolUploadingKind)}
+                onChange={(e) => {
+                  const files = e.target.files ? Array.from(e.target.files) : [];
+                  e.target.value = "";
+                  if (files.length > 0) void uploadPoolFiles(files, "floor_plan");
+                }}
+                className="sr-only"
+                aria-hidden="true"
+                tabIndex={-1}
+              />
+            </div>
+
+            {photoStatusMsg ? (
+              <p className="bento-hint" role="status">
+                {photoStatusMsg}
+              </p>
+            ) : null}
           </div>
+        ) : (
+          <div className="bento-field">
+            <span className="bento-label">Foto Tipe Unit (Opsional)</span>
+            {photoPreviewUrl ? (
+              <div className="flex flex-col gap-2">
+                <div
+                  className="bento-media"
+                  style={{ aspectRatio: "4 / 3", maxHeight: 190 }}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={photoPreviewUrl}
+                    alt="Pratinjau foto unit"
+                    width={480}
+                    height={360}
+                  />
+                </div>
+                <div>
+                  <button
+                    type="button"
+                    className="vk-btn vk-btn--ghost"
+                    onClick={handleClearPhoto}
+                    disabled={uploadingPhoto}
+                    style={{ color: "var(--vk-color-danger)" }}
+                  >
+                    <Trash2 aria-hidden="true" />
+                    <span>Hapus Foto Unit</span>
+                  </button>
+                </div>
+              </div>
+            ) : null}
 
-          <input
-            ref={cameraFallbackInputRef}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            disabled={uploadingPhoto}
-            onChange={handleFileInputChange}
-            className="sr-only"
-            aria-hidden="true"
-            tabIndex={-1}
-          />
-          <input
-            ref={galleryInputRef}
-            type="file"
-            accept="image/*"
-            disabled={uploadingPhoto}
-            onChange={handleFileInputChange}
-            className="sr-only"
-            aria-hidden="true"
-            tabIndex={-1}
-          />
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="vk-btn vk-btn--lg"
+                disabled={uploadingPhoto}
+                onClick={() => setCameraOpen(true)}
+              >
+                <Camera aria-hidden="true" />
+                <span>{uploadingPhoto ? "Mengunggah..." : "Kamera"}</span>
+              </button>
+              <button
+                type="button"
+                className="vk-btn vk-btn--lg"
+                disabled={uploadingPhoto}
+                onClick={() => galleryInputRef.current?.click()}
+              >
+                <ImagePlus aria-hidden="true" />
+                <span>Galeri</span>
+              </button>
+            </div>
 
-          {photoStatusMsg ? (
-            <p className="bento-hint" role="status">
-              {photoStatusMsg}
-            </p>
-          ) : (
-            <span className="bento-hint">
-              Otomatis dioptimalkan di browser (kualitas HD hingga 2560 px)
-              sebelum diunggah ke Cloudinary.
-            </span>
-          )}
-        </div>
+            <input
+              ref={cameraFallbackInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              disabled={uploadingPhoto}
+              onChange={handleFileInputChange}
+              className="sr-only"
+              aria-hidden="true"
+              tabIndex={-1}
+            />
+            <input
+              ref={galleryInputRef}
+              type="file"
+              accept="image/*"
+              disabled={uploadingPhoto}
+              onChange={handleFileInputChange}
+              className="sr-only"
+              aria-hidden="true"
+              tabIndex={-1}
+            />
+
+            {photoStatusMsg ? (
+              <p className="bento-hint" role="status">
+                {photoStatusMsg}
+              </p>
+            ) : (
+              <span className="bento-hint">
+                Otomatis dioptimalkan di browser (kualitas HD hingga 2560 px)
+                sebelum diunggah ke Cloudinary.
+              </span>
+            )}
+          </div>
+        )}
 
         {formError ? (
           <div

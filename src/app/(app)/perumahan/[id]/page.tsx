@@ -679,6 +679,7 @@ export default function DetailPerumahanPage() {
         units: detail.units.map((u) => ({
           id: u.id,
           blockName: u.blockName,
+          unitCode: u.unitCode ?? null,
           typeName: u.typeName,
           buildingStatus: u.buildingStatus,
           unitsTotal: u.unitsTotal,
@@ -687,6 +688,8 @@ export default function DetailPerumahanPage() {
           notes: u.notes ?? null,
           photoUrl: u.photoUrl ?? null,
           photoFullUrl: u.photoFullUrl ?? u.photoUrl ?? null,
+          unitPhotos: u.unitPhotos ?? [],
+          floorPlans: u.floorPlans ?? [],
         })),
         payments: detail.payments.map((p) => ({
           id: p.id,

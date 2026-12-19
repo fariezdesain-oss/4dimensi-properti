@@ -15,6 +15,7 @@ import { deleteCloudinaryAsset } from "@/lib/cloudinary";
 import { getHighResUrl, getThumbnailUrl } from "@/lib/cloudinary-urls";
 import { clearMcpReadCache } from "@/lib/mcp-cache";
 import { requireApiSession } from "@/lib/session";
+import { loadUnitAssetsMapForProject } from "@/lib/unit-assets-db";
 import { updateProjectSchema } from "@/lib/validators";
 
 export const dynamic = "force-dynamic";
@@ -66,12 +67,17 @@ export async function GET(
     );
   }
 
-  const [units, payments, projectPhotos] = await Promise.all([
+  const [units, payments, projectPhotos, unitAssetsMap] = await Promise.all([
     db
       .select()
       .from(unitListings)
       .where(eq(unitListings.projectId, projectId))
-      .orderBy(asc(unitListings.blockName), asc(unitListings.typeName)),
+      .orderBy(
+        asc(unitListings.blockName),
+        asc(unitListings.unitCode),
+        asc(unitListings.typeName),
+        asc(unitListings.createdAt)
+      ),
     db
       .select()
       .from(paymentOptions)
@@ -81,6 +87,7 @@ export async function GET(
       .from(photos)
       .where(eq(photos.projectId, projectId))
       .orderBy(asc(photos.sortOrder)),
+    loadUnitAssetsMapForProject(projectId),
   ]);
 
   const coverPhoto =
@@ -109,12 +116,20 @@ export async function GET(
       siteplanThumbnailUrl: row.siteplanUrl
         ? getThumbnailUrl(row.siteplanUrl)
         : null,
-      units: units.map((u) => ({
-        ...u,
-        price: u.price !== null ? Number(u.price) : null,
-        photoUrl: unitPhotoMap.get(u.id) ?? null,
-        photoFullUrl: unitFullPhotoMap.get(u.id) ?? null,
-      })),
+      units: units.map((u) => {
+        const assets = unitAssetsMap.get(u.id);
+        const unitPhotos = assets?.unitPhotos ?? [];
+        const floorPlans = assets?.floorPlans ?? [];
+        return {
+          ...u,
+          price: u.price !== null ? Number(u.price) : null,
+          photoUrl: unitPhotos[0]?.thumbnailUrl ?? unitPhotoMap.get(u.id) ?? null,
+          photoFullUrl:
+            unitPhotos[0]?.fullUrl ?? unitFullPhotoMap.get(u.id) ?? null,
+          unitPhotos,
+          floorPlans,
+        };
+      }),
       payments: payments.map((pay) => ({
         ...pay,
         downPayment:

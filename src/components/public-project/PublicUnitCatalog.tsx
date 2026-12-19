@@ -5,8 +5,14 @@ import {
   UnitCatalogCard,
   getUnitCatalogGridClass,
 } from "@/components/perumahan/UnitCatalogCard";
+import { UnitMediaLightbox } from "@/components/perumahan/UnitMediaLightbox";
 import { normalizeWhatsappNumber } from "@/lib/brochure/schema";
 import type { PublicProjectUnit } from "@/lib/public-project";
+import {
+  groupUnitsByBlock,
+  type UnitAssetKind,
+  type UnitMediaItem,
+} from "@/lib/unit-assets";
 
 type UnitFilterKey = "all" | "available" | "siap_huni" | "indent" | "siap_bangun";
 type UnitSortKey = "default" | "price_asc" | "stock_desc";
@@ -21,9 +27,15 @@ export type PublicUnitCardStyle =
 
 export function formatPublicUnitTitle(
   blockName: string | null,
-  typeName: string
+  typeName: string,
+  unitCode?: string | null
 ): string {
-  return blockName?.trim() ? `${blockName.trim()} · ${typeName}` : typeName;
+  const code = unitCode?.trim();
+  const block = blockName?.trim();
+  if (code) {
+    return block ? `${block} · ${code} (Tipe ${typeName})` : `${code} (Tipe ${typeName})`;
+  }
+  return block ? `${block} · ${typeName}` : typeName;
 }
 
 export function buildUnitWhatsappHref(
@@ -52,7 +64,7 @@ interface PublicUnitCatalogProps {
 
 /**
  * Katalog unit publik skalabel untuk 1 hingga puluhan unit menggunakan desain Card Unit
- * seragam yang identik dengan kartu Katalog Perumahan pada seluruh 6 gaya detail.
+ * seragam, dikelompokkan rapi per blok dengan akses lightbox Foto Unit & Denah.
  */
 export function PublicUnitCatalog({
   units,
@@ -66,6 +78,10 @@ export function PublicUnitCatalog({
 }: PublicUnitCatalogProps) {
   const [filter, setFilter] = useState<UnitFilterKey>("all");
   const [sortBy, setSortBy] = useState<UnitSortKey>("default");
+  const [lightboxUnit, setLightboxUnit] = useState<{
+    unit: PublicProjectUnit;
+    tab: UnitAssetKind;
+  } | null>(null);
 
   const showControls = units.length >= 5;
   const totalAvailable = units.reduce((sum, u) => sum + u.unitsAvailable, 0);
@@ -105,7 +121,7 @@ export function PublicUnitCatalog({
     { id: "siap_bangun", label: "Siap Bangun" },
   ];
 
-  const gridClassName = getUnitCatalogGridClass(mode, visibleUnits.length);
+  const blockGroups = groupUnitsByBlock(visibleUnits);
 
   const headingClass = headingSerif
     ? "font-serif text-[19px] font-bold text-[#18342A] dark:text-[#6EE7B7]"
@@ -116,6 +132,19 @@ export function PublicUnitCatalog({
       ? "Daftar Tipe & Unit Tersedia"
       : "Pilihan Tipe & Unit";
 
+  const openUnitMedia = (unit: PublicProjectUnit, tab: UnitAssetKind) => {
+    const hasRichMedia =
+      (unit.unitPhotos?.length ?? 0) > 0 || (unit.floorPlans?.length ?? 0) > 0;
+    if (hasRichMedia) {
+      setLightboxUnit({ unit, tab });
+      return;
+    }
+    const targetUrl = unit.photoFullUrl ?? unit.photoUrl;
+    if (targetUrl && onOpenPhoto) {
+      onOpenPhoto(targetUrl);
+    }
+  };
+
   return (
     <section id={sectionId} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-end justify-between gap-2">
@@ -124,7 +153,9 @@ export function PublicUnitCatalog({
           <p className="text-[13px] text-[#575049] dark:text-[#B5AEA3] mt-0.5">
             {units.length === 0
               ? "Belum ada tipe unit yang dipublikasikan."
-              : `${units.length} tipe unit (${totalAvailable} tersedia dari ${totalUnits} unit)`}
+              : `${totalAvailable} tersedia dari ${totalUnits} unit${
+                  blockGroups.length > 1 ? ` · ${blockGroups.length} blok` : ""
+                }`}
           </p>
         </div>
 
@@ -188,63 +219,160 @@ export function PublicUnitCatalog({
           </div>
         </div>
       ) : (
-        <div className={gridClassName}>
-          {visibleUnits.map((unit) => {
-            const unitTitle = formatPublicUnitTitle(
-              unit.blockName,
-              unit.typeName
+        <div className="flex flex-col gap-6">
+          {blockGroups.map((group, gIdx, arr) => {
+            const gridClassName = getUnitCatalogGridClass(
+              mode,
+              group.units.length
             );
-            const unitWaHref = buildUnitWhatsappHref(
-              whatsappNumber,
-              projectName,
-              unitTitle
-            );
-            const photoTarget = unit.photoUrl
-              ? (unit.photoFullUrl ?? unit.photoUrl)
-              : null;
-
-            const actions = unitWaHref ? (
-              <>
-                <a
-                  href={unitWaHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="vk-btn vk-btn--primary dp-catalog-btn flex-1"
-                >
-                  Tanya Unit
-                </a>
-                {photoTarget && onOpenPhoto ? (
-                  <button
-                    type="button"
-                    onClick={() => onOpenPhoto(photoTarget)}
-                    className="vk-btn dp-catalog-btn shrink-0"
-                  >
-                    Foto
-                  </button>
-                ) : null}
-              </>
-            ) : photoTarget && onOpenPhoto ? (
-              <button
-                type="button"
-                onClick={() => onOpenPhoto(photoTarget)}
-                className="vk-btn dp-catalog-btn flex-1"
-              >
-                Lihat Foto
-              </button>
-            ) : undefined;
+            const showGroupHeader = arr.length > 1 || Boolean(group.label);
 
             return (
-              <UnitCatalogCard
-                key={unit.id}
-                unit={unit}
-                projectName={projectName}
-                onOpenPhoto={onOpenPhoto}
-                actions={actions}
-              />
+              <div
+                key={group.key || "tanpa-blok"}
+                className={`flex flex-col gap-2.5 ${
+                  gIdx > 0
+                    ? "pt-5 border-t border-[#E6E3DC] dark:border-white/12"
+                    : ""
+                }`}
+              >
+                {showGroupHeader ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-[13.5px] text-[#171412] dark:text-[#F5F2EC]">
+                      {group.label ?? "Tanpa Blok"}
+                    </span>
+                    <span className="bento-muted !text-[12px]">
+                      {group.totalAvailable} tersedia dari {group.totalUnits} unit
+                    </span>
+                  </div>
+                ) : null}
+
+                <div className={gridClassName}>
+                  {group.units.map((unit) => {
+                    const unitTitle = formatPublicUnitTitle(
+                      unit.blockName,
+                      unit.typeName,
+                      unit.unitCode
+                    );
+                    const unitWaHref = buildUnitWhatsappHref(
+                      whatsappNumber,
+                      projectName,
+                      unitTitle
+                    );
+                    const hasFloorPlan = (unit.floorPlans?.length ?? 0) > 0;
+                    const hasPhoto =
+                      (unit.unitPhotos?.length ?? 0) > 0 || Boolean(unit.photoUrl);
+
+                    const actions = unitWaHref ? (
+                      <>
+                        <a
+                          href={unitWaHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="vk-btn vk-btn--primary dp-catalog-btn flex-1"
+                        >
+                          Tanya Unit
+                        </a>
+                        {hasFloorPlan ? (
+                          <button
+                            type="button"
+                            onClick={() => openUnitMedia(unit, "floor_plan")}
+                            className="vk-btn dp-catalog-btn shrink-0"
+                          >
+                            Denah
+                          </button>
+                        ) : hasPhoto ? (
+                          <button
+                            type="button"
+                            onClick={() => openUnitMedia(unit, "unit_photo")}
+                            className="vk-btn dp-catalog-btn shrink-0"
+                          >
+                            Foto
+                          </button>
+                        ) : null}
+                      </>
+                    ) : hasFloorPlan ? (
+                      <>
+                        {hasPhoto ? (
+                          <button
+                            type="button"
+                            onClick={() => openUnitMedia(unit, "unit_photo")}
+                            className="vk-btn dp-catalog-btn flex-1"
+                          >
+                            Foto
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={() => openUnitMedia(unit, "floor_plan")}
+                          className={`vk-btn dp-catalog-btn ${hasPhoto ? "shrink-0" : "flex-1"}`}
+                        >
+                          Lihat Denah
+                        </button>
+                      </>
+                    ) : hasPhoto ? (
+                      <button
+                        type="button"
+                        onClick={() => openUnitMedia(unit, "unit_photo")}
+                        className="vk-btn dp-catalog-btn flex-1"
+                      >
+                        Lihat Foto
+                      </button>
+                    ) : undefined;
+
+                    return (
+                      <UnitCatalogCard
+                        key={unit.id}
+                        unit={unit}
+                        projectName={projectName}
+                        onOpenPhoto={() => openUnitMedia(unit, "unit_photo")}
+                        actions={actions}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
             );
           })}
         </div>
       )}
+
+      <UnitMediaLightbox
+        open={Boolean(lightboxUnit)}
+        onClose={() => setLightboxUnit(null)}
+        title={
+          lightboxUnit
+            ? formatPublicUnitTitle(
+                lightboxUnit.unit.blockName,
+                lightboxUnit.unit.typeName,
+                lightboxUnit.unit.unitCode
+              )
+            : ""
+        }
+        subtitle={projectName}
+        unitPhotos={
+          lightboxUnit
+            ? lightboxUnit.unit.unitPhotos?.length
+              ? lightboxUnit.unit.unitPhotos
+              : lightboxUnit.unit.photoUrl
+                ? ([
+                    {
+                      id: lightboxUnit.unit.id,
+                      assetId: lightboxUnit.unit.id,
+                      kind: "unit_photo",
+                      label: null,
+                      thumbnailUrl: lightboxUnit.unit.photoUrl,
+                      fullUrl:
+                        lightboxUnit.unit.photoFullUrl ??
+                        lightboxUnit.unit.photoUrl,
+                    },
+                  ] as UnitMediaItem[])
+                : []
+            : []
+        }
+        floorPlans={lightboxUnit?.unit.floorPlans ?? []}
+        initialTab={lightboxUnit?.tab ?? "unit_photo"}
+      />
     </section>
   );
 }

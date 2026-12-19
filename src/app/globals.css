@@ -1274,7 +1274,7 @@ html[data-theme="dark"] {
 .dp-auth-form-wrap {
   width: 100%;
   max-width: 400px;
-  margin: auto;
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -1624,8 +1624,8 @@ html[data-theme="dark"] {
   }
   .dp-auth-panel {
     position: relative;
-    justify-content: center;
-    padding: 20px 32px;
+    justify-content: flex-start;
+    padding: clamp(56px, 12vh, 132px) 32px 28px;
     border-left: 1px solid var(--vk-color-border);
   }
   .dp-auth-topbar {

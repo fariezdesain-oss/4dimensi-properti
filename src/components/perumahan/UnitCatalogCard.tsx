@@ -4,10 +4,12 @@ import type { ReactNode } from "react";
 import { Home } from "lucide-react";
 import { RevealCard } from "@/components/motion";
 import { formatBuildingStatus, formatRupiah } from "@/lib/format";
+import type { UnitMediaItem } from "@/lib/unit-assets";
 
 export interface UnitCatalogCardData {
   id: string;
   blockName: string | null;
+  unitCode?: string | null;
   typeName: string;
   buildingStatus: "siap_huni" | "indent" | "siap_bangun";
   unitsTotal: number;
@@ -16,6 +18,8 @@ export interface UnitCatalogCardData {
   notes?: string | null;
   photoUrl?: string | null;
   photoFullUrl?: string | null;
+  unitPhotos?: UnitMediaItem[];
+  floorPlans?: UnitMediaItem[];
 }
 
 export interface UnitCatalogCardProps {
@@ -27,11 +31,14 @@ export interface UnitCatalogCardProps {
 }
 
 export function formatUnitCardTitle(
-  unit: Pick<UnitCatalogCardData, "blockName" | "typeName">
+  unit: Pick<UnitCatalogCardData, "blockName" | "unitCode" | "typeName">
 ): string {
-  return unit.blockName?.trim()
-    ? `${unit.blockName.trim()} · Tipe ${unit.typeName}`
-    : `Tipe ${unit.typeName}`;
+  const code = unit.unitCode?.trim();
+  const block = unit.blockName?.trim();
+  if (code) {
+    return block ? `${block} · ${code}` : `Unit ${code}`;
+  }
+  return block ? `${block} · Tipe ${unit.typeName}` : `Tipe ${unit.typeName}`;
 }
 
 export function getUnitCatalogGridClass(
@@ -55,14 +62,32 @@ export function UnitCatalogCard({
   animate = false,
 }: UnitCatalogCardProps) {
   const isOut = unit.unitsAvailable <= 0;
-  const isLow = unit.unitsAvailable > 0 && unit.unitsAvailable <= 3;
+  const isSingle = unit.unitsTotal === 1;
+  const isLow = !isSingle && unit.unitsAvailable > 0 && unit.unitsAvailable <= 3;
   const title = formatUnitCardTitle(unit);
+  const subtitle = unit.unitCode?.trim()
+    ? `Tipe ${unit.typeName} · ${projectName}`
+    : projectName;
   const soldCount = Math.max(0, unit.unitsTotal - unit.unitsAvailable);
+  const photoCount = unit.unitPhotos?.length ?? (unit.photoUrl ? 1 : 0);
+  const floorPlanCount = unit.floorPlans?.length ?? 0;
+
+  const mediaSummaryParts: string[] = [];
+  if (photoCount > 0) mediaSummaryParts.push(`${photoCount} foto`);
+  if (floorPlanCount > 0) mediaSummaryParts.push(`${floorPlanCount} denah`);
+  const mediaSummary = mediaSummaryParts.join(" · ");
+
   const metaLine = unit.notes?.trim()
     ? unit.notes.trim()
-    : soldCount > 0
-      ? `Terjual ${soldCount} · Total ${unit.unitsTotal} unit`
-      : `Total ${unit.unitsTotal} unit`;
+    : mediaSummary
+      ? mediaSummary
+      : isSingle
+        ? isOut
+          ? "Status: Sudah terjual"
+          : "Status: Siap dipasarkan"
+        : soldCount > 0
+          ? `Terjual ${soldCount} · Total ${unit.unitsTotal} unit`
+          : `Total ${unit.unitsTotal} unit`;
 
   const cardClassName = "bento-tile bento-tile--flush dp-catalog-card vk-card";
 
@@ -121,9 +146,9 @@ export function UnitCatalogCard({
             </h3>
             <p
               className="bento-muted !text-[12px] truncate mt-0.5"
-              title={projectName}
+              title={subtitle}
             >
-              {projectName}
+              {subtitle}
             </p>
           </div>
           <span
@@ -142,7 +167,17 @@ export function UnitCatalogCard({
           <span className="bento-num text-[13.5px] truncate">
             {formatRupiah(unit.price)}
           </span>
-          {isOut ? (
+          {isSingle ? (
+            isOut ? (
+              <span className="bento-badge shrink-0 bento-badge--danger">
+                Terjual
+              </span>
+            ) : (
+              <span className="bento-badge shrink-0 bento-badge--ok">
+                Tersedia
+              </span>
+            )
+          ) : isOut ? (
             <span className="bento-muted !text-[12px] shrink-0">
               0/{unit.unitsTotal} unit
             </span>

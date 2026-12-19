@@ -1,0 +1,314 @@
+import { eq, inArray } from "drizzle-orm";
+import { NextResponse } from "next/server";
+import { db } from "@/db";
+import {
+  projectUnitAssets,
+  projects,
+  unitListingAssets,
+  unitListings,
+} from "@/db/schema";
+import { logActivity } from "@/lib/activity";
+import { parseJsonBody, validateUuid, zodErrorResponse } from "@/lib/api-utils";
+import { getHighResUrl, getThumbnailUrl } from "@/lib/cloudinary-urls";
+import { serializeUnitListing, syncProjectStatus } from "@/lib/project-status";
+import { requireApiSession } from "@/lib/session";
+import {
+  normalizeBlockKey,
+  validateBatchBlocks,
+  type UnitMediaItem,
+} from "@/lib/unit-assets";
+import { batchCreateUnitsSchema } from "@/lib/validators";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const { session, errorResponse } = await requireApiSession(request.headers);
+  if (errorResponse || !session) return errorResponse;
+
+  const { id } = await context.params;
+  const projectId = validateUuid(id);
+  if (!projectId) {
+    return NextResponse.json(
+      { error: "ID perumahan tidak valid." },
+      { status: 400 }
+    );
+  }
+
+  const body = await parseJsonBody(request);
+  if (!body.ok) return body.response;
+
+  const parsed = batchCreateUnitsSchema.safeParse(body.data);
+  if (!parsed.success) {
+    return zodErrorResponse(parsed.error);
+  }
+
+  const items = parsed.data.units;
+  const allowExistingBlock = parsed.data.allowExistingBlock;
+
+  const txResult = await db.transaction(async (tx) => {
+    const [project] = await tx
+      .select({ id: projects.id, name: projects.name })
+      .from(projects)
+      .where(eq(projects.id, projectId))
+      .limit(1);
+
+    if (!project) {
+      return { status: "not_found" as const };
+    }
+
+    const existingBlockRows = await tx
+      .select({ blockName: unitListings.blockName })
+      .from(unitListings)
+      .where(eq(unitListings.projectId, projectId));
+
+    const existingBlocks = existingBlockRows
+      .map((r) => r.blockName)
+      .filter((b): b is string => Boolean(b && b.trim()));
+
+    const blockCheck = validateBatchBlocks(
+      allowExistingBlock ? [] : existingBlocks,
+      items.map((item) => item.blockName)
+    );
+
+    if (blockCheck.hasErrors) {
+      const firstMessage =
+        Object.values(blockCheck.errorsByIndex)[0] ??
+        "Terdapat nama blok duplikat pada input unit.";
+      return {
+        status: "duplicate_block" as const,
+        error: firstMessage,
+        blockErrors: blockCheck.errorsByIndex,
+      };
+    }
+
+    const canonicalBlockMap = new Map<string, string>();
+    for (const block of existingBlocks) {
+      const key = normalizeBlockKey(block);
+      if (key && !canonicalBlockMap.has(key)) {
+        canonicalBlockMap.set(key, block.trim().replace(/\s+/g, " "));
+      }
+    }
+
+    const requestedAssetIds = Array.from(
+      new Set(
+        items.flatMap((item) => [
+          ...item.photoAssetIds,
+          ...item.floorPlanAssetIds,
+        ])
+      )
+    );
+
+    const assetMap = new Map<
+      string,
+      {
+        id: string;
+        projectId: string;
+        kind: "unit_photo" | "floor_plan";
+        label: string | null;
+        url: string;
+      }
+    >();
+
+    if (requestedAssetIds.length > 0) {
+      const assetRows = await tx
+        .select({
+          id: projectUnitAssets.id,
+          projectId: projectUnitAssets.projectId,
+          kind: projectUnitAssets.kind,
+          label: projectUnitAssets.label,
+          url: projectUnitAssets.url,
+        })
+        .from(projectUnitAssets)
+        .where(inArray(projectUnitAssets.id, requestedAssetIds));
+
+      for (const row of assetRows) {
+        assetMap.set(row.id, row);
+      }
+
+      for (const item of items) {
+        for (const photoId of item.photoAssetIds) {
+          const asset = assetMap.get(photoId);
+          if (
+            !asset ||
+            asset.projectId !== projectId ||
+            asset.kind !== "unit_photo"
+          ) {
+            return {
+              status: "invalid_asset" as const,
+              error:
+                "Ada foto unit yang tidak valid atau bukan milik perumahan ini.",
+            };
+          }
+        }
+        for (const fpId of item.floorPlanAssetIds) {
+          const asset = assetMap.get(fpId);
+          if (
+            !asset ||
+            asset.projectId !== projectId ||
+            asset.kind !== "floor_plan"
+          ) {
+            return {
+              status: "invalid_asset" as const,
+              error:
+                "Ada denah yang tidak valid atau bukan milik perumahan ini.",
+            };
+          }
+        }
+      }
+    }
+
+    const createdUnits = await tx
+      .insert(unitListings)
+      .values(
+        items.map((item) => {
+          const normalizedKey = normalizeBlockKey(item.blockName);
+          const resolvedBlock =
+            allowExistingBlock && normalizedKey && canonicalBlockMap.has(normalizedKey)
+              ? canonicalBlockMap.get(normalizedKey)!
+              : item.blockName ?? null;
+          return {
+            projectId,
+            blockName: resolvedBlock,
+            unitCode: item.unitCode ?? null,
+            typeName: item.typeName,
+            buildingStatus: item.buildingStatus,
+            unitsTotal: 1,
+            unitsAvailable: 1,
+            price:
+              item.price !== null && item.price !== undefined
+                ? String(item.price)
+                : null,
+            notes: item.notes ?? null,
+            createdBy: session.user.id,
+            updatedBy: session.user.id,
+          };
+        })
+      )
+      .returning();
+
+    const relationValues: Array<{
+      unitListingId: string;
+      assetId: string;
+      sortOrder: number;
+    }> = [];
+
+    const serializedUnits = createdUnits.map((unit, idx) => {
+      const source = items[idx];
+      const uniquePhotoIds = Array.from(new Set(source.photoAssetIds));
+      const uniqueFloorPlanIds = Array.from(new Set(source.floorPlanAssetIds));
+
+      uniquePhotoIds.forEach((assetId, order) => {
+        relationValues.push({
+          unitListingId: unit.id,
+          assetId,
+          sortOrder: order,
+        });
+      });
+      uniqueFloorPlanIds.forEach((assetId, order) => {
+        relationValues.push({
+          unitListingId: unit.id,
+          assetId,
+          sortOrder: uniquePhotoIds.length + order,
+        });
+      });
+
+      const unitPhotos: UnitMediaItem[] = uniquePhotoIds
+        .map((assetId) => assetMap.get(assetId))
+        .filter((a): a is NonNullable<typeof a> => Boolean(a))
+        .map((a) => ({
+          id: `${unit.id}:${a.id}`,
+          assetId: a.id,
+          kind: "unit_photo" as const,
+          label: a.label,
+          thumbnailUrl: getThumbnailUrl(a.url),
+          fullUrl: getHighResUrl(a.url),
+        }));
+
+      const floorPlans: UnitMediaItem[] = uniqueFloorPlanIds
+        .map((assetId) => assetMap.get(assetId))
+        .filter((a): a is NonNullable<typeof a> => Boolean(a))
+        .map((a) => ({
+          id: `${unit.id}:${a.id}`,
+          assetId: a.id,
+          kind: "floor_plan" as const,
+          label: a.label,
+          thumbnailUrl: getThumbnailUrl(a.url),
+          fullUrl: getHighResUrl(a.url),
+        }));
+
+      return {
+        ...serializeUnitListing(unit),
+        photoUrl: unitPhotos[0]?.thumbnailUrl ?? null,
+        photoFullUrl: unitPhotos[0]?.fullUrl ?? null,
+        unitPhotos,
+        floorPlans,
+      };
+    });
+
+    if (relationValues.length > 0) {
+      await tx.insert(unitListingAssets).values(relationValues);
+    }
+
+    const statusSync = await syncProjectStatus(tx, projectId, session.user.id);
+
+    const blockNames = Array.from(
+      new Set(
+        createdUnits
+          .map((u) => (u.blockName ?? "").trim())
+          .filter(Boolean)
+      )
+    );
+    const blockSummary =
+      blockNames.length > 0 ? ` (${blockNames.join(", ")})` : "";
+
+    await logActivity(
+      {
+        entityType: "unit",
+        entityId: createdUnits[0]?.id ?? projectId,
+        action: "create",
+        actorId: session.user.id,
+        summary: `Menambahkan ${createdUnits.length} unit baru pada ${project.name}${blockSummary}`,
+      },
+      tx
+    );
+
+    return {
+      status: "ok" as const,
+      units: serializedUnits,
+      count: createdUnits.length,
+      projectStatus: statusSync.status,
+      totalAvailable: statusSync.totalAvailable,
+      totalUnits: statusSync.totalUnits,
+    };
+  });
+
+  if (txResult.status === "not_found") {
+    return NextResponse.json(
+      { error: "Perumahan tidak ditemukan." },
+      { status: 404 }
+    );
+  }
+  if (txResult.status === "duplicate_block") {
+    return NextResponse.json(
+      { error: txResult.error, blockErrors: txResult.blockErrors },
+      { status: 409 }
+    );
+  }
+  if (txResult.status === "invalid_asset") {
+    return NextResponse.json({ error: txResult.error }, { status: 400 });
+  }
+
+  return NextResponse.json(
+    {
+      units: txResult.units,
+      count: txResult.count,
+      projectStatus: txResult.projectStatus,
+      totalAvailable: txResult.totalAvailable,
+      totalUnits: txResult.totalUnits,
+    },
+    { status: 201 }
+  );
+}

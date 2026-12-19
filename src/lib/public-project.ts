@@ -17,6 +17,8 @@ import {
   normalizePublicLayoutId,
   type PublicProjectLayoutId,
 } from "@/lib/public-project-layouts";
+import type { UnitMediaItem } from "@/lib/unit-assets";
+import { loadUnitAssetsMapForProject } from "@/lib/unit-assets-db";
 
 export interface PublicProjectPhoto {
   id: string;
@@ -29,6 +31,7 @@ export interface PublicProjectPhoto {
 export interface PublicProjectUnit {
   id: string;
   blockName: string | null;
+  unitCode?: string | null;
   typeName: string;
   buildingStatus: "siap_huni" | "indent" | "siap_bangun";
   unitsTotal: number;
@@ -37,6 +40,8 @@ export interface PublicProjectUnit {
   notes: string | null;
   photoUrl: string | null;
   photoFullUrl: string | null;
+  unitPhotos?: UnitMediaItem[];
+  floorPlans?: UnitMediaItem[];
 }
 
 export interface PublicProjectPayment {
@@ -119,11 +124,12 @@ async function loadProjectPublicBase(projectId: string) {
     return null;
   }
 
-  const [units, payments, projectPhotos] = await Promise.all([
+  const [units, payments, projectPhotos, unitAssetsMap] = await Promise.all([
     db
       .select({
         id: unitListings.id,
         blockName: unitListings.blockName,
+        unitCode: unitListings.unitCode,
         typeName: unitListings.typeName,
         buildingStatus: unitListings.buildingStatus,
         unitsTotal: unitListings.unitsTotal,
@@ -133,7 +139,12 @@ async function loadProjectPublicBase(projectId: string) {
       })
       .from(unitListings)
       .where(eq(unitListings.projectId, projectId))
-      .orderBy(asc(unitListings.blockName), asc(unitListings.typeName)),
+      .orderBy(
+        asc(unitListings.blockName),
+        asc(unitListings.unitCode),
+        asc(unitListings.typeName),
+        asc(unitListings.createdAt)
+      ),
     db
       .select({
         id: paymentOptions.id,
@@ -156,6 +167,7 @@ async function loadProjectPublicBase(projectId: string) {
       .from(photos)
       .where(eq(photos.projectId, projectId))
       .orderBy(asc(photos.sortOrder)),
+    loadUnitAssetsMapForProject(projectId),
   ]);
 
   const coverPhoto =
@@ -198,12 +210,19 @@ async function loadProjectPublicBase(projectId: string) {
       isCover: p.isCover,
       unitListingId: p.unitListingId,
     })),
-    units: units.map((u) => ({
-      ...u,
-      price: u.price !== null ? Number(u.price) : null,
-      photoUrl: unitThumbMap.get(u.id) ?? null,
-      photoFullUrl: unitFullMap.get(u.id) ?? null,
-    })),
+    units: units.map((u) => {
+      const assets = unitAssetsMap.get(u.id);
+      const unitPhotos = assets?.unitPhotos ?? [];
+      const floorPlans = assets?.floorPlans ?? [];
+      return {
+        ...u,
+        price: u.price !== null ? Number(u.price) : null,
+        photoUrl: unitPhotos[0]?.thumbnailUrl ?? unitThumbMap.get(u.id) ?? null,
+        photoFullUrl: unitPhotos[0]?.fullUrl ?? unitFullMap.get(u.id) ?? null,
+        unitPhotos,
+        floorPlans,
+      };
+    }),
     payments: payments.map((p) => ({
       id: p.id,
       method: p.method,

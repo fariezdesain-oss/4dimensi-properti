@@ -4,9 +4,10 @@ import { db } from "@/db";
 import { photos, projects, unitListings } from "@/db/schema";
 import { logActivity } from "@/lib/activity";
 import { parseJsonBody, validateUuid, zodErrorResponse } from "@/lib/api-utils";
-import { getThumbnailUrl } from "@/lib/cloudinary-urls";
+import { getHighResUrl, getThumbnailUrl } from "@/lib/cloudinary-urls";
 import { serializeUnitListing, syncProjectStatus } from "@/lib/project-status";
 import { requireApiSession } from "@/lib/session";
+import { loadUnitAssetsMapForProject } from "@/lib/unit-assets-db";
 import { unitListingSchema } from "@/lib/validators";
 
 export const dynamic = "force-dynamic";
@@ -40,12 +41,17 @@ export async function GET(
     );
   }
 
-  const [rows, projectPhotos] = await Promise.all([
+  const [rows, projectPhotos, unitAssetsMap] = await Promise.all([
     db
       .select()
       .from(unitListings)
       .where(eq(unitListings.projectId, projectId))
-      .orderBy(asc(unitListings.blockName), asc(unitListings.typeName)),
+      .orderBy(
+        asc(unitListings.blockName),
+        asc(unitListings.unitCode),
+        asc(unitListings.typeName),
+        asc(unitListings.createdAt)
+      ),
     db
       .select({
         unitListingId: photos.unitListingId,
@@ -54,21 +60,34 @@ export async function GET(
       .from(photos)
       .where(eq(photos.projectId, projectId))
       .orderBy(asc(photos.sortOrder)),
+    loadUnitAssetsMapForProject(projectId),
   ]);
 
   const unitPhotoMap = new Map<string, string>();
+  const unitFullPhotoMap = new Map<string, string>();
   for (const photo of projectPhotos) {
     if (photo.unitListingId && !unitPhotoMap.has(photo.unitListingId)) {
       unitPhotoMap.set(photo.unitListingId, getThumbnailUrl(photo.url));
+      unitFullPhotoMap.set(photo.unitListingId, getHighResUrl(photo.url));
     }
   }
 
   return NextResponse.json({
     project,
-    units: rows.map((row) => ({
-      ...serializeUnitListing(row),
-      photoUrl: unitPhotoMap.get(row.id) ?? null,
-    })),
+    units: rows.map((row) => {
+      const assets = unitAssetsMap.get(row.id);
+      const unitPhotos = assets?.unitPhotos ?? [];
+      const floorPlans = assets?.floorPlans ?? [];
+      return {
+        ...serializeUnitListing(row),
+        photoUrl:
+          unitPhotos[0]?.thumbnailUrl ?? unitPhotoMap.get(row.id) ?? null,
+        photoFullUrl:
+          unitPhotos[0]?.fullUrl ?? unitFullPhotoMap.get(row.id) ?? null,
+        unitPhotos,
+        floorPlans,
+      };
+    }),
   });
 }
 
@@ -114,6 +133,7 @@ export async function POST(
       .values({
         projectId,
         blockName: data.blockName ?? null,
+        unitCode: data.unitCode ?? null,
         typeName: data.typeName,
         buildingStatus: data.buildingStatus,
         unitsTotal: data.unitsTotal,

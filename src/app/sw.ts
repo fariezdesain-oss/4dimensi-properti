@@ -36,7 +36,7 @@ const catalogRuntimeCaching: RuntimeCaching[] = [
       pathname.startsWith("/api/push/") ||
       pathname.startsWith("/api/public/") ||
       pathname === "/api/projects/my-layouts" ||
-      /^\/api\/projects\/[^/]+\/(brochure|public-share)(?:\/|$)/.test(
+      /^\/api\/projects\/[^/]+\/(brochure|public-share|unit-assets|units\/batch)(?:\/|$)/.test(
         pathname
       ),
     handler: new NetworkOnly(),

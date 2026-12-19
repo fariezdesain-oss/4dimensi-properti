@@ -41,6 +41,10 @@ export const notificationTypeEnum = pgEnum("notification_type", [
   "low_stock",
   "unit_sold",
 ]);
+export const unitAssetKindEnum = pgEnum("unit_asset_kind", [
+  "unit_photo",
+  "floor_plan",
+]);
 
 export const developers = pgTable("developers", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -105,6 +109,7 @@ export const unitListings = pgTable(
       .notNull()
       .references(() => projects.id, { onDelete: "cascade" }),
     blockName: text("block_name"),
+    unitCode: text("unit_code"),
     typeName: text("type_name").notNull(),
     buildingStatus: buildingStatusEnum("building_status").notNull(),
     unitsTotal: integer("units_total").notNull(),
@@ -376,5 +381,51 @@ export const publicProjectShares = pgTable(
       table.ownerId
     ),
     index("public_project_shares_owner_id_idx").on(table.ownerId),
+  ]
+);
+
+export const projectUnitAssets = pgTable(
+  "project_unit_assets",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    kind: unitAssetKindEnum("kind").notNull(),
+    label: text("label"),
+    cloudinaryPublicId: text("cloudinary_public_id").notNull(),
+    url: text("url").notNull(),
+    width: integer("width"),
+    height: integer("height"),
+    uploadedBy: text("uploaded_by").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("project_unit_assets_project_id_idx").on(table.projectId),
+    index("project_unit_assets_project_kind_idx").on(table.projectId, table.kind),
+  ]
+);
+
+export const unitListingAssets = pgTable(
+  "unit_listing_assets",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    unitListingId: uuid("unit_listing_id")
+      .notNull()
+      .references(() => unitListings.id, { onDelete: "cascade" }),
+    assetId: uuid("asset_id")
+      .notNull()
+      .references(() => projectUnitAssets.id, { onDelete: "cascade" }),
+    sortOrder: integer("sort_order").default(0).notNull(),
+  },
+  (table) => [
+    index("unit_listing_assets_unit_idx").on(table.unitListingId),
+    index("unit_listing_assets_asset_idx").on(table.assetId),
+    uniqueIndex("unit_listing_assets_unique_idx").on(
+      table.unitListingId,
+      table.assetId
+    ),
   ]
 );

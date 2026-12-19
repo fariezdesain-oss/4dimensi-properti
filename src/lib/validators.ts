@@ -151,6 +151,15 @@ export const unitListingSchema = z
       emptyToNull,
       z.string().trim().max(60, "Nama blok maksimal 60 karakter.").nullable().optional()
     ),
+    unitCode: z.preprocess(
+      emptyToNull,
+      z
+        .string()
+        .trim()
+        .max(40, "Nomor/kode unit maksimal 40 karakter.")
+        .nullable()
+        .optional()
+    ),
     typeName: z
       .string()
       .trim()
@@ -162,11 +171,13 @@ export const unitListingSchema = z
     unitsTotal: z.coerce
       .number()
       .int("Jumlah total unit harus bilangan bulat.")
-      .min(0, "Jumlah total unit tidak boleh negatif."),
+      .min(0, "Jumlah total unit tidak boleh negatif.")
+      .default(1),
     unitsAvailable: z.coerce
       .number()
       .int("Stok tersedia harus bilangan bulat.")
-      .min(0, "Stok tersedia tidak boleh negatif."),
+      .min(0, "Stok tersedia tidak boleh negatif.")
+      .default(1),
     price: z.preprocess(
       preprocessMoney,
       z.coerce
@@ -188,11 +199,87 @@ export const unitListingSchema = z
       })
       .nullable()
       .optional(),
+    photoAssetIds: z
+      .array(z.string().uuid("ID aset foto tidak valid."))
+      .max(20, "Maksimal 20 foto per unit.")
+      .optional(),
+    floorPlanAssetIds: z
+      .array(z.string().uuid("ID aset denah tidak valid."))
+      .max(20, "Maksimal 20 denah per unit.")
+      .optional(),
   })
   .refine((data) => data.unitsAvailable <= data.unitsTotal, {
     message: "Stok tersedia tidak boleh melebihi jumlah total unit.",
     path: ["unitsAvailable"],
   });
+
+export const projectUnitAssetCreateSchema = z.object({
+  kind: z.enum(["unit_photo", "floor_plan"], {
+    message: "Jenis aset harus unit_photo atau floor_plan.",
+  }),
+  label: z.preprocess(
+    emptyToNull,
+    z.string().trim().max(100, "Label aset maksimal 100 karakter.").nullable().optional()
+  ),
+  cloudinaryPublicId: z.string().min(1, "Public ID aset wajib diisi."),
+  url: z.string().url("URL aset tidak valid."),
+  width: z.number().int().positive().nullable().optional(),
+  height: z.number().int().positive().nullable().optional(),
+});
+
+export const batchUnitItemSchema = z.object({
+  blockName: z.preprocess(
+    emptyToNull,
+    z.string().trim().max(60, "Nama blok maksimal 60 karakter.").nullable().optional()
+  ),
+  unitCode: z.preprocess(
+    emptyToNull,
+    z
+      .string()
+      .trim()
+      .max(40, "Nomor/kode unit maksimal 40 karakter.")
+      .nullable()
+      .optional()
+  ),
+  typeName: z
+    .string()
+    .trim()
+    .min(1, "Tipe unit wajib diisi (contoh: 36/72).")
+    .max(60, "Tipe unit maksimal 60 karakter."),
+  buildingStatus: z.enum(["siap_huni", "indent", "siap_bangun"], {
+    message: "Jenis bangunan harus siap_huni, indent, atau siap_bangun.",
+  }),
+  price: z.preprocess(
+    preprocessMoney,
+    z.coerce
+      .number()
+      .nonnegative("Harga tidak boleh negatif.")
+      .nullable()
+      .optional()
+  ),
+  notes: z.preprocess(
+    emptyToNull,
+    z.string().trim().max(1000, "Catatan unit maksimal 1000 karakter.").nullable().optional()
+  ),
+  photoAssetIds: z
+    .array(z.string().uuid("ID aset foto tidak valid."))
+    .max(20, "Maksimal 20 foto per unit.")
+    .optional()
+    .default([]),
+  floorPlanAssetIds: z
+    .array(z.string().uuid("ID aset denah tidak valid."))
+    .max(20, "Maksimal 20 denah per unit.")
+    .optional()
+    .default([]),
+});
+
+export const batchCreateUnitsSchema = z.object({
+  allowExistingBlock: z.boolean().optional().default(false),
+  units: z
+    .array(batchUnitItemSchema)
+    .min(1, "Tambahkan minimal 1 unit sebelum menyimpan.")
+    .max(100, "Maksimal 100 unit dalam 1 kali simpan."),
+});
 
 export const paymentOptionSchema = z.object({
   unitListingId: z.preprocess(

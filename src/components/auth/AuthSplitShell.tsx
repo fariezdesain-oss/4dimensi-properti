@@ -223,8 +223,8 @@ export function AuthSplitShell({ children }: AuthSplitShellProps) {
           <motion.div
             key={mode}
             className="flex flex-col gap-3.5"
-            initial={reduced ? false : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial={reduced ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
             transition={
               reduced
                 ? { duration: 0 }

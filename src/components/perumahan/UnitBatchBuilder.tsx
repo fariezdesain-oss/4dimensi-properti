@@ -1,0 +1,1282 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+} from "react";
+import {
+  AlertTriangle,
+  Camera,
+  Check,
+  CheckCircle2,
+  Copy,
+  ImagePlus,
+  LayoutGrid,
+  Loader2,
+  Plus,
+  Trash2,
+} from "lucide-react";
+import { CameraCaptureModal } from "@/components/media/CameraCaptureModal";
+import { UnitMediaLightbox } from "@/components/perumahan/UnitMediaLightbox";
+import { formatThousandDots, parseThousandDots } from "@/lib/format";
+import { compressAndUploadPhoto } from "@/lib/image-upload";
+import {
+  incrementUnitCode,
+  normalizeBlockKey,
+  type ProjectUnitAssetItem,
+  type UnitAssetKind,
+  type UnitMediaItem,
+} from "@/lib/unit-assets";
+import { OFFLINE_MUTATION_MESSAGE, useOnlineStatus } from "@/lib/use-online-status";
+
+export interface BatchProjectOption {
+  id: string;
+  name: string;
+  area: string;
+}
+
+interface DraftUnitRow {
+  localId: string;
+  unitCode: string;
+  typeName: string;
+  buildingStatus: "siap_huni" | "indent" | "siap_bangun";
+  priceInput: string;
+  notes: string;
+  photoAssetIds: string[];
+  floorPlanAssetIds: string[];
+}
+
+export interface UnitBatchBuilderProps {
+  fixedProject?: BatchProjectOption;
+  projects?: BatchProjectOption[];
+  backHref: string;
+  returnHrefOnSaved?: (projectId: string) => string;
+}
+
+let rowCounter = 1;
+function createEmptyRow(): DraftUnitRow {
+  rowCounter += 1;
+  return {
+    localId: `draft-${Date.now()}-${rowCounter}`,
+    unitCode: "",
+    typeName: "",
+    buildingStatus: "siap_bangun",
+    priceInput: "",
+    notes: "",
+    photoAssetIds: [],
+    floorPlanAssetIds: [],
+  };
+}
+
+export function UnitBatchBuilder({
+  fixedProject,
+  projects = [],
+  backHref,
+  returnHrefOnSaved,
+}: UnitBatchBuilderProps) {
+  const router = useRouter();
+  const isOnline = useOnlineStatus();
+
+  const [selectedProjectId, setSelectedProjectId] = useState(
+    fixedProject?.id ?? projects[0]?.id ?? ""
+  );
+  const activeProject = useMemo(() => {
+    if (fixedProject) return fixedProject;
+    return projects.find((p) => p.id === selectedProjectId) ?? null;
+  }, [fixedProject, projects, selectedProjectId]);
+
+  const [loadingAssets, setLoadingAssets] = useState(false);
+  const [assetsError, setAssetsError] = useState<string | null>(null);
+  const [existingBlocks, setExistingBlocks] = useState<string[]>([]);
+  const [unitPhotos, setUnitPhotos] = useState<ProjectUnitAssetItem[]>([]);
+  const [floorPlans, setFloorPlans] = useState<ProjectUnitAssetItem[]>([]);
+
+  const [sessionBlock, setSessionBlock] = useState("");
+  const [allowExistingBlock, setAllowExistingBlock] = useState(false);
+  const [rows, setRows] = useState<DraftUnitRow[]>(() => [createEmptyRow()]);
+
+  const [uploadingKind, setUploadingKind] = useState<UnitAssetKind | null>(null);
+  const [uploadStatusMsg, setUploadStatusMsg] = useState<string | null>(null);
+  const [deletingAssetId, setDeletingAssetId] = useState<string | null>(null);
+  const [cameraOpenKind, setCameraOpenKind] = useState<UnitAssetKind | null>(
+    null
+  );
+
+  const [saving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [rowErrors, setRowErrors] = useState<Record<number, string>>({});
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  const [previewLightbox, setPreviewLightbox] = useState<{
+    tab: UnitAssetKind;
+    index: number;
+  } | null>(null);
+
+  const photoFileInputRef = useRef<HTMLInputElement | null>(null);
+  const floorPlanFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const loadProjectAssets = useCallback(async (projectId: string) => {
+    if (!projectId) return;
+    setLoadingAssets(true);
+    setAssetsError(null);
+    try {
+      const res = await fetch(`/api/projects/${projectId}/unit-assets`, {
+        cache: "no-store",
+      });
+      const data = (await res.json()) as {
+        existingBlocks?: string[];
+        unitPhotos?: ProjectUnitAssetItem[];
+        floorPlans?: ProjectUnitAssetItem[];
+        error?: string;
+      };
+      if (!res.ok) {
+        setAssetsError(
+          data.error ?? "Gagal memuat pustaka foto & denah perumahan ini."
+        );
+        return;
+      }
+      setExistingBlocks(data.existingBlocks ?? []);
+      setUnitPhotos(data.unitPhotos ?? []);
+      setFloorPlans(data.floorPlans ?? []);
+    } catch {
+      setAssetsError(
+        "Tidak dapat terhubung ke server untuk memuat pustaka aset perumahan."
+      );
+    } finally {
+      setLoadingAssets(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!activeProject?.id) return;
+    const timer = window.setTimeout(() => {
+      void loadProjectAssets(activeProject.id);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [activeProject?.id, loadProjectAssets]);
+
+  function handleProjectChange(nextId: string) {
+    setSelectedProjectId(nextId);
+    setExistingBlocks([]);
+    setUnitPhotos([]);
+    setFloorPlans([]);
+    setSessionBlock("");
+    setAllowExistingBlock(false);
+    setRows([createEmptyRow()]);
+    setRowErrors({});
+    setSubmitError(null);
+    setSuccessMsg(null);
+    setUploadStatusMsg(null);
+  }
+
+  function handleSessionBlockChange(nextBlock: string) {
+    setSessionBlock(nextBlock);
+    setAllowExistingBlock(false);
+  }
+
+  const sessionBlockDuplicate = useMemo(() => {
+    const key = normalizeBlockKey(sessionBlock);
+    if (!key) return null;
+    const found = existingBlocks.find((b) => normalizeBlockKey(b) === key);
+    if (!found) return null;
+    const existingLabel = found.trim().replace(/\s+/g, " ");
+    return {
+      existingLabel,
+      message: `Nama blok "${existingLabel}" sudah tersedia di perumahan ini.`,
+    };
+  }, [sessionBlock, existingBlocks]);
+
+  const isBlockedByDuplicate = Boolean(
+    sessionBlockDuplicate && !allowExistingBlock
+  );
+
+  async function uploadAssetFiles(files: File[], kind: UnitAssetKind) {
+    if (!activeProject?.id || files.length === 0) return;
+    if (!isOnline) {
+      setSubmitError(OFFLINE_MUTATION_MESSAGE);
+      return;
+    }
+
+    setUploadingKind(kind);
+    setAssetsError(null);
+    setSubmitError(null);
+    const folder = `data-properti/projects/${activeProject.id}/unit-assets`;
+    let uploadedCount = 0;
+
+    try {
+      for (let i = 0; i < files.length; i += 1) {
+        const file = files[i];
+        setUploadStatusMsg(
+          `Mengunggah ${kind === "floor_plan" ? "denah" : "foto unit"} ${i + 1}/${files.length}: ${file.name}...`
+        );
+
+        const uploaded = await compressAndUploadPhoto({
+          file,
+          folder,
+        });
+
+        const baseName = file.name.replace(/\.[^/.]+$/, "").trim();
+        const label = baseName ? baseName.slice(0, 80) : null;
+
+        const saveRes = await fetch(
+          `/api/projects/${activeProject.id}/unit-assets`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              kind,
+              label,
+              cloudinaryPublicId: uploaded.cloudinaryPublicId,
+              url: uploaded.url,
+              width: uploaded.width,
+              height: uploaded.height,
+            }),
+          }
+        );
+
+        const saveData = (await saveRes.json()) as {
+          asset?: ProjectUnitAssetItem;
+          error?: string;
+        };
+
+        if (!saveRes.ok || !saveData.asset) {
+          throw new Error(
+            saveData.error ??
+              `Gagal menyimpan metadata ${kind === "floor_plan" ? "denah" : "foto"} ke database.`
+          );
+        }
+
+        const savedAsset = saveData.asset;
+        if (kind === "floor_plan") {
+          setFloorPlans((prev) => [savedAsset, ...prev]);
+        } else {
+          setUnitPhotos((prev) => [savedAsset, ...prev]);
+        }
+        uploadedCount += 1;
+      }
+
+      setUploadStatusMsg(
+        `${uploadedCount} ${kind === "floor_plan" ? "denah" : "foto unit"} berhasil ditambahkan ke pustaka ${activeProject.name}.`
+      );
+    } catch (error) {
+      setAssetsError(
+        error instanceof Error
+          ? error.message
+          : "Gagal mengunggah aset ke pustaka perumahan."
+      );
+    } finally {
+      setUploadingKind(null);
+    }
+  }
+
+  function handleFileInputChange(
+    e: ChangeEvent<HTMLInputElement>,
+    kind: UnitAssetKind
+  ) {
+    const selected = e.target.files ? Array.from(e.target.files) : [];
+    e.target.value = "";
+    if (selected.length > 0) {
+      void uploadAssetFiles(selected, kind);
+    }
+  }
+
+  async function handleDeleteAsset(asset: ProjectUnitAssetItem) {
+    if (!activeProject?.id) return;
+    if (!isOnline) {
+      setSubmitError(OFFLINE_MUTATION_MESSAGE);
+      return;
+    }
+
+    setDeletingAssetId(asset.id);
+    setAssetsError(null);
+    try {
+      const res = await fetch(
+        `/api/projects/${activeProject.id}/unit-assets/${asset.id}`,
+        { method: "DELETE" }
+      );
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok) {
+        setAssetsError(data.error ?? "Gagal menghapus aset dari pustaka.");
+        return;
+      }
+      if (asset.kind === "floor_plan") {
+        setFloorPlans((prev) => prev.filter((item) => item.id !== asset.id));
+        setRows((prev) =>
+          prev.map((row) => ({
+            ...row,
+            floorPlanAssetIds: row.floorPlanAssetIds.filter(
+              (id) => id !== asset.id
+            ),
+          }))
+        );
+      } else {
+        setUnitPhotos((prev) => prev.filter((item) => item.id !== asset.id));
+        setRows((prev) =>
+          prev.map((row) => ({
+            ...row,
+            photoAssetIds: row.photoAssetIds.filter((id) => id !== asset.id),
+          }))
+        );
+      }
+    } catch {
+      setAssetsError("Koneksi terputus saat menghapus aset.");
+    } finally {
+      setDeletingAssetId(null);
+    }
+  }
+
+  function updateRow(localId: string, patch: Partial<DraftUnitRow>) {
+    setRows((prev) =>
+      prev.map((row) =>
+        row.localId === localId ? { ...row, ...patch } : row
+      )
+    );
+  }
+
+  function toggleRowAsset(
+    localId: string,
+    kind: UnitAssetKind,
+    assetId: string
+  ) {
+    setRows((prev) =>
+      prev.map((row) => {
+        if (row.localId !== localId) return row;
+        const field =
+          kind === "floor_plan" ? "floorPlanAssetIds" : "photoAssetIds";
+        const current = row[field];
+        const exists = current.includes(assetId);
+        return {
+          ...row,
+          [field]: exists
+            ? current.filter((id) => id !== assetId)
+            : [...current, assetId],
+        };
+      })
+    );
+  }
+
+  function handleAddEmptyRow() {
+    setRows((prev) => [...prev, createEmptyRow()]);
+  }
+
+  function handleDuplicateRow(sourceIndex: number) {
+    const source = rows[sourceIndex];
+    if (!source) return;
+    rowCounter += 1;
+    const duplicated: DraftUnitRow = {
+      ...source,
+      localId: `draft-${Date.now()}-${rowCounter}`,
+      unitCode: incrementUnitCode(source.unitCode),
+      photoAssetIds: [...source.photoAssetIds],
+      floorPlanAssetIds: [...source.floorPlanAssetIds],
+    };
+    setRows((prev) => {
+      const next = [...prev];
+      next.splice(sourceIndex + 1, 0, duplicated);
+      return next;
+    });
+  }
+
+  function handleRemoveRow(localId: string) {
+    setRows((prev) => {
+      if (prev.length <= 1) return prev;
+      return prev.filter((r) => r.localId !== localId);
+    });
+  }
+
+  async function handleSaveAll() {
+    if (!activeProject?.id) {
+      setSubmitError("Pilih perumahan terlebih dahulu.");
+      return;
+    }
+    setSubmitError(null);
+    setSuccessMsg(null);
+    setRowErrors({});
+
+    if (!isOnline) {
+      setSubmitError(OFFLINE_MUTATION_MESSAGE);
+      return;
+    }
+
+    if (isBlockedByDuplicate && sessionBlockDuplicate) {
+      setSubmitError(
+        `${sessionBlockDuplicate.message} Klik "Tambah Unit ke ${sessionBlockDuplicate.existingLabel}" atau ganti nama blok.`
+      );
+      return;
+    }
+
+    const localErrors: Record<number, string> = {};
+    rows.forEach((row, idx) => {
+      if (!row.typeName.trim()) {
+        localErrors[idx] = "Tipe unit wajib diisi (contoh: 40/100).";
+      }
+    });
+
+    if (Object.keys(localErrors).length > 0) {
+      setRowErrors(localErrors);
+      setSubmitError(
+        "Lengkapi Tipe Unit pada baris yang ditandai merah sebelum menyimpan."
+      );
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const payload = {
+        allowExistingBlock: Boolean(
+          sessionBlockDuplicate && allowExistingBlock
+        ),
+        units: rows.map((row) => ({
+          blockName:
+            sessionBlockDuplicate && allowExistingBlock
+              ? sessionBlockDuplicate.existingLabel
+              : sessionBlock.trim() || null,
+          unitCode: row.unitCode.trim() || null,
+          typeName: row.typeName.trim(),
+          buildingStatus: row.buildingStatus,
+          price: row.priceInput.trim()
+            ? parseThousandDots(row.priceInput)
+            : null,
+          notes: row.notes.trim() || null,
+          photoAssetIds: row.photoAssetIds,
+          floorPlanAssetIds: row.floorPlanAssetIds,
+        })),
+      };
+
+      const res = await fetch(`/api/projects/${activeProject.id}/units/batch`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const data = (await res.json()) as {
+        count?: number;
+        error?: string;
+        blockErrors?: Record<string, string>;
+      };
+
+      if (!res.ok) {
+        setSubmitError(
+          data.error ?? "Gagal menyimpan daftar unit. Periksa kembali isian Anda."
+        );
+        return;
+      }
+
+      const savedCount = data.count ?? rows.length;
+      setSuccessMsg(
+        `Berhasil menyimpan ${savedCount} unit ke ${activeProject.name}. Mengarahkan kembali...`
+      );
+      const targetHref = returnHrefOnSaved
+        ? returnHrefOnSaved(activeProject.id)
+        : `/perumahan/${activeProject.id}`;
+      router.push(targetHref);
+      router.refresh();
+    } catch {
+      setSubmitError(
+        "Koneksi terputus saat menyimpan unit. Input Anda tetap aman, silakan coba lagi."
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const lightboxPhotos: UnitMediaItem[] = unitPhotos.map((a) => ({
+    id: a.id,
+    assetId: a.id,
+    kind: "unit_photo",
+    label: a.label,
+    thumbnailUrl: a.thumbnailUrl,
+    fullUrl: a.fullUrl,
+  }));
+  const lightboxFloorPlans: UnitMediaItem[] = floorPlans.map((a) => ({
+    id: a.id,
+    assetId: a.id,
+    kind: "floor_plan",
+    label: a.label,
+    thumbnailUrl: a.thumbnailUrl,
+    fullUrl: a.fullUrl,
+  }));
+
+  const isBusy = saving || Boolean(uploadingKind);
+
+  return (
+    <div className="flex flex-col gap-4 pb-44 lg:pb-24">
+      {/* Bagian 1: Identitas Perumahan & Blok Bawaan Sesi */}
+      <section className="bento-tile flex flex-col gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="bento-tile-title">
+              1. Perumahan &amp; Blok Sesi Input
+            </h2>
+            <p className="bento-muted !text-[12.5px]">
+              Foto unit dan denah tersimpan terpisah khusus untuk perumahan yang
+              dipilih. Setiap unit baru dihitung sebagai 1 unit individual dan
+              stok perumahan diakumulasikan otomatis.
+            </p>
+          </div>
+          {loadingAssets ? (
+            <span className="bento-badge">
+              <Loader2 size={12} className="animate-spin" aria-hidden="true" />
+              <span>Memuat aset...</span>
+            </span>
+          ) : null}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {fixedProject ? (
+            <div className="bento-field">
+              <span className="bento-label">Perumahan Aktif</span>
+              <div className="bento-input flex items-center justify-between gap-2 bg-black/[0.02] dark:bg-white/[0.03]">
+                <span className="font-semibold truncate">
+                  {fixedProject.name}
+                </span>
+                <span className="bento-muted !text-[12px] shrink-0">
+                  {fixedProject.area}
+                </span>
+              </div>
+            </div>
+          ) : (
+            <div className="bento-field">
+              <label className="bento-label" htmlFor="batch-project-select">
+                Pilih Perumahan *
+              </label>
+              <select
+                id="batch-project-select"
+                className="bento-select"
+                value={selectedProjectId}
+                onChange={(e) => handleProjectChange(e.target.value)}
+                disabled={isBusy}
+              >
+                {projects.length === 0 ? (
+                  <option value="">Belum ada perumahan</option>
+                ) : null}
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({p.area})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div className="bento-field">
+            <label className="bento-label" htmlFor="batch-session-block">
+              Nama Blok (Opsional)
+            </label>
+            <input
+              id="batch-session-block"
+              type="text"
+              className={`bento-input ${
+                isBlockedByDuplicate ? "!border-[#B91C1C]" : ""
+              }`}
+              placeholder="Mis. Blok A"
+              value={sessionBlock}
+              onChange={(e) => handleSessionBlockChange(e.target.value)}
+              disabled={isBusy || !activeProject}
+            />
+            {isBlockedByDuplicate && sessionBlockDuplicate ? (
+              <div className="flex flex-col gap-1.5 mt-0.5">
+                <span className="bento-err" role="alert">
+                  {sessionBlockDuplicate.message}
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => setAllowExistingBlock(true)}
+                    className="vk-btn dp-catalog-btn"
+                  >
+                    <Plus size={13} aria-hidden="true" />
+                    <span>
+                      Tambah Unit ke {sessionBlockDuplicate.existingLabel}
+                    </span>
+                  </button>
+                  <span className="bento-hint" style={{ margin: 0 }}>
+                    atau ganti nama blok di atas.
+                  </span>
+                </div>
+              </div>
+            ) : sessionBlockDuplicate && allowExistingBlock ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 mt-0.5">
+                <span className="text-[12px] font-medium text-[#134E3A] dark:text-[#6EE7B7]">
+                  Menambahkan unit baru ke{" "}
+                  <strong>{sessionBlockDuplicate.existingLabel}</strong> yang
+                  sudah ada.
+                </span>
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => setAllowExistingBlock(false)}
+                  className="bg-transparent border-0 p-0 text-[12px] font-semibold underline text-[#575049] dark:text-[#B5AEA3] cursor-pointer"
+                >
+                  Batalkan
+                </button>
+              </div>
+            ) : (
+              <span className="bento-hint">
+                Berlaku untuk seluruh unit pada sesi input ini. Jika ingin
+                mengisi blok lain, simpan sesi ini dulu lalu tambah sesi
+                berikutnya.
+              </span>
+            )}
+          </div>
+        </div>
+
+        {existingBlocks.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[var(--vk-color-border)]">
+            <span className="text-[12px] font-semibold text-[#575049] dark:text-[#B5AEA3] mr-1">
+              Blok sudah ada di {activeProject?.name}:
+            </span>
+            {existingBlocks.map((block) => (
+              <span key={block} className="bento-badge bento-badge--warn">
+                {block}
+              </span>
+            ))}
+          </div>
+        ) : activeProject && !loadingAssets ? (
+          <p className="bento-hint" style={{ margin: 0 }}>
+            Belum ada blok terdaftar di {activeProject.name}. Anda bebas mulai
+            dari blok pertama (misal Blok A).
+          </p>
+        ) : null}
+      </section>
+
+      {/* Bagian 2: Pustaka Foto Unit & Denah (Upload Sekali, Pilih Berulang) */}
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Pustaka Foto Unit */}
+        <div className="bento-tile flex flex-col gap-3 h-full">
+          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5">
+            <div className="min-w-0 flex-1">
+              <h2 className="bento-tile-title">
+                2A. Pustaka Foto Unit ({unitPhotos.length})
+              </h2>
+              <p className="bento-muted !text-[12px]">
+                Unggah banyak foto sekaligus khusus{" "}
+                <strong>{activeProject?.name ?? "perumahan ini"}</strong>.
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                disabled={isBusy || !activeProject}
+                onClick={() => setCameraOpenKind("unit_photo")}
+                className="vk-btn dp-catalog-btn"
+              >
+                <Camera size={14} aria-hidden="true" />
+                <span>Kamera</span>
+              </button>
+              <button
+                type="button"
+                disabled={isBusy || !activeProject}
+                onClick={() => photoFileInputRef.current?.click()}
+                className="vk-btn vk-btn--primary dp-catalog-btn"
+              >
+                <ImagePlus size={14} aria-hidden="true" />
+                <span>
+                  {uploadingKind === "unit_photo"
+                    ? "Mengunggah..."
+                    : "Upload Foto"}
+                </span>
+              </button>
+            </div>
+            <input
+              ref={photoFileInputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              hidden
+              onChange={(e) => handleFileInputChange(e, "unit_photo")}
+            />
+          </div>
+
+          {unitPhotos.length === 0 ? (
+            <div className="flex-1 flex items-center justify-center rounded-xl border border-dashed border-[var(--vk-color-border)] p-5 text-center text-[12.5px] text-[#575049] dark:text-[#B5AEA3]">
+              Belum ada foto unit untuk perumahan ini. Upload sekali, lalu pilih
+              berulang di setiap unit di bawah.
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+              {unitPhotos.map((asset, idx) => (
+                <div
+                  key={asset.id}
+                  className="group relative rounded-lg overflow-hidden border border-[var(--vk-color-border)] bg-black/[0.03]"
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPreviewLightbox({ tab: "unit_photo", index: idx })
+                    }
+                    className="block w-full aspect-[4/3] p-0 border-0 bg-transparent cursor-zoom-in"
+                    aria-label={`Lihat foto ${asset.label ?? idx + 1}`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={asset.thumbnailUrl}
+                      alt={asset.label ?? `Foto unit ${idx + 1}`}
+                      className="w-full h-full object-cover"
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deletingAssetId === asset.id || isBusy}
+                    onClick={() => void handleDeleteAsset(asset)}
+                    className="absolute top-1 right-1 w-6 h-6 rounded-md bg-black/65 hover:bg-[#B91C1C] text-white flex items-center justify-center cursor-pointer"
+                    aria-label={`Hapus foto ${asset.label ?? idx + 1}`}
+                    title="Hapus dari pustaka perumahan"
+                  >
+                    <Trash2 size={12} aria-hidden="true" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Pustaka Denah */}
+        <div className="bento-tile flex flex-col gap-3 h-full">
+          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5">
+            <div className="min-w-0 flex-1">
+              <h2 className="bento-tile-title">
+                2B. Pustaka Denah ({floorPlans.length})
+              </h2>
+              <p className="bento-muted !text-[12px]">
+                Unggah 1 atau lebih gambar denah khusus{" "}
+                <strong>{activeProject?.name ?? "perumahan ini"}</strong>.
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                disabled={isBusy || !activeProject}
+                onClick={() => setCameraOpenKind("floor_plan")}
+                className="vk-btn dp-catalog-btn"
+              >
+                <Camera size={14} aria-hidden="true" />
+                <span>Kamera</span>
+              </button>
+              <button
+                type="button"
+                disabled={isBusy || !activeProject}
+                onClick={() => floorPlanFileInputRef.current?.click()}
+                className="vk-btn vk-btn--primary dp-catalog-btn"
+              >
+                <LayoutGrid size={14} aria-hidden="true" />
+                <span>
+                  {uploadingKind === "floor_plan"
+                    ? "Mengunggah..."
+                    : "Upload Denah"}
+                </span>
+              </button>
+            </div>
+            <input
+              ref={floorPlanFileInputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              hidden
+              onChange={(e) => handleFileInputChange(e, "floor_plan")}
+            />
+          </div>
+
+          {floorPlans.length === 0 ? (
+            <div className="flex-1 flex items-center justify-center rounded-xl border border-dashed border-[var(--vk-color-border)] p-5 text-center text-[12.5px] text-[#575049] dark:text-[#B5AEA3]">
+              Belum ada gambar denah untuk perumahan ini. Upload sekali, lalu
+              tinggal centang untuk unit yang menggunakan denah tersebut.
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+              {floorPlans.map((asset, idx) => (
+                <div
+                  key={asset.id}
+                  className="group relative rounded-lg overflow-hidden border border-[var(--vk-color-border)] bg-black/[0.03]"
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPreviewLightbox({ tab: "floor_plan", index: idx })
+                    }
+                    className="block w-full aspect-[4/3] p-0 border-0 bg-transparent cursor-zoom-in"
+                    aria-label={`Lihat denah ${asset.label ?? idx + 1}`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={asset.thumbnailUrl}
+                      alt={asset.label ?? `Denah ${idx + 1}`}
+                      className="w-full h-full object-cover"
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deletingAssetId === asset.id || isBusy}
+                    onClick={() => void handleDeleteAsset(asset)}
+                    className="absolute top-1 right-1 w-6 h-6 rounded-md bg-black/65 hover:bg-[#B91C1C] text-white flex items-center justify-center cursor-pointer"
+                    aria-label={`Hapus denah ${asset.label ?? idx + 1}`}
+                    title="Hapus dari pustaka perumahan"
+                  >
+                    <Trash2 size={12} aria-hidden="true" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {uploadStatusMsg ? (
+        <div className="bento-banner bento-banner--ok" role="status">
+          <CheckCircle2 aria-hidden="true" style={{ flexShrink: 0 }} />
+          <span>{uploadStatusMsg}</span>
+        </div>
+      ) : null}
+
+      {assetsError ? (
+        <div className="bento-banner bento-banner--err" role="alert">
+          <AlertTriangle aria-hidden="true" style={{ flexShrink: 0 }} />
+          <span>{assetsError}</span>
+        </div>
+      ) : null}
+
+      {/* Bagian 3: Antrean Input Unit 1-per-1 */}
+      <section className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-serif text-[19px] font-bold">
+              3. Daftar Unit Baru ({rows.length} Unit)
+            </h2>
+            <p className="bento-muted !text-[12.5px]">
+              Isi unit satu per satu lalu klik <strong>+ Tambah Unit</strong>{" "}
+              atau <strong>Duplikat</strong> untuk menambah unit berikutnya
+              sebelum menekan <strong>Simpan Semua</strong>.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => handleDuplicateRow(rows.length - 1)}
+              className="vk-btn dp-catalog-btn"
+            >
+              <Copy size={14} aria-hidden="true" />
+              <span>Duplikat Terakhir</span>
+            </button>
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={handleAddEmptyRow}
+              className="vk-btn vk-btn--primary dp-catalog-btn"
+            >
+              <Plus size={14} aria-hidden="true" />
+              <span>Tambah Unit</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-3">
+          {rows.map((row, idx) => {
+            const typeErr = rowErrors[idx];
+
+            return (
+              <article
+                key={row.localId}
+                className={`bento-tile flex flex-col gap-3 ${
+                  typeErr ? "!border-[#B91C1C]" : ""
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--vk-color-border)]">
+                  <div className="flex items-center gap-2">
+                    <span className="bento-badge bento-badge--komersil">
+                      Unit #{idx + 1}
+                    </span>
+                    <span className="text-[12.5px] text-[#575049] dark:text-[#B5AEA3]">
+                      {sessionBlock.trim() || "Tanpa blok"}
+                      {row.unitCode.trim() ? ` · ${row.unitCode.trim()}` : ""}
+                      {row.typeName.trim() ? ` · Tipe ${row.typeName.trim()}` : ""}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleDuplicateRow(idx)}
+                      className="vk-btn dp-catalog-btn"
+                      title="Salin tipe, harga, foto, dan denah lalu naikkan nomor unit"
+                    >
+                      <Copy size={13} aria-hidden="true" />
+                      <span>Duplikat</span>
+                    </button>
+                    {rows.length > 1 ? (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleRemoveRow(row.localId)}
+                        className="vk-btn vk-btn--ghost dp-catalog-btn"
+                        style={{ color: "var(--vk-color-danger)" }}
+                        aria-label={`Hapus Unit #${idx + 1}`}
+                      >
+                        <Trash2 size={13} aria-hidden="true" />
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+
+                  <div className="bento-field">
+                    <label
+                      className="bento-label"
+                      htmlFor={`${row.localId}-code`}
+                    >
+                      No. / Kode Unit (Opsional)
+                    </label>
+                    <input
+                      id={`${row.localId}-code`}
+                      type="text"
+                      className="bento-input"
+                      placeholder="Mis. A1"
+                      value={row.unitCode}
+                      onChange={(e) =>
+                        updateRow(row.localId, { unitCode: e.target.value })
+                      }
+                      disabled={isBusy}
+                    />
+                  </div>
+
+                  <div className="bento-field">
+                    <label
+                      className="bento-label"
+                      htmlFor={`${row.localId}-type`}
+                    >
+                      Tipe Unit *
+                    </label>
+                    <input
+                      id={`${row.localId}-type`}
+                      type="text"
+                      className={`bento-input ${
+                        typeErr ? "!border-[#B91C1C]" : ""
+                      }`}
+                      placeholder="Mis. 40/100"
+                      value={row.typeName}
+                      onChange={(e) => {
+                        updateRow(row.localId, { typeName: e.target.value });
+                        if (rowErrors[idx]) {
+                          setRowErrors((prev) => {
+                            const copy = { ...prev };
+                            delete copy[idx];
+                            return copy;
+                          });
+                        }
+                      }}
+                      disabled={isBusy}
+                    />
+                    {typeErr ? (
+                      <span className="bento-err" role="alert">
+                        {typeErr}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <div className="bento-field">
+                    <label
+                      className="bento-label"
+                      htmlFor={`${row.localId}-status`}
+                    >
+                      Kondisi Bangunan
+                    </label>
+                    <select
+                      id={`${row.localId}-status`}
+                      className="bento-select"
+                      value={row.buildingStatus}
+                      onChange={(e) =>
+                        updateRow(row.localId, {
+                          buildingStatus: e.target
+                            .value as DraftUnitRow["buildingStatus"],
+                        })
+                      }
+                      disabled={isBusy}
+                    >
+                      <option value="siap_bangun">Siap Bangun</option>
+                      <option value="siap_huni">Siap Huni</option>
+                      <option value="indent">Indent</option>
+                    </select>
+                  </div>
+
+                  <div className="bento-field">
+                    <label
+                      className="bento-label"
+                      htmlFor={`${row.localId}-price`}
+                    >
+                      Harga (Rp)
+                    </label>
+                    <input
+                      id={`${row.localId}-price`}
+                      type="text"
+                      inputMode="numeric"
+                      className="bento-input bento-num"
+                      placeholder="Mis. 260.000.000"
+                      value={row.priceInput}
+                      onChange={(e) =>
+                        updateRow(row.localId, {
+                          priceInput: formatThousandDots(e.target.value),
+                        })
+                      }
+                      disabled={isBusy}
+                    />
+                  </div>
+                </div>
+
+                <div className="bento-field">
+                  <label
+                    className="bento-label"
+                    htmlFor={`${row.localId}-notes`}
+                  >
+                    Keterangan / Catatan Unit (Opsional)
+                  </label>
+                  <input
+                    id={`${row.localId}-notes`}
+                    type="text"
+                    className="bento-input"
+                    placeholder="Mis. Kavling Hook, Hadap Timur, Free Kanopi"
+                    value={row.notes}
+                    onChange={(e) =>
+                      updateRow(row.localId, { notes: e.target.value })
+                    }
+                    disabled={isBusy}
+                  />
+                </div>
+
+                {/* Pemilih Foto Unit & Denah dari Pustaka Perumahan */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-[var(--vk-color-border)]">
+                  <div className="flex flex-col gap-1.5">
+                    <span className="bento-label">
+                      Pilih Foto Unit ({row.photoAssetIds.length} dipilih)
+                    </span>
+                    {unitPhotos.length === 0 ? (
+                      <span className="bento-hint" style={{ margin: 0 }}>
+                        Upload foto pada panel 2A terlebih dahulu.
+                      </span>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {unitPhotos.map((asset) => {
+                          const orderIdx = row.photoAssetIds.indexOf(asset.id);
+                          const selected = orderIdx !== -1;
+                          return (
+                            <button
+                              key={asset.id}
+                              type="button"
+                              onClick={() =>
+                                toggleRowAsset(
+                                  row.localId,
+                                  "unit_photo",
+                                  asset.id
+                                )
+                              }
+                              className={`relative w-16 h-12 rounded-lg overflow-hidden border-2 p-0 cursor-pointer transition-all ${
+                                selected
+                                  ? "border-[#134E3A] ring-2 ring-[#134E3A]/30"
+                                  : "border-[var(--vk-color-border)] opacity-75 hover:opacity-100"
+                              }`}
+                              aria-pressed={selected}
+                              title={
+                                selected
+                                  ? orderIdx === 0
+                                    ? "Foto #1 (Sampul kartu)"
+                                    : `Foto #${orderIdx + 1}`
+                                  : "Klik untuk memilih foto ini"
+                              }
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={asset.thumbnailUrl}
+                                alt={asset.label ?? "Foto unit"}
+                                className="w-full h-full object-cover"
+                              />
+                              {selected ? (
+                                <span className="absolute top-0.5 left-0.5 rounded bg-[#134E3A] text-white text-[10px] font-bold px-1 leading-tight">
+                                  {orderIdx === 0 ? "#1" : `#${orderIdx + 1}`}
+                                </span>
+                              ) : null}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <span className="bento-label">
+                      Pilih Denah ({row.floorPlanAssetIds.length} dipilih)
+                    </span>
+                    {floorPlans.length === 0 ? (
+                      <span className="bento-hint" style={{ margin: 0 }}>
+                        Upload denah pada panel 2B terlebih dahulu.
+                      </span>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {floorPlans.map((asset) => {
+                          const selected = row.floorPlanAssetIds.includes(
+                            asset.id
+                          );
+                          return (
+                            <button
+                              key={asset.id}
+                              type="button"
+                              onClick={() =>
+                                toggleRowAsset(
+                                  row.localId,
+                                  "floor_plan",
+                                  asset.id
+                                )
+                              }
+                              className={`relative w-16 h-12 rounded-lg overflow-hidden border-2 p-0 cursor-pointer transition-all ${
+                                selected
+                                  ? "border-[#134E3A] ring-2 ring-[#134E3A]/30"
+                                  : "border-[var(--vk-color-border)] opacity-75 hover:opacity-100"
+                              }`}
+                              aria-pressed={selected}
+                              title={
+                                selected
+                                  ? "Denah dipilih"
+                                  : "Klik untuk memilih denah ini"
+                              }
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={asset.thumbnailUrl}
+                                alt={asset.label ?? "Denah"}
+                                className="w-full h-full object-cover"
+                              />
+                              {selected ? (
+                                <span className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-[#134E3A] text-white flex items-center justify-center">
+                                  <Check size={10} aria-hidden="true" />
+                                </span>
+                              ) : null}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={handleAddEmptyRow}
+            className="vk-btn vk-btn--primary"
+          >
+            <Plus size={15} aria-hidden="true" />
+            <span>Tambah Unit Baru</span>
+          </button>
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => handleDuplicateRow(rows.length - 1)}
+            className="vk-btn"
+          >
+            <Copy size={15} aria-hidden="true" />
+            <span>Duplikat Unit Terakhir</span>
+          </button>
+        </div>
+      </section>
+
+      {submitError ? (
+        <div className="bento-banner bento-banner--err" role="alert">
+          <AlertTriangle aria-hidden="true" style={{ flexShrink: 0 }} />
+          <span>{submitError}</span>
+        </div>
+      ) : null}
+
+      {successMsg ? (
+        <div className="bento-banner bento-banner--ok" role="status">
+          <CheckCircle2 aria-hidden="true" style={{ flexShrink: 0 }} />
+          <span>{successMsg}</span>
+        </div>
+      ) : null}
+
+      {/* Bagian 4: Sticky Bar Simpan Semua */}
+      <div className="fixed bottom-[64px] lg:bottom-0 inset-x-0 z-30 border-t border-[var(--vk-color-border)] bg-[var(--vk-color-bg)]/95 backdrop-blur-md shadow-[0_-6px_24px_rgba(15,23,20,0.08)]">
+        <div className="mx-auto max-w-[1140px] px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 lg:pl-[228px]">
+          <div className="min-w-0">
+            <p className="font-semibold text-[13.5px] truncate">
+              Siap menyimpan {rows.length} unit
+              {activeProject ? ` ke ${activeProject.name}` : ""}
+            </p>
+            {isBlockedByDuplicate && sessionBlockDuplicate ? (
+              <p className="text-[12px] text-[#B91C1C] dark:text-[#FCA5A5] truncate">
+                Klik &quot;Tambah Unit ke {sessionBlockDuplicate.existingLabel}
+                &quot; atau ganti nama blok.
+              </p>
+            ) : sessionBlockDuplicate && allowExistingBlock ? (
+              <p className="text-[12px] text-[#134E3A] dark:text-[#6EE7B7] truncate">
+                Akan ditambahkan ke {sessionBlockDuplicate.existingLabel} yang
+                sudah ada.
+              </p>
+            ) : (
+              <p className="bento-muted !text-[12px] truncate">
+                Otomatis terakumulasi ke total stok perumahan.
+              </p>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <Link href={backHref} className="vk-btn">
+              Batal
+            </Link>
+            <button
+              type="button"
+              disabled={isBusy || !activeProject || isBlockedByDuplicate}
+              onClick={() => void handleSaveAll()}
+              className="vk-btn vk-btn--primary"
+            >
+              {saving ? (
+                <>
+                  <Loader2 size={15} className="animate-spin" aria-hidden="true" />
+                  <span>Menyimpan...</span>
+                </>
+              ) : (
+                <span>Simpan Semua ({rows.length} Unit)</span>
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <CameraCaptureModal
+        open={Boolean(cameraOpenKind)}
+        onClose={() => setCameraOpenKind(null)}
+        title={
+          cameraOpenKind === "floor_plan"
+            ? "Ambil Foto Denah"
+            : "Ambil Foto Unit"
+        }
+        onCapture={(file) => {
+          const targetKind = cameraOpenKind ?? "unit_photo";
+          setCameraOpenKind(null);
+          void uploadAssetFiles([file], targetKind);
+        }}
+      />
+
+      <UnitMediaLightbox
+        open={Boolean(previewLightbox)}
+        onClose={() => setPreviewLightbox(null)}
+        title={activeProject?.name ?? "Pustaka Aset Unit"}
+        subtitle="Pratinjau pustaka foto & denah perumahan"
+        unitPhotos={lightboxPhotos}
+        floorPlans={lightboxFloorPlans}
+        initialTab={previewLightbox?.tab ?? "unit_photo"}
+        initialIndex={previewLightbox?.index ?? 0}
+      />
+    </div>
+  );
+}
