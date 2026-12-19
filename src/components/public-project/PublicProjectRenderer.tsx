@@ -15,6 +15,7 @@ import {
   Tag,
   Wallet,
 } from "lucide-react";
+import { ProjectPaymentMethods } from "@/components/public-project/ProjectPaymentMethods";
 import { ProjectStatusBadges } from "@/components/public-project/ProjectStatusBadges";
 import { PublicPhotoGallery } from "@/components/public-project/PublicPhotoGallery";
 import { PublicProjectTopbar } from "@/components/public-project/PublicProjectTopbar";
@@ -29,7 +30,7 @@ import { buildWhatsappHref } from "@/lib/brochure/schema";
 import {
   formatBuildingStatus,
   formatHousingType,
-  formatPaymentMethod,
+  formatPhoneNumberId,
   formatRupiah,
 } from "@/lib/format";
 import type { PublicProjectDetailData } from "@/lib/public-project";
@@ -259,21 +260,12 @@ export function PublicProjectRenderer({
                     </p>
                   )}
 
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
-                    {stats.uniqueMethods.map((m) => (
-                      <span
-                        key={m}
-                        className="rounded-full px-3 py-1 text-[12px] font-semibold bg-[#EFECE4] text-[#3B3932] dark:bg-white/10 dark:text-[#F5F2EC]"
-                      >
-                        {formatPaymentMethod(m)}
-                      </span>
-                    ))}
-                    {stats.paymentNote ? (
-                      <span className="text-[12.5px] text-[#575049] dark:text-[#B5AEA3]">
-                        {stats.paymentNote}
-                      </span>
-                    ) : null}
-                  </div>
+                  <ProjectPaymentMethods
+                    layoutId="editorial_luxury"
+                    methods={stats.uniqueMethods}
+                    paymentNote={stats.paymentNote}
+                    className="mt-1"
+                  />
 
                   <div className="flex flex-wrap items-center gap-2 text-[13.5px] pt-1 text-[#4A4640] dark:text-[#C5BFB6]">
                     <MapPin size={15} className="shrink-0 text-[#575049] dark:text-[#B5AEA3]" aria-hidden="true" />
@@ -316,9 +308,9 @@ export function PublicProjectRenderer({
                         <p className="font-semibold text-[15px] truncate">
                           {project.salesContact.salesName || "Konsultan Pemasaran"}
                         </p>
-                        <p className="text-[12.5px] text-[#575049] dark:text-[#B5AEA3] truncate">
+                        <p className="bento-num text-[12.5px] text-[#575049] dark:text-[#B5AEA3] truncate">
                           {project.salesContact.whatsappNumber
-                            ? `Konsultan Pemasaran · ${project.salesContact.whatsappNumber}`
+                            ? formatPhoneNumberId(project.salesContact.whatsappNumber)
                             : "Konsultan Pemasaran"}
                         </p>
                       </div>
@@ -448,18 +440,10 @@ export function PublicProjectRenderer({
                     </span>
                   </div>
 
-                  {stats.uniqueMethods.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5">
-                      {stats.uniqueMethods.map((m) => (
-                        <span
-                          key={m}
-                          className="rounded-full border border-[#DCDAD2] bg-[#FAF9F6] dark:border-white/20 dark:bg-white/5 px-2.5 py-0.5 text-[11.5px] font-medium"
-                        >
-                          {formatPaymentMethod(m)}
-                        </span>
-                      ))}
-                    </div>
-                  ) : null}
+                  <ProjectPaymentMethods
+                    layoutId="compact_split"
+                    methods={stats.uniqueMethods}
+                  />
 
                   <div className="mt-auto pt-3 border-t border-[#EAE7DF] dark:border-white/10 flex flex-col gap-2.5">
                     {project.salesContact ? (
@@ -469,12 +453,16 @@ export function PublicProjectRenderer({
                           avatarUrl={project.salesContact.salesAvatarUrl}
                           className="w-8 h-8 rounded-full bg-[#268558] text-white text-[11.5px] font-bold flex items-center justify-center shrink-0"
                         />
-                        <span className="text-[13px] font-medium truncate">
-                          {project.salesContact.salesName || "Tim Pemasaran"}
-                          {project.salesContact.whatsappNumber
-                            ? ` · ${project.salesContact.whatsappNumber}`
-                            : ""}
-                        </span>
+                        <div className="min-w-0">
+                          <p className="text-[13px] font-semibold leading-tight truncate">
+                            {project.salesContact.salesName || "Tim Pemasaran"}
+                          </p>
+                          {project.salesContact.whatsappNumber ? (
+                            <p className="bento-num text-[12px] text-[#575049] dark:text-[#B5AEA3] truncate">
+                              {formatPhoneNumberId(project.salesContact.whatsappNumber)}
+                            </p>
+                          ) : null}
+                        </div>
                       </div>
                     ) : null}
 
@@ -647,16 +635,35 @@ export function PublicProjectRenderer({
                       <span>Hubungi via WhatsApp</span>
                     </a>
                   ) : null}
-                  {project.mapsUrl ? (
-                    <a
-                      href={project.mapsUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="dp-pub-btn w-full justify-center"
+                  {project.brochureId || project.mapsUrl ? (
+                    <div
+                      className={`grid gap-2 ${
+                        project.brochureId && project.mapsUrl
+                          ? "grid-cols-2"
+                          : "grid-cols-1"
+                      }`}
                     >
-                      <ExternalLink size={14} aria-hidden="true" />
-                      <span>Buka Lokasi di Google Maps</span>
-                    </a>
+                      {project.brochureId ? (
+                        <Link
+                          href={`/brosur/${project.brochureId}`}
+                          className="dp-pub-btn justify-center"
+                        >
+                          <FileText size={14} aria-hidden="true" />
+                          <span>Cek Brosur</span>
+                        </Link>
+                      ) : null}
+                      {project.mapsUrl ? (
+                        <a
+                          href={project.mapsUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="dp-pub-btn justify-center"
+                        >
+                          <ExternalLink size={14} aria-hidden="true" />
+                          <span>Google Maps</span>
+                        </a>
+                      ) : null}
+                    </div>
                   ) : null}
                 </div>
               </div>
@@ -664,32 +671,16 @@ export function PublicProjectRenderer({
 
             {/* Row 2: 3-Column Equal Bento Strip (Persis Ref D) */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-white dark:bg-[#1A1815] p-4 shadow-[0_2px_10px_rgba(23,20,18,0.03)] flex flex-col gap-2">
-                <span className="font-semibold text-[13.5px]">
-                  Metode Pembayaran
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {stats.uniqueMethods.length > 0 ? (
-                    stats.uniqueMethods.map((m) => (
-                      <span
-                        key={m}
-                        className="rounded-full border border-[#DCDAD2] bg-[#FAF9F6] dark:border-white/20 dark:bg-white/5 px-2.5 py-0.5 text-[11.5px] font-medium"
-                      >
-                        {formatPaymentMethod(m)}
-                      </span>
-                    ))
-                  ) : (
-                    <span className="text-[12.5px] text-[#575049] dark:text-[#B5AEA3]">
-                      Tanyakan ke konsultan
-                    </span>
-                  )}
-                </div>
-                <p className="text-[12px] text-[#575049] dark:text-[#B5AEA3]">
-                  {stats.paymentNote || "Skema pembayaran fleksibel dan mudah."}
-                </p>
+              <div className="rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-white dark:bg-[#1A1815] px-4 py-3 shadow-[0_2px_10px_rgba(23,20,18,0.03)]">
+                <ProjectPaymentMethods
+                  layoutId="architectural_bento"
+                  methods={stats.uniqueMethods}
+                  paymentNote={stats.paymentNote}
+                  emptyLabel="Tanyakan ke konsultan"
+                />
               </div>
 
-              <div className="rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-white dark:bg-[#1A1815] p-4 shadow-[0_2px_10px_rgba(23,20,18,0.03)] flex flex-col gap-2">
+              <div className="rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-white dark:bg-[#1A1815] px-4 py-3 shadow-[0_2px_10px_rgba(23,20,18,0.03)] flex flex-col gap-1.5">
                 <span className="font-semibold text-[13.5px]">
                   Lokasi &amp; Akses
                 </span>
@@ -701,8 +692,8 @@ export function PublicProjectRenderer({
                       : project.area}
                   </span>
                 </p>
-                <div className="mt-auto flex flex-wrap items-center gap-3 pt-1">
-                  {project.mapsUrl ? (
+                {project.mapsUrl ? (
+                  <div className="mt-auto flex flex-wrap items-center gap-3 pt-1">
                     <a
                       href={project.mapsUrl}
                       target="_blank"
@@ -712,20 +703,11 @@ export function PublicProjectRenderer({
                       <span>Lihat Rute Maps</span>
                       <ArrowRight size={13} aria-hidden="true" />
                     </a>
-                  ) : null}
-                  {project.siteplanUrl ? (
-                    <button
-                      type="button"
-                      onClick={onOpenSiteplan}
-                      className="bg-transparent border-0 p-0 text-[12.5px] font-semibold text-[#134E3A] dark:text-[#6EE7B7] hover:underline cursor-pointer"
-                    >
-                      Lihat Siteplan
-                    </button>
-                  ) : null}
-                </div>
+                  </div>
+                ) : null}
               </div>
 
-              <div className="rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-white dark:bg-[#1A1815] p-4 shadow-[0_2px_10px_rgba(23,20,18,0.03)] flex items-center justify-between gap-3">
+              <div className="rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-white dark:bg-[#1A1815] px-4 py-3 shadow-[0_2px_10px_rgba(23,20,18,0.03)] flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <SalesAvatar
                     name={project.salesContact?.salesName}
@@ -733,15 +715,12 @@ export function PublicProjectRenderer({
                     className="w-10 h-10 rounded-full bg-[#134E3A] text-white font-bold text-[12.5px] flex items-center justify-center shrink-0"
                   />
                   <div className="min-w-0">
-                    <span className="text-[11px] font-medium text-[#575049] dark:text-[#B5AEA3] block">
-                      Konsultan Pemasaran
-                    </span>
-                    <p className="font-semibold text-[14px] truncate">
+                    <p className="font-semibold text-[14px] leading-tight truncate">
                       {project.salesContact?.salesName || "Tim Marketing"}
                     </p>
                     {project.salesContact?.whatsappNumber ? (
-                      <p className="bento-num text-[12px] text-[#575049] dark:text-[#B5AEA3] truncate">
-                        {project.salesContact.whatsappNumber}
+                      <p className="bento-num text-[12px] text-[#575049] dark:text-[#B5AEA3] truncate mt-0.5">
+                        {formatPhoneNumberId(project.salesContact.whatsappNumber)}
                       </p>
                     ) : null}
                   </div>
@@ -815,7 +794,6 @@ export function PublicProjectRenderer({
               coverUrl={project.coverUrl}
               photos={project.photos}
               onOpenLightbox={onOpenLightbox}
-              brochureId={project.brochureId}
             />
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
@@ -887,11 +865,12 @@ export function PublicProjectRenderer({
                       <Wallet size={12} aria-hidden="true" />
                       <span>Skema Bayar</span>
                     </span>
-                    <span className="font-semibold text-[14px] mt-1 block truncate">
-                      {stats.uniqueMethods.length > 0
-                        ? stats.uniqueMethods.map(formatPaymentMethod).join(" · ")
-                        : "Fleksibel"}
-                    </span>
+                    <ProjectPaymentMethods
+                      layoutId="zillow_premier"
+                      methods={stats.uniqueMethods}
+                      emptyLabel="Fleksibel"
+                      className="mt-1"
+                    />
                   </div>
                 </div>
 
@@ -929,8 +908,7 @@ export function PublicProjectRenderer({
                   whatsappHref={stats.whatsappHref}
                   brochureId={project.brochureId}
                   mapsUrl={project.mapsUrl}
-                  siteplanUrl={project.siteplanUrl}
-                  onOpenSiteplan={onOpenSiteplan}
+                  siteplanUrl={null}
                 />
                 <SiteplanMiniCard
                   siteplanUrl={project.siteplanUrl}
@@ -938,6 +916,7 @@ export function PublicProjectRenderer({
                   projectName={project.name}
                   onOpen={onOpenSiteplan}
                   compact
+                  variant="dark_forest"
                 />
               </div>
             </div>
@@ -1035,32 +1014,12 @@ export function PublicProjectRenderer({
                   </ul>
                 </div>
 
-                <div className="pt-4 border-t border-[#EAE2D0] dark:border-white/10 flex flex-col gap-2">
-                  <span className="text-[11.5px] font-semibold text-[#575049] dark:text-[#B5AEA3]">
-                    Skema Pembayaran
-                  </span>
-                  <div className="flex flex-wrap gap-2">
-                    {stats.uniqueMethods.length > 0 ? (
-                      stats.uniqueMethods.map((m) => (
-                        <span
-                          key={m}
-                          className="rounded-full px-3 py-1 text-[12px] font-semibold bg-[#F3EDE0] text-[#3F3A32] dark:bg-white/10 dark:text-[#F5F2EC]"
-                        >
-                          {formatPaymentMethod(m)}
-                        </span>
-                      ))
-                    ) : (
-                      <span className="text-[12.5px] text-[#575049] dark:text-[#B5AEA3]">
-                        Konsultasi skema pembayaran dengan sales
-                      </span>
-                    )}
-                  </div>
-                  {stats.paymentNote ? (
-                    <p className="text-[12.5px] text-[#575049] dark:text-[#B5AEA3]">
-                      {stats.paymentNote}
-                    </p>
-                  ) : null}
-                </div>
+                <ProjectPaymentMethods
+                  layoutId="warm_tropical"
+                  methods={stats.uniqueMethods}
+                  paymentNote={stats.paymentNote}
+                  emptyLabel="Konsultasi skema pembayaran dengan sales"
+                />
               </section>
 
               {/* Kartu Harga & Sales beraksen garis atas hijau 4px (Persis Ref F) */}
@@ -1094,11 +1053,10 @@ export function PublicProjectRenderer({
                         <p className="font-semibold text-[14.5px] truncate">
                           {project.salesContact.salesName || "Konsultan Pemasaran"}
                         </p>
-                        <p className="text-[12.5px] text-[#575049] dark:text-[#B5AEA3] truncate">
-                          Konsultan Siap Membantu
+                        <p className="bento-num text-[12.5px] text-[#575049] dark:text-[#B5AEA3] truncate">
                           {project.salesContact.whatsappNumber
-                            ? ` · ${project.salesContact.whatsappNumber}`
-                            : ""}
+                            ? formatPhoneNumberId(project.salesContact.whatsappNumber)
+                            : "Konsultan Siap Membantu"}
                         </p>
                       </div>
                     </div>
@@ -1222,11 +1180,12 @@ export function PublicProjectRenderer({
                     <span className="text-[11.5px] font-medium text-[#575049] dark:text-[#B5AEA3] block">
                       Metode Bayar
                     </span>
-                    <span className="font-semibold text-[14.5px] mt-0.5 block truncate">
-                      {stats.uniqueMethods.length > 0
-                        ? stats.uniqueMethods.map(formatPaymentMethod).join(" · ")
-                        : "Hubungi Sales"}
-                    </span>
+                    <ProjectPaymentMethods
+                      layoutId="portal_modern"
+                      methods={stats.uniqueMethods}
+                      emptyLabel="Hubungi Sales"
+                      className="mt-1.5"
+                    />
                   </div>
                 </div>
 
@@ -1264,8 +1223,7 @@ export function PublicProjectRenderer({
                   whatsappHref={stats.whatsappHref}
                   brochureId={project.brochureId}
                   mapsUrl={project.mapsUrl}
-                  siteplanUrl={project.siteplanUrl}
-                  onOpenSiteplan={onOpenSiteplan}
+                  siteplanUrl={null}
                 />
                 <SiteplanMiniCard
                   siteplanUrl={project.siteplanUrl}

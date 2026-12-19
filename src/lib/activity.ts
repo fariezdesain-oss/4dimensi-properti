@@ -8,7 +8,14 @@ export async function logActivity(
   params: {
     entityType: string;
     entityId: string;
-    action: "create" | "update" | "delete" | "sold" | "undo_sold";
+    action:
+      | "create"
+      | "update"
+      | "delete"
+      | "sold"
+      | "undo_sold"
+      | "booked"
+      | "undo_booked";
     actorId: string;
     summary: string;
   },

@@ -157,6 +157,33 @@ export function formatPaymentMethod(
   }
 }
 
+/**
+ * Format nomor telepon/WhatsApp Indonesia ke gaya baca lokal bertanda hubung (mis. "083110396009" / "+62 831 1039 6009" -> "0831-1039-6009").
+ */
+export function formatPhoneNumberId(
+  value: string | null | undefined
+): string {
+  if (value === null || value === undefined) return "";
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+
+  let digits = trimmed.replace(/\D/g, "");
+  if (!digits) return trimmed;
+
+  if (digits.startsWith("628")) {
+    digits = `0${digits.slice(2)}`;
+  } else if (digits.startsWith("8") && digits.length >= 9) {
+    digits = `0${digits}`;
+  }
+
+  if (digits.length <= 4) return digits;
+  if (digits.length <= 8) return `${digits.slice(0, 4)}-${digits.slice(4)}`;
+  if (digits.length <= 13) {
+    return `${digits.slice(0, 4)}-${digits.slice(4, 8)}-${digits.slice(8)}`;
+  }
+  return digits.replace(/(\d{4})(?=\d)/g, "$1-");
+}
+
 export function formatDateTimeId(value: Date | string): string {
   const date = typeof value === "string" ? new Date(value) : value;
   if (Number.isNaN(date.getTime())) return "-";

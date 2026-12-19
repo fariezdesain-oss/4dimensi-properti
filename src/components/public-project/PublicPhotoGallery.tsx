@@ -428,58 +428,58 @@ export function PublicPhotoGallery({
         )
       ) : sidePhotos.length === 1 ? (
         <div
-          className={`grid grid-cols-1 md:grid-cols-12 h-auto md:h-[380px] ${
+          className={`grid grid-cols-1 md:grid-cols-12 md:grid-rows-1 h-auto md:h-[380px] overflow-hidden ${
             isTightMosaic ? "gap-[3px]" : "gap-2"
           }`}
         >
           <button
             type="button"
             onClick={() => onOpenLightbox(0)}
-            className="md:col-span-8 block w-full h-[220px] md:h-full p-0 border-0 bg-transparent cursor-zoom-in overflow-hidden"
+            className="md:col-span-8 block w-full h-[220px] md:h-full min-h-0 p-0 border-0 bg-transparent cursor-zoom-in overflow-hidden"
             aria-label={`Perbesar foto utama ${projectName}`}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={mainPhoto.fullUrl}
               alt={projectName}
-              className="w-full h-full object-cover"
+              className="block w-full h-full object-cover"
             />
           </button>
           <button
             type="button"
             onClick={() => onOpenLightbox(1)}
-            className="md:col-span-4 block w-full h-[180px] md:h-full p-0 border-0 bg-transparent cursor-zoom-in overflow-hidden"
+            className="md:col-span-4 block w-full h-[180px] md:h-full min-h-0 p-0 border-0 bg-transparent cursor-zoom-in overflow-hidden"
             aria-label={`Perbesar foto kedua ${projectName}`}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={sidePhotos[0].fullUrl}
               alt={`${projectName} 2`}
-              className="w-full h-full object-cover"
+              className="block w-full h-full object-cover"
             />
           </button>
         </div>
       ) : (
         <div
-          className={`grid grid-cols-1 md:grid-cols-12 h-auto md:h-[380px] ${
+          className={`grid grid-cols-1 md:grid-cols-12 md:grid-rows-1 h-auto md:h-[380px] overflow-hidden ${
             isTightMosaic ? "gap-[3px]" : "gap-2"
           }`}
         >
           <button
             type="button"
             onClick={() => onOpenLightbox(0)}
-            className="md:col-span-8 block w-full h-[220px] md:h-full p-0 border-0 bg-transparent cursor-zoom-in overflow-hidden"
+            className="md:col-span-8 block w-full h-[220px] md:h-full min-h-0 p-0 border-0 bg-transparent cursor-zoom-in overflow-hidden"
             aria-label={`Perbesar foto utama ${projectName}`}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={mainPhoto.fullUrl}
               alt={projectName}
-              className="w-full h-full object-cover"
+              className="block w-full h-full object-cover"
             />
           </button>
           <div
-            className={`md:col-span-4 grid grid-cols-2 md:grid-cols-1 h-[120px] md:h-full ${
+            className={`md:col-span-4 grid grid-cols-2 grid-rows-1 md:grid-cols-1 md:grid-rows-2 h-[120px] md:h-full min-h-0 overflow-hidden ${
               isTightMosaic ? "gap-[3px]" : "gap-2"
             }`}
           >
@@ -488,14 +488,14 @@ export function PublicPhotoGallery({
                 key={photo.id}
                 type="button"
                 onClick={() => onOpenLightbox(idx + 1)}
-                className="block w-full h-full p-0 border-0 bg-transparent cursor-zoom-in overflow-hidden"
+                className="block w-full h-full min-h-0 p-0 border-0 bg-transparent cursor-zoom-in overflow-hidden"
                 aria-label={`Perbesar foto ${idx + 2}`}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={photo.thumbnailUrl}
                   alt={`${projectName} #${idx + 2}`}
-                  className="w-full h-full object-cover"
+                  className="block w-full h-full object-cover"
                 />
               </button>
             ))}
@@ -503,7 +503,7 @@ export function PublicPhotoGallery({
         </div>
       )}
 
-      <div className="absolute bottom-3 right-3 flex flex-wrap items-center gap-1.5">
+      <div className="absolute bottom-3 right-3 z-10 flex flex-wrap items-center gap-1.5">
         {displayPhotos.length > 0 ? (
           <button
             type="button"

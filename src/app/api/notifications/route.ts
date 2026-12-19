@@ -79,6 +79,24 @@ export async function GET(request: Request) {
     if (filter === "unread") return !item.isRead;
     if (filter === "low_stock") return item.type === "low_stock";
     if (filter === "unit_sold") return item.type === "unit_sold";
+    if (filter === "sales") {
+      return (
+        item.type === "unit_sold" ||
+        item.type === "unit_undo_sold" ||
+        item.type === "unit_booked" ||
+        item.type === "unit_undo_booked"
+      );
+    }
+    if (filter === "crud") {
+      return (
+        item.type === "project_create" ||
+        item.type === "project_update" ||
+        item.type === "project_delete" ||
+        item.type === "unit_create" ||
+        item.type === "unit_update" ||
+        item.type === "unit_delete"
+      );
+    }
     return true;
   });
 

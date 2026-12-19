@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { RevealCard, RevealSection } from "@/components/motion";
+import { NotificationPreferencesCard } from "@/components/pwa/NotificationPreferencesCard";
 import { ProfileEditModal } from "@/components/settings/ProfileEditModal";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
 import { authClient } from "@/lib/auth-client";
@@ -267,7 +268,7 @@ export default function PengaturanPage() {
     await installPrompt.prompt();
     const choice = await installPrompt.userChoice;
     if (choice.outcome === "accepted") {
-      setInstallNote("Aplikasi Data Properti dipasang ke layar utama.");
+      setInstallNote("Aplikasi 4Dimensi Properti dipasang ke layar utama.");
     }
     setInstallPrompt(null);
   }
@@ -387,8 +388,8 @@ export default function PengaturanPage() {
         <RevealCard className="bento-tile bento-span-6" spotlight>
           <h2 className="bento-tile-title">Ambang Notifikasi Stok Menipis</h2>
           <p className="bento-muted">
-            Tentukan batas sisa unit per kelompok untuk memicu peringatan di pusat
-            notifikasi (saat ini: &lt;= {savedThreshold} unit).
+            Tentukan batas total sisa unit per perumahan untuk memicu peringatan
+            di pusat notifikasi (saat ini: &lt;= {savedThreshold} unit).
           </p>
 
           <form
@@ -557,6 +558,13 @@ export default function PengaturanPage() {
               <span>{installNote}</span>
             </div>
           ) : null}
+
+          <div
+            className="pt-3 mt-1"
+            style={{ borderTop: "1px solid var(--vk-color-border)" }}
+          >
+            <NotificationPreferencesCard compact />
+          </div>
         </RevealCard>
       </RevealSection>
 

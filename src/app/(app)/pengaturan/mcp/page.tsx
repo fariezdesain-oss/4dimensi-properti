@@ -54,7 +54,7 @@ const READ_ONLY_TOOLS = [
 
 const subscribeOrigin = () => () => {};
 const getOriginSnapshot = () => window.location.origin;
-const getOriginServerSnapshot = () => "https://data-properti.vercel.app";
+const getOriginServerSnapshot = () => "https://4dimensi-properti.vercel.app";
 
 export default function PengaturanMcpPage() {
   const isOnline = useOnlineStatus();

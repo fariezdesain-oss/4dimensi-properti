@@ -12,6 +12,10 @@ import { logActivity } from "@/lib/activity";
 import { parseJsonBody, validateUuid, zodErrorResponse } from "@/lib/api-utils";
 import { deleteCloudinaryAsset } from "@/lib/cloudinary";
 import { getHighResUrl, getThumbnailUrl } from "@/lib/cloudinary-urls";
+import {
+  checkAndPushProjectLowStock,
+  createAndPushNotifications,
+} from "@/lib/notifications";
 import { serializeUnitListing, syncProjectStatus } from "@/lib/project-status";
 import { requireApiSession } from "@/lib/session";
 import type { UnitMediaItem } from "@/lib/unit-assets";
@@ -340,6 +344,10 @@ export async function PATCH(
         unitPhotos,
         floorPlans,
       },
+      projectId: updated.projectId,
+      projectName: project?.name ?? "Perumahan",
+      unitLabel,
+      stockDecreased: updated.unitsAvailable < existing.unitsAvailable,
       projectStatus: sync.status,
       totalAvailable: sync.totalAvailable,
       oldPhotoPublicIds,
@@ -363,6 +371,25 @@ export async function PATCH(
     await Promise.allSettled(
       txResult.oldPhotoPublicIds.map((publicId) => deleteCloudinaryAsset(publicId))
     );
+  }
+
+  await createAndPushNotifications([
+    {
+      type: "unit_update",
+      projectId: txResult.projectId,
+      unitListingId: txResult.unit.id,
+      actorId: session.user.id,
+      projectName: txResult.projectName,
+      message: `${session.user.name || session.user.email || "Sales"} memperbarui unit ${txResult.unitLabel} pada ${txResult.projectName}.`,
+    },
+  ]);
+
+  if (txResult.stockDecreased) {
+    await checkAndPushProjectLowStock({
+      projectId: txResult.projectId,
+      projectName: txResult.projectName,
+      actorId: session.user.id,
+    });
   }
 
   return NextResponse.json({
@@ -435,6 +462,9 @@ export async function DELETE(
 
     return {
       deletedId: existing.id,
+      projectId: existing.projectId,
+      projectName: project?.name ?? "Perumahan",
+      unitLabel,
       projectStatus: sync.status,
       totalAvailable: sync.totalAvailable,
       photoPublicIds: unitPhotoRows.map((p) => p.cloudinaryPublicId),
@@ -455,6 +485,23 @@ export async function DELETE(
       )
     );
   }
+
+  await createAndPushNotifications([
+    {
+      type: "unit_delete",
+      projectId: deletedResult.projectId,
+      unitListingId: null,
+      actorId: session.user.id,
+      projectName: deletedResult.projectName,
+      message: `${session.user.name || session.user.email || "Sales"} menghapus unit ${deletedResult.unitLabel} dari ${deletedResult.projectName}.`,
+    },
+  ]);
+
+  await checkAndPushProjectLowStock({
+    projectId: deletedResult.projectId,
+    projectName: deletedResult.projectName,
+    actorId: session.user.id,
+  });
 
   return NextResponse.json({
     ok: true,

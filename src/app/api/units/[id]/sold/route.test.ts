@@ -330,5 +330,97 @@ describe("API Atomik Sold, Undo-Sold & Riwayat (T-019)", () => {
     expect(json.weeklySales).toHaveLength(4);
     expect(json.weeklySales[3].total).toBe(1);
   });
+
+  it("menandai unit sebagai Dibooking saat body mengirim status: 'booked' tanpa memicu low_stock bila total perumahan di atas ambang", async () => {
+    mockRequireApiSession.mockResolvedValue({
+      session: { user: { id: "sales-1", name: "Budi Santoso" } },
+      errorResponse: null,
+    });
+
+    const loggedActions: string[] = [];
+    const insertedNotifTypes: string[] = [];
+
+    mockTransaction.mockImplementation(async (callback) => {
+      let selectCall = 0;
+      const tx = {
+        update: () => ({
+          set: () => ({
+            where: () => ({
+              returning: async () => [
+                {
+                  id: UNIT_ID,
+                  projectId: PROJ_ID,
+                  blockName: "Blok A",
+                  unitCode: "A3",
+                  typeName: "40/100",
+                  unitsTotal: 1,
+                  unitsAvailable: 0,
+                  unitsBooked: 1,
+                  price: "275000000",
+                },
+              ],
+            }),
+          }),
+        }),
+        select: () => ({
+          from: () => ({
+            where: () => {
+              selectCall += 1;
+              if (selectCall === 1) {
+                return {
+                  limit: async () => [{ id: PROJ_ID, name: "Griya Asri" }],
+                };
+              }
+              if (selectCall === 2) {
+                return {
+                  limit: async () => [{ value: "3" }],
+                };
+              }
+              // Total seluruh unit perumahan masih 7/10 (> ambang 3)
+              return Promise.resolve([{ totalAvailable: 7, totalUnits: 10 }]);
+            },
+          }),
+        }),
+        insert: () => ({
+          values: async (val: unknown) => {
+            if (Array.isArray(val)) {
+              for (const row of val) {
+                if (typeof row === "object" && row !== null && "type" in row) {
+                  insertedNotifTypes.push(String((row as { type: unknown }).type));
+                }
+              }
+            } else if (
+              typeof val === "object" &&
+              val !== null &&
+              "action" in val &&
+              typeof (val as { action: unknown }).action === "string"
+            ) {
+              loggedActions.push((val as { action: string }).action);
+            }
+          },
+        }),
+      };
+      return callback(tx);
+    });
+
+    const res = await postSold(
+      new Request(`http://localhost/api/units/${UNIT_ID}/sold`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "booked" }),
+      }),
+      { params: Promise.resolve({ id: UNIT_ID }) }
+    );
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as {
+      unit: { unitsAvailable: number; unitsBooked: number };
+      lowStockTriggered: boolean;
+    };
+    expect(json.unit.unitsAvailable).toBe(0);
+    expect(json.unit.unitsBooked).toBe(1);
+    expect(json.lowStockTriggered).toBe(false);
+    expect(loggedActions).toContain("booked");
+    expect(insertedNotifTypes).toEqual(["unit_booked"]);
+  });
 });
 

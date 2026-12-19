@@ -697,7 +697,7 @@ export function BrochureStudio({
                     <input
                       id="b-brand-name"
                       className="bento-input"
-                      placeholder={project.developerName || "Data Properti"}
+                      placeholder={project.developerName || "4Dimensi Properti"}
                       value={brochure.config.brand.brandName ?? ""}
                       onChange={(e) =>
                         updateConfig((p) => ({

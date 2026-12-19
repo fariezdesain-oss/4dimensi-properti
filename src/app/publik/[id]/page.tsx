@@ -2,13 +2,13 @@
 
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
+import { PublicPhotoLightboxModal } from "@/components/public-project/PublicPhotoLightboxModal";
 import { PublicProjectRenderer } from "@/components/public-project/PublicProjectRenderer";
 import { PublicProjectTopbar } from "@/components/public-project/PublicProjectTopbar";
 import { SiteplanLightboxModal } from "@/components/public-project/SiteplanCard";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
-import { AccessibleModal } from "@/components/ui/AccessibleModal";
 import { formatHousingType } from "@/lib/format";
 import type { PublicProjectDetailData } from "@/lib/public-project";
 import {
@@ -132,11 +132,6 @@ export default function PublicProjectDetailPage() {
     setLightboxIndex(idx >= 0 ? idx : 0);
   }
 
-  const activePhoto =
-    lightboxIndex !== null && photos[lightboxIndex]
-      ? photos[lightboxIndex]
-      : null;
-
   const activeLayoutId =
     previewLayout ?? project?.layoutId ?? DEFAULT_PUBLIC_LAYOUT_ID;
   const displayedProject = project
@@ -241,58 +236,13 @@ export default function PublicProjectDetailPage() {
         )}
       </main>
 
-      <AccessibleModal
-        open={Boolean(activePhoto)}
+      <PublicPhotoLightboxModal
+        photos={photos}
+        activeIndex={lightboxIndex}
+        projectName={project?.name ?? "Perumahan"}
+        onChangeIndex={setLightboxIndex}
         onClose={() => setLightboxIndex(null)}
-        title={
-          activePhoto && lightboxIndex !== null
-            ? `Foto ${lightboxIndex + 1} dari ${photos.length}`
-            : "Pratinjau Foto"
-        }
-        maxWidth="840px"
-      >
-        {activePhoto ? (
-          <div className="flex flex-col gap-3">
-            <div className="overflow-hidden rounded-xl bg-black/5">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={activePhoto.fullUrl}
-                alt={`Foto ${project?.name ?? "Perumahan"}`}
-                className="w-full max-h-[68vh] object-contain mx-auto"
-              />
-            </div>
-            {photos.length > 1 && lightboxIndex !== null ? (
-              <div className="flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setLightboxIndex(
-                      (lightboxIndex - 1 + photos.length) % photos.length
-                    )
-                  }
-                  className="vk-btn"
-                >
-                  <ChevronLeft aria-hidden="true" />
-                  <span>Sebelumnya</span>
-                </button>
-                <span className="bento-hint" style={{ margin: 0 }}>
-                  {lightboxIndex + 1} / {photos.length}
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setLightboxIndex((lightboxIndex + 1) % photos.length)
-                  }
-                  className="vk-btn"
-                >
-                  <span>Berikutnya</span>
-                  <ChevronRight aria-hidden="true" />
-                </button>
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-      </AccessibleModal>
+      />
 
       <SiteplanLightboxModal
         open={siteplanOpen}

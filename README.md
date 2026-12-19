@@ -1,4 +1,4 @@
-# Data Properti - Katalog Perumahan (PWA + MCP Server)
+# 4Dimensi Properti - Katalog Perumahan (PWA + MCP Server)
 
 Aplikasi web **Progressive Web App (PWA)** berbahasa Indonesia untuk tim sales properti guna mencatat, memperbarui, membagikan brosur, dan menyajikan data perumahan, tipe unit, harga, stok, metode pembayaran, dan foto secara bersama. Dilengkapi **MCP Server read-only** terpisah per akun sales agar masing-masing agent AI / bot WhatsApp sales membaca katalog terbaru secara aman.
 

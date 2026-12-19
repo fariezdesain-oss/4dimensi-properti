@@ -11,6 +11,7 @@ interface AccessibleModalProps {
   children: ReactNode;
   footer?: ReactNode;
   maxWidth?: string;
+  compactMobile?: boolean;
 }
 
 const FOCUSABLE_SELECTOR =
@@ -23,6 +24,7 @@ export function AccessibleModal({
   children,
   footer,
   maxWidth = "480px",
+  compactMobile = false,
 }: AccessibleModalProps) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement | null>(null);
@@ -104,7 +106,7 @@ export function AccessibleModal({
 
   return createPortal(
     <div
-      className="vk-modal vk-modal--open"
+      className={`vk-modal vk-modal--open${compactMobile ? " vk-modal--compact" : ""}`}
       role="presentation"
       data-lenis-prevent=""
       data-lenis-prevent-wheel=""

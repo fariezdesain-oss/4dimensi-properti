@@ -83,19 +83,19 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: resolveMetadataBase(),
-  title: "Data Properti | Katalog Perumahan Tim Sales",
+  title: "4Dimensi Properti | Katalog Perumahan Tim Sales",
   description:
     "Aplikasi PWA database perumahan untuk tim sales properti dengan jalur MCP read-only untuk agent AI.",
   manifest: "/manifest.json",
-  applicationName: "Data Properti",
+  applicationName: "4Dimensi Properti",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Data Properti",
+    title: "4Dimensi Properti",
   },
   icons: {
     icon: [
-      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icons/favicon-32.png", sizes: "32x32", type: "image/png" },
       { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
       { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
     ],
@@ -105,10 +105,10 @@ export const metadata: Metadata = {
     ],
   },
   openGraph: {
-    title: "Data Properti | Katalog Perumahan Tim Sales",
+    title: "4Dimensi Properti | Katalog Perumahan Tim Sales",
     description:
       "Aplikasi PWA database perumahan untuk tim sales properti dengan jalur MCP read-only untuk agent AI.",
-    siteName: "Data Properti",
+    siteName: "4Dimensi Properti",
     locale: "id_ID",
     type: "website",
     images: [
@@ -116,7 +116,7 @@ export const metadata: Metadata = {
         url: "/icons/icon-512.png",
         width: 512,
         height: 512,
-        alt: "Logo Monogram Data Properti",
+        alt: "Logo 4Dimensi Properti",
       },
     ],
   },

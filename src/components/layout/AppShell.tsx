@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { BrandLogo, BrandLogoMark } from "@/components/brand/BrandLogo";
 import { SplitWordsHeading } from "@/components/motion";
+import { NotificationRealtimeBridge } from "@/components/pwa/NotificationRealtimeBridge";
 import { OfflineBanner } from "@/components/pwa/OfflineBanner";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
@@ -116,8 +117,8 @@ export function AppShell({
         aria-label="Navigasi utama"
       >
         <div className="bento-nav-brand">
-          <Link href="/" className="no-underline">
-            <BrandLogo size={30} />
+          <Link href="/" className="block max-w-full min-w-0 no-underline">
+            <BrandLogo size={32} stacked />
           </Link>
         </div>
 
@@ -167,7 +168,7 @@ export function AppShell({
           <Link
             href="/"
             className="no-print shrink-0 lg:hidden"
-            aria-label="Beranda Data Properti"
+            aria-label="Beranda 4Dimensi Properti"
           >
             <BrandLogoMark size={32} />
           </Link>
@@ -213,6 +214,7 @@ export function AppShell({
         ) : null}
         {children}
       </main>
+      <NotificationRealtimeBridge />
     </div>
   );
 }

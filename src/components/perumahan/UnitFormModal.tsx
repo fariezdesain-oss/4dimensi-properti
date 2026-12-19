@@ -28,6 +28,7 @@ export interface UnitItem {
   buildingStatus: "siap_huni" | "indent" | "siap_bangun";
   unitsTotal: number;
   unitsAvailable: number;
+  unitsBooked?: number;
   price: number | null;
   notes?: string | null;
   photoUrl?: string | null;

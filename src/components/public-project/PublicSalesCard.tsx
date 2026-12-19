@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ExternalLink, FileText, Map, MessageCircle } from "lucide-react";
 import { SalesAvatar } from "@/components/public-project/SalesAvatar";
-import { formatRupiah } from "@/lib/format";
+import { formatPhoneNumberId, formatRupiah } from "@/lib/format";
 import type { PublicProjectSalesContact } from "@/lib/public-project";
 
 interface PublicSalesCardProps {
@@ -46,7 +46,7 @@ export function PublicSalesCard({
 
   return (
     <aside
-      className={`${cardClass} ${sticky ? "lg:sticky lg:top-20" : ""}`}
+      className={`w-full ${cardClass} ${sticky ? "lg:sticky lg:top-20" : ""}`}
       style={{
         alignSelf: "start",
         ...(isWarmAccent
@@ -54,10 +54,10 @@ export function PublicSalesCard({
           : undefined),
       }}
     >
-      <div className="flex items-start justify-between gap-2.5">
-        <div>
+      <div className="flex flex-col gap-1">
+        <div className="flex items-center justify-between gap-2">
           <span
-            className={`text-[12px] font-medium block ${
+            className={`text-[12px] font-medium ${
               isDark
                 ? "text-emerald-100/80"
                 : "text-[#575049] dark:text-[#B5AEA3]"
@@ -65,27 +65,27 @@ export function PublicSalesCard({
           >
             Harga mulai
           </span>
-          <p
-            className={`bento-num text-[26px] font-bold leading-tight mt-0.5 ${
-              isDark ? "text-white" : "text-[#171412] dark:text-[#F5F2EC]"
+          <span
+            className={`shrink-0 inline-flex items-center rounded-full px-3 py-1 text-[11.5px] font-semibold ${
+              isDark
+                ? "bg-white/15 text-white border border-white/25"
+                : totalAvailable > 0
+                  ? "bg-[#E6F4EE] text-[#134E3A] dark:bg-emerald-950/70 dark:text-emerald-200"
+                  : "bg-red-100 text-red-800 dark:bg-red-950/70 dark:text-red-200"
             }`}
           >
-            {formatRupiah(minPrice)}
-          </p>
+            {totalUnits === 0
+              ? "Segera Hadir"
+              : `${totalAvailable} / ${totalUnits} Unit`}
+          </span>
         </div>
-        <span
-          className={`shrink-0 inline-flex items-center rounded-full px-3 py-1 text-[11.5px] font-semibold ${
-            isDark
-              ? "bg-white/15 text-white border border-white/25"
-              : totalAvailable > 0
-                ? "bg-[#E6F4EE] text-[#134E3A] dark:bg-emerald-950/70 dark:text-emerald-200"
-                : "bg-red-100 text-red-800 dark:bg-red-950/70 dark:text-red-200"
+        <p
+          className={`bento-num whitespace-nowrap text-[21px] sm:text-[23px] font-bold leading-tight mt-1 ${
+            isDark ? "text-white" : "text-[#171412] dark:text-[#F5F2EC]"
           }`}
         >
-          {totalUnits === 0
-            ? "Segera Hadir"
-            : `${totalAvailable} / ${totalUnits} Unit`}
-        </span>
+          {formatRupiah(minPrice)}
+        </p>
       </div>
 
       {salesContact ? (
@@ -114,14 +114,14 @@ export function PublicSalesCard({
               {salesContact.salesName || "Konsultan Pemasaran"}
             </p>
             <p
-              className={`text-[12.5px] truncate ${
+              className={`bento-num text-[12.5px] truncate ${
                 isDark
                   ? "text-emerald-100/80"
                   : "text-[#575049] dark:text-[#B5AEA3]"
               }`}
             >
               {salesContact.whatsappNumber
-                ? `Konsultan · ${salesContact.whatsappNumber}`
+                ? formatPhoneNumberId(salesContact.whatsappNumber)
                 : "Konsultan Pemasaran"}
             </p>
           </div>

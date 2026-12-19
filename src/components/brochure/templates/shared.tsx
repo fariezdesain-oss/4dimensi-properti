@@ -98,7 +98,7 @@ export function resolveBrochureData(
     config.brand.brandName ||
     (config.visibility.showDeveloper && project.developerName
       ? project.developerName
-      : "Data Properti");
+      : "4Dimensi Properti");
   const brandTagline =
     config.brand.brandTagline || formatHousingType(project.housingType);
 

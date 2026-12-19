@@ -5,11 +5,144 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Bell, CheckCheck, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { RevealCard, RevealSection } from "@/components/motion";
+import { NotificationPreferencesCard } from "@/components/pwa/NotificationPreferencesCard";
 import { formatDateTimeId } from "@/lib/format";
 import { OFFLINE_MUTATION_MESSAGE, useOnlineStatus } from "@/lib/use-online-status";
 
-type NotificationType = "low_stock" | "unit_sold";
-type NotificationFilter = "all" | "unread" | "low_stock" | "unit_sold";
+type NotificationType =
+  | "low_stock"
+  | "unit_sold"
+  | "unit_undo_sold"
+  | "unit_booked"
+  | "unit_undo_booked"
+  | "project_create"
+  | "project_update"
+  | "project_delete"
+  | "unit_create"
+  | "unit_update"
+  | "unit_delete";
+
+type NotificationFilter = "all" | "unread" | "low_stock" | "sales" | "crud";
+
+function getNotificationMeta(type: NotificationType): {
+  label: string;
+  badgeClass: string;
+  ctaLabel: string;
+  isSales: boolean;
+  isCrud: boolean;
+  toUnits: boolean;
+} {
+  switch (type) {
+    case "low_stock":
+      return {
+        label: "Stok Menipis",
+        badgeClass: "bento-badge--warn",
+        ctaLabel: "Buka Kelola Unit",
+        isSales: false,
+        isCrud: false,
+        toUnits: true,
+      };
+    case "unit_sold":
+      return {
+        label: "Unit Terjual",
+        badgeClass: "bento-badge--ok",
+        ctaLabel: "Lihat Unit",
+        isSales: true,
+        isCrud: false,
+        toUnits: true,
+      };
+    case "unit_undo_sold":
+      return {
+        label: "Batal Terjual",
+        badgeClass: "bento-badge--warn",
+        ctaLabel: "Lihat Unit",
+        isSales: true,
+        isCrud: false,
+        toUnits: true,
+      };
+    case "unit_booked":
+      return {
+        label: "Unit Dibooking",
+        badgeClass: "bento-badge--warn",
+        ctaLabel: "Lihat Unit",
+        isSales: true,
+        isCrud: false,
+        toUnits: true,
+      };
+    case "unit_undo_booked":
+      return {
+        label: "Batal Booking",
+        badgeClass: "bento-badge--komersil",
+        ctaLabel: "Lihat Unit",
+        isSales: true,
+        isCrud: false,
+        toUnits: true,
+      };
+    case "project_create":
+      return {
+        label: "Perumahan Baru",
+        badgeClass: "bento-badge--ok",
+        ctaLabel: "Lihat Perumahan",
+        isSales: false,
+        isCrud: true,
+        toUnits: false,
+      };
+    case "project_update":
+      return {
+        label: "Edit Perumahan",
+        badgeClass: "bento-badge--komersil",
+        ctaLabel: "Lihat Perumahan",
+        isSales: false,
+        isCrud: true,
+        toUnits: false,
+      };
+    case "project_delete":
+      return {
+        label: "Hapus Perumahan",
+        badgeClass: "bento-badge--danger",
+        ctaLabel: "Buka Katalog",
+        isSales: false,
+        isCrud: true,
+        toUnits: false,
+      };
+    case "unit_create":
+      return {
+        label: "Unit Baru",
+        badgeClass: "bento-badge--ok",
+        ctaLabel: "Lihat Unit",
+        isSales: false,
+        isCrud: true,
+        toUnits: true,
+      };
+    case "unit_update":
+      return {
+        label: "Edit Unit",
+        badgeClass: "bento-badge--komersil",
+        ctaLabel: "Lihat Unit",
+        isSales: false,
+        isCrud: true,
+        toUnits: true,
+      };
+    case "unit_delete":
+      return {
+        label: "Hapus Unit",
+        badgeClass: "bento-badge--danger",
+        ctaLabel: "Lihat Unit",
+        isSales: false,
+        isCrud: true,
+        toUnits: true,
+      };
+    default:
+      return {
+        label: "Info",
+        badgeClass: "",
+        ctaLabel: "Lihat Detail",
+        isSales: false,
+        isCrud: false,
+        toUnits: false,
+      };
+  }
+}
 
 interface NotificationItem {
   id: string;
@@ -77,7 +210,8 @@ export default function NotifikasiPage() {
     return items.filter((item) => {
       if (filter === "unread") return !item.isRead;
       if (filter === "low_stock") return item.type === "low_stock";
-      if (filter === "unit_sold") return item.type === "unit_sold";
+      if (filter === "sales") return getNotificationMeta(item.type).isSales;
+      if (filter === "crud") return getNotificationMeta(item.type).isCrud;
       return true;
     });
   }, [items, filter]);
@@ -157,7 +291,7 @@ export default function NotifikasiPage() {
   return (
     <AppShell
       title="Pusat Notifikasi"
-      subtitle="Peringatan stok menipis dan konfirmasi unit terjual dari seluruh tim sales"
+      subtitle="Peringatan stok menipis per perumahan, booking, terjual, dan seluruh aktivitas CRUD tim"
       backHref="/"
       backLabel="Kembali ke Perumahan"
       unreadNotifications={unreadCount}
@@ -209,10 +343,18 @@ export default function NotifikasiPage() {
             <button
               type="button"
               className="bento-chip"
-              aria-pressed={filter === "unit_sold"}
-              onClick={() => setFilter("unit_sold")}
+              aria-pressed={filter === "sales"}
+              onClick={() => setFilter("sales")}
             >
-              Unit Terjual
+              Booking &amp; Terjual
+            </button>
+            <button
+              type="button"
+              className="bento-chip"
+              aria-pressed={filter === "crud"}
+              onClick={() => setFilter("crud")}
+            >
+              Aktivitas CRUD
             </button>
           </div>
           {actionMsg ? (
@@ -234,8 +376,13 @@ export default function NotifikasiPage() {
             </Link>
           </div>
           <p className="bento-muted" style={{ color: "var(--vk-ink-muted)" }}>
-            Peringatan stok menipis aktif otomatis saat sisa unit &lt;= {threshold} unit.
+            Peringatan stok menipis aktif otomatis saat total sisa unit per
+            perumahan &lt;= {threshold} unit.
           </p>
+        </RevealCard>
+
+        <RevealCard className="bento-tile bento-tile--soft bento-span-12" spotlight>
+          <NotificationPreferencesCard />
         </RevealCard>
       </div>
 
@@ -297,11 +444,15 @@ export default function NotifikasiPage() {
             <RevealSection className="bento-grid" refreshKey={filter}>
               {unreadCards.map((item) => {
                 const isLowStock = item.type === "low_stock";
-                const targetHref = item.projectId
-                  ? isLowStock
-                    ? `/perumahan/${item.projectId}/unit`
-                    : `/perumahan/${item.projectId}`
-                  : "/";
+                const meta = getNotificationMeta(item.type);
+                const targetHref =
+                  item.type === "project_delete"
+                    ? "/"
+                    : item.projectId
+                      ? meta.toUnits
+                        ? `/perumahan/${item.projectId}/unit`
+                        : `/perumahan/${item.projectId}`
+                      : "/";
 
                 return (
                   <RevealCard
@@ -312,14 +463,8 @@ export default function NotifikasiPage() {
                     spotlight
                   >
                     <div className="bento-tile-head">
-                      <span
-                        className={`bento-badge ${
-                          isLowStock ? "bento-badge--warn" : "bento-badge--ok"
-                        }`}
-                      >
-                        {isLowStock
-                          ? "Stok Menipis · Belum Dibaca"
-                          : "Unit Terjual · Belum Dibaca"}
+                      <span className={`bento-badge ${meta.badgeClass}`}>
+                        {meta.label} · Belum Dibaca
                       </span>
                       <span className="bento-muted text-xs">
                         {formatDateTimeId(item.createdAt)}
@@ -327,11 +472,7 @@ export default function NotifikasiPage() {
                     </div>
 
                     <h2 className="bento-tile-title">
-                      {isLowStock
-                        ? `${item.projectName} · Stok Menipis`
-                        : item.actorName
-                          ? `${item.actorName} menandai 1 unit terjual`
-                          : `${item.projectName} · Unit Terjual`}
+                      {item.projectName} · {meta.label}
                     </h2>
 
                     <p className="bento-muted">{item.message}</p>
@@ -343,7 +484,7 @@ export default function NotifikasiPage() {
                           isLowStock ? "vk-btn--accent" : "vk-btn--primary"
                         }`}
                       >
-                        {isLowStock ? "Buka Kelola Unit" : "Lihat Perumahan"}
+                        {meta.ctaLabel}
                       </Link>
                       <button
                         type="button"
@@ -372,23 +513,21 @@ export default function NotifikasiPage() {
 
                 <div>
                   {readRows.map((item) => {
-                    const href = item.projectId
-                      ? `/perumahan/${item.projectId}`
-                      : "/riwayat";
+                    const meta = getNotificationMeta(item.type);
+                    const href =
+                      item.type === "project_delete"
+                        ? "/"
+                        : item.projectId
+                          ? meta.toUnits
+                            ? `/perumahan/${item.projectId}/unit`
+                            : `/perumahan/${item.projectId}`
+                          : "/riwayat";
                     return (
                       <div key={item.id} className="bento-row">
                         <div className="min-w-0">
                           <div className="mb-1 flex flex-wrap items-center gap-2">
-                            <span
-                              className={`bento-badge ${
-                                item.type === "low_stock"
-                                  ? "bento-badge--warn"
-                                  : "bento-badge--ok"
-                              }`}
-                            >
-                              {item.type === "low_stock"
-                                ? "Stok Menipis"
-                                : "Unit Terjual"}
+                            <span className={`bento-badge ${meta.badgeClass}`}>
+                              {meta.label}
                             </span>
                             <span className="bento-muted text-xs">
                               {formatDateTimeId(item.createdAt)}

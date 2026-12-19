@@ -14,6 +14,7 @@ export interface UnitCatalogCardData {
   buildingStatus: "siap_huni" | "indent" | "siap_bangun";
   unitsTotal: number;
   unitsAvailable: number;
+  unitsBooked?: number;
   price: number | null;
   notes?: string | null;
   photoUrl?: string | null;
@@ -63,12 +64,16 @@ export function UnitCatalogCard({
 }: UnitCatalogCardProps) {
   const isOut = unit.unitsAvailable <= 0;
   const isSingle = unit.unitsTotal === 1;
+  const bookedCount = unit.unitsBooked ?? 0;
+  const isBookedSingle = isSingle && bookedCount > 0;
+  const isSoldSingle = isSingle && isOut && !isBookedSingle;
+  const isAllSold = isOut && bookedCount === 0;
   const isLow = !isSingle && unit.unitsAvailable > 0 && unit.unitsAvailable <= 3;
   const title = formatUnitCardTitle(unit);
   const subtitle = unit.unitCode?.trim()
     ? `Tipe ${unit.typeName} · ${projectName}`
     : projectName;
-  const soldCount = Math.max(0, unit.unitsTotal - unit.unitsAvailable);
+  const soldCount = Math.max(0, unit.unitsTotal - unit.unitsAvailable - bookedCount);
   const photoCount = unit.unitPhotos?.length ?? (unit.photoUrl ? 1 : 0);
   const floorPlanCount = unit.floorPlans?.length ?? 0;
 
@@ -77,17 +82,22 @@ export function UnitCatalogCard({
   if (floorPlanCount > 0) mediaSummaryParts.push(`${floorPlanCount} denah`);
   const mediaSummary = mediaSummaryParts.join(" · ");
 
+  const multiMetaParts: string[] = [];
+  if (bookedCount > 0) multiMetaParts.push(`Dibooking ${bookedCount}`);
+  if (soldCount > 0) multiMetaParts.push(`Terjual ${soldCount}`);
+  multiMetaParts.push(`Total ${unit.unitsTotal} unit`);
+
   const metaLine = unit.notes?.trim()
     ? unit.notes.trim()
     : mediaSummary
       ? mediaSummary
       : isSingle
-        ? isOut
-          ? "Status: Sudah terjual"
-          : "Status: Siap dipasarkan"
-        : soldCount > 0
-          ? `Terjual ${soldCount} · Total ${unit.unitsTotal} unit`
-          : `Total ${unit.unitsTotal} unit`;
+        ? isBookedSingle
+          ? "Status: Sudah dibooking"
+          : isSoldSingle
+            ? "Status: Sudah terjual"
+            : "Status: Siap dipasarkan"
+        : multiMetaParts.join(" · ");
 
   const cardClassName = "bento-tile bento-tile--flush dp-catalog-card vk-card";
 
@@ -153,10 +163,10 @@ export function UnitCatalogCard({
           </div>
           <span
             className={`bento-badge shrink-0 ${
-              isOut ? "bento-badge--danger" : "bento-badge--komersil"
+              isAllSold ? "bento-badge--danger" : "bento-badge--komersil"
             }`}
           >
-            {isOut ? "Habis Terjual" : formatBuildingStatus(unit.buildingStatus)}
+            {isAllSold ? "Habis Terjual" : formatBuildingStatus(unit.buildingStatus)}
           </span>
         </div>
 
@@ -168,7 +178,11 @@ export function UnitCatalogCard({
             {formatRupiah(unit.price)}
           </span>
           {isSingle ? (
-            isOut ? (
+            isBookedSingle ? (
+              <span className="bento-badge shrink-0 bento-badge--warn">
+                Dibooking
+              </span>
+            ) : isSoldSingle ? (
               <span className="bento-badge shrink-0 bento-badge--danger">
                 Terjual
               </span>
@@ -177,6 +191,10 @@ export function UnitCatalogCard({
                 Tersedia
               </span>
             )
+          ) : isOut && bookedCount > 0 ? (
+            <span className="bento-badge shrink-0 bento-badge--warn">
+              Dibooking: {bookedCount}
+            </span>
           ) : isOut ? (
             <span className="bento-muted !text-[12px] shrink-0">
               0/{unit.unitsTotal} unit
@@ -199,7 +217,7 @@ export function UnitCatalogCard({
         </p>
 
         {actions ? (
-          <div className="mt-auto pt-1 flex flex-wrap items-center gap-1 min-w-0">
+          <div className="dp-catalog-actions mt-auto pt-1 min-w-0">
             {actions}
           </div>
         ) : null}

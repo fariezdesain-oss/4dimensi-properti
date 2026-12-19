@@ -10,6 +10,7 @@ import {
 } from "@/db/schema";
 import { logActivity } from "@/lib/activity";
 import { parseJsonBody, zodErrorResponse } from "@/lib/api-utils";
+import { createAndPushNotifications } from "@/lib/notifications";
 import {
   computeProjectStatus,
   serializePaymentOption,
@@ -197,6 +198,17 @@ export async function POST(request: Request) {
       { status: 404 }
     );
   }
+
+  await createAndPushNotifications([
+    {
+      type: "project_create",
+      projectId: txResult.project.id,
+      unitListingId: null,
+      actorId: session.user.id,
+      projectName: txResult.project.name,
+      message: `${session.user.name || session.user.email || "Sales"} menambahkan perumahan baru: ${txResult.project.name} (${txResult.project.area}).`,
+    },
+  ]);
 
   return NextResponse.json(
     {

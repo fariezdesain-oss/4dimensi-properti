@@ -82,7 +82,11 @@ export function ProjectUnitsPanel({
   const [editTarget, setEditTarget] = useState<UnitItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<UnitItem | null>(null);
   const [soldTarget, setSoldTarget] = useState<UnitItem | null>(null);
-  const [undoTarget, setUndoTarget] = useState<UnitItem | null>(null);
+  const [confirmMode, setConfirmMode] = useState<"booked" | "sold">("sold");
+  const [undoTarget, setUndoTarget] = useState<{
+    unit: UnitItem;
+    target: "sold" | "booked";
+  } | null>(null);
   const [lightboxUnit, setLightboxUnit] = useState<{
     unit: UnitItem;
     tab: UnitAssetKind;
@@ -168,7 +172,13 @@ export function ProjectUnitsPanel({
       return;
     }
 
-    if (soldTarget.unitsAvailable <= 0) {
+    const bookedCount = soldTarget.unitsBooked ?? 0;
+    if (confirmMode === "booked" && soldTarget.unitsAvailable <= 0) {
+      setActionError("Tidak ada stok tersedia untuk ditandai Dibooking.");
+      setSoldTarget(null);
+      return;
+    }
+    if (confirmMode === "sold" && soldTarget.unitsAvailable <= 0 && bookedCount <= 0) {
       setActionError("Stok unit ini sudah habis (0 unit tersisa).");
       setSoldTarget(null);
       return;
@@ -178,6 +188,8 @@ export function ProjectUnitsPanel({
     try {
       const res = await fetch(`/api/units/${soldTarget.id}/sold`, {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: confirmMode }),
       });
       const data = (await res.json()) as {
         unit?: UnitItem;
@@ -187,7 +199,9 @@ export function ProjectUnitsPanel({
       if (!res.ok || !data.unit) {
         setActionError(
           data.error ??
-            "Gagal menandai unit terjual. Periksa sinyal lalu ketuk ulang."
+            (confirmMode === "booked"
+              ? "Gagal menandai unit dibooking. Periksa sinyal lalu ketuk ulang."
+              : "Gagal menandai unit terjual. Periksa sinyal lalu ketuk ulang.")
         );
         setSoldTarget(null);
         return;
@@ -203,7 +217,8 @@ export function ProjectUnitsPanel({
       const nextUnits = units.map((item) =>
         item.id === soldTarget.id ? updatedUnit : item
       );
-      const msg = `1 unit ${formatUnitLabel(updatedUnit)} ditandai terjual (sisa ${updatedUnit.unitsAvailable} unit).${
+      const statusText = confirmMode === "booked" ? "dibooking" : "terjual";
+      const msg = `1 unit ${formatUnitLabel(updatedUnit)} ditandai ${statusText} (sisa ${updatedUnit.unitsAvailable} unit).${
         data.projectStatus === "sold_out"
           ? " Seluruh stok habis: status perumahan otomatis Habis Terjual."
           : ""
@@ -234,7 +249,15 @@ export function ProjectUnitsPanel({
       return;
     }
 
-    if (undoTarget.unitsAvailable >= undoTarget.unitsTotal) {
+    const { unit: targetUnit, target: undoMode } = undoTarget;
+    const bookedCount = targetUnit.unitsBooked ?? 0;
+
+    if (undoMode === "booked" && bookedCount <= 0) {
+      setActionError("Tidak ada status dibooking yang dapat dibatalkan.");
+      setUndoTarget(null);
+      return;
+    }
+    if (undoMode === "sold" && targetUnit.unitsAvailable + bookedCount >= targetUnit.unitsTotal) {
       setActionError(
         "Stok tersedia sudah sama dengan jumlah total unit sehingga tidak dapat dibatalkan."
       );
@@ -244,8 +267,10 @@ export function ProjectUnitsPanel({
 
     setMutating(true);
     try {
-      const res = await fetch(`/api/units/${undoTarget.id}/undo-sold`, {
+      const res = await fetch(`/api/units/${targetUnit.id}/undo-sold`, {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ target: undoMode }),
       });
       const data = (await res.json()) as {
         unit?: UnitItem;
@@ -254,7 +279,10 @@ export function ProjectUnitsPanel({
       };
       if (!res.ok || !data.unit) {
         setActionError(
-          data.error ?? "Gagal membatalkan status terjual unit."
+          data.error ??
+            (undoMode === "booked"
+              ? "Gagal membatalkan status dibooking unit."
+              : "Gagal membatalkan status terjual unit.")
         );
         setUndoTarget(null);
         return;
@@ -262,15 +290,17 @@ export function ProjectUnitsPanel({
 
       const updatedUnit: UnitItem = {
         ...data.unit,
-        photoUrl: undoTarget.photoUrl ?? data.unit.photoUrl ?? null,
-        photoFullUrl: undoTarget.photoFullUrl ?? data.unit.photoFullUrl ?? null,
-        unitPhotos: undoTarget.unitPhotos ?? data.unit.unitPhotos ?? [],
-        floorPlans: undoTarget.floorPlans ?? data.unit.floorPlans ?? [],
+        photoUrl: targetUnit.photoUrl ?? data.unit.photoUrl ?? null,
+        photoFullUrl: targetUnit.photoFullUrl ?? data.unit.photoFullUrl ?? null,
+        unitPhotos: targetUnit.unitPhotos ?? data.unit.unitPhotos ?? [],
+        floorPlans: targetUnit.floorPlans ?? data.unit.floorPlans ?? [],
       };
       const nextUnits = units.map((item) =>
-        item.id === undoTarget.id ? updatedUnit : item
+        item.id === targetUnit.id ? updatedUnit : item
       );
-      const msg = `Koreksi Batalkan Terjual diterapkan pada ${formatUnitLabel(updatedUnit)}. Stok kembali menjadi ${updatedUnit.unitsAvailable} unit.`;
+      const labelAction =
+        undoMode === "booked" ? "Batalkan Dibooking" : "Batalkan Terjual";
+      const msg = `Koreksi ${labelAction} diterapkan pada ${formatUnitLabel(updatedUnit)}. Stok kembali menjadi ${updatedUnit.unitsAvailable} unit.`;
       setSuccessMsg(msg);
       setUndoTarget(null);
       onUnitsChanged(nextUnits, {
@@ -302,19 +332,47 @@ export function ProjectUnitsPanel({
   const renderUnitActions = (unit: UnitItem) => {
     const isOut = unit.unitsAvailable <= 0;
     const isSingle = unit.unitsTotal === 1;
+    const bookedCount = unit.unitsBooked ?? 0;
+    const soldCount = Math.max(0, unit.unitsTotal - unit.unitsAvailable - bookedCount);
     const isLow = !isSingle && unit.unitsAvailable > 0 && unit.unitsAvailable <= 3;
-    const canUndo = unit.unitsAvailable < unit.unitsTotal;
+    const canUndoSold = soldCount > 0;
+    const canUndoBooked = bookedCount > 0;
     const unitLabel = formatUnitLabel(unit);
     const hasFloorPlan = (unit.floorPlans?.length ?? 0) > 0;
 
     return (
       <>
-        {isSingle && isOut ? (
+        {isSingle && bookedCount > 0 ? (
+          <>
+            <button
+              type="button"
+              disabled={mutating}
+              onClick={() => {
+                setConfirmMode("sold");
+                setSoldTarget(unit);
+              }}
+              className="vk-btn dp-catalog-btn flex-1 min-w-0 vk-btn--primary"
+              title="Ubah status dibooking menjadi terjual"
+            >
+              <span>Terjual</span>
+            </button>
+            <button
+              type="button"
+              disabled={mutating}
+              onClick={() => setUndoTarget({ unit, target: "booked" })}
+              className="vk-btn dp-catalog-btn dp-catalog-btn--icon shrink-0"
+              aria-label={`Batalkan dibooking ${unitLabel}`}
+              title="Batalkan Dibooking"
+            >
+              <RotateCcw size={13} aria-hidden="true" />
+            </button>
+          </>
+        ) : isSingle && isOut ? (
           <button
             type="button"
             disabled={mutating}
-            onClick={() => setUndoTarget(unit)}
-            className="vk-btn dp-catalog-btn flex-1 min-w-[84px] !px-2"
+            onClick={() => setUndoTarget({ unit, target: "sold" })}
+            className="vk-btn dp-catalog-btn flex-1 min-w-0"
             aria-label={`Batalkan terjual ${unitLabel}`}
             title="Batalkan Terjual"
           >
@@ -324,12 +382,19 @@ export function ProjectUnitsPanel({
         ) : (
           <button
             type="button"
-            disabled={isOut || mutating}
-            onClick={() => setSoldTarget(unit)}
-            className={`vk-btn dp-catalog-btn flex-1 min-w-[64px] !px-2 ${
+            disabled={(isOut && bookedCount <= 0) || mutating}
+            onClick={() => {
+              setConfirmMode("sold");
+              setSoldTarget(unit);
+            }}
+            className={`vk-btn dp-catalog-btn flex-1 min-w-0 ${
               isLow ? "vk-btn--accent" : "vk-btn--primary"
             }`}
-            title={isSingle ? "Tandai unit ini terjual" : "Tandai terjual 1 unit"}
+            title={
+              isSingle
+                ? "Ubah status unit (Dibooking / Terjual)"
+                : "Tandai 1 unit Dibooking atau Terjual"
+            }
           >
             <span>{isSingle ? "Terjual" : "Terjual 1"}</span>
           </button>
@@ -338,7 +403,7 @@ export function ProjectUnitsPanel({
           <button
             type="button"
             onClick={() => openUnitMedia(unit, "floor_plan")}
-            className="vk-btn dp-catalog-btn shrink-0 !px-2"
+            className="vk-btn dp-catalog-btn shrink-0"
             title="Lihat denah unit"
           >
             <span>Denah</span>
@@ -348,20 +413,29 @@ export function ProjectUnitsPanel({
           type="button"
           disabled={mutating}
           onClick={() => setEditTarget(unit)}
-          className="vk-btn dp-catalog-btn shrink-0 !px-2"
+          className="vk-btn dp-catalog-btn shrink-0"
           aria-label={`Ubah ${unitLabel}`}
           title="Ubah Unit"
         >
           <span>Ubah</span>
         </button>
-        {canUndo && !isSingle ? (
+        {!isSingle && (canUndoSold || canUndoBooked) ? (
           <button
             type="button"
             disabled={mutating}
-            onClick={() => setUndoTarget(unit)}
-            className="vk-btn dp-catalog-btn shrink-0 !px-2"
-            aria-label={`Batalkan terjual ${unitLabel}`}
-            title="Batalkan Terjual"
+            onClick={() =>
+              setUndoTarget({
+                unit,
+                target: canUndoBooked ? "booked" : "sold",
+              })
+            }
+            className="vk-btn dp-catalog-btn dp-catalog-btn--icon shrink-0"
+            aria-label={
+              canUndoBooked
+                ? `Batalkan dibooking ${unitLabel}`
+                : `Batalkan terjual ${unitLabel}`
+            }
+            title={canUndoBooked ? "Batalkan Dibooking" : "Batalkan Terjual"}
           >
             <RotateCcw size={14} aria-hidden="true" />
           </button>
@@ -370,7 +444,7 @@ export function ProjectUnitsPanel({
           type="button"
           disabled={mutating}
           onClick={() => setDeleteTarget(unit)}
-          className="vk-btn dp-catalog-btn shrink-0 !px-2 !border-[#FECACA] dark:!border-[#7F1D1D] !bg-[#FEF2F2] dark:!bg-[#450A0A]/50 hover:!bg-[#FEE2E2] dark:hover:!bg-[#7F1D1D]/60"
+          className="vk-btn dp-catalog-btn dp-catalog-btn--icon shrink-0 !border-[#FECACA] dark:!border-[#7F1D1D] !bg-[#FEF2F2] dark:!bg-[#450A0A]/50 hover:!bg-[#FEE2E2] dark:hover:!bg-[#7F1D1D]/60"
           style={{ color: "var(--vk-color-danger)" }}
           aria-label={`Hapus ${unitLabel}`}
           title="Hapus Unit"
@@ -726,27 +800,69 @@ export function ProjectUnitsPanel({
       <AccessibleModal
         open={Boolean(soldTarget)}
         onClose={() => !mutating && setSoldTarget(null)}
-        title="Konfirmasi Unit Terjual?"
+        title="Konfirmasi Status Unit"
       >
         <p className="bento-muted">
           {soldTarget?.unitsTotal === 1 ? (
             <>
-              Unit <strong>{formatUnitLabel(soldTarget)}</strong> pada{" "}
-              <strong>{projectName}</strong> akan ditandai{" "}
-              <strong>Terjual</strong>. Total stok perumahan akan diperbarui
-              otomatis dan dicatat di riwayat.
+              Pilih status terbaru untuk unit{" "}
+              <strong>{formatUnitLabel(soldTarget)}</strong> pada{" "}
+              <strong>{projectName}</strong>.
             </>
           ) : (
             <>
-              Stok{" "}
+              Pilih status untuk <strong>1 unit</strong> pada{" "}
               <strong>{soldTarget ? formatUnitLabel(soldTarget) : ""}</strong>{" "}
-              pada <strong>{projectName}</strong> akan berkurang{" "}
-              <strong>1 unit</strong> (dari {soldTarget?.unitsAvailable ?? 0}{" "}
-              menjadi {Math.max(0, (soldTarget?.unitsAvailable ?? 1) - 1)}). Nama
-              Anda dan waktu konfirmasi dicatat di riwayat.
+              ({projectName}). Total stok akan diperbarui otomatis dan dicatat
+              di riwayat.
             </>
           )}
         </p>
+
+        <div
+          role="radiogroup"
+          aria-label="Pilih status unit"
+          className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
+        >
+          <button
+            type="button"
+            role="radio"
+            aria-checked={confirmMode === "booked"}
+            disabled={mutating || (soldTarget?.unitsAvailable ?? 0) <= 0}
+            onClick={() => setConfirmMode("booked")}
+            className={`text-left rounded-xl border p-3 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+              confirmMode === "booked"
+                ? "border-[#D4A75A] bg-[#FDF6E9] text-[#7A4E16] dark:border-[#6B4E26] dark:bg-[#261D10] dark:text-[#EAC996]"
+                : "border-[var(--vk-color-border)] bg-[var(--vk-color-surface)] text-[var(--vk-color-text)] hover:border-[var(--vk-border-strong)]"
+            }`}
+          >
+            <span className="block text-[13.5px] font-bold">Dibooking</span>
+            <span className="block text-[12px] mt-0.5 opacity-90">
+              {soldTarget && soldTarget.unitsAvailable <= 0
+                ? "Unit sudah dalam status dibooking."
+                : "Tanda jadi/booking masuk, unit ditahan sementara."}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            role="radio"
+            aria-checked={confirmMode === "sold"}
+            disabled={mutating}
+            onClick={() => setConfirmMode("sold")}
+            className={`text-left rounded-xl border p-3 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+              confirmMode === "sold"
+                ? "border-[#78BFA0] bg-[#EDF6F1] text-[#124231] dark:border-[#245A46] dark:bg-[#0D281E] dark:text-[#86E5BE]"
+                : "border-[var(--vk-color-border)] bg-[var(--vk-color-surface)] text-[var(--vk-color-text)] hover:border-[var(--vk-border-strong)]"
+            }`}
+          >
+            <span className="block text-[13.5px] font-bold">Terjual</span>
+            <span className="block text-[12px] mt-0.5 opacity-90">
+              Transaksi selesai, stok perumahan berkurang permanen.
+            </span>
+          </button>
+        </div>
+
         <div className="vk-modal-actions" style={{ flexWrap: "wrap" }}>
           <button
             type="button"
@@ -762,7 +878,11 @@ export function ProjectUnitsPanel({
             disabled={mutating}
             onClick={handleConfirmSold}
           >
-            {mutating ? "Menyimpan..." : "Ya, Tandai Terjual"}
+            {mutating
+              ? "Menyimpan..."
+              : confirmMode === "booked"
+                ? "Ya, Tandai Dibooking"
+                : "Ya, Tandai Terjual"}
           </button>
         </div>
       </AccessibleModal>
@@ -770,21 +890,27 @@ export function ProjectUnitsPanel({
       <AccessibleModal
         open={Boolean(undoTarget)}
         onClose={() => !mutating && setUndoTarget(null)}
-        title="Batalkan Status Terjual?"
+        title={
+          undoTarget?.target === "booked"
+            ? "Batalkan Status Dibooking?"
+            : "Batalkan Status Terjual?"
+        }
       >
         <p className="bento-muted">
-          {undoTarget?.unitsTotal === 1 ? (
+          {undoTarget?.unit.unitsTotal === 1 ? (
             <>
-              Status unit <strong>{formatUnitLabel(undoTarget)}</strong> akan
-              dikembalikan menjadi <strong>Tersedia</strong>.
+              Status unit <strong>{formatUnitLabel(undoTarget.unit)}</strong>{" "}
+              akan dikembalikan menjadi <strong>Tersedia</strong>.
             </>
           ) : (
             <>
               Stok{" "}
-              <strong>{undoTarget ? formatUnitLabel(undoTarget) : ""}</strong>{" "}
+              <strong>
+                {undoTarget ? formatUnitLabel(undoTarget.unit) : ""}
+              </strong>{" "}
               akan dikembalikan <strong>+1 unit</strong> (dari{" "}
-              {undoTarget?.unitsAvailable ?? 0} menjadi{" "}
-              {(undoTarget?.unitsAvailable ?? 0) + 1}).
+              {undoTarget?.unit.unitsAvailable ?? 0} menjadi{" "}
+              {(undoTarget?.unit.unitsAvailable ?? 0) + 1}).
             </>
           )}
         </p>
@@ -805,7 +931,7 @@ export function ProjectUnitsPanel({
           >
             {mutating
               ? "Menyimpan..."
-              : undoTarget?.unitsTotal === 1
+              : undoTarget?.unit.unitsTotal === 1
                 ? "Ya, Kembalikan Tersedia"
                 : "Ya, Kembalikan 1 Stok"}
           </button>

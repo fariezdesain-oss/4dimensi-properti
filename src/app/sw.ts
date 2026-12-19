@@ -104,3 +104,138 @@ const serwist = new Serwist({
 
 serwist.addEventListeners();
 
+interface PushPayload {
+  title?: string;
+  body?: string;
+  url?: string;
+  tag?: string;
+  type?: string;
+}
+
+interface PushWindowClient {
+  url: string;
+  focused?: boolean;
+  focus: () => Promise<PushWindowClient>;
+  navigate?: (url: string) => Promise<PushWindowClient | null>;
+  postMessage: (message: unknown) => void;
+}
+
+interface PushEventLike extends Event {
+  data?: {
+    json: () => PushPayload;
+    text: () => string;
+  } | null;
+  waitUntil: (promise: Promise<unknown>) => void;
+}
+
+interface NotificationClickEventLike extends Event {
+  notification: Notification;
+  waitUntil: (promise: Promise<unknown>) => void;
+}
+
+interface SwRegistrationLike extends ServiceWorkerRegistration {
+  showNotification: (
+    title: string,
+    options?: NotificationOptions & { vibrate?: number[]; renotify?: boolean }
+  ) => Promise<void>;
+}
+
+const swScope = globalThis as unknown as {
+  registration: SwRegistrationLike;
+  clients: {
+    matchAll: (options?: {
+      type?: "window";
+      includeUncontrolled?: boolean;
+    }) => Promise<PushWindowClient[]>;
+    openWindow: (url: string) => Promise<PushWindowClient | null>;
+  };
+  addEventListener: (
+    type: string,
+    listener: (event: Event) => void
+  ) => void;
+};
+
+swScope.addEventListener("push", (rawEvent) => {
+  const event = rawEvent as PushEventLike;
+  let payload: PushPayload = {};
+  if (event.data) {
+    try {
+      payload = event.data.json();
+    } catch {
+      payload = { body: event.data.text() };
+    }
+  }
+
+  const title = payload.title?.trim() || "4Dimensi Properti";
+  const body =
+    payload.body?.trim() || "Ada pembaruan terbaru pada katalog perumahan.";
+  const targetUrl = payload.url?.trim() || "/notifikasi";
+  const notifType = payload.type?.trim() || "general";
+  const tag = payload.tag?.trim() || "dp-notification";
+
+  event.waitUntil(
+    (async () => {
+      await swScope.registration.showNotification(title, {
+        body,
+        icon: "/icons/icon-192.png",
+        badge: "/icons/icon-192.png",
+        tag,
+        renotify: true,
+        vibrate:
+          notifType === "low_stock" ? [140, 70, 140, 70, 180] : [110, 50, 160],
+        data: {
+          url: targetUrl,
+          type: notifType,
+        },
+      });
+
+      const clients = await swScope.clients.matchAll({
+        type: "window",
+        includeUncontrolled: true,
+      });
+      for (const client of clients) {
+        client.postMessage({
+          type: "DP_PUSH_RECEIVED",
+          payload: {
+            title,
+            body,
+            url: targetUrl,
+            notificationType: notifType,
+          },
+        });
+      }
+    })()
+  );
+});
+
+swScope.addEventListener("notificationclick", (rawEvent) => {
+  const event = rawEvent as NotificationClickEventLike;
+  event.notification.close();
+
+  const data = (event.notification.data ?? {}) as { url?: string };
+  const targetUrl = data.url?.trim() || "/notifikasi";
+
+  event.waitUntil(
+    (async () => {
+      const clients = await swScope.clients.matchAll({
+        type: "window",
+        includeUncontrolled: true,
+      });
+      for (const client of clients) {
+        if (typeof client.focus === "function") {
+          await client.focus();
+          if (typeof client.navigate === "function") {
+            try {
+              await client.navigate(targetUrl);
+            } catch {
+              // Abaikan bila navigasi silang origin tidak diizinkan
+            }
+          }
+          return;
+        }
+      }
+      await swScope.clients.openWindow(targetUrl);
+    })()
+  );
+});
+

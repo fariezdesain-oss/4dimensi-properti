@@ -5,6 +5,7 @@ import { photos, projects, unitListings } from "@/db/schema";
 import { logActivity } from "@/lib/activity";
 import { parseJsonBody, validateUuid, zodErrorResponse } from "@/lib/api-utils";
 import { getHighResUrl, getThumbnailUrl } from "@/lib/cloudinary-urls";
+import { createAndPushNotifications } from "@/lib/notifications";
 import { serializeUnitListing, syncProjectStatus } from "@/lib/project-status";
 import { requireApiSession } from "@/lib/session";
 import { loadUnitAssetsMapForProject } from "@/lib/unit-assets-db";
@@ -187,6 +188,8 @@ export async function POST(
         ...serializeUnitListing(created),
         photoUrl,
       },
+      projectName: project.name,
+      unitLabel,
       projectStatus: statusSync.status,
       totalAvailable: statusSync.totalAvailable,
     };
@@ -198,6 +201,17 @@ export async function POST(
       { status: 404 }
     );
   }
+
+  await createAndPushNotifications([
+    {
+      type: "unit_create",
+      projectId,
+      unitListingId: result.unit.id,
+      actorId: session.user.id,
+      projectName: result.projectName,
+      message: `${session.user.name || session.user.email || "Sales"} menambahkan unit ${result.unitLabel} pada ${result.projectName}.`,
+    },
+  ]);
 
   return NextResponse.json(
     {

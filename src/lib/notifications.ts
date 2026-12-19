@@ -1,0 +1,185 @@
+import { eq, sql } from "drizzle-orm";
+import { db, type Database } from "@/db";
+import {
+  appSettings,
+  notifications,
+  unitListings,
+  type NotificationType,
+} from "@/db/schema";
+import { sendWebPushToAllSubscribers } from "@/lib/web-push";
+
+export type { NotificationType };
+
+type DbSelectExecutor = Pick<Database, "select">;
+
+export interface CreateNotificationInput {
+  type: NotificationType;
+  projectId: string | null;
+  unitListingId?: string | null;
+  actorId: string | null;
+  message: string;
+  projectName?: string | null;
+}
+
+export async function getLowStockThreshold(
+  executor: DbSelectExecutor = db
+): Promise<number> {
+  const [thresholdSetting] = await executor
+    .select({ value: appSettings.value })
+    .from(appSettings)
+    .where(eq(appSettings.key, "low_stock_threshold"))
+    .limit(1);
+
+  const parsedThreshold = Number(thresholdSetting?.value ?? 3);
+  return Number.isInteger(parsedThreshold) && parsedThreshold >= 1
+    ? parsedThreshold
+    : 3;
+}
+
+export function buildProjectLowStockMessage(
+  projectName: string,
+  totalAvailable: number,
+  totalUnits: number,
+  threshold: number
+): string {
+  if (totalAvailable <= 0) {
+    return `Stok habis: ${projectName} (0 dari ${totalUnits} unit tersedia).`;
+  }
+  return `Stok menipis: ${projectName} tersisa ${totalAvailable} dari ${totalUnits} unit tersedia (ambang ${threshold}).`;
+}
+
+export function getNotificationTitle(
+  type: NotificationType,
+  projectName?: string | null
+): string {
+  const name = projectName?.trim();
+  switch (type) {
+    case "low_stock":
+      return name ? `Stok Menipis: ${name}` : "Peringatan Stok Menipis";
+    case "unit_sold":
+      return name ? `Unit Terjual: ${name}` : "Unit Terjual";
+    case "unit_undo_sold":
+      return name ? `Batal Terjual: ${name}` : "Pembatalan Terjual";
+    case "unit_booked":
+      return name ? `Unit Dibooking: ${name}` : "Unit Dibooking";
+    case "unit_undo_booked":
+      return name ? `Batal Booking: ${name}` : "Pembatalan Booking";
+    case "project_create":
+      return name ? `Perumahan Baru: ${name}` : "Perumahan Baru";
+    case "project_update":
+      return name ? `Perumahan Diperbarui: ${name}` : "Perumahan Diperbarui";
+    case "project_delete":
+      return name ? `Perumahan Dihapus: ${name}` : "Perumahan Dihapus";
+    case "unit_create":
+      return name ? `Unit Baru: ${name}` : "Unit Baru";
+    case "unit_update":
+      return name ? `Unit Diperbarui: ${name}` : "Unit Diperbarui";
+    case "unit_delete":
+      return name ? `Unit Dihapus: ${name}` : "Unit Dihapus";
+    default:
+      return "Pembaruan 4Dimensi Properti";
+  }
+}
+
+export function getNotificationTargetUrl(
+  type: NotificationType,
+  projectId: string | null
+): string {
+  if (!projectId) return "/notifikasi";
+  switch (type) {
+    case "low_stock":
+    case "unit_create":
+    case "unit_update":
+    case "unit_delete":
+    case "unit_booked":
+    case "unit_undo_booked":
+    case "unit_sold":
+    case "unit_undo_sold":
+      return `/perumahan/${projectId}/unit`;
+    case "project_delete":
+      return "/notifikasi";
+    case "project_create":
+    case "project_update":
+    default:
+      return `/perumahan/${projectId}`;
+  }
+}
+
+export function dispatchWebPushNotifications(
+  rows: CreateNotificationInput[]
+): void {
+  for (const row of rows) {
+    void sendWebPushToAllSubscribers({
+      title: getNotificationTitle(row.type, row.projectName),
+      body: row.message,
+      url: getNotificationTargetUrl(row.type, row.projectId),
+      tag: row.projectId ? `${row.type}:${row.projectId}` : row.type,
+      type: row.type,
+    });
+  }
+}
+
+export async function createAndPushNotifications(
+  rows: CreateNotificationInput[]
+): Promise<void> {
+  if (rows.length === 0) return;
+
+  try {
+    await db.insert(notifications).values(
+      rows.map((row) => ({
+        type: row.type,
+        projectId: row.projectId,
+        unitListingId: row.unitListingId ?? null,
+        actorId: row.actorId,
+        message: row.message,
+      }))
+    );
+  } catch {
+    // Jangan gagalkan respons API utama bila pencatatan notifikasi / mock DB tidak tersedia
+    return;
+  }
+
+  dispatchWebPushNotifications(rows);
+}
+
+export async function checkAndPushProjectLowStock(params: {
+  projectId: string;
+  projectName: string;
+  actorId: string | null;
+}): Promise<boolean> {
+  try {
+    const [agg] = await db
+      .select({
+        totalAvailable: sql<number>`coalesce(sum(${unitListings.unitsAvailable}), 0)::int`,
+        totalUnits: sql<number>`coalesce(sum(${unitListings.unitsTotal}), 0)::int`,
+      })
+      .from(unitListings)
+      .where(eq(unitListings.projectId, params.projectId));
+
+    const totalAvailable = Number(agg?.totalAvailable ?? 0);
+    const totalUnits = Number(agg?.totalUnits ?? 0);
+    const threshold = await getLowStockThreshold();
+
+    if (totalUnits > 0 && totalAvailable <= threshold) {
+      await createAndPushNotifications([
+        {
+          type: "low_stock",
+          projectId: params.projectId,
+          unitListingId: null,
+          actorId: params.actorId,
+          projectName: params.projectName,
+          message: buildProjectLowStockMessage(
+            params.projectName,
+            totalAvailable,
+            totalUnits,
+            threshold
+          ),
+        },
+      ]);
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}

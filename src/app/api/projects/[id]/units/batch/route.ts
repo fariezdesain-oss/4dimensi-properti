@@ -10,6 +10,7 @@ import {
 import { logActivity } from "@/lib/activity";
 import { parseJsonBody, validateUuid, zodErrorResponse } from "@/lib/api-utils";
 import { getHighResUrl, getThumbnailUrl } from "@/lib/cloudinary-urls";
+import { createAndPushNotifications } from "@/lib/notifications";
 import { serializeUnitListing, syncProjectStatus } from "@/lib/project-status";
 import { requireApiSession } from "@/lib/session";
 import {
@@ -310,6 +311,9 @@ export async function POST(
       status: "ok" as const,
       units: serializedUnits,
       count: createdUnits.length,
+      projectName: project.name,
+      blockSummary,
+      firstUnitId: createdUnits[0]?.id ?? null,
       projectStatus: statusSync.status,
       totalAvailable: statusSync.totalAvailable,
       totalUnits: statusSync.totalUnits,
@@ -337,6 +341,17 @@ export async function POST(
   if (txResult.status === "invalid_asset") {
     return NextResponse.json({ error: txResult.error }, { status: 400 });
   }
+
+  await createAndPushNotifications([
+    {
+      type: "unit_create",
+      projectId,
+      unitListingId: txResult.firstUnitId,
+      actorId: session.user.id,
+      projectName: txResult.projectName,
+      message: `${session.user.name || session.user.email || "Sales"} menambahkan ${txResult.count} unit baru pada ${txResult.projectName}${txResult.blockSummary}.`,
+    },
+  ]);
 
   return NextResponse.json(
     {

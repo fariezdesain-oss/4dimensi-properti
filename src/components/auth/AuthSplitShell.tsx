@@ -78,7 +78,7 @@ export function AuthSplitShell({ children }: AuthSplitShellProps) {
 
   return (
     <main className="dp-auth-shell">
-      <aside className="dp-auth-hero" aria-label="Ringkasan aplikasi Data Properti">
+      <aside className="dp-auth-hero" aria-label="Ringkasan aplikasi 4Dimensi Properti">
         <div className="flex items-center justify-between gap-3">
           <BrandLogo size={36} inverted />
           <span
@@ -118,7 +118,7 @@ export function AuthSplitShell({ children }: AuthSplitShellProps) {
           >
             <Image
               src="/images/auth-hero-house.png"
-              alt="Visualisasi 3D rumah modern dua massa untuk katalog Data Properti"
+              alt="Visualisasi 3D rumah modern dua massa untuk katalog 4Dimensi Properti"
               width={997}
               height={539}
               loading="eager"

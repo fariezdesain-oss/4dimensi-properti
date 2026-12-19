@@ -13,6 +13,7 @@ import { logActivity } from "@/lib/activity";
 import { parseJsonBody, zodErrorResponse } from "@/lib/api-utils";
 import { getThumbnailUrl } from "@/lib/cloudinary-urls";
 import { clearMcpReadCache } from "@/lib/mcp-cache";
+import { createAndPushNotifications } from "@/lib/notifications";
 import { requireApiSession } from "@/lib/session";
 import { createProjectSchema } from "@/lib/validators";
 
@@ -425,6 +426,16 @@ export async function POST(request: Request) {
   });
 
   clearMcpReadCache();
+  await createAndPushNotifications([
+    {
+      type: "project_create",
+      projectId: created.id,
+      unitListingId: null,
+      actorId: session.user.id,
+      projectName: created.name,
+      message: `${session.user.name || session.user.email || "Sales"} menambahkan perumahan baru: ${created.name} (${created.area}).`,
+    },
+  ]);
   return NextResponse.json({ project: created }, { status: 201 });
 }
 

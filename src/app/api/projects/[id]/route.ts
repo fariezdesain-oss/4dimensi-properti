@@ -14,6 +14,7 @@ import { parseJsonBody, validateUuid, zodErrorResponse } from "@/lib/api-utils";
 import { deleteCloudinaryAsset } from "@/lib/cloudinary";
 import { getHighResUrl, getThumbnailUrl } from "@/lib/cloudinary-urls";
 import { clearMcpReadCache } from "@/lib/mcp-cache";
+import { createAndPushNotifications } from "@/lib/notifications";
 import { requireApiSession } from "@/lib/session";
 import { loadUnitAssetsMapForProject } from "@/lib/unit-assets-db";
 import { updateProjectSchema } from "@/lib/validators";
@@ -319,6 +320,16 @@ export async function PATCH(
   }
 
   clearMcpReadCache();
+  await createAndPushNotifications([
+    {
+      type: "project_update",
+      projectId: updated.id,
+      unitListingId: null,
+      actorId: session.user.id,
+      projectName: updated.name,
+      message: `${session.user.name || session.user.email || "Sales"} memperbarui data perumahan ${updated.name}.`,
+    },
+  ]);
   return NextResponse.json({
     project: {
       ...updated,
@@ -391,6 +402,16 @@ export async function DELETE(
   }
 
   clearMcpReadCache();
+  await createAndPushNotifications([
+    {
+      type: "project_delete",
+      projectId: null,
+      unitListingId: null,
+      actorId: session.user.id,
+      projectName: existing.name,
+      message: `${session.user.name || session.user.email || "Sales"} menghapus perumahan ${existing.name}.`,
+    },
+  ]);
   return NextResponse.json({ ok: true });
 }
 

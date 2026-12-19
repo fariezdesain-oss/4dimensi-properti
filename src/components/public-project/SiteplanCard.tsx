@@ -10,6 +10,7 @@ interface SiteplanMiniCardProps {
   projectName: string;
   onOpen: () => void;
   compact?: boolean;
+  variant?: "white" | "dark_forest";
 }
 
 /**
@@ -22,11 +23,20 @@ export function SiteplanMiniCard({
   projectName,
   onOpen,
   compact = false,
+  variant = "white",
 }: SiteplanMiniCardProps) {
   if (!siteplanUrl) return null;
 
+  const isDark = variant === "dark_forest";
+
   return (
-    <div className="rounded-2xl border border-[#E6E3DC] dark:border-white/12 bg-white dark:bg-[#1A1815] p-4 flex flex-col gap-2.5 shadow-[0_2px_10px_rgba(23,20,18,0.03)]">
+    <div
+      className={
+        isDark
+          ? "w-full rounded-2xl border border-[#1E5C43] bg-[#144A35] text-white p-4 flex flex-col gap-2.5 shadow-[0_12px_32px_rgba(20,74,53,0.22)]"
+          : "w-full rounded-2xl border border-[#E6E3DC] dark:border-white/12 bg-white dark:bg-[#1A1815] p-4 flex flex-col gap-2.5 shadow-[0_2px_10px_rgba(23,20,18,0.03)]"
+      }
+    >
       <div className="flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold">
           <Map size={14} aria-hidden="true" />
@@ -35,7 +45,9 @@ export function SiteplanMiniCard({
         <button
           type="button"
           onClick={onOpen}
-          className="dp-pub-btn dp-pub-btn--sm !min-h-[32px] !px-2.5 !text-[12px]"
+          className={`dp-pub-btn dp-pub-btn--sm !min-h-[32px] !px-2.5 !text-[12px] ${
+            isDark ? "dp-pub-btn--ghost-light" : ""
+          }`}
         >
           <Maximize2 size={13} aria-hidden="true" />
           <span>Perbesar</span>
@@ -45,7 +57,11 @@ export function SiteplanMiniCard({
       <button
         type="button"
         onClick={onOpen}
-        className="group relative block w-full overflow-hidden rounded-xl border border-[#EAE7DF] dark:border-white/12 bg-[#FAF9F6] dark:bg-white/[0.03] p-0 cursor-zoom-in text-left"
+        className={`group relative block w-full overflow-hidden rounded-xl border p-0 cursor-zoom-in text-left ${
+          isDark
+            ? "border-white/20 bg-[#0F3A29]"
+            : "border-[#EAE7DF] dark:border-white/12 bg-[#FAF9F6] dark:bg-white/[0.03]"
+        }`}
         style={{ height: compact ? "132px" : "164px" }}
         aria-label={`Perbesar gambar siteplan ${projectName}`}
       >

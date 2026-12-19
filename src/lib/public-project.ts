@@ -45,6 +45,7 @@ export interface PublicProjectUnit {
   buildingStatus: "siap_huni" | "indent" | "siap_bangun";
   unitsTotal: number;
   unitsAvailable: number;
+  unitsBooked?: number;
   price: number | null;
   notes: string | null;
   photoUrl: string | null;
@@ -144,6 +145,7 @@ async function loadProjectPublicBase(projectId: string) {
         buildingStatus: unitListings.buildingStatus,
         unitsTotal: unitListings.unitsTotal,
         unitsAvailable: unitListings.unitsAvailable,
+        unitsBooked: unitListings.unitsBooked,
         price: unitListings.price,
         notes: unitListings.notes,
       })
@@ -211,6 +213,7 @@ async function loadProjectPublicBase(projectId: string) {
     const floorPlans = assets?.floorPlans ?? [];
     return {
       ...u,
+      unitsBooked: u.unitsBooked ?? 0,
       price: u.price !== null ? Number(u.price) : null,
       photoUrl: unitPhotos[0]?.thumbnailUrl ?? unitThumbMap.get(u.id) ?? null,
       photoFullUrl: unitPhotos[0]?.fullUrl ?? unitFullMap.get(u.id) ?? null,

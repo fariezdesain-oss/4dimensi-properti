@@ -1,0 +1,219 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, Bell, X } from "lucide-react";
+import { playNotificationChime } from "@/lib/notification-sound";
+
+interface LiveToast {
+  id: string;
+  title: string;
+  body: string;
+  url: string;
+  isLowStock: boolean;
+}
+
+interface UnreadApiItem {
+  id: string;
+  type: string;
+  projectId: string | null;
+  projectName: string;
+  message: string;
+}
+
+function getToastTargetUrl(item: UnreadApiItem): string {
+  if (!item.projectId) return "/notifikasi";
+  if (item.type === "project_create" || item.type === "project_update") {
+    return `/perumahan/${item.projectId}`;
+  }
+  if (item.type === "project_delete") {
+    return "/notifikasi";
+  }
+  return `/perumahan/${item.projectId}/unit`;
+}
+
+function getToastTitle(item: UnreadApiItem): string {
+  switch (item.type) {
+    case "low_stock":
+      return `Stok Menipis: ${item.projectName}`;
+    case "unit_sold":
+      return `Unit Terjual: ${item.projectName}`;
+    case "unit_booked":
+      return `Unit Dibooking: ${item.projectName}`;
+    default:
+      return item.projectName || "Notifikasi Baru";
+  }
+}
+
+export function NotificationRealtimeBridge() {
+  const [toast, setToast] = useState<LiveToast | null>(null);
+  const initializedRef = useRef(false);
+  const seenIdsRef = useRef<Set<string>>(new Set());
+  const toastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const showToast = (nextToast: LiveToast) => {
+      if (cancelled) return;
+      setToast(nextToast);
+      if (toastTimerRef.current) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      toastTimerRef.current = window.setTimeout(() => {
+        setToast((prev) => (prev?.id === nextToast.id ? null : prev));
+      }, 6500);
+    };
+
+    const checkUnread = async () => {
+      try {
+        const res = await fetch("/api/notifications?filter=unread", {
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as { items?: UnreadApiItem[] };
+        const items = data.items ?? [];
+
+        if (!initializedRef.current) {
+          seenIdsRef.current = new Set(items.map((item) => item.id));
+          initializedRef.current = true;
+          return;
+        }
+
+        const fresh = items.filter((item) => !seenIdsRef.current.has(item.id));
+        if (fresh.length === 0) return;
+
+        for (const item of fresh) {
+          seenIdsRef.current.add(item.id);
+        }
+
+        const latest = fresh[0];
+        const hasLowStock = fresh.some((item) => item.type === "low_stock");
+        playNotificationChime(hasLowStock ? "low_stock" : "default");
+        window.dispatchEvent(new Event("vk:notifications-updated"));
+
+        showToast({
+          id: latest.id,
+          title:
+            fresh.length > 1
+              ? `${fresh.length} Notifikasi Baru`
+              : getToastTitle(latest),
+          body: latest.message,
+          url: getToastTargetUrl(latest),
+          isLowStock: hasLowStock,
+        });
+      } catch {
+        // Biarkan senyap saat offline
+      }
+    };
+
+    void checkUnread();
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void checkUnread();
+      }
+    }, 25000);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void checkUnread();
+      }
+    };
+
+    const handleSwMessage = (event: MessageEvent) => {
+      const msg = event.data as {
+        type?: string;
+        payload?: {
+          title?: string;
+          body?: string;
+          url?: string;
+          notificationType?: string;
+        };
+      } | null;
+      if (msg?.type !== "DP_PUSH_RECEIVED") return;
+
+      const isLowStock = msg.payload?.notificationType === "low_stock";
+      playNotificationChime(isLowStock ? "low_stock" : "default");
+      window.dispatchEvent(new Event("vk:notifications-updated"));
+
+      showToast({
+        id: `push-${Date.now()}`,
+        title: msg.payload?.title || "4Dimensi Properti",
+        body: msg.payload?.body || "Ada pembaruan terbaru pada katalog.",
+        url: msg.payload?.url || "/notifikasi",
+        isLowStock,
+      });
+    };
+
+    window.addEventListener("focus", handleVisibility);
+    document.addEventListener("visibilitychange", handleVisibility);
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.addEventListener("message", handleSwMessage);
+    }
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", handleVisibility);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.removeEventListener("message", handleSwMessage);
+      }
+      if (toastTimerRef.current) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
+  if (!toast) return null;
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className={`fixed bottom-[76px] right-3 left-3 sm:left-auto sm:bottom-5 sm:right-5 z-[110] sm:w-[360px] rounded-2xl border p-3.5 shadow-[0_14px_34px_rgba(17,24,20,0.18)] flex items-start gap-2.5 ${
+        toast.isLowStock
+          ? "border-[#DECBB0] bg-[#FAF4EA] text-[#171412] dark:border-[#6B4E26] dark:bg-[#261D10] dark:text-[#F5F2EC]"
+          : "border-[#B8D8C8] bg-[#FFFFFF] text-[#171412] dark:border-[#245A46] dark:bg-[#13241D] dark:text-[#F5F2EC]"
+      }`}
+    >
+      <span
+        className={`w-8 h-8 rounded-xl inline-flex items-center justify-center shrink-0 mt-0.5 ${
+          toast.isLowStock
+            ? "bg-[#F3E2C2] text-[#7A4E16] dark:bg-[#3A2B15] dark:text-[#EAC996]"
+            : "bg-[#EDF6F1] text-[#124231] dark:bg-[#0D281E] dark:text-[#86E5BE]"
+        }`}
+      >
+        {toast.isLowStock ? (
+          <AlertTriangle size={16} aria-hidden="true" />
+        ) : (
+          <Bell size={16} aria-hidden="true" />
+        )}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-[13px] font-bold leading-tight truncate">
+          {toast.title}
+        </p>
+        <p className="text-[12px] text-[#575049] dark:text-[#C5BFB6] mt-0.5 line-clamp-2">
+          {toast.body}
+        </p>
+        <Link
+          href={toast.url}
+          onClick={() => setToast(null)}
+          className="inline-block text-[12px] font-semibold text-[#134E3A] dark:text-[#6EE7B7] hover:underline mt-1.5"
+        >
+          Lihat Detail
+        </Link>
+      </div>
+      <button
+        type="button"
+        onClick={() => setToast(null)}
+        className="w-7 h-7 rounded-lg inline-flex items-center justify-center shrink-0 bg-transparent border-0 text-[#575049] dark:text-[#B5AEA3] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+        aria-label="Tutup pemberitahuan"
+      >
+        <X size={15} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}

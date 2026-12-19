@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   formatHousingType,
+  formatPhoneNumberId,
   formatPriceOverrideInput,
   formatPriceOverrideOutput,
   formatRupiah,
@@ -62,5 +63,18 @@ describe("format harga bertitik otomatis Indonesia", () => {
     expect(formatHousingType("komersil")).toBe("Komersil");
     expect(formatHousingType("subsidi")).toBe("Subsidi");
     expect(formatHousingType("campuran")).toBe("Komersil & Subsidi");
+  });
+
+  it("memformat nomor telepon/WhatsApp Indonesia ke format lokal bertanda hubung", () => {
+    expect(formatPhoneNumberId("083110396009")).toBe("0831-1039-6009");
+    expect(formatPhoneNumberId("0831-1039-6009")).toBe("0831-1039-6009");
+    expect(formatPhoneNumberId("+62 831 1039 6009")).toBe("0831-1039-6009");
+    expect(formatPhoneNumberId("6283110396009")).toBe("0831-1039-6009");
+    expect(formatPhoneNumberId("83110396009")).toBe("0831-1039-6009");
+    expect(formatPhoneNumberId("08123456789")).toBe("0812-3456-789");
+    expect(formatPhoneNumberId("0812345678901")).toBe("0812-3456-78901");
+    expect(formatPhoneNumberId("")).toBe("");
+    expect(formatPhoneNumberId(null)).toBe("");
+    expect(formatPhoneNumberId(undefined)).toBe("");
   });
 });

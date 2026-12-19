@@ -44,7 +44,17 @@ export const unitSaleActionEnum = pgEnum("unit_sale_action", [
 export const notificationTypeEnum = pgEnum("notification_type", [
   "low_stock",
   "unit_sold",
+  "unit_undo_sold",
+  "unit_booked",
+  "unit_undo_booked",
+  "project_create",
+  "project_update",
+  "project_delete",
+  "unit_create",
+  "unit_update",
+  "unit_delete",
 ]);
+export type NotificationType = (typeof notificationTypeEnum.enumValues)[number];
 export const unitAssetKindEnum = pgEnum("unit_asset_kind", [
   "unit_photo",
   "floor_plan",
@@ -118,6 +128,7 @@ export const unitListings = pgTable(
     buildingStatus: buildingStatusEnum("building_status").notNull(),
     unitsTotal: integer("units_total").notNull(),
     unitsAvailable: integer("units_available").notNull(),
+    unitsBooked: integer("units_booked").default(0).notNull(),
     price: numeric("price", { precision: 15, scale: 0 }),
     notes: text("notes"),
     createdBy: text("created_by").references(() => user.id, {
@@ -138,7 +149,7 @@ export const unitListings = pgTable(
     index("unit_listings_price_idx").on(table.price),
     check(
       "unit_listings_stock_check",
-      sql`${table.unitsTotal} >= 0 AND ${table.unitsAvailable} >= 0 AND ${table.unitsAvailable} <= ${table.unitsTotal}`
+      sql`${table.unitsTotal} >= 0 AND ${table.unitsAvailable} >= 0 AND ${table.unitsBooked} >= 0 AND (${table.unitsAvailable} + ${table.unitsBooked}) <= ${table.unitsTotal}`
     ),
   ]
 );

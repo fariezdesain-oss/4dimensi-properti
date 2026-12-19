@@ -11,8 +11,6 @@ import {
   type FormEvent,
 } from "react";
 import {
-  ChevronLeft,
-  ChevronRight,
   Clock,
   Copy,
   ExternalLink,
@@ -27,6 +25,7 @@ import { ProjectUnitsPanel } from "@/components/perumahan/ProjectUnitsPanel";
 import type { UnitItem } from "@/components/perumahan/UnitFormModal";
 import { PublicLayoutPickerModal } from "@/components/public-project/PublicLayoutPickerModal";
 import { PublicLayoutWireframe } from "@/components/public-project/PublicLayoutWireframe";
+import { PublicPhotoLightboxModal } from "@/components/public-project/PublicPhotoLightboxModal";
 import { PublicProjectRenderer } from "@/components/public-project/PublicProjectRenderer";
 import { SiteplanLightboxModal } from "@/components/public-project/SiteplanCard";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
@@ -661,11 +660,6 @@ export default function DetailPerumahanPage() {
     setLightboxIndex(idx >= 0 ? idx : 0);
   }
 
-  const activeLightboxPhoto =
-    lightboxIndex !== null && photos[lightboxIndex]
-      ? photos[lightboxIndex]
-      : null;
-
   const activeLayoutMeta =
     PUBLIC_PROJECT_LAYOUTS.find((l) => l.id === shareLayoutId) ??
     PUBLIC_PROJECT_LAYOUTS[0];
@@ -698,6 +692,7 @@ export default function DetailPerumahanPage() {
           buildingStatus: u.buildingStatus,
           unitsTotal: u.unitsTotal,
           unitsAvailable: u.unitsAvailable,
+          unitsBooked: u.unitsBooked ?? 0,
           price: u.price,
           notes: u.notes ?? null,
           photoUrl: u.photoUrl ?? null,
@@ -1397,58 +1392,13 @@ export default function DetailPerumahanPage() {
         projectName={detail?.name ?? "Perumahan"}
       />
 
-      <AccessibleModal
-        open={Boolean(activeLightboxPhoto)}
+      <PublicPhotoLightboxModal
+        photos={photos}
+        activeIndex={lightboxIndex}
+        projectName={detail?.name ?? "Perumahan"}
+        onChangeIndex={setLightboxIndex}
         onClose={() => setLightboxIndex(null)}
-        title={
-          activeLightboxPhoto && lightboxIndex !== null
-            ? `Foto ${lightboxIndex + 1} dari ${photos.length}`
-            : "Pratinjau Foto"
-        }
-        maxWidth="840px"
-      >
-        {activeLightboxPhoto ? (
-          <div className="flex flex-col gap-3">
-            <div className="overflow-hidden rounded-xl bg-black/5">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={activeLightboxPhoto.fullUrl}
-                alt={`Foto ${detail?.name ?? "Perumahan"}`}
-                className="w-full max-h-[68vh] object-contain mx-auto"
-              />
-            </div>
-            {photos.length > 1 && lightboxIndex !== null ? (
-              <div className="flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setLightboxIndex(
-                      (lightboxIndex - 1 + photos.length) % photos.length
-                    )
-                  }
-                  className="vk-btn"
-                >
-                  <ChevronLeft aria-hidden="true" />
-                  <span>Sebelumnya</span>
-                </button>
-                <span className="bento-hint" style={{ margin: 0 }}>
-                  {lightboxIndex + 1} / {photos.length}
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setLightboxIndex((lightboxIndex + 1) % photos.length)
-                  }
-                  className="vk-btn"
-                >
-                  <span>Berikutnya</span>
-                  <ChevronRight aria-hidden="true" />
-                </button>
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-      </AccessibleModal>
+      />
 
       <PublicLayoutPickerModal
         open={layoutPickerOpen}

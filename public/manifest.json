@@ -1,6 +1,6 @@
 {
-  "name": "Data Properti - Katalog Perumahan",
-  "short_name": "Data Properti",
+  "name": "4Dimensi Properti - Katalog Perumahan",
+  "short_name": "4Dimensi Properti",
   "description": "Aplikasi PWA database perumahan untuk tim sales properti dengan jalur MCP read-only untuk agent AI.",
   "start_url": "/",
   "scope": "/",
