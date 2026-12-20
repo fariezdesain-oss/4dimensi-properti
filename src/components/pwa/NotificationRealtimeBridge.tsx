@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Bell, X } from "lucide-react";
-import { playNotificationChime } from "@/lib/notification-sound";
+import {
+  playNotificationChime,
+  primeNotificationAudio,
+} from "@/lib/notification-sound";
 
 interface LiveToast {
   id: string;
@@ -146,6 +149,16 @@ export function NotificationRealtimeBridge() {
       });
     };
 
+    const handleFirstGesture = () => {
+      primeNotificationAudio();
+      window.removeEventListener("pointerdown", handleFirstGesture);
+      window.removeEventListener("touchstart", handleFirstGesture);
+      window.removeEventListener("keydown", handleFirstGesture);
+    };
+
+    window.addEventListener("pointerdown", handleFirstGesture, { passive: true });
+    window.addEventListener("touchstart", handleFirstGesture, { passive: true });
+    window.addEventListener("keydown", handleFirstGesture, { passive: true });
     window.addEventListener("focus", handleVisibility);
     document.addEventListener("visibilitychange", handleVisibility);
     if ("serviceWorker" in navigator) {
@@ -155,6 +168,9 @@ export function NotificationRealtimeBridge() {
     return () => {
       cancelled = true;
       window.clearInterval(intervalId);
+      window.removeEventListener("pointerdown", handleFirstGesture);
+      window.removeEventListener("touchstart", handleFirstGesture);
+      window.removeEventListener("keydown", handleFirstGesture);
       window.removeEventListener("focus", handleVisibility);
       document.removeEventListener("visibilitychange", handleVisibility);
       if ("serviceWorker" in navigator) {

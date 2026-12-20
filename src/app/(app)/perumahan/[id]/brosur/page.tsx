@@ -18,6 +18,11 @@ import {
 } from "@/components/brochure/BrochureStudio";
 import { exportBrochureElementToPng } from "@/lib/brochure/export-png";
 import type { BrochureState } from "@/lib/brochure/schema";
+import {
+  isStandalonePwa,
+  openInExternalBrowser,
+  shouldPreopenBlankWindow,
+} from "@/lib/external-browser";
 import { formatHousingType } from "@/lib/format";
 import type { PublicBrochureProject } from "@/lib/public-brochure";
 
@@ -157,23 +162,23 @@ export default function BrosurPerumahanPage() {
 
   async function handleOpenPublic() {
     if (!project || !brochure || saving) return;
+    const feedbackMsg = isStandalonePwa()
+      ? "Tampilan publik diarahkan ke browser default perangkat Anda."
+      : "Perubahan brosur akun Anda disimpan dan dibuka di tautan publik pribadi.";
     if (!dirty && brochureId && project.hasSavedBrochure) {
-      window.open(getPublicShareUrl(brochureId), "_blank", "noopener,noreferrer");
+      openInExternalBrowser(getPublicShareUrl(brochureId));
+      setShareMsg(feedbackMsg);
       return;
     }
-    const popup = window.open("about:blank", "_blank");
+    const popup = shouldPreopenBlankWindow()
+      ? window.open("about:blank", "_blank")
+      : null;
     const savedId = await saveBrochureToServer();
     if (savedId) {
-      const publicUrl = getPublicShareUrl(savedId);
-      if (popup) {
-        popup.opener = null;
-        popup.location.href = publicUrl;
-      } else {
-        window.open(publicUrl, "_blank", "noopener,noreferrer");
-      }
-      setShareMsg(
-        "Perubahan brosur akun Anda disimpan dan dibuka di tautan publik pribadi."
-      );
+      openInExternalBrowser(getPublicShareUrl(savedId), {
+        preopenedWindow: popup,
+      });
+      setShareMsg(feedbackMsg);
     } else if (popup) {
       popup.close();
     }

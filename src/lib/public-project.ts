@@ -322,7 +322,8 @@ export async function getUserProjectShareDraft(
       share: {
         shareId: existingShare.id,
         layoutId: normalizePublicLayoutId(existingShare.layoutId),
-        salesName: existingShare.salesName ?? defaultSalesName?.trim() ?? null,
+        salesName:
+          existingShare.salesName?.trim() || defaultSalesName?.trim() || null,
         whatsappNumber: existingShare.whatsappNumber ?? null,
         brochureId,
       },
@@ -353,7 +354,7 @@ export async function getUserProjectShareDraft(
   ]);
 
   let inheritedSalesName =
-    latestShareRows[0]?.salesName?.trim() || defaultSalesName?.trim() || null;
+    defaultSalesName?.trim() || latestShareRows[0]?.salesName?.trim() || null;
   let inheritedWhatsapp =
     latestShareRows[0]?.whatsappNumber?.trim() || null;
 
@@ -366,10 +367,9 @@ export async function getUserProjectShareDraft(
     if (parsedBrochure.success) {
       inheritedWhatsapp =
         parsedBrochure.data.config.contact.whatsappNumber?.trim() || null;
-      if (!latestShareRows[0]?.salesName?.trim()) {
+      if (!inheritedSalesName) {
         inheritedSalesName =
-          parsedBrochure.data.config.contact.salesName?.trim() ||
-          inheritedSalesName;
+          parsedBrochure.data.config.contact.salesName?.trim() || null;
       }
     }
   }

@@ -1,5 +1,6 @@
 import type { PrecacheEntry, RuntimeCaching, SerwistGlobalConfig } from "serwist";
 import {
+  CacheFirst,
   ExpirationPlugin,
   NetworkFirst,
   NetworkOnly,
@@ -7,6 +8,7 @@ import {
   StaleWhileRevalidate,
 } from "serwist";
 import { defaultCache } from "@serwist/turbopack/worker";
+import { shouldSilenceSystemPush } from "@/lib/sw-push-policy";
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -71,6 +73,19 @@ const catalogRuntimeCaching: RuntimeCaching[] = [
     }),
   },
   {
+    matcher: ({ sameOrigin, url: { pathname } }) =>
+      sameOrigin && pathname.startsWith("/sounds/"),
+    handler: new CacheFirst({
+      cacheName: "dp-notification-sounds",
+      plugins: [
+        new ExpirationPlugin({
+          maxEntries: 8,
+          maxAgeSeconds: 60 * 60 * 24 * 30,
+        }),
+      ],
+    }),
+  },
+  {
     matcher: ({ url }) => url.hostname === "res.cloudinary.com",
     handler: new StaleWhileRevalidate({
       cacheName: "cloudinary-images",
@@ -115,6 +130,7 @@ interface PushPayload {
 interface PushWindowClient {
   url: string;
   focused?: boolean;
+  visibilityState?: DocumentVisibilityState;
   focus: () => Promise<PushWindowClient>;
   navigate?: (url: string) => Promise<PushWindowClient | null>;
   postMessage: (message: unknown) => void;
@@ -136,7 +152,11 @@ interface NotificationClickEventLike extends Event {
 interface SwRegistrationLike extends ServiceWorkerRegistration {
   showNotification: (
     title: string,
-    options?: NotificationOptions & { vibrate?: number[]; renotify?: boolean }
+    options?: NotificationOptions & {
+      vibrate?: number[];
+      renotify?: boolean;
+      silent?: boolean;
+    }
   ) => Promise<void>;
 }
 
@@ -175,24 +195,33 @@ swScope.addEventListener("push", (rawEvent) => {
 
   event.waitUntil(
     (async () => {
+      const clients = await swScope.clients.matchAll({
+        type: "window",
+        includeUncontrolled: true,
+      });
+      const silenceOsSound = shouldSilenceSystemPush(clients);
+
       await swScope.registration.showNotification(title, {
         body,
         icon: "/icons/icon-192.png",
         badge: "/icons/icon-192.png",
         tag,
         renotify: true,
-        vibrate:
-          notifType === "low_stock" ? [140, 70, 140, 70, 180] : [110, 50, 160],
+        silent: silenceOsSound,
+        ...(silenceOsSound
+          ? {}
+          : {
+              vibrate:
+                notifType === "low_stock"
+                  ? [140, 70, 140, 70, 180]
+                  : [110, 50, 160],
+            }),
         data: {
           url: targetUrl,
           type: notifType,
         },
       });
 
-      const clients = await swScope.clients.matchAll({
-        type: "window",
-        includeUncontrolled: true,
-      });
       for (const client of clients) {
         client.postMessage({
           type: "DP_PUSH_RECEIVED",

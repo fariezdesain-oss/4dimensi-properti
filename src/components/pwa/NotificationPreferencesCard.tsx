@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BellRing, Send, Volume2, VolumeX } from "lucide-react";
+import { BellRing, Download, Send, Volume2, VolumeX } from "lucide-react";
 import {
+  NOTIFICATION_SOUND_FILES,
   isNotificationSoundEnabled,
   playNotificationChime,
   setNotificationSoundEnabled,
@@ -241,6 +242,15 @@ export function NotificationPreferencesCard({
           <span>Tes Suara</span>
         </button>
 
+        <a
+          href={NOTIFICATION_SOUND_FILES.default}
+          download="4Dimensi-Properti-Notif.wav"
+          className="vk-btn"
+        >
+          <Download aria-hidden="true" />
+          <span>Unduh Nada (.wav)</span>
+        </a>
+
         {subscribed ? (
           <button
             type="button"
@@ -255,12 +265,36 @@ export function NotificationPreferencesCard({
       </div>
 
       {!compact ? (
-        <p className="text-[12px] text-[#575049] dark:text-[#B5AEA3] leading-relaxed">
-          Suara ring chime khas 4Dimensi Properti berbunyi otomatis saat aplikasi
-          aktif. Saat aplikasi tertutup di latar belakang, Android/iOS memakai
-          suara sistem beserta pola getar khas. Di iPhone/iPad (iOS 16.4+),
-          pasang ke Layar Utama terlebih dahulu agar izin Push muncul.
-        </p>
+        <div className="flex flex-col gap-1.5 text-[12px] text-[#575049] dark:text-[#B5AEA3] leading-relaxed">
+          <p>
+            Saat aplikasi terbuka, suara default HP otomatis dibungkam dan hanya
+            suara ring asli 4Dimensi Properti yang berbunyi. Saat aplikasi
+            tertutup di latar belakang, Android/iOS memakai suara channel
+            notifikasi browser beserta pola getar khas. Di iPhone/iPad (iOS
+            16.4+), pasang ke Layar Utama terlebih dahulu agar izin Push muncul.
+          </p>
+          <details className="rounded-xl border border-[#E6E1D8] bg-[#FAF8F5] px-3 py-2 dark:border-[#2D2924] dark:bg-[#1A1815]">
+            <summary className="cursor-pointer font-semibold text-[#171412] dark:text-[#F5F2EC]">
+              Cara pasang suara asli di Android saat aplikasi tertutup (sekali
+              atur)
+            </summary>
+            <ol className="mt-1.5 list-decimal space-y-1 pl-4">
+              <li>
+                Ketuk tombol <strong>Unduh Nada (.wav)</strong> di atas lalu
+                kirim/simpan ke folder <em>Notifications</em> HP Anda.
+              </li>
+              <li>
+                Tekan lama notifikasi dari 4Dimensi Properti (atau buka{" "}
+                <em>Info Aplikasi Chrome → Notifikasi → Situs</em>) lalu pilih
+                channel situs ini.
+              </li>
+              <li>
+                Pilih <strong>Suara</strong> dan atur ke file{" "}
+                <code>4Dimensi-Properti-Notif.wav</code>.
+              </li>
+            </ol>
+          </details>
+        </div>
       ) : null}
 
       {statusMsg ? (

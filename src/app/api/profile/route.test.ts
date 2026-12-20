@@ -1,11 +1,14 @@
+import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { publicProjectShares, user } from "@/db/schema";
 import { hashOwnerFolderSegment } from "@/lib/cloudinary";
 
 const mocks = vi.hoisted(() => ({
   requireApiSession: vi.fn(),
   selectLimit: vi.fn(),
   updateReturning: vi.fn(),
+  updateCalls: [] as Array<{ table: unknown; values: unknown; whereClause: unknown }>,
   deleteCloudinaryAsset: vi.fn(),
   logActivity: vi.fn(),
 }));
@@ -35,12 +38,14 @@ vi.mock("@/db", () => ({
         }),
       }),
     }),
-    update: () => ({
-      set: () => ({
-        where: () =>
-          Object.assign(Promise.resolve([]), {
+    update: (table: unknown) => ({
+      set: (values: unknown) => ({
+        where: (whereClause: unknown) => {
+          mocks.updateCalls.push({ table, values, whereClause });
+          return Object.assign(Promise.resolve([]), {
             returning: mocks.updateReturning,
-          }),
+          });
+        },
       }),
     }),
   },
@@ -58,6 +63,7 @@ describe("PATCH /api/profile", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.updateCalls.length = 0;
     mocks.requireApiSession.mockResolvedValue({
       session: {
         user: {
@@ -210,5 +216,48 @@ describe("PATCH /api/profile", () => {
     );
     expect(resSame.status).toBe(200);
     expect(mocks.deleteCloudinaryAsset).not.toHaveBeenCalled();
+  });
+
+  it("syncs updated name to all publicProjectShares owned by the user without filtering by old name", async () => {
+    mocks.selectLimit.mockResolvedValueOnce([
+      {
+        id: ownerId,
+        name: "Prazo",
+        email: "prazo@example.com",
+        image: null,
+      },
+    ]);
+    mocks.updateReturning.mockResolvedValueOnce([
+      {
+        id: ownerId,
+        name: "Prazo Pratama",
+        email: "prazo@example.com",
+        image: null,
+      },
+    ]);
+
+    const res = await PATCH(
+      new Request("http://localhost/api/profile", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name: "Prazo Pratama", image: null }),
+      })
+    );
+    expect(res.status).toBe(200);
+
+    const shareUpdate = mocks.updateCalls.find(
+      (call) => call.table === publicProjectShares
+    );
+    expect(shareUpdate).toBeDefined();
+    expect(shareUpdate?.values).toEqual({
+      salesName: "Prazo Pratama",
+      updatedAt: expect.any(Date),
+    });
+    expect(shareUpdate?.whereClause).toEqual(
+      eq(publicProjectShares.ownerId, ownerId)
+    );
+
+    const userUpdate = mocks.updateCalls.find((call) => call.table === user);
+    expect(userUpdate).toBeDefined();
   });
 });

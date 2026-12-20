@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { publicProjectShares, user } from "@/db/schema";
@@ -71,12 +71,7 @@ export async function PATCH(request: Request) {
     await db
       .update(publicProjectShares)
       .set({ salesName: updated.name, updatedAt: new Date() })
-      .where(
-        and(
-          eq(publicProjectShares.ownerId, session.user.id),
-          eq(publicProjectShares.salesName, existing.name)
-        )
-      );
+      .where(eq(publicProjectShares.ownerId, session.user.id));
   }
 
   if (existing.image && existing.image !== nextImage) {

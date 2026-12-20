@@ -32,6 +32,11 @@ import { AccessibleModal } from "@/components/ui/AccessibleModal";
 import { authClient } from "@/lib/auth-client";
 import { getAvatarUrl } from "@/lib/cloudinary-urls";
 import {
+  isStandalonePwa,
+  openInExternalBrowser,
+  shouldPreopenBlankWindow,
+} from "@/lib/external-browser";
+import {
   hasHousingType,
   toggleHousingTypeSelection,
   type HousingType,
@@ -588,21 +593,23 @@ export default function DetailPerumahanPage() {
   async function handleOpenPublicDetail() {
     if (!detail || shareSaving || shareLoading) return;
     setShareFeedback(null);
+    const feedbackMsg = isStandalonePwa()
+      ? "Tampilan publik diarahkan ke browser default perangkat Anda."
+      : "Tampilan publik akun Anda dibuka di tab baru.";
     if (shareId && !shareDirty) {
-      window.open(getPublicDetailShareUrl(shareId), "_blank", "noopener,noreferrer");
+      openInExternalBrowser(getPublicDetailShareUrl(shareId));
+      setShareFeedback(feedbackMsg);
       return;
     }
-    const popup = window.open("about:blank", "_blank");
+    const popup = shouldPreopenBlankWindow()
+      ? window.open("about:blank", "_blank")
+      : null;
     const savedId = await ensureSavedPublicShare();
     if (savedId) {
-      const publicUrl = getPublicDetailShareUrl(savedId);
-      if (popup) {
-        popup.opener = null;
-        popup.location.href = publicUrl;
-      } else {
-        window.open(publicUrl, "_blank", "noopener,noreferrer");
-      }
-      setShareFeedback("Tampilan publik akun Anda dibuka di tab baru.");
+      openInExternalBrowser(getPublicDetailShareUrl(savedId), {
+        preopenedWindow: popup,
+      });
+      setShareFeedback(feedbackMsg);
     } else if (popup) {
       popup.close();
     }
@@ -710,7 +717,10 @@ export default function DetailPerumahanPage() {
         })),
         salesContact: (() => {
           const resolvedSalesName =
-            shareSalesName.trim() || session?.user?.name?.trim() || null;
+            shareSalesName.trim() ||
+            currentUserName?.trim() ||
+            session?.user?.name?.trim() ||
+            null;
           const resolvedWhatsapp = shareWhatsapp.trim() || null;
           const resolvedAvatar = session?.user?.image
             ? getAvatarUrl(session.user.image)
@@ -1333,7 +1343,11 @@ export default function DetailPerumahanPage() {
                     setShareSalesName(e.target.value);
                     setShareDirty(true);
                   }}
-                  placeholder="Otomatis dari nama akun Anda"
+                  placeholder={
+                    currentUserName?.trim() ||
+                    session?.user?.name?.trim() ||
+                    "Otomatis dari nama akun Anda"
+                  }
                 />
               </div>
 
