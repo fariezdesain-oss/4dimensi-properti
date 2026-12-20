@@ -12,6 +12,7 @@ import {
   Pencil,
   Save,
   Smartphone,
+  Stamp,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { RevealCard, RevealSection } from "@/components/motion";
@@ -34,6 +35,12 @@ interface SettingsApiResponse {
   lastGoogleSheetExport: string | null;
   pushConfigured: boolean;
   googleSheetConfigured: boolean;
+  watermark?: {
+    enabled: boolean;
+    mode: "single" | "tiling";
+    hasLogo: boolean;
+    logoUrl: string | null;
+  };
 }
 
 function getInitials(name: string) {
@@ -95,6 +102,12 @@ export default function PengaturanPage() {
   const [lastExportText, setLastExportText] = useState(
     "Memuat status ekspor terakhir..."
   );
+  const [watermarkSummary, setWatermarkSummary] = useState<{
+    enabled: boolean;
+    mode: "single" | "tiling";
+    hasLogo: boolean;
+    logoUrl: string | null;
+  } | null>(null);
   const [exportMsg, setExportMsg] = useState<string | null>(null);
   const [exportErr, setExportErr] = useState<string | null>(null);
 
@@ -122,6 +135,9 @@ export default function PengaturanPage() {
           setThresholdInput(String(data.lowStockThreshold));
           setGoogleSheetConfigured(Boolean(data.googleSheetConfigured));
           setLastExportText(formatLastExportLabel(data.lastGoogleSheetExport));
+          if (data.watermark) {
+            setWatermarkSummary(data.watermark);
+          }
         }
 
         if (!cancelled && mcpRes.ok) {
@@ -385,187 +401,260 @@ export default function PengaturanPage() {
           </div>
         </RevealCard>
 
-        <RevealCard className="bento-tile bento-span-6" spotlight>
-          <h2 className="bento-tile-title">Ambang Notifikasi Stok Menipis</h2>
-          <p className="bento-muted">
-            Tentukan batas total sisa unit per perumahan untuk memicu peringatan
-            di pusat notifikasi (saat ini: &lt;= {savedThreshold} unit).
-          </p>
-
-          <form
-            onSubmit={handleThresholdSubmit}
-            className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:gap-3"
-          >
-            <div className="bento-field min-w-0 flex-1 sm:min-w-[160px]">
-              <label className="bento-label" htmlFor="ambang-stok">
-                Batas Sisa Unit
-              </label>
-              <input
-                id="ambang-stok"
-                name="low_stock_threshold"
-                type="number"
-                min={1}
-                max={100}
-                value={thresholdInput}
-                disabled={loadingSettings}
-                onChange={(e) => setThresholdInput(e.target.value)}
-                className="bento-input bento-num"
-              />
+        <RevealCard className="bento-tile bento-span-12" spotlight>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3 min-w-0">
+              {watermarkSummary?.hasLogo && watermarkSummary.logoUrl ? (
+                <div
+                  className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border p-1.5"
+                  style={{
+                    borderColor: "var(--vk-color-border)",
+                    backgroundColor: "var(--vk-color-surface-alt)",
+                  }}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={watermarkSummary.logoUrl}
+                    alt="Logo watermark tim"
+                    className="max-h-full max-w-full object-contain"
+                  />
+                </div>
+              ) : (
+                <div
+                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border"
+                  style={{
+                    borderColor: "var(--vk-color-border)",
+                    backgroundColor: "var(--vk-color-primary-soft)",
+                    color: "var(--vk-color-primary-text)",
+                  }}
+                >
+                  <Stamp size={20} aria-hidden="true" />
+                </div>
+              )}
+              <div className="min-w-0 flex flex-col gap-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="bento-tile-title">Watermark Foto Otomatis</h2>
+                  <span
+                    className={`bento-badge shrink-0 ${
+                      watermarkSummary?.enabled
+                        ? "bento-badge--ok"
+                        : "bento-badge--warn"
+                    }`}
+                  >
+                    {loadingSettings
+                      ? "Memuat..."
+                      : watermarkSummary?.enabled
+                        ? `Aktif (Mode ${
+                            watermarkSummary.mode === "tiling"
+                              ? "Tiling"
+                              : "Single"
+                          })`
+                        : "Nonaktif"}
+                  </span>
+                </div>
+                <p className="bento-muted" style={{ margin: 0 }}>
+                  Tanam logo permanen ke setiap foto perumahan, siteplan, foto
+                  unit, dan denah baru tanpa mengurangi kejernihan gambar.
+                </p>
+              </div>
             </div>
-            <button
-              type="submit"
-              disabled={savingThreshold || loadingSettings}
-              className="vk-btn vk-btn--primary vk-btn--lg w-full sm:w-auto"
-            >
-              <Save aria-hidden="true" />
-              <span>{savingThreshold ? "Menyimpan..." : "Simpan Ambang"}</span>
-            </button>
-          </form>
-
-          {thresholdMsg ? (
-            <div
-              className="bento-banner bento-banner--ok"
-              data-state="success"
-              role="status"
-            >
-              <span>{thresholdMsg}</span>
-            </div>
-          ) : null}
-
-          {thresholdErr ? (
-            <div
-              className="bento-banner bento-banner--err"
-              data-state="error"
-              role="alert"
-            >
-              <span>{thresholdErr}</span>
-            </div>
-          ) : null}
-        </RevealCard>
-
-        <RevealCard className="bento-tile bento-span-6" spotlight>
-          <div className="bento-tile-head flex-wrap items-center gap-2">
-            <h2 className="bento-tile-title">Ekspor Google Sheet (Satu Arah)</h2>
-            <span
-              className={`bento-badge shrink-0 ${
-                googleSheetConfigured ? "bento-badge--ok" : "bento-badge--warn"
-              }`}
-            >
-              {googleSheetConfigured ? "Siap Ekspor" : "Env Belum Diisi"}
-            </span>
-          </div>
-          <p className="bento-muted">
-            Kirim salinan data perumahan, unit, harga, keterangan pembayaran, dan
-            stok terbaru dari aplikasi ke Google Sheet tim tanpa kontak developer
-            pribadi.
-          </p>
-
-          <div className="bento-meta-item">
-            <span className="bento-meta-label">Status Ekspor Terakhir</span>
-            <span className="bento-meta-val">{lastExportText}</span>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={exporting}
-              onClick={() => void handleExportSheet()}
-              className="vk-btn vk-btn--ink vk-btn--lg w-full sm:w-auto"
-            >
-              <FileSpreadsheet aria-hidden="true" />
-              <span>
-                {exporting ? "Mengekspor Data..." : "Ekspor ke Google Sheet"}
-              </span>
-            </button>
-          </div>
-
-          {exporting ? (
-            <div
-              className="bento-banner bento-banner--info"
-              data-state="loading"
-              role="status"
-            >
-              <span>Menyinkronkan daftar perumahan dan unit ke Google Sheet...</span>
-            </div>
-          ) : null}
-
-          {exportMsg ? (
-            <div
-              className="bento-banner bento-banner--ok"
-              data-state="success"
-              role="status"
-            >
-              <span>{exportMsg}</span>
-            </div>
-          ) : null}
-
-          {exportErr ? (
-            <div
-              className="bento-banner bento-banner--err"
-              data-state="error"
-              role="alert"
-            >
-              <span>{exportErr}</span>
-            </div>
-          ) : null}
-        </RevealCard>
-
-        <RevealCard className="bento-tile bento-span-6" spotlight>
-          <h2 className="bento-tile-title">Kelola Data &amp; Aktivitas Tim</h2>
-          <p className="bento-muted">
-            Akses cepat ke daftar developer properti dan riwayat konfirmasi terjual
-            tim sales.
-          </p>
-          <div className="mt-auto grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
             <Link
-              href="/developer"
-              className="vk-btn vk-btn--lg !px-2.5 sm:!px-4 text-center"
+              href="/pengaturan/watermark"
+              className="vk-btn vk-btn--primary vk-btn--lg w-full sm:w-auto shrink-0"
             >
-              <Building2 aria-hidden="true" className="shrink-0" />
-              <span>Daftar Developer</span>
-            </Link>
-            <Link
-              href="/riwayat"
-              className="vk-btn vk-btn--lg !px-2.5 sm:!px-4 text-center"
-            >
-              <Clock aria-hidden="true" className="shrink-0" />
-              <span>Riwayat Aktivitas</span>
+              <Stamp aria-hidden="true" />
+              <span>Atur Watermark Foto</span>
             </Link>
           </div>
         </RevealCard>
 
-        <RevealCard className="bento-tile bento-tile--soft bento-span-6" spotlight>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div className="min-w-0 flex flex-col gap-1">
-              <h2 className="bento-tile-title">Aplikasi PWA &amp; Mode Baca Offline</h2>
+        <div className="bento-span-12 grid grid-cols-1 gap-3.5 lg:grid-cols-2 lg:items-start">
+          <div className="flex flex-col gap-3.5">
+            <RevealCard className="bento-tile" spotlight>
+              <h2 className="bento-tile-title">Ambang Notifikasi Stok Menipis</h2>
               <p className="bento-muted">
-                Pasang aplikasi ke layar utama HP agar cepat dibuka satu tangan.
-                Katalog yang sudah dimuat tetap bisa dibaca saat sinyal lemah.
+                Tentukan batas total sisa unit per perumahan untuk memicu peringatan
+                di pusat notifikasi (saat ini: &lt;= {savedThreshold} unit).
               </p>
-            </div>
-            <button
-              type="button"
-              onClick={handleInstallPwa}
-              className="vk-btn vk-btn--lg w-full sm:w-auto shrink-0"
-            >
-              <Smartphone aria-hidden="true" />
-              <span>Pasang ke Layar Utama</span>
-            </button>
+
+              <form
+                onSubmit={handleThresholdSubmit}
+                className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:gap-3"
+              >
+                <div className="bento-field min-w-0 flex-1 sm:min-w-[160px]">
+                  <label className="bento-label" htmlFor="ambang-stok">
+                    Batas Sisa Unit
+                  </label>
+                  <input
+                    id="ambang-stok"
+                    name="low_stock_threshold"
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={thresholdInput}
+                    disabled={loadingSettings}
+                    onChange={(e) => setThresholdInput(e.target.value)}
+                    className="bento-input bento-num"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={savingThreshold || loadingSettings}
+                  className="vk-btn vk-btn--primary vk-btn--lg w-full sm:w-auto"
+                >
+                  <Save aria-hidden="true" />
+                  <span>{savingThreshold ? "Menyimpan..." : "Simpan Ambang"}</span>
+                </button>
+              </form>
+
+              {thresholdMsg ? (
+                <div
+                  className="bento-banner bento-banner--ok"
+                  data-state="success"
+                  role="status"
+                >
+                  <span>{thresholdMsg}</span>
+                </div>
+              ) : null}
+
+              {thresholdErr ? (
+                <div
+                  className="bento-banner bento-banner--err"
+                  data-state="error"
+                  role="alert"
+                >
+                  <span>{thresholdErr}</span>
+                </div>
+              ) : null}
+            </RevealCard>
+
+            <RevealCard className="bento-tile" spotlight>
+              <div className="bento-tile-head flex-wrap items-center gap-2">
+                <h2 className="bento-tile-title">Ekspor Google Sheet (Satu Arah)</h2>
+                <span
+                  className={`bento-badge shrink-0 ${
+                    googleSheetConfigured ? "bento-badge--ok" : "bento-badge--warn"
+                  }`}
+                >
+                  {googleSheetConfigured ? "Siap Ekspor" : "Env Belum Diisi"}
+                </span>
+              </div>
+              <p className="bento-muted">
+                Kirim salinan data perumahan, unit, harga, keterangan pembayaran, dan
+                stok terbaru dari aplikasi ke Google Sheet tim tanpa kontak developer
+                pribadi.
+              </p>
+
+              <div className="bento-meta-item">
+                <span className="bento-meta-label">Status Ekspor Terakhir</span>
+                <span className="bento-meta-val">{lastExportText}</span>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={exporting}
+                  onClick={() => void handleExportSheet()}
+                  className="vk-btn vk-btn--ink vk-btn--lg w-full sm:w-auto"
+                >
+                  <FileSpreadsheet aria-hidden="true" />
+                  <span>
+                    {exporting ? "Mengekspor Data..." : "Ekspor ke Google Sheet"}
+                  </span>
+                </button>
+              </div>
+
+              {exporting ? (
+                <div
+                  className="bento-banner bento-banner--info"
+                  data-state="loading"
+                  role="status"
+                >
+                  <span>Menyinkronkan daftar perumahan dan unit ke Google Sheet...</span>
+                </div>
+              ) : null}
+
+              {exportMsg ? (
+                <div
+                  className="bento-banner bento-banner--ok"
+                  data-state="success"
+                  role="status"
+                >
+                  <span>{exportMsg}</span>
+                </div>
+              ) : null}
+
+              {exportErr ? (
+                <div
+                  className="bento-banner bento-banner--err"
+                  data-state="error"
+                  role="alert"
+                >
+                  <span>{exportErr}</span>
+                </div>
+              ) : null}
+            </RevealCard>
           </div>
 
-          {installNote ? (
-            <div className="bento-banner bento-banner--ok" role="status">
-              <span>{installNote}</span>
-            </div>
-          ) : null}
+          <div className="flex flex-col gap-3.5">
+            <RevealCard className="bento-tile bento-tile--soft" spotlight>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0 flex flex-col gap-1">
+                  <h2 className="bento-tile-title">Aplikasi PWA &amp; Mode Baca Offline</h2>
+                  <p className="bento-muted">
+                    Pasang aplikasi ke layar utama HP agar cepat dibuka satu tangan.
+                    Katalog yang sudah dimuat tetap bisa dibaca saat sinyal lemah.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleInstallPwa}
+                  className="vk-btn vk-btn--lg w-full sm:w-auto shrink-0"
+                >
+                  <Smartphone aria-hidden="true" />
+                  <span>Pasang ke Layar Utama</span>
+                </button>
+              </div>
 
-          <div
-            className="pt-3 mt-1"
-            style={{ borderTop: "1px solid var(--vk-color-border)" }}
-          >
-            <NotificationPreferencesCard compact />
+              {installNote ? (
+                <div className="bento-banner bento-banner--ok" role="status">
+                  <span>{installNote}</span>
+                </div>
+              ) : null}
+
+              <div
+                className="pt-3 mt-1"
+                style={{ borderTop: "1px solid var(--vk-color-border)" }}
+              >
+                <NotificationPreferencesCard compact />
+              </div>
+            </RevealCard>
+
+            <RevealCard className="bento-tile" spotlight>
+              <h2 className="bento-tile-title">Kelola Data &amp; Aktivitas Tim</h2>
+              <p className="bento-muted">
+                Akses cepat ke daftar developer properti dan riwayat konfirmasi terjual
+                tim sales.
+              </p>
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                <Link
+                  href="/developer"
+                  className="vk-btn vk-btn--lg !px-2.5 sm:!px-4 text-center"
+                >
+                  <Building2 aria-hidden="true" className="shrink-0" />
+                  <span>Daftar Developer</span>
+                </Link>
+                <Link
+                  href="/riwayat"
+                  className="vk-btn vk-btn--lg !px-2.5 sm:!px-4 text-center"
+                >
+                  <Clock aria-hidden="true" className="shrink-0" />
+                  <span>Riwayat Aktivitas</span>
+                </Link>
+              </div>
+            </RevealCard>
           </div>
-        </RevealCard>
+        </div>
       </RevealSection>
 
       <AccessibleModal

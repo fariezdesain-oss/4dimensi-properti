@@ -321,6 +321,7 @@ export function UnitBatchBuilder({
         const uploaded = await compressAndUploadPhoto({
           file,
           folder,
+          assetCategory: kind === "floor_plan" ? "floor_plan" : "unit_photo",
         });
 
         const baseName = file.name.replace(/\.[^/.]+$/, "").trim();

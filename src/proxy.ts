@@ -16,6 +16,7 @@ export function proxy(request: NextRequest) {
     pathname === "/icon.png" ||
     pathname.startsWith("/brosur/") ||
     pathname.startsWith("/publik/") ||
+    pathname.startsWith("/katalog/") ||
     pathname.startsWith("/icons/") ||
     pathname.startsWith("/images/") ||
     pathname === "/favicon.ico"

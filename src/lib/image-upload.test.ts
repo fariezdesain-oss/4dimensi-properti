@@ -1,11 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockCompression } = vi.hoisted(() => ({
-  mockCompression: vi.fn(),
-}));
+const { mockCompression, mockGetCachedWatermarkConfig, mockApplyWatermarkToFile } =
+  vi.hoisted(() => ({
+    mockCompression: vi.fn(),
+    mockGetCachedWatermarkConfig: vi.fn(),
+    mockApplyWatermarkToFile: vi.fn(),
+  }));
 
 vi.mock("browser-image-compression", () => ({
   default: mockCompression,
+}));
+
+vi.mock("./watermark-client", () => ({
+  getCachedWatermarkConfig: mockGetCachedWatermarkConfig,
+}));
+
+vi.mock("./watermark-engine", () => ({
+  MAX_CLOUDINARY_UPLOAD_BYTES: Math.floor(9.5 * 1024 * 1024),
+  applyWatermarkToFile: mockApplyWatermarkToFile,
 }));
 
 import {
@@ -18,6 +30,20 @@ import {
 describe("Utilitas Kompresi & Signed Upload Klien (T-023)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockGetCachedWatermarkConfig.mockResolvedValue({
+      enabled: false,
+      logoUrl: null,
+      logoPublicId: null,
+      mode: "single",
+      position: "bottom-right",
+      opacity: 0.38,
+      scale: 0.2,
+      marginPercent: 0.04,
+      tileAngle: -28,
+      tileSpacing: 1.5,
+      antiTamperBlend: true,
+      securityWeave: false,
+    });
   });
 
   it("menolak file non-gambar dengan pesan bahasa Indonesia", async () => {
@@ -148,6 +174,105 @@ describe("Utilitas Kompresi & Signed Upload Klien (T-023)", () => {
         fileType: "image/png",
       })
     );
+  });
+
+  it("menerapkan watermark single-pass tanpa kompresi ganda pada siteplan dan melewati kategori profile", async () => {
+    const activeWatermark = {
+      enabled: true,
+      logoUrl:
+        "https://res.cloudinary.com/demo/image/upload/v1/data-properti/watermark/logo.png",
+      logoPublicId: "data-properti/watermark/logo",
+      mode: "tiling" as const,
+      position: "bottom-right" as const,
+      opacity: 0.4,
+      scale: 0.2,
+      marginPercent: 0.04,
+      tileAngle: -28,
+      tileSpacing: 1.5,
+      antiTamperBlend: true,
+      securityWeave: false,
+    };
+    mockGetCachedWatermarkConfig.mockResolvedValue(activeWatermark);
+
+    const rawSiteplan = new File([new Uint8Array(3000)], "siteplan.png", {
+      type: "image/png",
+    });
+    const watermarkedFile = new File([new Uint8Array(3200)], "siteplan.png", {
+      type: "image/png",
+    });
+    mockApplyWatermarkToFile.mockResolvedValue({
+      file: watermarkedFile,
+      width: 2400,
+      height: 1600,
+      mimeType: "image/png",
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(
+        async () =>
+          new Response(
+            JSON.stringify({
+              cloudName: "demo-cloud",
+              apiKey: "demo-key",
+              timestamp: 1700000000,
+              folder: "data-properti/siteplans",
+              signature: "abc123signature",
+            }),
+            { status: 200 }
+          )
+      )
+    );
+
+    class MockXHR {
+      status = 200;
+      responseText = JSON.stringify({
+        public_id: "data-properti/siteplans/sp1",
+        secure_url:
+          "https://res.cloudinary.com/demo-cloud/image/upload/v1/data-properti/siteplans/sp1.png",
+        width: 2400,
+        height: 1600,
+      });
+      upload: { onprogress: ((e: ProgressEvent) => void) | null } = {
+        onprogress: null,
+      };
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      open() {}
+      send() {
+        this.onload?.();
+      }
+    }
+    vi.stubGlobal("XMLHttpRequest", MockXHR);
+
+    const stages: string[] = [];
+    const resSiteplan = await compressAndUploadPhoto({
+      file: rawSiteplan,
+      folder: "data-properti/siteplans",
+      assetCategory: "siteplan",
+      onProgress: (info) => stages.push(info.stage),
+    });
+
+    expect(resSiteplan.watermarked).toBe(true);
+    expect(mockApplyWatermarkToFile).toHaveBeenCalledTimes(1);
+    expect(mockCompression).not.toHaveBeenCalled();
+    expect(stages).toContain("watermarking");
+
+    mockApplyWatermarkToFile.mockClear();
+    const rawAvatar = new File([new Uint8Array(2000)], "avatar.jpg", {
+      type: "image/jpeg",
+    });
+    mockCompression.mockResolvedValue(rawAvatar);
+
+    const resProfile = await compressAndUploadPhoto({
+      file: rawAvatar,
+      folder: "data-properti/profil",
+      assetCategory: "profile",
+    });
+
+    expect(resProfile.watermarked).toBe(false);
+    expect(mockApplyWatermarkToFile).not.toHaveBeenCalled();
+    expect(mockCompression).toHaveBeenCalledTimes(1);
   });
 });
 

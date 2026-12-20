@@ -38,6 +38,7 @@ const catalogRuntimeCaching: RuntimeCaching[] = [
       pathname.startsWith("/api/push/") ||
       pathname.startsWith("/api/public/") ||
       pathname === "/api/projects/my-layouts" ||
+      pathname === "/api/catalog/public-share" ||
       /^\/api\/projects\/[^/]+\/(brochure|public-share|unit-assets|units\/batch)(?:\/|$)/.test(
         pathname
       ),
@@ -46,10 +47,12 @@ const catalogRuntimeCaching: RuntimeCaching[] = [
   {
     matcher: ({ url: { pathname } }) =>
       pathname.startsWith("/pengaturan/mcp") ||
+      pathname.startsWith("/pengaturan/watermark") ||
       pathname.startsWith("/masuk") ||
       pathname.startsWith("/daftar") ||
       pathname.startsWith("/brosur/") ||
       pathname.startsWith("/publik/") ||
+      pathname.startsWith("/katalog/") ||
       pathname.startsWith("/serwist/"),
     handler: new NetworkOnly(),
   },

@@ -1,5 +1,10 @@
 import crypto from "node:crypto";
-export { getFullUrl, getHighResUrl, getThumbnailUrl } from "./cloudinary-urls";
+export {
+  getFullUrl,
+  getHighResUrl,
+  getOriginalCrispUrl,
+  getThumbnailUrl,
+} from "./cloudinary-urls";
 
 export interface CloudinaryServerConfig {
   cloudName: string;

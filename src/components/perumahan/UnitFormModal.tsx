@@ -186,6 +186,7 @@ function UnitFormBody({
         const uploaded = await compressAndUploadPhoto({
           file,
           folder: `data-properti/projects/${activeProjectId}/unit-assets`,
+          assetCategory: kind === "floor_plan" ? "floor_plan" : "unit_photo",
         });
         const label = file.name.replace(/\.[^/.]+$/, "").trim().slice(0, 80) || null;
         const res = await fetch(
@@ -252,8 +253,12 @@ function UnitFormBody({
       const uploaded = await compressAndUploadPhoto({
         file,
         folder: "data-properti/units",
+        assetCategory: "unit_photo",
         onProgress: (info) => setPhotoStatusMsg(info.message),
       });
+      if (uploaded.previewBlobUrl) {
+        setPhotoPreviewUrl(uploaded.previewBlobUrl);
+      }
       setUploadedPhoto({
         cloudinaryPublicId: uploaded.cloudinaryPublicId,
         url: uploaded.url,
@@ -261,7 +266,9 @@ function UnitFormBody({
         height: uploaded.height,
       });
       setPhotoStatusMsg(
-        `Foto unit terkompres (${uploaded.compressedSizeKb} KB) siap disimpan.`
+        uploaded.watermarked
+          ? `Foto unit berwatermark (${uploaded.compressedSizeKb} KB) siap disimpan.`
+          : `Foto unit terkompres (${uploaded.compressedSizeKb} KB) siap disimpan.`
       );
     } catch (err) {
       setUploadedPhoto(null);

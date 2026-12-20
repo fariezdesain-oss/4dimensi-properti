@@ -62,6 +62,7 @@ function ProfileEditModalBody({
       const uploaded = await compressAndUploadPhoto({
         file,
         folder: "data-properti/profil",
+        assetCategory: "profile",
         onProgress: (info) => {
           setUploadMsg(info.message);
         },

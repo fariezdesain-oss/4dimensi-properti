@@ -1,7 +1,11 @@
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { projectUnitAssets, unitListingAssets } from "@/db/schema";
-import { getHighResUrl, getThumbnailUrl } from "@/lib/cloudinary-urls";
+import {
+  getHighResUrl,
+  getOriginalCrispUrl,
+  getThumbnailUrl,
+} from "@/lib/cloudinary-urls";
 import type { UnitMediaItem } from "@/lib/unit-assets";
 
 export interface UnitAssetsBundle {
@@ -45,7 +49,10 @@ export async function loadUnitAssetsMapForProject(
       kind: row.kind,
       label: row.label,
       thumbnailUrl: getThumbnailUrl(row.url),
-      fullUrl: getHighResUrl(row.url),
+      fullUrl:
+        row.kind === "floor_plan"
+          ? getOriginalCrispUrl(row.url)
+          : getHighResUrl(row.url),
     };
 
     if (row.kind === "floor_plan") {

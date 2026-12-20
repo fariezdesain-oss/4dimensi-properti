@@ -131,6 +131,7 @@ export default function PerumahanBaruPage() {
       const uploaded = await compressAndUploadPhoto({
         file,
         folder: "data-properti/covers",
+        assetCategory: "property_photo",
         onProgress: (info) => setPhotoStatusMsg(info.message),
       });
       setCoverPhoto({
@@ -138,10 +139,12 @@ export default function PerumahanBaruPage() {
         url: uploaded.url,
         width: uploaded.width,
         height: uploaded.height,
-        previewUrl,
+        previewUrl: uploaded.previewBlobUrl ?? previewUrl,
       });
       setPhotoStatusMsg(
-        `Foto sampul terkompres (${uploaded.compressedSizeKb} KB) siap disimpan.`
+        uploaded.watermarked
+          ? `Foto sampul berwatermark (${uploaded.compressedSizeKb} KB) siap disimpan.`
+          : `Foto sampul terkompres (${uploaded.compressedSizeKb} KB) siap disimpan.`
       );
     } catch (err) {
       setCoverPhoto(null);
@@ -187,6 +190,7 @@ export default function PerumahanBaruPage() {
       const uploaded = await compressAndUploadPhoto({
         file,
         folder: "data-properti/siteplans",
+        assetCategory: "siteplan",
         onProgress: (info) => setSiteplanStatusMsg(info.message),
       });
       setSiteplanDraft({
@@ -194,10 +198,12 @@ export default function PerumahanBaruPage() {
         url: uploaded.url,
         width: uploaded.width,
         height: uploaded.height,
-        previewUrl,
+        previewUrl: uploaded.previewBlobUrl ?? previewUrl,
       });
       setSiteplanStatusMsg(
-        `Siteplan terkompres (${uploaded.compressedSizeKb} KB) siap disimpan.`
+        uploaded.watermarked
+          ? `Siteplan berwatermark resolusi asli (${uploaded.compressedSizeKb} KB) siap disimpan.`
+          : `Siteplan resolusi asli (${uploaded.compressedSizeKb} KB) siap disimpan.`
       );
     } catch (err) {
       setSiteplanDraft(null);

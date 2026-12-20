@@ -16,6 +16,7 @@ import type { HousingType } from "@/lib/format";
 import {
   getAvatarUrl,
   getHighResUrl,
+  getOriginalCrispUrl,
   getThumbnailUrl,
 } from "@/lib/cloudinary-urls";
 import {
@@ -267,7 +268,7 @@ async function loadProjectPublicBase(projectId: string) {
     description: row.description,
     coverUrl: resolvedCoverUrl,
     coverFullUrl: resolvedCoverUrl,
-    siteplanUrl: row.siteplanUrl ? getHighResUrl(row.siteplanUrl) : null,
+    siteplanUrl: row.siteplanUrl ? getOriginalCrispUrl(row.siteplanUrl) : null,
     siteplanThumbnailUrl: row.siteplanUrl
       ? getThumbnailUrl(row.siteplanUrl)
       : null,

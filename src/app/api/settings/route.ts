@@ -6,6 +6,11 @@ import { parseJsonBody, zodErrorResponse } from "@/lib/api-utils";
 import { isGoogleSheetConfigured } from "@/lib/google-sheets";
 import { requireApiSession } from "@/lib/session";
 import { lowStockThresholdSchema } from "@/lib/validators";
+import {
+  parseStoredWatermarkConfig,
+  toWatermarkSummary,
+  WATERMARK_SETTING_KEY,
+} from "@/lib/watermark-config";
 
 export const dynamic = "force-dynamic";
 
@@ -27,12 +32,17 @@ async function readSettingsSummary() {
       process.env.VAPID_PRIVATE_KEY?.trim()
   );
 
+  const watermarkConfig = parseStoredWatermarkConfig(
+    map.get(WATERMARK_SETTING_KEY) ?? null
+  );
+
   return {
     lowStockThreshold,
     lastGoogleSheetExport: map.get(LAST_EXPORT_KEY) ?? null,
     pushConfigured,
     vapidPublicKey: pushConfigured ? process.env.VAPID_PUBLIC_KEY!.trim() : null,
     googleSheetConfigured: isGoogleSheetConfigured(),
+    watermark: toWatermarkSummary(watermarkConfig),
   };
 }
 

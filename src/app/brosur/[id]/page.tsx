@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Copy, Download, Printer, RefreshCw, Share2 } from "lucide-react";
+import { ArrowLeft, Copy, Download, Printer, RefreshCw, Share2 } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { BrochureCanvas } from "@/components/brochure/BrochureCanvas";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
@@ -26,7 +26,19 @@ export default function PublicBrosurPage() {
     isValidId ? null : "Tautan brosur perumahan tidak valid."
   );
   const [shareMsg, setShareMsg] = useState<string | null>(null);
+  const [fromCatalogId, setFromCatalogId] = useState<string | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const raw = new URLSearchParams(window.location.search).get("fromCatalog");
+    if (raw && UUID_RE.test(raw)) {
+      const timer = window.setTimeout(() => {
+        setFromCatalogId(raw);
+      }, 0);
+      return () => window.clearTimeout(timer);
+    }
+  }, []);
 
   const loadBrochure = useCallback(async () => {
     if (!UUID_RE.test(projectId)) {
@@ -120,17 +132,18 @@ export default function PublicBrosurPage() {
 
   return (
     <div className="bento-shell">
-      <header className="bento-topbar">
-        <div className="min-w-0 flex items-center gap-3">
-          <BrandLogo size={30} />
-          {project ? (
-            <h1 className="sr-only">Brosur {project.name}</h1>
-          ) : (
-            <h1 className="sr-only">Brosur Perumahan</h1>
-          )}
-        </div>
+      <header className="bento-topbar !p-0">
+        <div className="mx-auto w-full max-w-[1180px] px-4 sm:px-6 min-h-[58px] flex items-center justify-between gap-3">
+          <div className="min-w-0 flex items-center gap-3">
+            <BrandLogo size={30} />
+            {project ? (
+              <h1 className="sr-only">Brosur {project.name}</h1>
+            ) : (
+              <h1 className="sr-only">Brosur Perumahan</h1>
+            )}
+          </div>
 
-        <div className="bento-topbar-actions no-print">
+          <div className="bento-topbar-actions no-print">
           <ThemeToggle />
           <div className="hidden lg:flex lg:items-center lg:gap-2">
             <button
@@ -169,6 +182,17 @@ export default function PublicBrosurPage() {
               <Printer aria-hidden="true" />
               <span>Cetak / PDF A4</span>
             </button>
+          </div>
+          {fromCatalogId ? (
+            <Link
+              href={`/katalog/${fromCatalogId}`}
+              className="vk-btn !min-h-[36px] !px-2.5 shrink-0 no-print"
+              aria-label="Kembali ke katalog publik"
+            >
+              <ArrowLeft size={15} aria-hidden="true" />
+              <span className="hidden sm:inline">Katalog</span>
+            </Link>
+          ) : null}
           </div>
         </div>
       </header>

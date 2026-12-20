@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { ArrowLeft, RefreshCw } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { HiddenMapsSalesPopup } from "@/components/public-project/HiddenMapsSalesPopup";
 import { PublicPhotoLightboxModal } from "@/components/public-project/PublicPhotoLightboxModal";
@@ -38,16 +39,30 @@ export default function PublicProjectDetailPage() {
   const [hiddenMapsPopupKey, setHiddenMapsPopupKey] = useState(0);
   const [previewLayout, setPreviewLayout] =
     useState<PublicProjectLayoutId | null>(null);
+  const [fromCatalogId, setFromCatalogId] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const raw = new URLSearchParams(window.location.search).get("previewLayout");
+    const sp = new URLSearchParams(window.location.search);
+    const raw = sp.get("previewLayout");
+    const rawFromCatalog = sp.get("fromCatalog");
+    const validCatalogId =
+      rawFromCatalog && UUID_RE.test(rawFromCatalog) ? rawFromCatalog : null;
+
     if (
-      raw &&
-      (PUBLIC_PROJECT_LAYOUT_IDS as readonly string[]).includes(raw)
+      (raw && (PUBLIC_PROJECT_LAYOUT_IDS as readonly string[]).includes(raw)) ||
+      validCatalogId
     ) {
       const timer = window.setTimeout(() => {
-        setPreviewLayout(raw as PublicProjectLayoutId);
+        if (
+          raw &&
+          (PUBLIC_PROJECT_LAYOUT_IDS as readonly string[]).includes(raw)
+        ) {
+          setPreviewLayout(raw as PublicProjectLayoutId);
+        }
+        if (validCatalogId) {
+          setFromCatalogId(validCatalogId);
+        }
       }, 0);
       return () => window.clearTimeout(timer);
     }
@@ -154,6 +169,8 @@ export default function PublicProjectDetailPage() {
     displayedProject && activeLayoutId === "compact_split"
   );
 
+  const backToCatalogHref = fromCatalogId ? `/katalog/${fromCatalogId}` : null;
+
   return (
     <div
       className={`min-h-screen w-full overflow-x-clip text-[#171412] dark:text-[#F5F2EC] transition-colors ${getPublicCanvasBgClass(
@@ -166,6 +183,7 @@ export default function PublicProjectDetailPage() {
             layoutId={activeLayoutId}
             projectName={displayedProject.name}
             brochureId={displayedProject.brochureId}
+            backToCatalogHref={backToCatalogHref}
             siteplanUrl={displayedProject.siteplanUrl}
             mapsUrl={displayedProject.mapsUrl}
             mapsHidden={displayedProject.mapsHidden}
@@ -194,6 +212,17 @@ export default function PublicProjectDetailPage() {
           isSheetLayout ? "pt-5 sm:pt-7" : "pt-5 sm:pt-6"
         }`}
       >
+        {isSheetLayout && backToCatalogHref ? (
+          <div className="mb-3 flex justify-end">
+            <Link
+              href={backToCatalogHref}
+              className="dp-pub-btn dp-pub-btn--sm !min-h-[38px] inline-flex"
+            >
+              <ArrowLeft size={15} aria-hidden="true" />
+              <span>Kembali ke Katalog</span>
+            </Link>
+          </div>
+        ) : null}
         {!isSheetLayout && shareMsg ? (
           <div className="bento-banner bento-banner--ok mb-4" role="status">
             <span>{shareMsg}</span>

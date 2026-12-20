@@ -12,7 +12,11 @@ import {
 import { logActivity } from "@/lib/activity";
 import { parseJsonBody, validateUuid, zodErrorResponse } from "@/lib/api-utils";
 import { deleteCloudinaryAsset } from "@/lib/cloudinary";
-import { getHighResUrl, getThumbnailUrl } from "@/lib/cloudinary-urls";
+import {
+  getHighResUrl,
+  getOriginalCrispUrl,
+  getThumbnailUrl,
+} from "@/lib/cloudinary-urls";
 import { clearMcpReadCache } from "@/lib/mcp-cache";
 import { createAndPushNotifications } from "@/lib/notifications";
 import { requireApiSession } from "@/lib/session";
@@ -114,7 +118,7 @@ export async function GET(
       ...row,
       coverUrl: coverPhoto ? getHighResUrl(coverPhoto.url) : null,
       coverFullUrl: coverPhoto ? getHighResUrl(coverPhoto.url) : null,
-      siteplanUrl: row.siteplanUrl ? getHighResUrl(row.siteplanUrl) : null,
+      siteplanUrl: row.siteplanUrl ? getOriginalCrispUrl(row.siteplanUrl) : null,
       siteplanThumbnailUrl: row.siteplanUrl
         ? getThumbnailUrl(row.siteplanUrl)
         : null,
@@ -338,7 +342,9 @@ export async function PATCH(
   return NextResponse.json({
     project: {
       ...updated,
-      siteplanUrl: updated.siteplanUrl ? getHighResUrl(updated.siteplanUrl) : null,
+      siteplanUrl: updated.siteplanUrl
+        ? getOriginalCrispUrl(updated.siteplanUrl)
+        : null,
       siteplanThumbnailUrl: updated.siteplanUrl
         ? getThumbnailUrl(updated.siteplanUrl)
         : null,

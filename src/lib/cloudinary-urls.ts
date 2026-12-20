@@ -70,6 +70,20 @@ export function getHighResUrl(
 }
 
 /**
+ * URL resolusi natif penuh tanpa downscale (q_auto:best,f_auto) agar teks kecil pada siteplan & denah tetap tajam saat di-zoom.
+ */
+export function getOriginalCrispUrl(
+  publicIdOrUrl: string,
+  cloudName?: string
+): string {
+  return buildTransformedUrl(
+    publicIdOrUrl,
+    "q_auto:best,f_auto",
+    cloudName
+  );
+}
+
+/**
  * URL logo transparan (lebar maksimal 1024 px tanpa konversi ke JPEG) agar kanal alfa PNG/WebP tetap utuh.
  */
 export function getLogoAssetUrl(

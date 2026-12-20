@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Copy, FileText, Share2 } from "lucide-react";
+import { ArrowLeft, Copy, FileText, Share2 } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import type { PublicProjectLayoutId } from "@/lib/public-project-layouts";
@@ -10,6 +10,7 @@ interface PublicProjectTopbarProps {
   layoutId: PublicProjectLayoutId;
   projectName?: string;
   brochureId?: string | null;
+  backToCatalogHref?: string | null;
   siteplanUrl?: string | null;
   mapsUrl?: string | null;
   mapsHidden?: boolean;
@@ -25,6 +26,7 @@ export function PublicProjectTopbar({
   layoutId,
   projectName,
   brochureId,
+  backToCatalogHref,
   siteplanUrl,
   mapsUrl,
   mapsHidden = false,
@@ -148,6 +150,16 @@ export function PublicProjectTopbar({
           <Share2 aria-hidden="true" />
           <span className="hidden sm:inline">Bagikan</span>
         </button>
+        {backToCatalogHref ? (
+          <Link
+            href={backToCatalogHref}
+            className="dp-pub-btn dp-pub-btn--sm !min-h-[40px] sm:!min-h-[36px] !px-2.5 shrink-0"
+            aria-label="Kembali ke katalog publik"
+          >
+            <ArrowLeft size={15} aria-hidden="true" />
+            <span className="hidden sm:inline">Katalog</span>
+          </Link>
+        ) : null}
       </div>
     </>
   );

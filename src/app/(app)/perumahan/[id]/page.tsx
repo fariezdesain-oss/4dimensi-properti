@@ -383,15 +383,18 @@ export default function DetailPerumahanPage() {
       const uploaded = await compressAndUploadPhoto({
         file,
         folder: "data-properti/siteplans",
+        assetCategory: "siteplan",
         onProgress: (info) => setSiteplanUploadMsg(info.message),
       });
       setEditSiteplan({
         cloudinaryPublicId: uploaded.cloudinaryPublicId,
         url: uploaded.url,
-        previewUrl,
+        previewUrl: uploaded.previewBlobUrl ?? previewUrl,
       });
       setSiteplanUploadMsg(
-        `Siteplan terkompres (${uploaded.compressedSizeKb} KB) siap disimpan.`
+        uploaded.watermarked
+          ? `Siteplan berwatermark resolusi asli (${uploaded.compressedSizeKb} KB) siap disimpan.`
+          : `Siteplan resolusi asli (${uploaded.compressedSizeKb} KB) siap disimpan.`
       );
     } catch (err) {
       setEditSiteplan(null);

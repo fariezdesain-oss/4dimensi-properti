@@ -1,0 +1,40 @@
+# ADR-0005: Pipeline Watermark Foto Otomatis Client-Side Single-Pass
+
+- **Status**: Diterima
+- **Tanggal**: 2026-12-20
+
+## Konteks
+
+Tim sales membutuhkan fitur pengaturan watermark di menu Pengaturan agar setiap foto yang baru diunggah (foto sampul, galeri perumahan, siteplan, foto unit, dan denah) otomatis memiliki logo watermark yang sulit dihapus oleh pihak luar, namun kejernihan gambar (terutama teks kavling pada siteplan dan ukuran ruangan pada denah) tetap setara file asli.
+
+## Keputusan
+
+1. **Client-Side Single-Pass Pixel Baking**:
+   - CSS overlay ditolak karena mudah dihapus dari Inspect Element.
+   - Cloudinary URL overlay (`l_logo/...`) ditolak karena mudah dihapus dengan memotong segmen transformasi pada URL.
+   - Server-side `sharp` di API route Next.js ditolak karena batas payload serverless Vercel (4,5 MB) akan menggagalkan unggahan foto kamera dan denah beresolusi tinggi.
+   - Seluruh komposit watermark dilakukan langsung di browser pada resolusi piksel asli sebelum diunggah ke Cloudinary, sehingga tidak pernah ada file bersih di URL publik.
+
+2. **Proxy Logo Same-Origin (`/api/settings/watermark/logo`)**:
+   - Logo watermark aktif diambil lewat proxy same-origin terautentikasi agar `<canvas>` tidak terkena *CORS tainted canvas* di Safari iOS, Chrome Android PWA, maupun desktop saat mengekspor hasil komposit.
+
+3. **Strategi Kualitas Setara Asli (Zero Double Compression)**:
+   - Saat watermark aktif, file asli didekode langsung pada resolusi penuh 100% (`createImageBitmap` dengan `imageOrientation: "from-image"`) dan di-encode hanya satu kali.
+   - Untuk file PNG asli, `siteplan`, dan `floor_plan`, pipeline mengutamakan ekspor PNG Lossless (`image/png`) selama `<= 9,5 MB` (fallback otomatis ke WebP Q0.98/Q0.95 lalu JPEG Q0.96).
+   - Untuk foto kamera, pipeline mengekspor WebP Q0.97 / JPEG Q0.96 satu kali pada resolusi penuh.
+   - Pada tampilan detail & lightbox, siteplan dan denah menggunakan `getOriginalCrispUrl()` (`q_auto:best,f_auto` tanpa downscale `w_2048`).
+
+4. **Komposit Optik Anti-Hapus**:
+   - Setiap logo digambar dengan 3 sub-lapisan saat `antiTamperBlend` aktif: bayangan kontras tepi mikro, modulasi luminansi non-linear (`soft-light`), dan logo utama (`source-over`).
+   - Mode **Tiling** memakai pola bata terseling (staggered brick) dengan micro-jitter posisi/rotasi deterministik (`+-2°`) agar tidak membentuk pola periodik kaku.
+   - Mode **Single** mendukung 9 posisi presisi dan opsi **Pengaman Latar Mikro** (~4% opacity) di seluruh bidang gambar.
+
+5. **Penyimpanan Tanpa Migrasi Tabel Baru**:
+   - Konfigurasi disimpan secara global tim pada tabel `app_settings` dengan `key = "watermark_config"` tervalidasi Zod.
+
+## Konsekuensi
+
+- Tidak memerlukan migrasi schema database baru.
+- Unggahan foto profil (`profile`), logo watermark (`watermark_logo`), dan aset logo brosur (`brochure`) dikecualikan dari watermark.
+- Pengaturan berlaku untuk unggahan baru setelah fitur diaktifkan; foto lama tidak dimodifikasi ulang.
+- Mesin gambar `drawWatermarkOnContext` dipakai bersama oleh upload pipeline dan studio pratinjau agar hasil pratinjau 100% konsisten dengan file yang tersimpan.

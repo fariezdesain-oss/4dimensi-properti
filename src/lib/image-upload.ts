@@ -1,8 +1,19 @@
 "use client";
 
 import imageCompression from "browser-image-compression";
+import { getCachedWatermarkConfig } from "./watermark-client";
+import {
+  shouldApplyWatermarkForCategory,
+  shouldPreferLosslessOutput,
+  type WatermarkAssetCategory,
+} from "./watermark-config";
+import {
+  applyWatermarkToFile,
+  MAX_CLOUDINARY_UPLOAD_BYTES,
+} from "./watermark-engine";
 
 export type UploadStage =
+  | "watermarking"
   | "compressing"
   | "signing"
   | "uploading"
@@ -31,6 +42,8 @@ export interface CloudinaryUploadResult {
   height: number | null;
   originalSizeKb: number;
   compressedSizeKb: number;
+  watermarked?: boolean;
+  previewBlobUrl?: string;
 }
 
 function detectOutputMimeType(file: File): string {
@@ -212,43 +225,128 @@ export function uploadToCloudinaryDirect(
 export async function compressAndUploadPhoto(params: {
   file: File;
   folder?: string;
+  assetCategory?: WatermarkAssetCategory;
+  skipWatermark?: boolean;
   onProgress?: (info: UploadProgressInfo) => void;
 }): Promise<CloudinaryUploadResult> {
-  const { file, folder = "data-properti", onProgress } = params;
+  const {
+    file,
+    folder = "data-properti",
+    assetCategory,
+    skipWatermark = false,
+    onProgress,
+  } = params;
   const originalSizeKb = Math.max(1, Math.round(file.size / 1024));
 
-  onProgress?.({
-    stage: "compressing",
-    percent: 10,
-    message: `Mengompres ${file.name} (${originalSizeKb} KB)...`,
-  });
+  if (!file.type.startsWith("image/")) {
+    throw new Error(
+      `File "${file.name}" bukan gambar. Pilih file JPG, PNG, atau WebP.`
+    );
+  }
 
-  const compressedFile = await compressImageForUpload(file, (pct) => {
-    onProgress?.({
-      stage: "compressing",
-      percent: Math.max(10, Math.round(pct * 0.45)),
-      message: `Mengompres gambar ${pct}% (kualitas HD hingga 2560 px)...`,
-    });
-  });
+  let fileToUpload: File = file;
+  let watermarked = false;
+  let previewBlobUrl: string | undefined;
+  let preparedWidth: number | null = null;
+  let preparedHeight: number | null = null;
 
-  const compressedSizeKb = Math.max(1, Math.round(compressedFile.size / 1024));
+  const shouldCheckWatermark =
+    !skipWatermark && shouldApplyWatermarkForCategory(assetCategory);
 
-  onProgress?.({
-    stage: "signing",
-    percent: 50,
-    message: `Hasil kompres ${compressedSizeKb} KB. Meminta izin upload aman...`,
-  });
+  if (shouldCheckWatermark) {
+    const watermarkConfig = await getCachedWatermarkConfig();
+    if (watermarkConfig.enabled) {
+      const categoryLabel =
+        assetCategory === "siteplan"
+          ? "siteplan"
+          : assetCategory === "floor_plan"
+            ? "denah"
+            : "foto";
 
+      onProgress?.({
+        stage: "watermarking",
+        percent: 15,
+        message: `Menerapkan watermark pada ${categoryLabel} (resolusi asli)...`,
+      });
+
+      const rendered = await applyWatermarkToFile(file, watermarkConfig, {
+        assetCategory,
+      });
+      fileToUpload = rendered.file;
+      preparedWidth = rendered.width;
+      preparedHeight = rendered.height;
+      watermarked = true;
+      if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+        previewBlobUrl = URL.createObjectURL(rendered.file);
+      }
+
+      const watermarkedSizeKb = Math.max(
+        1,
+        Math.round(fileToUpload.size / 1024)
+      );
+      onProgress?.({
+        stage: "signing",
+        percent: 50,
+        message: `Watermark selesai (${watermarkedSizeKb} KB). Meminta izin upload aman...`,
+      });
+    }
+  }
+
+  if (!watermarked) {
+    const keepDirectOriginal =
+      (assetCategory === "siteplan" ||
+        assetCategory === "floor_plan" ||
+        (shouldPreferLosslessOutput(file.type, assetCategory) &&
+          assetCategory !== "profile")) &&
+      file.size <= MAX_CLOUDINARY_UPLOAD_BYTES &&
+      ["image/png", "image/webp", "image/jpeg"].includes(file.type);
+
+    if (keepDirectOriginal) {
+      fileToUpload = file;
+      onProgress?.({
+        stage: "signing",
+        percent: 50,
+        message: `Menjaga kualitas asli (${originalSizeKb} KB). Meminta izin upload aman...`,
+      });
+    } else {
+      onProgress?.({
+        stage: "compressing",
+        percent: 10,
+        message: `Mengompres ${file.name} (${originalSizeKb} KB)...`,
+      });
+
+      fileToUpload = await compressImageForUpload(file, (pct) => {
+        onProgress?.({
+          stage: "compressing",
+          percent: Math.max(10, Math.round(pct * 0.45)),
+          message: `Mengompres gambar ${pct}% (kualitas HD hingga 2560 px)...`,
+        });
+      });
+
+      const compressedSizeKb = Math.max(
+        1,
+        Math.round(fileToUpload.size / 1024)
+      );
+
+      onProgress?.({
+        stage: "signing",
+        percent: 50,
+        message: `Hasil kompres ${compressedSizeKb} KB. Meminta izin upload aman...`,
+      });
+    }
+  }
+
+  const finalSizeKb = Math.max(1, Math.round(fileToUpload.size / 1024));
   const signed = await requestCloudinarySignature(folder);
 
   onProgress?.({
     stage: "uploading",
     percent: 55,
-    message: `Mengunggah ${compressedSizeKb} KB ke Cloudinary...`,
+    message: `Mengunggah ${finalSizeKb} KB ke Cloudinary...`,
   });
 
   const uploaded = await uploadToCloudinaryDirect(
-    compressedFile,
+    fileToUpload,
     signed,
     (pct) => {
       onProgress?.({
@@ -262,16 +360,20 @@ export async function compressAndUploadPhoto(params: {
   onProgress?.({
     stage: "done",
     percent: 100,
-    message: `Foto terkompres (${compressedSizeKb} KB) selesai diunggah.`,
+    message: watermarked
+      ? `Gambar berwatermark (${finalSizeKb} KB) selesai diunggah.`
+      : `Foto (${finalSizeKb} KB) selesai diunggah.`,
   });
 
   return {
     cloudinaryPublicId: uploaded.public_id,
     url: uploaded.secure_url,
-    width: uploaded.width ?? null,
-    height: uploaded.height ?? null,
+    width: uploaded.width ?? preparedWidth,
+    height: uploaded.height ?? preparedHeight,
     originalSizeKb,
-    compressedSizeKb,
+    compressedSizeKb: finalSizeKb,
+    watermarked,
+    previewBlobUrl,
   };
 }
 

@@ -447,3 +447,27 @@ export const unitListingAssets = pgTable(
     ),
   ]
 );
+
+export const publicCatalogShares = pgTable(
+  "public_catalog_shares",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    layoutId: text("layout_id").default("signature_gallery").notNull(),
+    selectedProjectIds: jsonb("selected_project_ids")
+      .$type<string[]>()
+      .notNull(),
+    title: text("title"),
+    subtitle: text("subtitle"),
+    salesName: text("sales_name"),
+    whatsappNumber: text("whatsapp_number"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [uniqueIndex("public_catalog_shares_owner_idx").on(table.ownerId)]
+);

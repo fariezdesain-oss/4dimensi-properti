@@ -201,6 +201,7 @@ export default function FotoPerumahanPage() {
       const uploaded = await compressAndUploadPhoto({
         file: entry.file,
         folder: `data-properti/${projectId}`,
+        assetCategory: "property_photo",
         onProgress: (info) => {
           setQueue((prev) =>
             prev.map((q) =>
@@ -208,7 +209,10 @@ export default function FotoPerumahanPage() {
                 ? {
                     ...q,
                     status:
-                      info.stage === "compressing" ? "compressing" : "uploading",
+                      info.stage === "compressing" ||
+                      info.stage === "watermarking"
+                        ? "compressing"
+                        : "uploading",
                     progressText: info.message,
                   }
                 : q
