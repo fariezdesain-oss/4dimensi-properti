@@ -8,6 +8,7 @@ import {
   BrochureQrBadge,
   hexToRgba,
   resolveBrochureData,
+  resolveBrochureLogoUrl,
   type BrochureTemplateProps,
 } from "@/components/brochure/templates/shared";
 
@@ -56,51 +57,20 @@ function GeometricBrandMark({
   logoUrl,
   logoScale,
   brandName,
-  iconColor,
 }: {
   logoUrl: string | null;
   logoScale: number;
   brandName: string;
-  iconColor: string;
 }) {
-  if (logoUrl) {
-    return (
-      <BrochureLogoImg
-        src={logoUrl}
-        alt={`Logo ${brandName}`}
-        baseHeight={50}
-        maxWidth={136}
-        maxHeight={84}
-        scale={logoScale}
-      />
-    );
-  }
   return (
-    <svg
-      viewBox="0 0 60 60"
-      width={56}
-      height={56}
-      style={{ height: "56px", width: "56px", flexShrink: 0 }}
-      fill="none"
-      aria-hidden="true"
-    >
-      <g transform="rotate(14 30 30)">
-        <path
-          d="M 27 8 Q 30 3 33 8 L 51 40 Q 54 45 48 45 L 12 45 Q 6 45 9 40 Z"
-          stroke={iconColor}
-          strokeWidth="1.3"
-          strokeLinejoin="round"
-        />
-      </g>
-      <g transform="rotate(-40 30 30)">
-        <path
-          d="M 27 8 Q 30 3 33 8 L 51 40 Q 54 45 48 45 L 12 45 Q 6 45 9 40 Z"
-          stroke={iconColor}
-          strokeWidth="1.3"
-          strokeLinejoin="round"
-        />
-      </g>
-    </svg>
+    <BrochureLogoImg
+      src={resolveBrochureLogoUrl(logoUrl)}
+      alt={`Logo ${brandName}`}
+      baseHeight={50}
+      maxWidth={136}
+      maxHeight={84}
+      scale={logoScale}
+    />
   );
 }
 
@@ -275,7 +245,6 @@ export function Template({
             logoUrl={config.brand.logoUrl}
             logoScale={config.brand.logoScale ?? 1}
             brandName={data.brandName}
-            iconColor={palette.onAccent}
           />
           <div className="min-w-0">
             <div

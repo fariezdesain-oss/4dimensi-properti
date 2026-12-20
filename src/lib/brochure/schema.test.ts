@@ -6,6 +6,7 @@ import {
   buildDefaultBrochureState,
   buildWhatsappHref,
   DEFAULT_FOOTER_NOTE,
+  DEFAULT_LOGO_BADGE_COLOR,
   normalizeWhatsappNumber,
 } from "./schema";
 
@@ -193,5 +194,55 @@ describe("brochure schema & 10-template helpers", () => {
     for (const m of BROCHURE_MANIFEST_LIST) {
       expect(m.gallerySlotLabels).toHaveLength(m.gallerySlotCount);
     }
+  });
+
+  it("mendukung logoBadgeEnabled (default true) dan logoBadgeColor (default #100F0E) dengan validasi hex", () => {
+    expect(DEFAULT_LOGO_BADGE_COLOR).toBe("#100F0E");
+
+    const defState = buildDefaultBrochureState({ coverPhotoUrl: null });
+    expect(defState.config.brand.logoBadgeEnabled).toBe(true);
+    expect(defState.config.brand.logoBadgeColor).toBe("#100F0E");
+
+    const inherited = buildDefaultBrochureState(
+      { coverPhotoUrl: null },
+      null,
+      {
+        logoBadgeEnabled: false,
+        logoBadgeColor: "#14233C",
+      }
+    );
+    expect(inherited.config.brand.logoBadgeEnabled).toBe(false);
+    expect(inherited.config.brand.logoBadgeColor).toBe("#14233C");
+
+    const parsedDefaults = brochurePayloadSchema.safeParse({
+      templateId: "teal_glass",
+      config: { brand: {} },
+    });
+    expect(parsedDefaults.success).toBe(true);
+    if (parsedDefaults.success) {
+      expect(parsedDefaults.data.config.brand.logoBadgeEnabled).toBe(true);
+      expect(parsedDefaults.data.config.brand.logoBadgeColor).toBe("#100F0E");
+    }
+
+    const parsedCustom = brochurePayloadSchema.safeParse({
+      templateId: "mustard_slate",
+      config: {
+        brand: {
+          logoBadgeEnabled: false,
+          logoBadgeColor: "#14233C",
+        },
+      },
+    });
+    expect(parsedCustom.success).toBe(true);
+    if (parsedCustom.success) {
+      expect(parsedCustom.data.config.brand.logoBadgeEnabled).toBe(false);
+      expect(parsedCustom.data.config.brand.logoBadgeColor).toBe("#14233C");
+    }
+
+    const invalidColor = brochurePayloadSchema.safeParse({
+      templateId: "teal_glass",
+      config: { brand: { logoBadgeColor: "not-a-color" } },
+    });
+    expect(invalidColor.success).toBe(false);
   });
 });

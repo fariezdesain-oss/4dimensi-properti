@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
+import { HiddenMapsSalesPopup } from "@/components/public-project/HiddenMapsSalesPopup";
 import { PublicPhotoLightboxModal } from "@/components/public-project/PublicPhotoLightboxModal";
 import { PublicProjectRenderer } from "@/components/public-project/PublicProjectRenderer";
 import { PublicProjectTopbar } from "@/components/public-project/PublicProjectTopbar";
@@ -34,6 +35,7 @@ export default function PublicProjectDetailPage() {
   const [shareMsg, setShareMsg] = useState<string | null>(null);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [siteplanOpen, setSiteplanOpen] = useState(false);
+  const [hiddenMapsPopupKey, setHiddenMapsPopupKey] = useState(0);
   const [previewLayout, setPreviewLayout] =
     useState<PublicProjectLayoutId | null>(null);
 
@@ -132,6 +134,17 @@ export default function PublicProjectDetailPage() {
     setLightboxIndex(idx >= 0 ? idx : 0);
   }
 
+  function handleOpenHiddenMaps() {
+    setHiddenMapsPopupKey((k) => k + 1);
+    if (isValidId) {
+      void fetch(`/api/public/project/${shareOrProjectId}/maps-request`, {
+        method: "POST",
+      }).catch(() => {
+        // Biarkan senyap bila gagal mengirim notif
+      });
+    }
+  }
+
   const activeLayoutId =
     previewLayout ?? project?.layoutId ?? DEFAULT_PUBLIC_LAYOUT_ID;
   const displayedProject = project
@@ -155,6 +168,8 @@ export default function PublicProjectDetailPage() {
             brochureId={displayedProject.brochureId}
             siteplanUrl={displayedProject.siteplanUrl}
             mapsUrl={displayedProject.mapsUrl}
+            mapsHidden={displayedProject.mapsHidden}
+            onOpenHiddenMaps={handleOpenHiddenMaps}
             onOpenSiteplan={() => setSiteplanOpen(true)}
             onCopyLink={() => void handleCopyLink()}
             onShare={() => void handleShare()}
@@ -229,6 +244,7 @@ export default function PublicProjectDetailPage() {
             onOpenLightbox={(idx) => setLightboxIndex(idx)}
             onOpenPhotoUrl={openLightboxByUrl}
             onOpenSiteplan={() => setSiteplanOpen(true)}
+            onOpenHiddenMaps={handleOpenHiddenMaps}
             onCopyLink={() => void handleCopyLink()}
             onShare={() => void handleShare()}
             shareBanner={shareMsg}
@@ -250,6 +266,17 @@ export default function PublicProjectDetailPage() {
         siteplanUrl={project?.siteplanUrl ?? null}
         projectName={project?.name ?? "Perumahan"}
       />
+
+      {displayedProject ? (
+        <HiddenMapsSalesPopup
+          openKey={hiddenMapsPopupKey}
+          layoutId={activeLayoutId}
+          projectName={displayedProject.name}
+          area={displayedProject.area}
+          salesContact={displayedProject.salesContact}
+          onClose={() => setHiddenMapsPopupKey(0)}
+        />
+      ) : null}
     </div>
   );
 }

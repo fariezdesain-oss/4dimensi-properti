@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { projectUnitAssets } from "@/db/schema";
+import { photos, projectUnitAssets } from "@/db/schema";
 import { validateUuid } from "@/lib/api-utils";
 import { deleteCloudinaryAsset } from "@/lib/cloudinary";
 import { requireApiSession } from "@/lib/session";
@@ -46,7 +46,22 @@ export async function DELETE(
     );
   }
 
-  await Promise.allSettled([deleteCloudinaryAsset(deleted.cloudinaryPublicId)]);
+  const [stillInPhotos, stillInUnitAssets] = await Promise.all([
+    db
+      .select({ id: photos.id })
+      .from(photos)
+      .where(eq(photos.cloudinaryPublicId, deleted.cloudinaryPublicId))
+      .limit(1),
+    db
+      .select({ id: projectUnitAssets.id })
+      .from(projectUnitAssets)
+      .where(eq(projectUnitAssets.cloudinaryPublicId, deleted.cloudinaryPublicId))
+      .limit(1),
+  ]);
+
+  if (!stillInPhotos[0] && !stillInUnitAssets[0]) {
+    await Promise.allSettled([deleteCloudinaryAsset(deleted.cloudinaryPublicId)]);
+  }
 
   return NextResponse.json({
     ok: true,

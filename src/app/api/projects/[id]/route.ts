@@ -46,6 +46,7 @@ export async function GET(
       area: projects.area,
       address: projects.address,
       mapsUrl: projects.mapsUrl,
+      hideMaps: projects.hideMaps,
       housingType: projects.housingType,
       status: projects.status,
       description: projects.description,
@@ -241,6 +242,10 @@ export async function PATCH(
           parsed.data.mapsUrl !== undefined
             ? parsed.data.mapsUrl
             : existing.mapsUrl,
+        hideMaps:
+          parsed.data.hideMaps !== undefined
+            ? parsed.data.hideMaps
+            : existing.hideMaps,
         housingType: parsed.data.housingType ?? existing.housingType,
         status: parsed.data.status ?? existing.status,
         description:

@@ -118,6 +118,7 @@ export const projectSchema = z.object({
     z.string().trim().max(400, "Alamat maksimal 400 karakter.").nullable().optional()
   ),
   mapsUrl: mapsUrlSchema,
+  hideMaps: z.boolean().optional(),
   housingType: z.enum(["subsidi", "komersil", "campuran"], {
     message: "Jenis perumahan harus Subsidi, Komersil, atau Komersil & Subsidi.",
   }),

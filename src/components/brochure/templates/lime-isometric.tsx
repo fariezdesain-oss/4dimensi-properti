@@ -7,6 +7,7 @@ import {
   BrochureQrBadge,
   hexToRgba,
   resolveBrochureData,
+  resolveBrochureLogoUrl,
   type BrochureTemplateProps,
 } from "@/components/brochure/templates/shared";
 
@@ -246,32 +247,6 @@ function splitBrandTwoWeight(name: string): { lead: string; rest: string | null 
     return { lead: name.trim(), rest: null };
   }
   return { lead: words[0], rest: words.slice(1).join(" ") };
-}
-
-function WhiteRoofLogoSvg() {
-  return (
-    <svg
-      viewBox="0 0 100 32"
-      width={96}
-      height={30}
-      style={{ width: "96px", height: "30px", flexShrink: 0 }}
-      fill="none"
-      aria-hidden="true"
-    >
-      <path d="M 69 8 H 77 V 17 L 69 13.5 Z" fill="#FFFFFF" />
-      <path
-        d="M 4 23 L 50 5 L 96 23"
-        stroke="#FFFFFF"
-        strokeWidth="3.1"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect x="45.2" y="14.5" width="4.1" height="4.1" fill="#FFFFFF" />
-      <rect x="50.7" y="14.5" width="4.1" height="4.1" fill="#FFFFFF" />
-      <rect x="45.2" y="19.8" width="4.1" height="4.1" fill="#FFFFFF" />
-      <rect x="50.7" y="19.8" width="4.1" height="4.1" fill="#FFFFFF" />
-    </svg>
-  );
 }
 
 function SolidLimePhoneSvg({ color }: { color: string }) {
@@ -638,19 +613,15 @@ export function Template(props: BrochureTemplateProps) {
           color: "#FFFFFF",
         }}
       >
-        {config.brand.logoUrl ? (
-          <BrochureLogoImg
-            src={config.brand.logoUrl}
-            alt={`Logo ${data.brandName}`}
-            baseHeight={44}
-            maxWidth={148}
-            maxHeight={80}
-            scale={config.brand.logoScale ?? 1}
-            style={{ marginBottom: "4px" }}
-          />
-        ) : (
-          <WhiteRoofLogoSvg />
-        )}
+        <BrochureLogoImg
+          src={resolveBrochureLogoUrl(config.brand.logoUrl)}
+          alt={`Logo ${data.brandName}`}
+          baseHeight={44}
+          maxWidth={148}
+          maxHeight={80}
+          scale={config.brand.logoScale ?? 1}
+          style={{ marginBottom: "4px" }}
+        />
 
         <div
           className="uppercase"

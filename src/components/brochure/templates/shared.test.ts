@@ -1,5 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { withCorsCacheKey } from "./shared";
+import {
+  DEFAULT_BROCHURE_LOGO_URL,
+  resolveBrochureLogoUrl,
+  withCorsCacheKey,
+} from "./shared";
+
+describe("resolveBrochureLogoUrl", () => {
+  it("returns the official gold default logo when logoUrl is null, undefined, or blank", () => {
+    expect(DEFAULT_BROCHURE_LOGO_URL).toBe("/icons/logo-mark.png");
+    expect(resolveBrochureLogoUrl(null)).toBe(DEFAULT_BROCHURE_LOGO_URL);
+    expect(resolveBrochureLogoUrl(undefined)).toBe(DEFAULT_BROCHURE_LOGO_URL);
+    expect(resolveBrochureLogoUrl("")).toBe(DEFAULT_BROCHURE_LOGO_URL);
+    expect(resolveBrochureLogoUrl("   ")).toBe(DEFAULT_BROCHURE_LOGO_URL);
+  });
+
+  it("returns the trimmed custom logo URL when provided", () => {
+    expect(
+      resolveBrochureLogoUrl(
+        "  https://res.cloudinary.com/demo/image/upload/v1/logo.png  "
+      )
+    ).toBe("https://res.cloudinary.com/demo/image/upload/v1/logo.png");
+  });
+});
 
 describe("withCorsCacheKey", () => {
   it("appends cors=1 to http and https image URLs to avoid non-CORS cache collisions", () => {

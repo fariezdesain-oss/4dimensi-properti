@@ -7,6 +7,7 @@ import {
   BrochureQrBadge,
   hexToRgba,
   resolveBrochureData,
+  resolveBrochureLogoUrl,
   type BrochureTemplateProps,
 } from "@/components/brochure/templates/shared";
 
@@ -55,40 +56,6 @@ function splitHeroThreeLines(
     bigLine: cleanTitle,
     bottomLine: null,
   };
-}
-
-function HexHouseCrestSvg({ color }: { color: string }) {
-  return (
-    <svg
-      viewBox="0 0 42 44"
-      width={38}
-      height={42}
-      style={{ width: "38px", height: "42px", flexShrink: 0 }}
-      fill="none"
-      aria-hidden="true"
-    >
-      <path
-        d="M 21 3 L 37 12.2 V 31.8 L 21 41 L 5 31.8 V 12.2 Z"
-        stroke={color}
-        strokeWidth="3.2"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M 10.5 23 L 21 15 L 31.5 23"
-        stroke={color}
-        strokeWidth="2.9"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M 14.5 23 V 31.5 H 27.5 V 23"
-        stroke={color}
-        strokeWidth="2.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
 }
 
 function BentoRoomPhoto({
@@ -290,18 +257,14 @@ export function Template({
           className="relative z-10 flex w-full items-center justify-center px-4 pt-2"
           style={{ height: "92px", gap: "12px" }}
         >
-          {config.brand.logoUrl ? (
-            <BrochureLogoImg
-              src={config.brand.logoUrl}
-              alt={`Logo ${data.brandName}`}
-              baseHeight={42}
-              maxWidth={120}
-              maxHeight={70}
-              scale={config.brand.logoScale ?? 1}
-            />
-          ) : (
-            <HexHouseCrestSvg color={palette.onAccent} />
-          )}
+          <BrochureLogoImg
+            src={resolveBrochureLogoUrl(config.brand.logoUrl)}
+            alt={`Logo ${data.brandName}`}
+            baseHeight={42}
+            maxWidth={120}
+            maxHeight={70}
+            scale={config.brand.logoScale ?? 1}
+          />
 
           <span
             className="truncate uppercase"

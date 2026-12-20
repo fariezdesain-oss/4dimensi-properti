@@ -33,6 +33,7 @@ const upsertShareSchema = z.object({
     .max(40, "Nomor WhatsApp maksimal 40 karakter.")
     .nullable()
     .optional(),
+  hideMaps: z.boolean().nullable().optional(),
 });
 
 export async function GET(
@@ -105,7 +106,7 @@ export async function PUT(
   }
 
   const [existingProject] = await db
-    .select({ id: projects.id })
+    .select({ id: projects.id, hideMaps: projects.hideMaps })
     .from(projects)
     .where(eq(projects.id, projectId))
     .limit(1);
@@ -123,6 +124,7 @@ export async function PUT(
         layoutId: publicProjectShares.layoutId,
         salesName: publicProjectShares.salesName,
         whatsappNumber: publicProjectShares.whatsappNumber,
+        hideMaps: publicProjectShares.hideMaps,
       })
       .from(publicProjectShares)
       .where(
@@ -171,6 +173,10 @@ export async function PUT(
     parsed.data.whatsappNumber !== undefined
       ? parsed.data.whatsappNumber?.trim() || null
       : existingShare?.whatsappNumber ?? fallbackDraftShare?.whatsappNumber ?? null;
+  const nextHideMaps =
+    parsed.data.hideMaps !== undefined
+      ? parsed.data.hideMaps
+      : existingShare?.hideMaps ?? null;
   const nextLayoutId =
     parsed.data.layoutId ??
     normalizePublicLayoutId(
@@ -187,6 +193,7 @@ export async function PUT(
       layoutId: nextLayoutId,
       salesName: cleanSalesName,
       whatsappNumber: cleanWhatsapp,
+      hideMaps: nextHideMaps,
     })
     .onConflictDoUpdate({
       target: [publicProjectShares.projectId, publicProjectShares.ownerId],
@@ -194,6 +201,7 @@ export async function PUT(
         layoutId: nextLayoutId,
         salesName: cleanSalesName,
         whatsappNumber: cleanWhatsapp,
+        hideMaps: nextHideMaps,
         updatedAt: new Date(),
       },
     })
@@ -202,6 +210,7 @@ export async function PUT(
       layoutId: publicProjectShares.layoutId,
       salesName: publicProjectShares.salesName,
       whatsappNumber: publicProjectShares.whatsappNumber,
+      hideMaps: publicProjectShares.hideMaps,
     });
 
   return NextResponse.json(
@@ -211,6 +220,9 @@ export async function PUT(
         layoutId: normalizePublicLayoutId(saved?.layoutId ?? nextLayoutId),
         salesName: saved?.salesName ?? cleanSalesName,
         whatsappNumber: saved?.whatsappNumber ?? cleanWhatsapp,
+        hideMaps:
+          saved?.hideMaps !== undefined ? saved.hideMaps : nextHideMaps,
+        projectHideMaps: Boolean(existingProject.hideMaps),
         brochureId: brochureRow?.id ?? null,
       },
       currentUserName: session.user.name ?? null,

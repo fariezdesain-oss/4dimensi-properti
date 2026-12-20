@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildExistingUnitCodesByBlock,
+  buildManageableProjectPhotos,
   extractCanonicalPhotoKey,
   findLastUnitCode,
   groupUnitsByBlock,
@@ -240,5 +241,104 @@ describe("unit-assets helpers", () => {
       "unit-asset:asset-unique",
       "unit-photo:u-3",
     ]);
+  });
+
+  it("builds manageable project photos combining project photos and deduplicated unit photos with labels", () => {
+    const unitLabelById = new Map<string, string>([
+      ["u-1", "Blok A · Tipe 36/72"],
+      ["u-2", "Blok B · Tipe 45/90"],
+    ]);
+
+    const sharedUnitPhoto = {
+      id: "rel-shared",
+      assetId: "asset-shared",
+      kind: "unit_photo" as const,
+      label: "Fasad",
+      thumbnailUrl:
+        "https://res.cloudinary.com/demo/image/upload/c_fill,w_480/v1/proj/shared.webp",
+      fullUrl:
+        "https://res.cloudinary.com/demo/image/upload/w_1600,q_auto/v1/proj/shared.webp",
+    };
+    const dupCoverPhoto = {
+      id: "rel-cover",
+      assetId: "asset-cover",
+      kind: "unit_photo" as const,
+      label: null,
+      thumbnailUrl:
+        "https://res.cloudinary.com/demo/image/upload/w_600/v1/proj/cover.webp",
+      fullUrl:
+        "https://res.cloudinary.com/demo/image/upload/w_1600/v1/proj/cover.webp",
+    };
+    const uniqueUnitPhoto = {
+      id: "rel-u2",
+      assetId: "asset-u2",
+      kind: "unit_photo" as const,
+      label: "Dapur",
+      thumbnailUrl:
+        "https://res.cloudinary.com/demo/image/upload/c_fill,w_480/v1/proj/dapur.webp",
+      fullUrl:
+        "https://res.cloudinary.com/demo/image/upload/w_1600/v1/proj/dapur.webp",
+    };
+
+    const items = buildManageableProjectPhotos(
+      [
+        {
+          id: "p-cover",
+          url: "https://res.cloudinary.com/demo/image/upload/v1/proj/cover.webp",
+          thumbnailUrl:
+            "https://res.cloudinary.com/demo/image/upload/c_fill,w_640/v1/proj/cover.webp",
+          fullUrl:
+            "https://res.cloudinary.com/demo/image/upload/w_2048/v1/proj/cover.webp",
+          width: 1200,
+          height: 800,
+          sortOrder: 0,
+          isCover: true,
+          unitListingId: null,
+        },
+        {
+          // Duplicate project photo pointing to same Cloudinary asset
+          id: "p-cover-dup",
+          url: "https://res.cloudinary.com/demo/image/upload/w_800,q_auto/v1/proj/cover.webp",
+          width: 1200,
+          height: 800,
+          sortOrder: 1,
+          isCover: false,
+          unitListingId: null,
+        },
+      ],
+      [
+        { id: "u-1", unitPhotos: [dupCoverPhoto, sharedUnitPhoto] },
+        { id: "u-2", unitPhotos: [sharedUnitPhoto, uniqueUnitPhoto] },
+      ],
+      unitLabelById
+    );
+
+    expect(items.map((item) => item.id)).toEqual([
+      "p-cover",
+      "unit-asset:asset-shared",
+      "unit-asset:asset-u2",
+    ]);
+    expect(items[0]).toMatchObject({
+      source: "photo",
+      isCover: true,
+      targetLabel: "Perumahan (Umum)",
+      sortOrder: 0,
+    });
+    expect(items[1]).toMatchObject({
+      source: "unit_asset",
+      assetId: "asset-shared",
+      isCover: false,
+      unitListingId: "u-1",
+      targetLabel: "Blok A · Tipe 36/72 · Fasad",
+      sortOrder: 1,
+    });
+    expect(items[2]).toMatchObject({
+      source: "unit_asset",
+      assetId: "asset-u2",
+      isCover: false,
+      unitListingId: "u-2",
+      targetLabel: "Blok B · Tipe 45/90 · Dapur",
+      sortOrder: 2,
+    });
   });
 });

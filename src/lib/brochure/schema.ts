@@ -85,6 +85,8 @@ export const brochureBenefitSchema = z.object({
 
 export type BrochureBenefitItem = z.infer<typeof brochureBenefitSchema>;
 
+export const DEFAULT_LOGO_BADGE_COLOR = "#100F0E";
+
 export const brochureBrandSchema = z.object({
   brandName: z.preprocess(
     emptyToNull,
@@ -96,6 +98,16 @@ export const brochureBrandSchema = z.object({
   ),
   logoUrl: optionalUrlSchema,
   logoScale: z.number().min(0.5).max(2.0).default(1),
+  logoBadgeEnabled: z.boolean().default(true),
+  logoBadgeColor: z.preprocess(
+    emptyToNull,
+    z
+      .string()
+      .regex(/^#[0-9a-fA-F]{6}$/, "Kode warna badge harus format hex (#RRGGBB).")
+      .nullable()
+      .optional()
+      .default(DEFAULT_LOGO_BADGE_COLOR)
+  ),
 });
 
 const rawAssetsSchema = z.object({
@@ -170,6 +182,8 @@ const rawBrochureConfigSchema = z.object({
     brandTagline: null,
     logoUrl: null,
     logoScale: 1,
+    logoBadgeEnabled: true,
+    logoBadgeColor: DEFAULT_LOGO_BADGE_COLOR,
   }),
   tagline: z.preprocess(
     emptyToNull,
@@ -302,6 +316,8 @@ export interface BrochureOwnerDefaults {
   brandTagline?: string | null;
   logoUrl?: string | null;
   logoScale?: number;
+  logoBadgeEnabled?: boolean;
+  logoBadgeColor?: string | null;
   salesName?: string | null;
   whatsappNumber?: string | null;
   secondaryPhone?: string | null;
@@ -334,6 +350,12 @@ export function buildDefaultBrochureState(
           Number.isFinite(ownerDefaults.logoScale)
             ? Math.min(2, Math.max(0.5, ownerDefaults.logoScale))
             : 1,
+        logoBadgeEnabled:
+          typeof ownerDefaults?.logoBadgeEnabled === "boolean"
+            ? ownerDefaults.logoBadgeEnabled
+            : true,
+        logoBadgeColor:
+          ownerDefaults?.logoBadgeColor?.trim() || DEFAULT_LOGO_BADGE_COLOR,
       },
       tagline: null,
       titleOverride: null,

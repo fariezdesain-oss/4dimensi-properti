@@ -1,7 +1,8 @@
-import { desc, eq, gte, inArray } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lte } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { activityLog, unitListings, unitSaleEvents, user } from "@/db/schema";
+import { parseHistoryDateRange } from "@/lib/history-range";
 import { requireApiSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -14,18 +15,30 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const typeParam = (searchParams.get("type") ?? "all") as HistoryFilter;
-  const rawLimit = Number(searchParams.get("limit") ?? 60);
+  const fromParam = searchParams.get("from");
+  const toParam = searchParams.get("to");
+  const rawLimit = Number(searchParams.get("limit") ?? 100);
   const limit = Number.isFinite(rawLimit)
-    ? Math.min(Math.max(Math.trunc(rawLimit), 1), 100)
-    : 60;
+    ? Math.min(Math.max(Math.trunc(rawLimit), 1), 150)
+    : 100;
 
-  let actionFilter = undefined;
+  const whereConditions = [];
   if (typeParam === "sold") {
-    actionFilter = eq(activityLog.action, "sold");
+    whereConditions.push(eq(activityLog.action, "sold"));
   } else if (typeParam === "undo_sold") {
-    actionFilter = eq(activityLog.action, "undo_sold");
+    whereConditions.push(eq(activityLog.action, "undo_sold"));
   } else if (typeParam === "mutation") {
-    actionFilter = inArray(activityLog.action, ["create", "update", "delete"]);
+    whereConditions.push(
+      inArray(activityLog.action, ["create", "update", "delete"])
+    );
+  }
+
+  const { startDate, endDate } = parseHistoryDateRange(fromParam, toParam);
+  if (startDate) {
+    whereConditions.push(gte(activityLog.createdAt, startDate));
+  }
+  if (endDate) {
+    whereConditions.push(lte(activityLog.createdAt, endDate));
   }
 
   const fourWeeksAgo = new Date(Date.now() - 28 * 24 * 60 * 60 * 1000);
@@ -43,7 +56,7 @@ export async function GET(request: Request) {
       })
       .from(activityLog)
       .leftJoin(user, eq(activityLog.actorId, user.id))
-      .where(actionFilter)
+      .where(whereConditions.length > 0 ? and(...whereConditions) : undefined)
       .orderBy(desc(activityLog.createdAt))
       .limit(limit),
     db

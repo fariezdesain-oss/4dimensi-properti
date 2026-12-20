@@ -7,6 +7,7 @@ import {
   BrochureQrBadge,
   hexToRgba,
   resolveBrochureData,
+  resolveBrochureLogoUrl,
   type BrochureTemplateProps,
 } from "@/components/brochure/templates/shared";
 
@@ -46,40 +47,20 @@ function SolidHouseMark({
   logoUrl,
   logoScale,
   brandName,
-  color,
 }: {
   logoUrl: string | null;
   logoScale: number;
   brandName: string;
-  color: string;
 }) {
-  if (logoUrl) {
-    return (
-      <BrochureLogoImg
-        src={logoUrl}
-        alt={`Logo ${brandName}`}
-        baseHeight={46}
-        maxWidth={124}
-        maxHeight={72}
-        scale={logoScale}
-      />
-    );
-  }
   return (
-    <svg
-      viewBox="0 0 56 48"
-      width={52}
-      height={44}
-      className="h-[44px] w-[52px] shrink-0"
-      fill="none"
-      aria-hidden="true"
-    >
-      <path
-        d="M 4 24 L 28 5 L 52 24 H 45 V 43 H 33 V 30 H 23 V 43 H 11 V 24 Z"
-        fill={color}
-      />
-      <rect x="37" y="9" width="5" height="9" fill={color} />
-    </svg>
+    <BrochureLogoImg
+      src={resolveBrochureLogoUrl(logoUrl)}
+      alt={`Logo ${brandName}`}
+      baseHeight={46}
+      maxWidth={124}
+      maxHeight={72}
+      scale={logoScale}
+    />
   );
 }
 
@@ -138,7 +119,6 @@ export function Template({
             logoUrl={config.brand.logoUrl}
             logoScale={config.brand.logoScale ?? 1}
             brandName={data.brandName}
-            color={palette.accent}
           />
           <div className="min-w-0">
             <div

@@ -26,7 +26,11 @@ interface UnreadApiItem {
 
 function getToastTargetUrl(item: UnreadApiItem): string {
   if (!item.projectId) return "/notifikasi";
-  if (item.type === "project_create" || item.type === "project_update") {
+  if (
+    item.type === "project_create" ||
+    item.type === "project_update" ||
+    item.type === "maps_request"
+  ) {
     return `/perumahan/${item.projectId}`;
   }
   if (item.type === "project_delete") {
@@ -43,6 +47,8 @@ function getToastTitle(item: UnreadApiItem): string {
       return `Unit Terjual: ${item.projectName}`;
     case "unit_booked":
       return `Unit Dibooking: ${item.projectName}`;
+    case "maps_request":
+      return `Minta Lokasi Maps: ${item.projectName}`;
     default:
       return item.projectName || "Notifikasi Baru";
   }

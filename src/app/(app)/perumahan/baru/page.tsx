@@ -57,6 +57,7 @@ export default function PerumahanBaruPage() {
   const [area, setArea] = useState("");
   const [address, setAddress] = useState("");
   const [mapsUrl, setMapsUrl] = useState("");
+  const [hideMaps, setHideMaps] = useState(false);
   const [housingType, setHousingType] = useState<HousingType>("komersil");
   const [description, setDescription] = useState("");
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodKey[]>([]);
@@ -312,6 +313,7 @@ export default function PerumahanBaruPage() {
       area,
       address,
       mapsUrl,
+      hideMaps,
       housingType,
       description,
       coverPhoto: validCoverPhoto,
@@ -531,8 +533,30 @@ export default function PerumahanBaruPage() {
             />
             <span className="bento-hint">
               Tautan ini dibagikan otomatis oleh agent AI saat pelanggan
-              menanyakan lokasi.
+              menanyakan lokasi (kecuali jika disembunyikan).
             </span>
+            <label
+              className="mt-2 flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#E6E1D8] bg-[#FAF8F5] px-3 py-2.5 dark:border-[#2D2924] dark:bg-[#1A1815]"
+              htmlFor="p-hide-maps"
+            >
+              <input
+                id="p-hide-maps"
+                type="checkbox"
+                checked={hideMaps}
+                onChange={(e) => setHideMaps(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-[#0F5132]"
+              />
+              <span className="flex flex-col gap-0.5 text-[12.5px] leading-snug">
+                <span className="font-semibold text-[#171412] dark:text-[#F5F2EC]">
+                  Sembunyikan Google Maps dari klien
+                </span>
+                <span className="text-[#575049] dark:text-[#B5AEA3]">
+                  Tautan tetap tersimpan, namun saat diklik di halaman publik akan
+                  memunculkan pop-up kontak sales. Agent AI tidak akan membagikan
+                  link maps dan mengirim notifikasi permintaan lokasi.
+                </span>
+              </span>
+            </label>
           </div>
 
           <div className="bento-field">

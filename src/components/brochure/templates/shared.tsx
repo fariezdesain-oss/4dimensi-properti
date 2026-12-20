@@ -1,10 +1,17 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import {
+  createContext,
+  useContext,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { ProjectCoverArtwork } from "@/components/perumahan/ProjectCoverArtwork";
 import type { BrochurePalette } from "@/lib/brochure/manifests";
 import {
   buildWhatsappHref,
+  DEFAULT_LOGO_BADGE_COLOR,
   type BrochureState,
   type HeroFocus,
 } from "@/lib/brochure/schema";
@@ -194,6 +201,14 @@ export function resolveBrochureData(
   };
 }
 
+export const DEFAULT_BROCHURE_LOGO_URL = "/icons/logo-mark.png";
+
+export function resolveBrochureLogoUrl(
+  logoUrl: string | null | undefined
+): string {
+  return logoUrl?.trim() || DEFAULT_BROCHURE_LOGO_URL;
+}
+
 export function withCorsCacheKey(src: string): string {
   if (!/^https?:\/\//i.test(src)) return src;
   try {
@@ -266,6 +281,37 @@ export function BrochureHeroSlot({
   );
 }
 
+interface BrochureLogoBadgeContextValue {
+  enabled: boolean;
+  color: string;
+}
+
+const BrochureLogoBadgeContext = createContext<BrochureLogoBadgeContextValue>({
+  enabled: true,
+  color: DEFAULT_LOGO_BADGE_COLOR,
+});
+
+export function BrochureLogoBadgeProvider({
+  enabled,
+  color,
+  children,
+}: {
+  enabled: boolean;
+  color?: string | null;
+  children: ReactNode;
+}) {
+  return (
+    <BrochureLogoBadgeContext.Provider
+      value={{
+        enabled,
+        color: color?.trim() || DEFAULT_LOGO_BADGE_COLOR,
+      }}
+    >
+      {children}
+    </BrochureLogoBadgeContext.Provider>
+  );
+}
+
 export function BrochureLogoImg({
   src,
   alt,
@@ -273,6 +319,8 @@ export function BrochureLogoImg({
   maxWidth,
   maxHeight,
   scale = 1,
+  badgeEnabled,
+  badgeColor,
   style,
 }: {
   src: string;
@@ -281,15 +329,76 @@ export function BrochureLogoImg({
   maxWidth: number;
   maxHeight?: number;
   scale?: number;
+  badgeEnabled?: boolean;
+  badgeColor?: string | null;
   style?: CSSProperties;
 }) {
+  const badgeCtx = useContext(BrochureLogoBadgeContext);
+  const useBadge = badgeEnabled ?? badgeCtx.enabled;
+  const resolvedBadgeColor =
+    badgeColor?.trim() || badgeCtx.color || DEFAULT_LOGO_BADGE_COLOR;
+
   const safeScale = Math.min(2.0, Math.max(0.5, Number.isFinite(scale) ? scale : 1));
   const targetHeight = Math.round(baseHeight * safeScale);
   const cappedHeight = maxHeight ? Math.min(targetHeight, maxHeight) : targetHeight;
   const targetMaxWidth = Math.round(maxWidth * safeScale);
 
+  const isDefaultGoldLogo = src === DEFAULT_BROCHURE_LOGO_URL;
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const useNoCors = failedSrc === src;
+
+  if (useBadge) {
+    const pad = Math.max(4, Math.round(cappedHeight * 0.14));
+    const radius = Math.max(6, Math.round(cappedHeight * 0.22));
+    const innerHeight = Math.max(16, Math.round(cappedHeight * 0.78));
+    const outerStyle: CSSProperties = {
+      display: "inline-flex",
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: resolvedBadgeColor,
+      borderRadius: `${radius}px`,
+      padding: `${pad}px`,
+      boxShadow: "0 2px 8px rgba(0, 0, 0, 0.22)",
+      flexShrink: 0,
+      ...(style?.margin !== undefined ? { margin: style.margin } : {}),
+      ...(style?.marginTop !== undefined ? { marginTop: style.marginTop } : {}),
+      ...(style?.marginBottom !== undefined
+        ? { marginBottom: style.marginBottom }
+        : {}),
+      ...(style?.marginLeft !== undefined
+        ? { marginLeft: style.marginLeft }
+        : {}),
+      ...(style?.marginRight !== undefined
+        ? { marginRight: style.marginRight }
+        : {}),
+    };
+
+    return (
+      <span style={outerStyle}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={useNoCors ? src : withCorsCacheKey(src)}
+          alt={alt}
+          crossOrigin={useNoCors ? undefined : "anonymous"}
+          onError={() => {
+            if (!useNoCors) setFailedSrc(src);
+          }}
+          style={{
+            height: `${innerHeight}px`,
+            width: "auto",
+            maxWidth: `${targetMaxWidth}px`,
+            objectFit: "contain",
+            background: "transparent",
+            border: "none",
+            borderRadius: 0,
+            padding: 0,
+            boxShadow: "none",
+            display: "block",
+          }}
+        />
+      </span>
+    );
+  }
 
   return (
     // eslint-disable-next-line @next/next/no-img-element
@@ -312,6 +421,9 @@ export function BrochureLogoImg({
         padding: 0,
         boxShadow: "none",
         display: "block",
+        ...(isDefaultGoldLogo
+          ? { filter: "drop-shadow(0 1px 2px rgba(0, 0, 0, 0.32))" }
+          : {}),
         ...style,
       }}
     />
@@ -325,7 +437,6 @@ export function BrochureBrandMark({
   brandTagline,
   textColor,
   mutedColor,
-  iconColor,
   compact = false,
 }: {
   logoUrl: string | null;
@@ -334,35 +445,19 @@ export function BrochureBrandMark({
   brandTagline?: string | null;
   textColor: string;
   mutedColor?: string;
-  iconColor: string;
+  iconColor?: string;
   compact?: boolean;
 }) {
   return (
     <div className="flex items-center gap-2 min-w-0">
-      {logoUrl ? (
-        <BrochureLogoImg
-          src={logoUrl}
-          alt={`Logo ${brandName}`}
-          baseHeight={compact ? 28 : 36}
-          maxWidth={compact ? 84 : 108}
-          maxHeight={compact ? 48 : 64}
-          scale={logoScale}
-        />
-      ) : (
-        <svg
-          viewBox="0 0 36 36"
-          className={`${compact ? "h-7 w-7" : "h-8 w-8"} shrink-0`}
-          fill="none"
-          aria-hidden="true"
-        >
-          <path
-            d="M4 17L18 6L32 17V31H22V21H14V31H4V17Z"
-            stroke={iconColor}
-            strokeWidth="2.5"
-            strokeLinejoin="round"
-          />
-        </svg>
-      )}
+      <BrochureLogoImg
+        src={resolveBrochureLogoUrl(logoUrl)}
+        alt={`Logo ${brandName}`}
+        baseHeight={compact ? 28 : 36}
+        maxWidth={compact ? 84 : 108}
+        maxHeight={compact ? 48 : 64}
+        scale={logoScale}
+      />
       <div className="min-w-0">
         <div
           className={`${compact ? "text-xs" : "text-[13px]"} font-extrabold uppercase tracking-wide leading-tight truncate`}

@@ -11,7 +11,10 @@ vi.mock("@/db", () => ({
   },
 }));
 
-import { getUserProjectShareDraft } from "./public-project";
+import {
+  getUserProjectShareDraft,
+  resolvePublicMapsState,
+} from "./public-project";
 
 const PROJ_ID = "22222222-2222-4222-8222-222222222222";
 const SHARE_ID = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa";
@@ -148,5 +151,55 @@ describe("getUserProjectShareDraft", () => {
     if (result.status !== "ok") return;
     expect(result.share.salesName).toBe("Nama Profil Baru");
     expect(result.share.whatsappNumber).toBe("081299990000");
+  });
+});
+
+describe("resolvePublicMapsState", () => {
+  const sampleUrl = "https://maps.app.goo.gl/abc123";
+
+  it("returns mapsUrl null and mapsHidden false when rawMapsUrl is empty", () => {
+    expect(
+      resolvePublicMapsState({
+        rawMapsUrl: null,
+        projectHideMaps: true,
+        shareHideMaps: true,
+      })
+    ).toEqual({ mapsUrl: null, mapsHidden: false });
+
+    expect(
+      resolvePublicMapsState({
+        rawMapsUrl: "   ",
+        projectHideMaps: false,
+        shareHideMaps: null,
+      })
+    ).toEqual({ mapsUrl: null, mapsHidden: false });
+  });
+
+  it("hides mapsUrl completely when projectHideMaps is true and shareHideMaps is null", () => {
+    expect(
+      resolvePublicMapsState({
+        rawMapsUrl: sampleUrl,
+        projectHideMaps: true,
+        shareHideMaps: null,
+      })
+    ).toEqual({ mapsUrl: null, mapsHidden: true });
+  });
+
+  it("lets per-account shareHideMaps override projectHideMaps in both directions", () => {
+    expect(
+      resolvePublicMapsState({
+        rawMapsUrl: sampleUrl,
+        projectHideMaps: true,
+        shareHideMaps: false,
+      })
+    ).toEqual({ mapsUrl: sampleUrl, mapsHidden: false });
+
+    expect(
+      resolvePublicMapsState({
+        rawMapsUrl: sampleUrl,
+        projectHideMaps: false,
+        shareHideMaps: true,
+      })
+    ).toEqual({ mapsUrl: null, mapsHidden: true });
   });
 });

@@ -309,7 +309,7 @@ export function extractCanonicalPhotoKey(
   if (!trimmed) return "";
   const stripped = trimmed.split(/[?#]/, 1)[0];
   const cloudMatch = stripped.match(
-    /\/image\/upload\/(?:[^/]*,[^/]*\/)?(?:v\d+\/)?(.+)$/i
+    /\/image\/upload\/(?:(?:[a-z]{1,4}_[^/]+)\/)*(?:v\d+\/)?(.+)$/i
   );
   if (cloudMatch && cloudMatch[1]) {
     return `cloudinary:${cloudMatch[1].toLowerCase()}`;
@@ -381,6 +381,126 @@ export function mergeProjectGalleryPhotos(
         fullUrl,
         isCover: false,
         unitListingId: unit.id,
+      });
+    }
+  }
+
+  return result;
+}
+
+export interface ManageablePhotoItem {
+  id: string;
+  source: "photo" | "unit_asset";
+  assetId: string | null;
+  url: string;
+  thumbnailUrl: string;
+  fullUrl: string;
+  width: number | null;
+  height: number | null;
+  sortOrder: number;
+  isCover: boolean;
+  unitListingId: string | null;
+  targetLabel: string;
+}
+
+export function buildManageableProjectPhotos(
+  projectPhotos: Array<{
+    id: string;
+    url: string;
+    thumbnailUrl?: string | null;
+    fullUrl?: string | null;
+    width?: number | null;
+    height?: number | null;
+    sortOrder?: number;
+    isCover?: boolean;
+    unitListingId?: string | null;
+  }>,
+  units: Array<{
+    id: string;
+    photoUrl?: string | null;
+    photoFullUrl?: string | null;
+    unitPhotos?: UnitMediaItem[];
+  }>,
+  unitLabelById: ReadonlyMap<string, string>
+): ManageablePhotoItem[] {
+  const result: ManageablePhotoItem[] = [];
+  const seenKeys = new Set<string>();
+  const seenAssetIds = new Set<string>();
+
+  for (const photo of projectPhotos) {
+    const thumbnailUrl = photo.thumbnailUrl ?? photo.url;
+    const fullUrl = photo.fullUrl ?? photo.url;
+    if (!thumbnailUrl && !fullUrl) continue;
+    const key = extractCanonicalPhotoKey(fullUrl || thumbnailUrl || photo.url);
+    if (key && seenKeys.has(key)) continue;
+    if (key) seenKeys.add(key);
+
+    result.push({
+      id: photo.id,
+      source: "photo",
+      assetId: null,
+      url: thumbnailUrl || fullUrl,
+      thumbnailUrl: thumbnailUrl || fullUrl,
+      fullUrl: fullUrl || thumbnailUrl,
+      width: photo.width ?? 1200,
+      height: photo.height ?? 750,
+      sortOrder: photo.sortOrder ?? result.length,
+      isCover: Boolean(photo.isCover),
+      unitListingId: photo.unitListingId ?? null,
+      targetLabel: photo.unitListingId
+        ? (unitLabelById.get(photo.unitListingId) ?? "Unit Perumahan")
+        : "Perumahan (Umum)",
+    });
+  }
+
+  for (const unit of units) {
+    const baseUnitLabel = unitLabelById.get(unit.id) ?? "Unit Perumahan";
+    if (unit.unitPhotos && unit.unitPhotos.length > 0) {
+      for (const media of unit.unitPhotos) {
+        if (media.assetId && seenAssetIds.has(media.assetId)) continue;
+        const key = extractCanonicalPhotoKey(media.fullUrl || media.thumbnailUrl);
+        if (key && seenKeys.has(key)) continue;
+        if (media.assetId) seenAssetIds.add(media.assetId);
+        if (key) seenKeys.add(key);
+
+        const mediaLabel = media.label?.trim();
+        result.push({
+          id: `unit-asset:${media.assetId}`,
+          source: "unit_asset",
+          assetId: media.assetId,
+          url: media.thumbnailUrl || media.fullUrl,
+          thumbnailUrl: media.thumbnailUrl || media.fullUrl,
+          fullUrl: media.fullUrl || media.thumbnailUrl,
+          width: null,
+          height: null,
+          sortOrder: result.length,
+          isCover: false,
+          unitListingId: unit.id,
+          targetLabel: mediaLabel
+            ? `${baseUnitLabel} · ${mediaLabel}`
+            : baseUnitLabel,
+        });
+      }
+    } else if (unit.photoFullUrl || unit.photoUrl) {
+      const fullUrl = unit.photoFullUrl ?? unit.photoUrl!;
+      const thumbnailUrl = unit.photoUrl ?? unit.photoFullUrl!;
+      const key = extractCanonicalPhotoKey(fullUrl || thumbnailUrl);
+      if (key && seenKeys.has(key)) continue;
+      if (key) seenKeys.add(key);
+
+      result.push({
+        id: `unit-photo:${unit.id}`,
+        source: "unit_asset",
+        assetId: null,
+        url: thumbnailUrl,
+        thumbnailUrl,
+        fullUrl,
+        width: null,
+        height: null,
+        sortOrder: result.length,
+        isCover: false,
+        unitListingId: unit.id,
+        targetLabel: baseUnitLabel,
       });
     }
   }

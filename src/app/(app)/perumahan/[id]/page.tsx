@@ -24,6 +24,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { ProjectUnitsPanel } from "@/components/perumahan/ProjectUnitsPanel";
 import type { UnitItem } from "@/components/perumahan/UnitFormModal";
 import { PublicLayoutPickerModal } from "@/components/public-project/PublicLayoutPickerModal";
+import { HiddenMapsSalesPopup } from "@/components/public-project/HiddenMapsSalesPopup";
 import { PublicLayoutWireframe } from "@/components/public-project/PublicLayoutWireframe";
 import { PublicPhotoLightboxModal } from "@/components/public-project/PublicPhotoLightboxModal";
 import { PublicProjectRenderer } from "@/components/public-project/PublicProjectRenderer";
@@ -43,7 +44,10 @@ import {
 } from "@/lib/format";
 import { compressAndUploadPhoto } from "@/lib/image-upload";
 import { mergeProjectGalleryPhotos } from "@/lib/unit-assets";
-import type { PublicProjectDetailData } from "@/lib/public-project";
+import {
+  resolvePublicMapsState,
+  type PublicProjectDetailData,
+} from "@/lib/public-project";
 import {
   DEFAULT_PUBLIC_LAYOUT_ID,
   getPublicCanvasBgClass,
@@ -75,6 +79,7 @@ interface ProjectDetailData {
   area: string;
   address: string | null;
   mapsUrl: string | null;
+  hideMaps?: boolean;
   housingType: HousingType;
   status: "active" | "sold_out";
   description: string | null;
@@ -133,10 +138,12 @@ export default function DetailPerumahanPage() {
   );
   const [shareSalesName, setShareSalesName] = useState("");
   const [shareWhatsapp, setShareWhatsapp] = useState("");
+  const [shareHideMaps, setShareHideMaps] = useState<boolean | null>(null);
   const [shareDirty, setShareDirty] = useState(false);
   const [shareError, setShareError] = useState<string | null>(null);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
   const [siteplanPreviewOpen, setSiteplanPreviewOpen] = useState(false);
+  const [hiddenMapsPopupKey, setHiddenMapsPopupKey] = useState(0);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   const [editName, setEditName] = useState("");
@@ -144,6 +151,7 @@ export default function DetailPerumahanPage() {
   const [editArea, setEditArea] = useState("");
   const [editAddress, setEditAddress] = useState("");
   const [editMapsUrl, setEditMapsUrl] = useState("");
+  const [editHideMaps, setEditHideMaps] = useState(false);
   const [editHousingType, setEditHousingType] =
     useState<HousingType>("komersil");
   const [editStatus, setEditStatus] = useState<"active" | "sold_out">(
@@ -226,6 +234,8 @@ export default function DetailPerumahanPage() {
             layoutId?: PublicProjectLayoutId;
             salesName: string | null;
             whatsappNumber: string | null;
+            hideMaps?: boolean | null;
+            projectHideMaps?: boolean;
             brochureId?: string | null;
           };
           currentUserName?: string | null;
@@ -241,6 +251,11 @@ export default function DetailPerumahanPage() {
           }
           setShareSalesName(data.share.salesName ?? "");
           setShareWhatsapp(data.share.whatsappNumber ?? "");
+          setShareHideMaps(
+            typeof data.share.hideMaps === "boolean"
+              ? data.share.hideMaps
+              : null
+          );
           setShareDirty(false);
         } else if (offlineFallbackLayout) {
           setShareLayoutId(offlineFallbackLayout);
@@ -307,6 +322,7 @@ export default function DetailPerumahanPage() {
     setEditArea(detail.area);
     setEditAddress(detail.address ?? "");
     setEditMapsUrl(detail.mapsUrl ?? "");
+    setEditHideMaps(Boolean(detail.hideMaps));
     setEditHousingType(detail.housingType);
     setEditStatus(detail.status);
     setEditDescription(detail.description ?? "");
@@ -421,6 +437,7 @@ export default function DetailPerumahanPage() {
       area: editArea,
       address: editAddress,
       mapsUrl: editMapsUrl,
+      hideMaps: editHideMaps,
       housingType: editHousingType,
       status: editStatus,
       description: editDescription,
@@ -525,6 +542,7 @@ export default function DetailPerumahanPage() {
           layoutId: targetLayoutId,
           salesName: shareSalesName.trim() || null,
           whatsappNumber: shareWhatsapp.trim() || null,
+          hideMaps: shareHideMaps,
         }),
       });
       const data = (await res.json()) as {
@@ -533,6 +551,8 @@ export default function DetailPerumahanPage() {
           layoutId?: PublicProjectLayoutId;
           salesName: string | null;
           whatsappNumber: string | null;
+          hideMaps?: boolean | null;
+          projectHideMaps?: boolean;
           brochureId?: string | null;
         };
         currentUserName?: string | null;
@@ -554,6 +574,11 @@ export default function DetailPerumahanPage() {
       }
       setShareSalesName(data.share.salesName ?? "");
       setShareWhatsapp(data.share.whatsappNumber ?? "");
+      if (data.share.hideMaps !== undefined) {
+        setShareHideMaps(
+          typeof data.share.hideMaps === "boolean" ? data.share.hideMaps : null
+        );
+      }
       setShareDirty(false);
       return data.share.shareId;
     } catch {
@@ -681,7 +706,11 @@ export default function DetailPerumahanPage() {
         developerName: detail.developerName,
         area: detail.area,
         address: detail.address,
-        mapsUrl: detail.mapsUrl,
+        ...resolvePublicMapsState({
+          rawMapsUrl: detail.mapsUrl,
+          projectHideMaps: Boolean(detail.hideMaps),
+          shareHideMaps,
+        }),
         housingType: detail.housingType,
         status: detail.status,
         description: detail.description,
@@ -851,7 +880,7 @@ export default function DetailPerumahanPage() {
                 className="vk-btn !min-h-[32px] !px-2.5 !text-[12px]"
               >
                 <Images aria-hidden="true" />
-                <span>Kelola Foto ({detail.photos.length})</span>
+                <span>Kelola Foto ({photos.length})</span>
               </Link>
               <Link
                 href={`/perumahan/${projectId}/brosur`}
@@ -900,6 +929,7 @@ export default function DetailPerumahanPage() {
               onOpenLightbox={(idx) => setLightboxIndex(idx)}
               onOpenPhotoUrl={openLightboxByUrl}
               onOpenSiteplan={() => setSiteplanPreviewOpen(true)}
+              onOpenHiddenMaps={() => setHiddenMapsPopupKey((k) => k + 1)}
               hideInsideSheetTopbar
               hideMobileStickyBar
               compact
@@ -1103,6 +1133,28 @@ export default function DetailPerumahanPage() {
               Harus berupa tautan resmi Google Maps (maps.app.goo.gl atau
               google.com/maps).
             </span>
+            <label
+              className="mt-2 flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#E6E1D8] bg-[#FAF8F5] px-3 py-2.5 dark:border-[#2D2924] dark:bg-[#1A1815]"
+              htmlFor="edit-proj-hide-maps"
+            >
+              <input
+                id="edit-proj-hide-maps"
+                type="checkbox"
+                checked={editHideMaps}
+                onChange={(e) => setEditHideMaps(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-[#0F5132]"
+              />
+              <span className="flex flex-col gap-0.5 text-[12.5px] leading-snug">
+                <span className="font-semibold text-[#171412] dark:text-[#F5F2EC]">
+                  Sembunyikan Google Maps dari klien
+                </span>
+                <span className="text-[#575049] dark:text-[#B5AEA3]">
+                  Tautan tetap tersimpan, namun saat diklik di halaman publik akan
+                  memunculkan pop-up kontak sales dan Agent AI tidak membagikan
+                  link maps.
+                </span>
+              </span>
+            </label>
           </div>
 
           <div className="bento-field">
@@ -1255,14 +1307,14 @@ export default function DetailPerumahanPage() {
         open={shareOpen}
         onClose={() => !shareSaving && setShareOpen(false)}
         title="Bagikan Tampilan Publik"
-        maxWidth="520px"
+        maxWidth="560px"
         footer={
           <>
             <button
               type="button"
               disabled={shareLoading || shareSaving}
               onClick={() => void handleCopyPublicDetailLink()}
-              className="vk-btn"
+              className="vk-btn flex-1 sm:flex-none justify-center"
             >
               <Copy aria-hidden="true" />
               <span>Salin Tautan</span>
@@ -1271,7 +1323,7 @@ export default function DetailPerumahanPage() {
               type="button"
               disabled={shareLoading || shareSaving}
               onClick={() => void handleSharePublicDetail()}
-              className="vk-btn"
+              className="vk-btn flex-1 sm:flex-none justify-center"
             >
               <Share2 aria-hidden="true" />
               <span>Bagikan</span>
@@ -1280,7 +1332,7 @@ export default function DetailPerumahanPage() {
               type="button"
               disabled={shareLoading || shareSaving}
               onClick={() => void handleOpenPublicDetail()}
-              className="vk-btn vk-btn--primary"
+              className="vk-btn vk-btn--primary w-full sm:w-auto justify-center"
             >
               <ExternalLink aria-hidden="true" />
               <span>
@@ -1290,11 +1342,9 @@ export default function DetailPerumahanPage() {
           </>
         }
       >
-        <div className="vk-form-grid">
-          <p className="bento-muted">
-            Tautan publik ini khusus milik akun Anda untuk dibagikan ke klien
-            tanpa perlu login. Data internal developer dan tombol ubah/hapus
-            disembunyikan otomatis.
+        <div className="flex flex-col gap-3">
+          <p className="bento-muted !text-[12.5px] leading-snug">
+            Tautan publik khusus akun Anda untuk dibagikan ke klien tanpa login.
           </p>
 
           {shareLoading ? (
@@ -1303,7 +1353,7 @@ export default function DetailPerumahanPage() {
             <>
               <div className="bento-field">
                 <span className="bento-label">Gaya Tampilan Terpilih</span>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                   {PUBLIC_PROJECT_LAYOUTS.map((layout) => {
                     const active = shareLayoutId === layout.id;
                     return (
@@ -1331,51 +1381,97 @@ export default function DetailPerumahanPage() {
                 </div>
               </div>
 
-              <div className="bento-field">
-                <label className="bento-label" htmlFor="share-sales-name">
-                  Nama Sales di Halaman Publik (Opsional)
-                </label>
-                <input
-                  id="share-sales-name"
-                  className="bento-input"
-                  value={shareSalesName}
-                  onChange={(e) => {
-                    setShareSalesName(e.target.value);
-                    setShareDirty(true);
-                  }}
-                  placeholder={
-                    currentUserName?.trim() ||
-                    session?.user?.name?.trim() ||
-                    "Otomatis dari nama akun Anda"
-                  }
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="bento-field">
+                  <label className="bento-label" htmlFor="share-sales-name">
+                    Nama Sales (Opsional)
+                  </label>
+                  <input
+                    id="share-sales-name"
+                    className="bento-input"
+                    value={shareSalesName}
+                    onChange={(e) => {
+                      setShareSalesName(e.target.value);
+                      setShareDirty(true);
+                    }}
+                    placeholder={
+                      currentUserName?.trim() ||
+                      session?.user?.name?.trim() ||
+                      "Otomatis dari nama akun Anda"
+                    }
+                  />
+                </div>
+
+                <div className="bento-field">
+                  <label className="bento-label" htmlFor="share-sales-wa">
+                    Nomor WhatsApp (Opsional)
+                  </label>
+                  <input
+                    id="share-sales-wa"
+                    className="bento-input"
+                    type="tel"
+                    inputMode="tel"
+                    value={shareWhatsapp}
+                    onChange={(e) => {
+                      setShareWhatsapp(e.target.value);
+                      setShareDirty(true);
+                    }}
+                    placeholder="Mis. 081234567890"
+                  />
+                </div>
               </div>
 
-              <div className="bento-field">
-                <label className="bento-label" htmlFor="share-sales-wa">
-                  Nomor WhatsApp untuk Klien (Opsional)
-                </label>
-                <input
-                  id="share-sales-wa"
-                  className="bento-input"
-                  type="tel"
-                  inputMode="tel"
-                  value={shareWhatsapp}
-                  onChange={(e) => {
-                    setShareWhatsapp(e.target.value);
-                    setShareDirty(true);
-                  }}
-                  placeholder="Mis. 081234567890"
-                />
-                <span className="bento-hint">
-                  Menampilkan tombol Chat WhatsApp langsung ke nomor Anda.
-                </span>
-              </div>
+              {detail?.mapsUrl
+                ? (() => {
+                    const effectiveHideMaps =
+                      shareHideMaps ?? Boolean(detail.hideMaps);
+                    return (
+                      <div className="bento-field">
+                        <span className="bento-label">
+                          Tampilan Google Maps
+                        </span>
+                        <div
+                          className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2"
+                          role="group"
+                          aria-label="Pengaturan visibilitas Google Maps per akun"
+                        >
+                          <button
+                            type="button"
+                            className="bento-chip justify-center"
+                            aria-pressed={!effectiveHideMaps}
+                            onClick={() => {
+                              setShareHideMaps(false);
+                              setShareDirty(true);
+                            }}
+                          >
+                            Tampilkan Langsung
+                          </button>
+                          <button
+                            type="button"
+                            className="bento-chip justify-center"
+                            aria-pressed={effectiveHideMaps}
+                            onClick={() => {
+                              setShareHideMaps(true);
+                              setShareDirty(true);
+                            }}
+                          >
+                            Sembunyikan (Pop-up Sales)
+                          </button>
+                        </div>
+                        <span className="bento-hint">
+                          {effectiveHideMaps
+                            ? "Klik tombol Maps memunculkan pop-up kontak Anda (auto-hilang 3,5 detik)."
+                            : "Klien langsung diarahkan ke tautan Google Maps."}
+                        </span>
+                      </div>
+                    );
+                  })()
+                : null}
 
               {shareId ? (
                 <div className="bento-field">
                   <span className="bento-label">Tautan Publik Akun Anda</span>
-                  <code className="block rounded-lg border border-black/10 bg-black/[0.03] px-3 py-2 text-[12px] break-all">
+                  <code className="block rounded-lg border border-black/10 bg-black/[0.03] px-2.5 py-1.5 text-[11.5px] break-all">
                     {typeof window !== "undefined"
                       ? getPublicDetailShareUrl(shareId)
                       : `/publik/${shareId}`}
@@ -1432,6 +1528,17 @@ export default function DetailPerumahanPage() {
         confirmLabelPrefix="Terapkan"
         onConfirm={(chosenLayout) => void handleSelectLayout(chosenLayout)}
       />
+
+      {renderProjectPayload ? (
+        <HiddenMapsSalesPopup
+          openKey={hiddenMapsPopupKey}
+          layoutId={shareLayoutId}
+          projectName={renderProjectPayload.name}
+          area={renderProjectPayload.area}
+          salesContact={renderProjectPayload.salesContact}
+          onClose={() => setHiddenMapsPopupKey(0)}
+        />
+      ) : null}
     </AppShell>
   );
 }

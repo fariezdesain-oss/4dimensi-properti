@@ -7,6 +7,7 @@ import {
   BrochureQrBadge,
   hexToRgba,
   resolveBrochureData,
+  resolveBrochureLogoUrl,
   type BrochureTemplateProps,
 } from "@/components/brochure/templates/shared";
 
@@ -23,36 +24,6 @@ function splitDwicolorHeadline(text: string): {
     whitePart: words.slice(0, splitIdx).join(" "),
     amberPart: words.slice(splitIdx).join(" "),
   };
-}
-
-function ArchitecturalCrestSvg({ color }: { color: string }) {
-  return (
-    <svg
-      viewBox="0 0 42 32"
-      width={38}
-      height={30}
-      style={{ width: "38px", height: "30px", flexShrink: 0 }}
-      fill="none"
-      aria-hidden="true"
-    >
-      <path
-        d="M 4 15 L 15 5 L 25 14 L 30 9.5 L 38 15"
-        stroke={color}
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M 7 15 V 27 H 35 V 15"
-        stroke={color}
-        strokeWidth="1.9"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect x="14" y="18" width="5" height="9" stroke={color} strokeWidth="1.6" />
-      <rect x="23" y="18" width="6" height="5" stroke={color} strokeWidth="1.6" />
-    </svg>
-  );
 }
 
 export function Template({
@@ -116,18 +87,14 @@ export function Template({
             gap: "10px",
           }}
         >
-          {config.brand.logoUrl ? (
-            <BrochureLogoImg
-              src={config.brand.logoUrl}
-              alt={`Logo ${data.brandName}`}
-              baseHeight={40}
-              maxWidth={116}
-              maxHeight={64}
-              scale={config.brand.logoScale ?? 1}
-            />
-          ) : (
-            <ArchitecturalCrestSvg color={palette.primary} />
-          )}
+          <BrochureLogoImg
+            src={resolveBrochureLogoUrl(config.brand.logoUrl)}
+            alt={`Logo ${data.brandName}`}
+            baseHeight={40}
+            maxWidth={116}
+            maxHeight={64}
+            scale={config.brand.logoScale ?? 1}
+          />
 
           <div className="min-w-0">
             <div

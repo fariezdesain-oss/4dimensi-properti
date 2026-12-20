@@ -15,6 +15,8 @@ interface PublicSalesCardProps {
   whatsappHref: string | null;
   brochureId: string | null;
   mapsUrl: string | null;
+  mapsHidden?: boolean;
+  onOpenHiddenMaps?: () => void;
   siteplanUrl: string | null;
   onOpenSiteplan?: () => void;
   sticky?: boolean;
@@ -29,6 +31,8 @@ export function PublicSalesCard({
   whatsappHref,
   brochureId,
   mapsUrl,
+  mapsHidden = false,
+  onOpenHiddenMaps,
   siteplanUrl,
   onOpenSiteplan,
   sticky = false,
@@ -41,7 +45,7 @@ export function PublicSalesCard({
     : "rounded-2xl border border-[#E6E3DC] dark:border-white/12 bg-white dark:bg-[#1A1815] p-5 sm:p-6 shadow-[0_6px_24px_rgba(23,20,18,0.05)] flex flex-col gap-4";
 
   const hasBrochure = Boolean(brochureId);
-  const hasMaps = Boolean(mapsUrl);
+  const hasMaps = Boolean(mapsUrl || (mapsHidden && onOpenHiddenMaps));
   const hasSiteplan = Boolean(siteplanUrl && onOpenSiteplan);
 
   return (
@@ -172,6 +176,17 @@ export function PublicSalesCard({
                 <ExternalLink size={15} aria-hidden="true" />
                 <span>Google Maps</span>
               </a>
+            ) : mapsHidden && onOpenHiddenMaps ? (
+              <button
+                type="button"
+                onClick={onOpenHiddenMaps}
+                className={`dp-pub-btn dp-pub-btn--sm justify-center ${
+                  isDark ? "dp-pub-btn--ghost-light" : ""
+                }`}
+              >
+                <ExternalLink size={15} aria-hidden="true" />
+                <span>Google Maps</span>
+              </button>
             ) : null}
             {siteplanUrl && onOpenSiteplan ? (
               <button

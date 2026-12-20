@@ -23,20 +23,15 @@ import { RevealCard, RevealSection } from "@/components/motion";
 import { ProjectCoverArtwork } from "@/components/perumahan/ProjectCoverArtwork";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
 import { compressAndUploadPhoto } from "@/lib/image-upload";
+import {
+  buildManageableProjectPhotos,
+  extractCanonicalPhotoKey,
+  type ManageablePhotoItem,
+  type UnitMediaItem,
+} from "@/lib/unit-assets";
 import { OFFLINE_MUTATION_MESSAGE, useOnlineStatus } from "@/lib/use-online-status";
 
-interface PhotoItem {
-  id: string;
-  url: string;
-  thumbnailUrl?: string;
-  fullUrl?: string;
-  width: number | null;
-  height: number | null;
-  sortOrder: number;
-  isCover: boolean;
-  unitListingId: string | null;
-  targetLabel: string;
-}
+type PhotoItem = ManageablePhotoItem;
 
 interface UnitTargetOption {
   id: string;
@@ -100,6 +95,9 @@ export default function FotoPerumahanPage() {
             id: string;
             blockName: string | null;
             typeName: string;
+            photoUrl?: string | null;
+            photoFullUrl?: string | null;
+            unitPhotos?: UnitMediaItem[];
           }>;
           photos?: Array<{
             id: string;
@@ -133,20 +131,11 @@ export default function FotoPerumahanPage() {
       setUnitTargets(mappedTargets);
 
       const unitMap = new Map(mappedTargets.map((u) => [u.id, u.label]));
-      const loadedPhotos = (data.project.photos ?? []).map((p, index) => ({
-        id: p.id,
-        url: p.thumbnailUrl ?? p.url,
-        thumbnailUrl: p.thumbnailUrl ?? p.url,
-        fullUrl: p.fullUrl ?? p.url,
-        width: p.width ?? 1200,
-        height: p.height ?? 750,
-        sortOrder: p.sortOrder ?? index,
-        isCover: Boolean(p.isCover),
-        unitListingId: p.unitListingId ?? null,
-        targetLabel: p.unitListingId
-          ? (unitMap.get(p.unitListingId) ?? "Unit Perumahan")
-          : "Perumahan (Umum)",
-      }));
+      const loadedPhotos = buildManageableProjectPhotos(
+        data.project.photos ?? [],
+        unitList,
+        unitMap
+      );
       setPhotos(loadedPhotos);
     } catch {
       setLoadError(
@@ -181,7 +170,11 @@ export default function FotoPerumahanPage() {
       const localUrl = URL.createObjectURL(entry.file);
       const localItem: PhotoItem = {
         id: `local-photo-${entry.localId}`,
+        source: "photo",
+        assetId: null,
         url: localUrl,
+        thumbnailUrl: localUrl,
+        fullUrl: localUrl,
         width: 1200,
         height: 750,
         sortOrder: nextOrder,
@@ -261,21 +254,38 @@ export default function FotoPerumahanPage() {
       }
 
       const saved = saveJson.photo;
-      setPhotos((prev) => [
-        ...prev,
-        {
-          id: saved.id,
-          url: saved.thumbnailUrl ?? saved.url,
-          thumbnailUrl: saved.thumbnailUrl ?? saved.url,
-          fullUrl: saved.fullUrl ?? saved.url,
-          width: saved.width,
-          height: saved.height,
-          sortOrder: saved.sortOrder,
-          isCover: saved.isCover,
-          unitListingId: saved.unitListingId,
-          targetLabel: entry.targetLabel,
-        },
-      ]);
+      const savedCanonicalKey = extractCanonicalPhotoKey(
+        saved.fullUrl ?? saved.url
+      );
+      setPhotos((prev) => {
+        if (
+          savedCanonicalKey &&
+          prev.some(
+            (existing) =>
+              extractCanonicalPhotoKey(existing.fullUrl || existing.url) ===
+              savedCanonicalKey
+          )
+        ) {
+          return prev;
+        }
+        return [
+          ...prev,
+          {
+            id: saved.id,
+            source: "photo",
+            assetId: null,
+            url: saved.thumbnailUrl ?? saved.url,
+            thumbnailUrl: saved.thumbnailUrl ?? saved.url,
+            fullUrl: saved.fullUrl ?? saved.url,
+            width: saved.width,
+            height: saved.height,
+            sortOrder: saved.sortOrder,
+            isCover: saved.isCover,
+            unitListingId: saved.unitListingId,
+            targetLabel: entry.targetLabel,
+          },
+        ];
+      });
 
       setQueue((prev) =>
         prev.map((q) =>
@@ -325,6 +335,19 @@ export default function FotoPerumahanPage() {
       return;
     }
 
+    const seenSignatures = new Set<string>();
+    const uniqueFiles: File[] = [];
+    let skippedDuplicateCount = 0;
+    for (const file of files) {
+      const sig = `${file.name}:${file.size}:${file.lastModified}`;
+      if (seenSignatures.has(sig)) {
+        skippedDuplicateCount += 1;
+        continue;
+      }
+      seenSignatures.add(sig);
+      uniqueFiles.push(file);
+    }
+
     const targetUnitId = selectedTarget === "project" ? null : selectedTarget;
     const targetLabel =
       selectedTarget === "project"
@@ -332,7 +355,7 @@ export default function FotoPerumahanPage() {
         : (unitTargets.find((t) => t.id === selectedTarget)?.label ??
           "Unit Perumahan");
 
-    const newQueueItems: QueueEntry[] = files.map((file, idx) => ({
+    const newQueueItems: QueueEntry[] = uniqueFiles.map((file, idx) => ({
       localId: `q-${Date.now()}-${idx}`,
       file,
       targetUnitId,
@@ -349,7 +372,7 @@ export default function FotoPerumahanPage() {
     ]);
 
     let successCount = 0;
-    const baseOrder = photos.length;
+    const baseOrder = photos.filter((p) => p.source === "photo").length;
     for (let i = 0; i < newQueueItems.length; i++) {
       const ok = await processQueueItem(
         newQueueItems[i],
@@ -361,7 +384,13 @@ export default function FotoPerumahanPage() {
 
     if (successCount > 0) {
       setSuccessMsg(
-        `${successCount} foto terkompres tersimpan. Thumbnail 600 px siap dipakai katalog dan agent AI.`
+        skippedDuplicateCount > 0
+          ? `${successCount} foto terkompres tersimpan (${skippedDuplicateCount} foto duplikat dilewati otomatis).`
+          : `${successCount} foto terkompres tersimpan. Thumbnail 600 px siap dipakai katalog dan agent AI.`
+      );
+    } else if (skippedDuplicateCount > 0) {
+      setSuccessMsg(
+        `${skippedDuplicateCount} foto duplikat dilewati otomatis.`
       );
     }
   }
@@ -387,6 +416,58 @@ export default function FotoPerumahanPage() {
     }
   }
 
+  async function promoteUnitAssetPhoto(
+    item: PhotoItem,
+    sortOrder: number,
+    isCover?: boolean
+  ): Promise<PhotoItem | null> {
+    if (!UUID_RE.test(projectId) || !item.assetId || !UUID_RE.test(item.assetId)) {
+      return null;
+    }
+    const res = await fetch(
+      `/api/projects/${projectId}/unit-assets/${item.assetId}/promote`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sortOrder,
+          ...(isCover !== undefined ? { isCover } : {}),
+        }),
+      }
+    );
+    const json = (await res.json()) as {
+      photo?: {
+        id: string;
+        url: string;
+        thumbnailUrl?: string;
+        fullUrl?: string;
+        width: number | null;
+        height: number | null;
+        sortOrder: number;
+        isCover: boolean;
+        unitListingId: string | null;
+      };
+    };
+    if (!res.ok || !json.photo) {
+      return null;
+    }
+    const saved = json.photo;
+    return {
+      ...item,
+      id: saved.id,
+      source: "photo",
+      assetId: item.assetId,
+      url: saved.thumbnailUrl ?? saved.url,
+      thumbnailUrl: saved.thumbnailUrl ?? saved.url,
+      fullUrl: saved.fullUrl ?? saved.url,
+      width: saved.width,
+      height: saved.height,
+      sortOrder: saved.sortOrder,
+      isCover: saved.isCover,
+      unitListingId: saved.unitListingId,
+    };
+  }
+
   async function handleSetCover(photoId: string) {
     setStatusError(null);
     setSuccessMsg(null);
@@ -394,8 +475,26 @@ export default function FotoPerumahanPage() {
       setStatusError(OFFLINE_MUTATION_MESSAGE);
       return;
     }
-    const target = photos.find((p) => p.id === photoId);
-    if (!target) return;
+    const targetIndex = photos.findIndex((p) => p.id === photoId);
+    if (targetIndex < 0) return;
+    const target = photos[targetIndex];
+
+    if (target.source === "unit_asset") {
+      const promoted = await promoteUnitAssetPhoto(target, targetIndex, true);
+      if (!promoted) {
+        setStatusError("Gagal menjadikan foto unit sebagai sampul. Periksa koneksi lalu coba lagi.");
+        return;
+      }
+      setPhotos((prev) =>
+        prev.map((p, idx) => {
+          if (idx === targetIndex) return promoted;
+          if (!p.unitListingId) return { ...p, isCover: false };
+          return p;
+        })
+      );
+      setSuccessMsg(`Foto urutan #${targetIndex + 1} dijadikan sampul.`);
+      return;
+    }
 
     if (UUID_RE.test(projectId) && UUID_RE.test(photoId)) {
       const res = await fetch(`/api/photos/${photoId}`, {
@@ -416,12 +515,14 @@ export default function FotoPerumahanPage() {
         return { ...p, isCover: p.id === photoId };
       })
     );
-    setSuccessMsg(`Foto urutan #${target.sortOrder + 1} dijadikan sampul.`);
+    setSuccessMsg(`Foto urutan #${targetIndex + 1} dijadikan sampul.`);
   }
 
   async function handleMovePhoto(index: number, direction: -1 | 1) {
     const targetIndex = index + direction;
-    if (targetIndex < 0 || targetIndex >= photos.length) return;
+    if (index < 0 || targetIndex < 0 || targetIndex >= photos.length) {
+      return;
+    }
     setStatusError(null);
     if (!isOnline) {
       setStatusError(OFFLINE_MUTATION_MESSAGE);
@@ -429,33 +530,42 @@ export default function FotoPerumahanPage() {
     }
 
     const next = [...photos];
-    const current = next[index];
-    const swapped = next[targetIndex];
-    next[index] = { ...swapped, sortOrder: index };
-    next[targetIndex] = { ...current, sortOrder: targetIndex };
+    let current = next[index];
+    let swapped = next[targetIndex];
 
-    if (
-      UUID_RE.test(projectId) &&
-      UUID_RE.test(current.id) &&
-      UUID_RE.test(swapped.id)
-    ) {
-      const [r1, r2] = await Promise.all([
-        fetch(`/api/photos/${current.id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ sortOrder: targetIndex }),
-        }),
-        fetch(`/api/photos/${swapped.id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ sortOrder: index }),
-        }),
+    if (UUID_RE.test(projectId)) {
+      const updateItemOrder = async (item: PhotoItem, newOrder: number): Promise<PhotoItem | null> => {
+        if (item.source === "unit_asset") {
+          return promoteUnitAssetPhoto(item, newOrder);
+        }
+        if (UUID_RE.test(item.id)) {
+          const res = await fetch(`/api/photos/${item.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sortOrder: newOrder }),
+          });
+          if (!res.ok) return null;
+        }
+        return { ...item, sortOrder: newOrder };
+      };
+
+      const [updatedCurrent, updatedSwapped] = await Promise.all([
+        updateItemOrder(current, targetIndex),
+        updateItemOrder(swapped, index),
       ]);
-      if (!r1.ok || !r2.ok) {
+      if (!updatedCurrent || !updatedSwapped) {
         setStatusError("Gagal menyimpan urutan foto baru ke server.");
         return;
       }
+      current = updatedCurrent;
+      swapped = updatedSwapped;
+    } else {
+      current = { ...current, sortOrder: targetIndex };
+      swapped = { ...swapped, sortOrder: index };
     }
+
+    next[index] = swapped;
+    next[targetIndex] = current;
 
     setPhotos(next);
     setSuccessMsg("Urutan foto berhasil diperbarui.");
@@ -470,7 +580,19 @@ export default function FotoPerumahanPage() {
       return;
     }
 
-    if (UUID_RE.test(projectId) && UUID_RE.test(deleteTarget.id)) {
+    if (deleteTarget.source === "unit_asset") {
+      if (UUID_RE.test(projectId) && deleteTarget.assetId && UUID_RE.test(deleteTarget.assetId)) {
+        const res = await fetch(
+          `/api/projects/${projectId}/unit-assets/${deleteTarget.assetId}`,
+          { method: "DELETE" }
+        );
+        if (!res.ok) {
+          setStatusError("Gagal menghapus foto unit dari server.");
+          setDeleteTarget(null);
+          return;
+        }
+      }
+    } else if (UUID_RE.test(projectId) && UUID_RE.test(deleteTarget.id)) {
       const res = await fetch(`/api/photos/${deleteTarget.id}`, {
         method: "DELETE",
       });
@@ -552,10 +674,10 @@ export default function FotoPerumahanPage() {
               tabIndex={-1}
             />
 
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
               <button
                 type="button"
-                className="vk-btn vk-btn--primary vk-btn--lg"
+                className="vk-btn vk-btn--primary vk-btn--lg w-full justify-center sm:w-auto"
                 onClick={() => setCameraOpen(true)}
               >
                 <Camera aria-hidden="true" />
@@ -563,7 +685,7 @@ export default function FotoPerumahanPage() {
               </button>
               <button
                 type="button"
-                className="vk-btn vk-btn--lg"
+                className="vk-btn vk-btn--lg w-full justify-center sm:w-auto"
                 onClick={() => galleryInputRef.current?.click()}
               >
                 <ImagePlus aria-hidden="true" />
@@ -714,8 +836,8 @@ export default function FotoPerumahanPage() {
         {!loading &&
           !loadError &&
           photos.map((photo, index) => (
-            <RevealSection key={photo.id} className="bento-span-4">
-              <RevealCard className="bento-tile bento-tile--flush vk-card">
+            <RevealSection key={photo.id} className="bento-span-4 h-full">
+              <RevealCard className="bento-tile bento-tile--flush vk-card h-full flex flex-col">
                 <div
                   className="bento-media"
                   style={{ aspectRatio: "16 / 10" }}
@@ -743,28 +865,37 @@ export default function FotoPerumahanPage() {
                   )}
                 </div>
 
-                <div className="bento-pad">
+                <div className="bento-pad flex flex-1 flex-col gap-3">
                   <div className="bento-tile-head">
-                    <div>
-                      <strong>
+                    <div className="min-w-0 flex-1">
+                      <strong
+                        className="block truncate"
+                        title={`Urutan #${index + 1} · ${photo.targetLabel}`}
+                      >
                         Urutan #{index + 1} · {photo.targetLabel}
                       </strong>
-                      <p className="bento-muted">
-                        {photo.width ?? 1200}x{photo.height ?? 750} px
+                      <p className="bento-muted truncate">
+                        {photo.source === "unit_asset"
+                          ? "Sinkron dari galeri unit"
+                          : `${photo.width ?? 1200}x${photo.height ?? 750} px`}
                       </p>
                     </div>
                     {photo.isCover ? (
-                      <span className="bento-badge bento-badge--subsidi">
+                      <span className="bento-badge bento-badge--subsidi shrink-0">
                         <Star aria-hidden="true" size={12} />
                         <span>Sampul</span>
+                      </span>
+                    ) : photo.source === "unit_asset" ? (
+                      <span className="bento-badge bento-badge--komersil shrink-0">
+                        <span>Foto Unit</span>
                       </span>
                     ) : null}
                   </div>
 
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <div className="mt-auto grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                     <button
                       type="button"
-                      className="vk-btn"
+                      className="vk-btn order-1 w-full justify-center sm:order-none sm:w-auto"
                       disabled={photo.isCover}
                       onClick={() => handleSetCover(photo.id)}
                     >
@@ -772,7 +903,7 @@ export default function FotoPerumahanPage() {
                     </button>
                     <button
                       type="button"
-                      className="vk-btn"
+                      className="vk-btn order-2 w-full justify-center sm:order-none sm:w-auto"
                       disabled={index === 0}
                       aria-label={`Naikkan urutan foto ${index + 1}`}
                       onClick={() => handleMovePhoto(index, -1)}
@@ -782,7 +913,7 @@ export default function FotoPerumahanPage() {
                     </button>
                     <button
                       type="button"
-                      className="vk-btn"
+                      className="vk-btn order-4 w-full justify-center sm:order-none sm:w-auto"
                       disabled={index === photos.length - 1}
                       aria-label={`Turunkan urutan foto ${index + 1}`}
                       onClick={() => handleMovePhoto(index, 1)}
@@ -792,7 +923,7 @@ export default function FotoPerumahanPage() {
                     </button>
                     <button
                       type="button"
-                      className="vk-btn vk-btn--ghost"
+                      className="vk-btn vk-btn--ghost order-3 w-full justify-center sm:order-none sm:w-auto"
                       style={{ color: "var(--vk-color-danger)" }}
                       onClick={() => setDeleteTarget(photo)}
                     >
@@ -817,8 +948,9 @@ export default function FotoPerumahanPage() {
             Urutan #{(deleteTarget?.sortOrder ?? 0) + 1} ·{" "}
             {deleteTarget?.targetLabel ?? ""}
           </strong>{" "}
-          akan dihapus dari katalog perumahan dan tidak lagi dikirim lewat jalur
-          MCP.
+          {deleteTarget?.source === "unit_asset"
+            ? "adalah foto unit yang juga terpasang pada unit terkait. Menghapusnya akan melepaskan foto ini dari semua unit yang memakainya."
+            : "akan dihapus dari katalog perumahan dan tidak lagi dikirim lewat jalur MCP."}
         </p>
         <div className="vk-modal-actions">
           <button

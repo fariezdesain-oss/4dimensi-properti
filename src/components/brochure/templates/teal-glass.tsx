@@ -7,6 +7,7 @@ import {
   BrochureQrBadge,
   hexToRgba,
   resolveBrochureData,
+  resolveBrochureLogoUrl,
   type BrochureTemplateProps,
 } from "@/components/brochure/templates/shared";
 
@@ -61,51 +62,20 @@ function ArchitecturalBrandIcon({
   logoUrl,
   logoScale,
   brandName,
-  color,
 }: {
   logoUrl: string | null;
   logoScale: number;
   brandName: string;
-  color: string;
 }) {
-  if (logoUrl) {
-    return (
-      <BrochureLogoImg
-        src={logoUrl}
-        alt={`Logo ${brandName}`}
-        baseHeight={44}
-        maxWidth={120}
-        maxHeight={68}
-        scale={logoScale}
-      />
-    );
-  }
   return (
-    <svg
-      viewBox="0 0 48 48"
-      width={44}
-      height={44}
-      className="h-[44px] w-[44px] shrink-0"
-      fill="none"
-      aria-hidden="true"
-    >
-      <path
-        d="M8 38V21L16 14V38M16 38V11L25 6L34 11V38M34 38V19L41 24V38M4 38H44"
-        stroke={color}
-        strokeWidth="2.3"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        x="21"
-        y="25"
-        width="8"
-        height="13"
-        stroke={color}
-        strokeWidth="2"
-      />
-      <line x1="25" y1="6" x2="25" y2="2" stroke={color} strokeWidth="2.2" />
-    </svg>
+    <BrochureLogoImg
+      src={resolveBrochureLogoUrl(logoUrl)}
+      alt={`Logo ${brandName}`}
+      baseHeight={44}
+      maxWidth={120}
+      maxHeight={68}
+      scale={logoScale}
+    />
   );
 }
 
@@ -282,7 +252,6 @@ export function Template(props: BrochureTemplateProps) {
               logoUrl={config.brand.logoUrl}
               logoScale={config.brand.logoScale ?? 1}
               brandName={data.brandName}
-              color="#FFFFFF"
             />
             <div className="min-w-0 leading-[1.05] text-white">
               <div className="truncate text-[17px] font-extrabold uppercase tracking-[0.04em]">

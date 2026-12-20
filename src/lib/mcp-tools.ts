@@ -15,6 +15,13 @@ import {
   getOrSetMcpCache,
   MCP_READ_CACHE_TTL_MS,
 } from "@/lib/mcp-cache";
+import {
+  createAndPushNotifications,
+  shouldNotifyMapsRequest,
+} from "@/lib/notifications";
+
+const HIDDEN_MAPS_INSTRUCTION =
+  "Tautan Google Maps disembunyikan untuk publik. Sampaikan dengan ramah bahwa titik lokasi akan segera dikirimkan langsung (contoh: 'Oke, segera saya infokan/kirimkan lokasinya ya') dan jangan membagikan link maps.";
 
 export { clearMcpReadCache, getOrSetMcpCache, MCP_READ_CACHE_TTL_MS };
 
@@ -106,6 +113,7 @@ export async function executeCariPerumahan(
         area: projects.area,
         address: projects.address,
         mapsUrl: projects.mapsUrl,
+        hideMaps: projects.hideMaps,
         housingType: projects.housingType,
         status: projects.status,
         coverPhotoId: projects.coverPhotoId,
@@ -239,6 +247,7 @@ export async function executeCariPerumahan(
         photoRows.find((ph) => ph.projectId === proj.id && ph.isCover) ??
         photoRows.find((ph) => ph.projectId === proj.id);
 
+      const mapsHidden = Boolean(proj.hideMaps && proj.mapsUrl?.trim());
       results.push({
         id: proj.id,
         nama: proj.name,
@@ -249,7 +258,9 @@ export async function executeCariPerumahan(
         totalUnitTersedia: totalTersedia,
         hargaMulai: prices.length > 0 ? Math.min(...prices) : null,
         metodePembayaran: projPayments,
-        tautanMaps: proj.mapsUrl,
+        tautanMaps: mapsHidden ? null : proj.mapsUrl,
+        mapsDisembunyikan: mapsHidden,
+        ...(mapsHidden ? { instruksiMaps: HIDDEN_MAPS_INSTRUCTION } : {}),
         thumbnailSampul: coverRow ? getThumbnailUrl(coverRow.url) : null,
       });
 
@@ -286,7 +297,7 @@ export async function executeDetailPerumahan(
 
   const cacheKey = `detail:${input.project_id ?? ""}:${(input.nama ?? "").toLowerCase()}`;
 
-  return getOrSetMcpCache(cacheKey, async () => {
+  const result = await getOrSetMcpCache(cacheKey, async () => {
     const projectRows = await db
       .select({
         id: projects.id,
@@ -295,6 +306,7 @@ export async function executeDetailPerumahan(
         area: projects.area,
         address: projects.address,
         mapsUrl: projects.mapsUrl,
+        hideMaps: projects.hideMaps,
         housingType: projects.housingType,
         status: projects.status,
         description: projects.description,
@@ -359,6 +371,8 @@ export async function executeDetailPerumahan(
       photoRows.find((p) => p.isCover) ??
       photoRows[0];
 
+    const mapsHidden = Boolean(target.hideMaps && target.mapsUrl?.trim());
+
     return {
       ditemukan: true,
       perumahan: {
@@ -370,7 +384,9 @@ export async function executeDetailPerumahan(
         jenis: target.housingType,
         status: target.status,
         deskripsi: target.description,
-        tautanMaps: target.mapsUrl,
+        tautanMaps: mapsHidden ? null : target.mapsUrl,
+        mapsDisembunyikan: mapsHidden,
+        ...(mapsHidden ? { instruksiMaps: HIDDEN_MAPS_INSTRUCTION } : {}),
         thumbnailSampul: coverRow ? getThumbnailUrl(coverRow.url) : null,
         fotoFullSampul: coverRow ? getFullUrl(coverRow.url) : null,
         totalUnitTersedia: units.reduce((s, u) => s + u.unitsAvailable, 0),
@@ -396,6 +412,27 @@ export async function executeDetailPerumahan(
       },
     };
   });
+
+  if (
+    result &&
+    "perumahan" in result &&
+    result.perumahan &&
+    result.perumahan.mapsDisembunyikan &&
+    shouldNotifyMapsRequest(`mcp:${result.perumahan.id}`)
+  ) {
+    void createAndPushNotifications([
+      {
+        type: "maps_request",
+        projectId: result.perumahan.id,
+        unitListingId: null,
+        actorId: null,
+        projectName: result.perumahan.nama,
+        message: `Ada klien menanyakan lokasi Google Maps untuk ${result.perumahan.nama} melalui Agent AI. Segera kirimkan lokasinya.`,
+      },
+    ]);
+  }
+
+  return result;
 }
 
 export const daftarUnitInputShape = {

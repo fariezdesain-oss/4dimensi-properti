@@ -7,6 +7,7 @@ import {
   BrochureQrBadge,
   hexToRgba,
   resolveBrochureData,
+  resolveBrochureLogoUrl,
   type BrochureTemplateProps,
 } from "@/components/brochure/templates/shared";
 import { manifest as mustardSlateManifest } from "@/lib/brochure/template-manifests/mustard-slate";
@@ -36,60 +37,6 @@ function splitDwicolorHeadline(text: string): {
     accent: words.slice(midStart, midEnd).join(" "),
     trailing: words.slice(midEnd).join(" "),
   };
-}
-
-function IsometricHouseLogoSvg({
-  wallColor,
-  cutColor,
-}: {
-  wallColor: string;
-  cutColor: string;
-}) {
-  return (
-    <svg
-      viewBox="0 0 60 50"
-      width={58}
-      height={50}
-      style={{ width: "58px", height: "50px", flexShrink: 0 }}
-      fill="none"
-      aria-hidden="true"
-    >
-      {/* Front-left gabled wall */}
-      <path d="M 6 20 L 18 7 L 30 20 V 45 L 6 36 Z" fill={wallColor} />
-      {/* Overhanging pitched roof eave & right side wall */}
-      <path d="M 18 7 L 39 3 L 52 15 L 30 20 Z" fill={wallColor} />
-      <path d="M 30 20 L 50 15.5 V 37 L 30 45 Z" fill={wallColor} />
-      {/* Left roof overhang accent */}
-      <path
-        d="M 3.5 21.5 L 18 7 L 30.5 20.5"
-        stroke={wallColor}
-        strokeWidth="2.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      {/* Crisp ridge & corner highlight */}
-      <path
-        d="M 18 7 L 30 20 V 45 M 30 20 L 52 15"
-        stroke={cutColor}
-        strokeWidth="1.3"
-        strokeLinejoin="round"
-      />
-      {/* Left 4-pane window */}
-      <polygon points="10.5,23.5 24,26 24,36 10.5,32.5" fill={cutColor} />
-      <path
-        d="M 17.2 24.7 V 34.3 M 10.5 28 L 24 31"
-        stroke={wallColor}
-        strokeWidth="1.25"
-      />
-      {/* Right 4-pane window */}
-      <polygon points="35,22 46.5,19.8 46.5,30.5 35,33.5" fill={cutColor} />
-      <path
-        d="M 40.7 21 V 32 M 35 27.8 L 46.5 25.2"
-        stroke={wallColor}
-        strokeWidth="1.25"
-      />
-    </svg>
-  );
 }
 
 function GalleryRoomCard({
@@ -234,21 +181,19 @@ export function Template(props: BrochureTemplateProps) {
             gap: "12px",
           }}
         >
-          {config.brand.logoUrl ? (
-            <BrochureLogoImg
-              src={config.brand.logoUrl}
-              alt={`Logo ${data.brandName}`}
-              baseHeight={46}
-              maxWidth={124}
-              maxHeight={76}
-              scale={config.brand.logoScale ?? 1}
-            />
-          ) : (
-            <IsometricHouseLogoSvg
-              wallColor={palette.onAccent}
-              cutColor={palette.accent}
-            />
-          )}
+          <BrochureLogoImg
+            src={resolveBrochureLogoUrl(config.brand.logoUrl)}
+            alt={`Logo ${data.brandName}`}
+            baseHeight={46}
+            maxWidth={124}
+            maxHeight={76}
+            scale={config.brand.logoScale ?? 1}
+            style={
+              !config.brand.logoUrl
+                ? { filter: "drop-shadow(0 1px 3px rgba(0, 0, 0, 0.48))" }
+                : undefined
+            }
+          />
 
           <div className="min-w-0">
             <div

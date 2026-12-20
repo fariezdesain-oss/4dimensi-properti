@@ -76,6 +76,10 @@ export function getNotificationTitle(
       return name ? `Unit Diperbarui: ${name}` : "Unit Diperbarui";
     case "unit_delete":
       return name ? `Unit Dihapus: ${name}` : "Unit Dihapus";
+    case "maps_request":
+      return name
+        ? `Permintaan Lokasi Maps: ${name}`
+        : "Permintaan Lokasi Maps";
     default:
       return "Pembaruan 4Dimensi Properti";
   }
@@ -100,6 +104,7 @@ export function getNotificationTargetUrl(
       return "/notifikasi";
     case "project_create":
     case "project_update":
+    case "maps_request":
     default:
       return `/perumahan/${projectId}`;
   }
@@ -182,4 +187,19 @@ export async function checkAndPushProjectLowStock(params: {
   } catch {
     return false;
   }
+}
+
+const MAPS_REQUEST_COOLDOWN_MS = 60_000;
+const lastMapsRequestByKey = new Map<string, number>();
+
+export function shouldNotifyMapsRequest(
+  key: string,
+  nowMs: number = Date.now()
+): boolean {
+  const prev = lastMapsRequestByKey.get(key) ?? 0;
+  if (prev > 0 && nowMs - prev < MAPS_REQUEST_COOLDOWN_MS) {
+    return false;
+  }
+  lastMapsRequestByKey.set(key, nowMs);
+  return true;
 }

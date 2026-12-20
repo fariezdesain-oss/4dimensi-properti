@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { BrochureCanvas } from "@/components/brochure/BrochureCanvas";
 import { TEMPLATE_REGISTRY } from "@/components/brochure/templates/registry";
+import { resolveBrochureLogoUrl } from "@/components/brochure/templates/shared";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
 import { exportBrochureElementToPng } from "@/lib/brochure/export-png";
 import {
@@ -23,6 +24,7 @@ import {
   BROCHURE_PRESET_THEMES,
 } from "@/lib/brochure/manifests";
 import {
+  DEFAULT_LOGO_BADGE_COLOR,
   HERO_FOCUS_OPTIONS,
   type BrochureState,
   type BrochureTemplateId,
@@ -549,31 +551,46 @@ export function BrochureStudio({
               >
                 <span className="bento-label">Identitas Brand &amp; Logo Custom (PNG Transparan)</span>
                 <div className="flex flex-wrap items-center gap-2">
-                  {brochure.config.brand.logoUrl ? (
-                    <div
-                      className="flex h-12 min-w-[48px] max-w-[120px] items-center justify-center overflow-hidden rounded-lg px-1.5"
+                  <div
+                    className="flex h-12 min-w-[48px] max-w-[120px] items-center justify-center overflow-hidden rounded-[10px] px-1.5"
+                    style={
+                      brochure.config.brand.logoBadgeEnabled ?? true
+                        ? {
+                            border: "1px solid rgba(0, 0, 0, 0.14)",
+                            backgroundColor:
+                              brochure.config.brand.logoBadgeColor ??
+                              DEFAULT_LOGO_BADGE_COLOR,
+                            boxShadow: "0 2px 6px rgba(0, 0, 0, 0.16)",
+                          }
+                        : {
+                            border: "1px solid var(--vk-color-border)",
+                            backgroundColor: "#f3f4f6",
+                            backgroundImage:
+                              "repeating-conic-gradient(#e5e7eb 0% 25%, #ffffff 0% 50%)",
+                            backgroundSize: "10px 10px",
+                          }
+                    }
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={resolveBrochureLogoUrl(brochure.config.brand.logoUrl)}
+                      alt={
+                        brochure.config.brand.logoUrl
+                          ? "Logo brosur kustom"
+                          : "Logo default 4Dimensi Properti (Emas)"
+                      }
                       style={{
-                        border: "1px solid var(--vk-color-border)",
-                        backgroundColor: "#f3f4f6",
-                        backgroundImage:
-                          "repeating-conic-gradient(#e5e7eb 0% 25%, #ffffff 0% 50%)",
-                        backgroundSize: "10px 10px",
+                        height:
+                          brochure.config.brand.logoBadgeEnabled ?? true
+                            ? "30px"
+                            : "36px",
+                        width: "auto",
+                        maxWidth: "100px",
+                        objectFit: "contain",
+                        background: "transparent",
                       }}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={brochure.config.brand.logoUrl}
-                        alt="Logo brosur kustom"
-                        style={{
-                          height: "36px",
-                          width: "auto",
-                          maxWidth: "108px",
-                          objectFit: "contain",
-                          background: "transparent",
-                        }}
-                      />
-                    </div>
-                  ) : null}
+                    />
+                  </div>
                   <button
                     type="button"
                     onClick={() => setPickerSlot({ kind: "logo" })}
@@ -603,87 +620,239 @@ export function BrochureStudio({
                         }))
                       }
                       className="vk-btn"
-                      aria-label="Hapus logo kustom"
+                      aria-label="Kembalikan ke logo default emas"
+                      title="Kembalikan ke logo default emas"
                     >
                       <Trash2 aria-hidden="true" />
                     </button>
                   ) : null}
                 </div>
 
-                {brochure.config.brand.logoUrl ? (
-                  <div
-                    className="flex flex-col gap-2 rounded-lg p-2.5"
-                    style={{
-                      background: "var(--vk-color-bg)",
-                      border: "1px solid var(--vk-color-border)",
+                <span className="bento-hint" style={{ margin: 0 }}>
+                  {brochure.config.brand.logoUrl
+                    ? "Logo kustom aktif. Klik ikon hapus untuk kembali ke logo default emas."
+                    : "Logo default: 4Dimensi Emas (otomatis tampil di semua template)."}
+                </span>
+
+                <div
+                  className="flex flex-col gap-2 rounded-lg p-2.5"
+                  style={{
+                    background: "var(--vk-color-bg)",
+                    border: "1px solid var(--vk-color-border)",
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <label htmlFor="b-logo-scale" className="font-semibold">
+                      Ukuran Logo ({Math.round((brochure.config.brand.logoScale ?? 1) * 100)}%)
+                    </label>
+                    {(brochure.config.brand.logoScale ?? 1) !== 1 ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateConfig((p) => ({
+                            ...p,
+                            brand: { ...p.brand, logoScale: 1 },
+                          }))
+                        }
+                        className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold underline"
+                        style={{ color: "var(--vk-color-primary-text)" }}
+                      >
+                        <RotateCcw size={11} aria-hidden="true" />
+                        <span>Reset 100%</span>
+                      </button>
+                    ) : null}
+                  </div>
+                  <input
+                    id="b-logo-scale"
+                    type="range"
+                    min={0.5}
+                    max={2.0}
+                    step={0.05}
+                    value={brochure.config.brand.logoScale ?? 1}
+                    aria-label="Ukuran logo brosur"
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      updateConfig((p) => ({
+                        ...p,
+                        brand: {
+                          ...p.brand,
+                          logoScale: Number.isFinite(val) ? val : 1,
+                        },
+                      }));
                     }}
-                  >
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <label htmlFor="b-logo-scale" className="font-semibold">
-                        Ukuran Logo ({Math.round((brochure.config.brand.logoScale ?? 1) * 100)}%)
-                      </label>
-                      {(brochure.config.brand.logoScale ?? 1) !== 1 ? (
+                    className="w-full cursor-pointer"
+                    style={{ accentColor: "var(--vk-color-primary)" }}
+                  />
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {[0.75, 1, 1.35, 1.7].map((preset) => {
+                      const current = brochure.config.brand.logoScale ?? 1;
+                      const active = Math.abs(current - preset) < 0.03;
+                      return (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() =>
+                            updateConfig((p) => ({
+                              ...p,
+                              brand: { ...p.brand, logoScale: preset },
+                            }))
+                          }
+                          aria-pressed={active}
+                          className="bento-chip"
+                        >
+                          {Math.round(preset * 100)}%
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Badge Logo (Kotak Membulat) */}
+                {(() => {
+                  const badgeEnabled =
+                    brochure.config.brand.logoBadgeEnabled ?? true;
+                  const badgeColor = (
+                    brochure.config.brand.logoBadgeColor ??
+                    DEFAULT_LOGO_BADGE_COLOR
+                  ).toUpperCase();
+                  const badgePresets = [
+                    { hex: "#100F0E", label: "Gelap Default" },
+                    { hex: "#182720", label: "Hijau Tua" },
+                    { hex: "#14233C", label: "Navy" },
+                    { hex: "#2D323E", label: "Slate" },
+                    { hex: "#5A3E1B", label: "Perunggu" },
+                    { hex: "#FFFFFF", label: "Putih" },
+                  ] as const;
+
+                  return (
+                    <div
+                      className="flex flex-col gap-2 rounded-lg p-2.5"
+                      style={{
+                        background: "var(--vk-color-bg)",
+                        border: "1px solid var(--vk-color-border)",
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-semibold">
+                          Badge Logo (Kotak Membulat)
+                        </span>
+                        {badgeEnabled &&
+                        badgeColor !== DEFAULT_LOGO_BADGE_COLOR.toUpperCase() ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateConfig((p) => ({
+                                ...p,
+                                brand: {
+                                  ...p.brand,
+                                  logoBadgeColor: DEFAULT_LOGO_BADGE_COLOR,
+                                },
+                              }))
+                            }
+                            className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold underline"
+                            style={{ color: "var(--vk-color-primary-text)" }}
+                          >
+                            <RotateCcw size={11} aria-hidden="true" />
+                            <span>Reset Gelap</span>
+                          </button>
+                        ) : null}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() =>
                             updateConfig((p) => ({
                               ...p,
-                              brand: { ...p.brand, logoScale: 1 },
+                              brand: { ...p.brand, logoBadgeEnabled: true },
                             }))
                           }
-                          className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold underline"
-                          style={{ color: "var(--vk-color-primary-text)" }}
+                          aria-pressed={badgeEnabled}
+                          className="bento-chip"
                         >
-                          <RotateCcw size={11} aria-hidden="true" />
-                          <span>Reset 100%</span>
+                          Aktif
                         </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateConfig((p) => ({
+                              ...p,
+                              brand: { ...p.brand, logoBadgeEnabled: false },
+                            }))
+                          }
+                          aria-pressed={!badgeEnabled}
+                          className="bento-chip"
+                        >
+                          Tanpa Badge
+                        </button>
+                      </div>
+
+                      {badgeEnabled ? (
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {badgePresets.map((preset) => {
+                              const selected =
+                                badgeColor === preset.hex.toUpperCase();
+                              return (
+                                <button
+                                  key={preset.hex}
+                                  type="button"
+                                  aria-label={`Warna badge ${preset.label}`}
+                                  title={`${preset.label} (${preset.hex})`}
+                                  aria-pressed={selected}
+                                  onClick={() =>
+                                    updateConfig((p) => ({
+                                      ...p,
+                                      brand: {
+                                        ...p.brand,
+                                        logoBadgeColor: preset.hex,
+                                      },
+                                    }))
+                                  }
+                                  className="h-6 w-6 cursor-pointer rounded-md transition-transform hover:scale-105"
+                                  style={{
+                                    backgroundColor: preset.hex,
+                                    border:
+                                      preset.hex === "#FFFFFF"
+                                        ? "1px solid #C9C0B2"
+                                        : "1px solid rgba(0, 0, 0, 0.16)",
+                                    boxShadow: selected
+                                      ? "0 0 0 2px var(--vk-color-bg), 0 0 0 4px var(--vk-color-primary)"
+                                      : "none",
+                                  }}
+                                />
+                              );
+                            })}
+                          </div>
+                          <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs">
+                            <input
+                              type="color"
+                              value={badgeColor}
+                              aria-label="Pilih warna badge logo"
+                              onChange={(e) => {
+                                const nextHex = e.target.value.toUpperCase();
+                                updateConfig((p) => ({
+                                  ...p,
+                                  brand: {
+                                    ...p.brand,
+                                    logoBadgeColor: nextHex,
+                                  },
+                                }));
+                              }}
+                              className="h-6 w-8 cursor-pointer rounded border border-black/15 bg-transparent p-0"
+                            />
+                            <span
+                              className="font-mono text-[11px]"
+                              style={{ color: "var(--vk-color-muted)" }}
+                            >
+                              {badgeColor}
+                            </span>
+                          </label>
+                        </div>
                       ) : null}
                     </div>
-                    <input
-                      id="b-logo-scale"
-                      type="range"
-                      min={0.5}
-                      max={2.0}
-                      step={0.05}
-                      value={brochure.config.brand.logoScale ?? 1}
-                      aria-label="Ukuran logo brosur"
-                      onChange={(e) => {
-                        const val = Number(e.target.value);
-                        updateConfig((p) => ({
-                          ...p,
-                          brand: {
-                            ...p.brand,
-                            logoScale: Number.isFinite(val) ? val : 1,
-                          },
-                        }));
-                      }}
-                      className="w-full cursor-pointer"
-                      style={{ accentColor: "var(--vk-color-primary)" }}
-                    />
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {[0.75, 1, 1.35, 1.7].map((preset) => {
-                        const current = brochure.config.brand.logoScale ?? 1;
-                        const active = Math.abs(current - preset) < 0.03;
-                        return (
-                          <button
-                            key={preset}
-                            type="button"
-                            onClick={() =>
-                              updateConfig((p) => ({
-                                ...p,
-                                brand: { ...p.brand, logoScale: preset },
-                              }))
-                            }
-                            aria-pressed={active}
-                            className="bento-chip"
-                          >
-                            {Math.round(preset * 100)}%
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ) : null}
+                  );
+                })()}
 
                 <div
                   className={`grid grid-cols-1 gap-2 ${

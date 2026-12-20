@@ -46,6 +46,7 @@ interface PublicProjectRendererProps {
   onOpenLightbox: (index: number) => void;
   onOpenPhotoUrl: (url: string) => void;
   onOpenSiteplan: () => void;
+  onOpenHiddenMaps?: () => void;
   onCopyLink?: () => void;
   onShare?: () => void;
   shareBanner?: string | null;
@@ -144,6 +145,7 @@ export function PublicProjectRenderer({
   onOpenLightbox,
   onOpenPhotoUrl,
   onOpenSiteplan,
+  onOpenHiddenMaps,
   onCopyLink,
   onShare,
   shareBanner,
@@ -230,6 +232,14 @@ export function PublicProjectRenderer({
                   >
                     Lokasi
                   </a>
+                ) : project.mapsHidden && onOpenHiddenMaps ? (
+                  <button
+                    type="button"
+                    onClick={onOpenHiddenMaps}
+                    className="bg-transparent border-0 p-0 text-inherit hover:text-[#171412] dark:hover:text-white cursor-pointer font-medium transition-colors"
+                  >
+                    Lokasi
+                  </button>
                 ) : null}
               </div>
 
@@ -281,6 +291,14 @@ export function PublicProjectRenderer({
                       >
                         Buka Google Maps
                       </a>
+                    ) : project.mapsHidden && onOpenHiddenMaps ? (
+                      <button
+                        type="button"
+                        onClick={onOpenHiddenMaps}
+                        className="bg-transparent border-0 p-0 cursor-pointer font-semibold underline text-[#134E3A] dark:text-[#6EE7B7]"
+                      >
+                        Buka Google Maps
+                      </button>
                     ) : null}
                   </div>
                 </section>
@@ -478,10 +496,10 @@ export function PublicProjectRenderer({
                       </a>
                     ) : null}
 
-                    {project.brochureId || project.mapsUrl ? (
+                    {project.brochureId || project.mapsUrl || (project.mapsHidden && onOpenHiddenMaps) ? (
                       <div
                         className={`grid gap-2 ${
-                          project.brochureId && project.mapsUrl
+                          project.brochureId && (project.mapsUrl || (project.mapsHidden && onOpenHiddenMaps))
                             ? "grid-cols-2"
                             : "grid-cols-1"
                         }`}
@@ -505,6 +523,15 @@ export function PublicProjectRenderer({
                             <ExternalLink size={14} aria-hidden="true" />
                             <span>Google Maps</span>
                           </a>
+                        ) : project.mapsHidden && onOpenHiddenMaps ? (
+                          <button
+                            type="button"
+                            onClick={onOpenHiddenMaps}
+                            className="dp-pub-btn dp-pub-btn--sm justify-center"
+                          >
+                            <ExternalLink size={14} aria-hidden="true" />
+                            <span>Google Maps</span>
+                          </button>
                         ) : null}
                       </div>
                     ) : null}
@@ -635,10 +662,10 @@ export function PublicProjectRenderer({
                       <span>Hubungi via WhatsApp</span>
                     </a>
                   ) : null}
-                  {project.brochureId || project.mapsUrl ? (
+                  {project.brochureId || project.mapsUrl || (project.mapsHidden && onOpenHiddenMaps) ? (
                     <div
                       className={`grid gap-2 ${
-                        project.brochureId && project.mapsUrl
+                        project.brochureId && (project.mapsUrl || (project.mapsHidden && onOpenHiddenMaps))
                           ? "grid-cols-2"
                           : "grid-cols-1"
                       }`}
@@ -662,6 +689,15 @@ export function PublicProjectRenderer({
                           <ExternalLink size={14} aria-hidden="true" />
                           <span>Google Maps</span>
                         </a>
+                      ) : project.mapsHidden && onOpenHiddenMaps ? (
+                        <button
+                          type="button"
+                          onClick={onOpenHiddenMaps}
+                          className="dp-pub-btn justify-center"
+                        >
+                          <ExternalLink size={14} aria-hidden="true" />
+                          <span>Google Maps</span>
+                        </button>
                       ) : null}
                     </div>
                   ) : null}
@@ -703,6 +739,17 @@ export function PublicProjectRenderer({
                       <span>Lihat Rute Maps</span>
                       <ArrowRight size={13} aria-hidden="true" />
                     </a>
+                  </div>
+                ) : project.mapsHidden && onOpenHiddenMaps ? (
+                  <div className="mt-auto flex flex-wrap items-center gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={onOpenHiddenMaps}
+                      className="inline-flex cursor-pointer items-center gap-1 bg-transparent border-0 p-0 text-[12.5px] font-semibold text-[#134E3A] dark:text-[#6EE7B7] hover:underline"
+                    >
+                      <span>Lihat Rute Maps</span>
+                      <ArrowRight size={13} aria-hidden="true" />
+                    </button>
                   </div>
                 ) : null}
               </div>
@@ -827,6 +874,15 @@ export function PublicProjectRenderer({
                         <span>Buka Google Maps</span>
                         <ExternalLink size={13} aria-hidden="true" />
                       </a>
+                    ) : project.mapsHidden && onOpenHiddenMaps ? (
+                      <button
+                        type="button"
+                        onClick={onOpenHiddenMaps}
+                        className="inline-flex cursor-pointer items-center gap-1 bg-transparent border-0 p-0 font-semibold text-[#144A35] dark:text-[#6EE7B7] hover:underline"
+                      >
+                        <span>Buka Google Maps</span>
+                        <ExternalLink size={13} aria-hidden="true" />
+                      </button>
                     ) : null}
                   </div>
                 </header>
@@ -908,6 +964,8 @@ export function PublicProjectRenderer({
                   whatsappHref={stats.whatsappHref}
                   brochureId={project.brochureId}
                   mapsUrl={project.mapsUrl}
+                  mapsHidden={project.mapsHidden}
+                  onOpenHiddenMaps={onOpenHiddenMaps}
                   siteplanUrl={null}
                 />
                 <SiteplanMiniCard
@@ -961,6 +1019,15 @@ export function PublicProjectRenderer({
                     <span>Buka di Google Maps</span>
                     <ExternalLink size={12} aria-hidden="true" />
                   </a>
+                ) : project.mapsHidden && onOpenHiddenMaps ? (
+                  <button
+                    type="button"
+                    onClick={onOpenHiddenMaps}
+                    className="dp-pub-btn dp-pub-btn--sm !min-h-[34px] !px-3 !text-[12px]"
+                  >
+                    <span>Buka di Google Maps</span>
+                    <ExternalLink size={12} aria-hidden="true" />
+                  </button>
                 ) : null}
               </div>
             </header>
@@ -1140,6 +1207,15 @@ export function PublicProjectRenderer({
                     <span>Buka Google Maps</span>
                     <ExternalLink size={13} aria-hidden="true" />
                   </a>
+                ) : project.mapsHidden && onOpenHiddenMaps ? (
+                  <button
+                    type="button"
+                    onClick={onOpenHiddenMaps}
+                    className="inline-flex cursor-pointer items-center gap-1 bg-transparent border-0 p-0 font-semibold text-[#134E3A] dark:text-[#6EE7B7] hover:underline"
+                  >
+                    <span>Buka Google Maps</span>
+                    <ExternalLink size={13} aria-hidden="true" />
+                  </button>
                 ) : null}
               </div>
             </header>
@@ -1223,6 +1299,8 @@ export function PublicProjectRenderer({
                   whatsappHref={stats.whatsappHref}
                   brochureId={project.brochureId}
                   mapsUrl={project.mapsUrl}
+                  mapsHidden={project.mapsHidden}
+                  onOpenHiddenMaps={onOpenHiddenMaps}
                   siteplanUrl={null}
                 />
                 <SiteplanMiniCard

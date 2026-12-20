@@ -63,6 +63,7 @@ export async function POST(request: Request) {
         area: projectData.area,
         address: projectData.address ?? null,
         mapsUrl: projectData.mapsUrl ?? null,
+        hideMaps: projectData.hideMaps ?? false,
         housingType: projectData.housingType,
         status: computedStatus,
         description: projectData.description ?? null,

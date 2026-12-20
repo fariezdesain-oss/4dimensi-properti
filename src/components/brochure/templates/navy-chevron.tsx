@@ -6,6 +6,7 @@ import {
   BrochureQrBadge,
   hexToRgba,
   resolveBrochureData,
+  resolveBrochureLogoUrl,
   type BrochureTemplateProps,
 } from "@/components/brochure/templates/shared";
 
@@ -79,32 +80,14 @@ function StackedPentagonLogo({
 
   return (
     <div className="flex flex-col items-center text-center" style={{ color }}>
-      {logoUrl ? (
-        <BrochureLogoImg
-          src={logoUrl}
-          alt={`Logo ${brandName}`}
-          baseHeight={40}
-          maxWidth={116}
-          maxHeight={76}
-          scale={logoScale}
-        />
-      ) : (
-        <svg
-          viewBox="0 0 40 38"
-          width={38}
-          height={36}
-          className="h-[36px] w-[38px] shrink-0"
-          fill="none"
-          aria-hidden="true"
-        >
-          <path
-            d="M5 17L20 5L35 17V33H5V17Z"
-            stroke={color}
-            strokeWidth="2.8"
-            strokeLinejoin="round"
-          />
-        </svg>
-      )}
+      <BrochureLogoImg
+        src={resolveBrochureLogoUrl(logoUrl)}
+        alt={`Logo ${brandName}`}
+        baseHeight={40}
+        maxWidth={116}
+        maxHeight={76}
+        scale={logoScale}
+      />
       <div className="mt-2 max-w-[146px] text-[16px] font-extrabold uppercase leading-[1.12] tracking-[0.04em]">
         <div className="truncate">{topWord}</div>
         {bottomWord ? <div className="truncate">{bottomWord}</div> : null}

@@ -53,6 +53,7 @@ export const notificationTypeEnum = pgEnum("notification_type", [
   "unit_create",
   "unit_update",
   "unit_delete",
+  "maps_request",
 ]);
 export type NotificationType = (typeof notificationTypeEnum.enumValues)[number];
 export const unitAssetKindEnum = pgEnum("unit_asset_kind", [
@@ -87,6 +88,7 @@ export const projects = pgTable(
     area: text("area").notNull(),
     address: text("address"),
     mapsUrl: text("maps_url"),
+    hideMaps: boolean("hide_maps").default(false).notNull(),
     housingType: housingTypeEnum("housing_type").notNull(),
     status: projectStatusEnum("status").default("active").notNull(),
     description: text("description"),
@@ -383,6 +385,7 @@ export const publicProjectShares = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     salesName: text("sales_name"),
     whatsappNumber: text("whatsapp_number"),
+    hideMaps: boolean("hide_maps"),
     layoutId: text("layout_id").default("portal_modern").notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")

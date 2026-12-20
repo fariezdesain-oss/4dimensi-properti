@@ -7,6 +7,7 @@ import {
   BrochureQrBadge,
   hexToRgba,
   resolveBrochureData,
+  resolveBrochureLogoUrl,
   type BrochureTemplateProps,
 } from "@/components/brochure/templates/shared";
 
@@ -537,34 +538,14 @@ export function Template({
           </div>
 
           <div className="mt-3 flex items-center gap-2.5">
-            {config.brand.logoUrl ? (
-              <BrochureLogoImg
-                src={config.brand.logoUrl}
-                alt={`Logo ${data.brandName}`}
-                baseHeight={28}
-                maxWidth={96}
-                maxHeight={52}
-                scale={config.brand.logoScale ?? 1}
-              />
-            ) : (
-              <span
-                className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[2px]"
-                style={{
-                  background: palette.accent,
-                  color: palette.onAccent,
-                }}
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  width={16}
-                  height={16}
-                  fill="currentColor"
-                  aria-hidden="true"
-                >
-                  <path d="M4 11.5L12 5L20 11.5V19.5H14.5V14H9.5V19.5H4V11.5Z" />
-                </svg>
-              </span>
-            )}
+            <BrochureLogoImg
+              src={resolveBrochureLogoUrl(config.brand.logoUrl)}
+              alt={`Logo ${data.brandName}`}
+              baseHeight={28}
+              maxWidth={96}
+              maxHeight={52}
+              scale={config.brand.logoScale ?? 1}
+            />
             <span
               className="max-w-[210px] truncate text-[20px] font-black uppercase leading-none tracking-tight"
               style={{ color: palette.primary }}

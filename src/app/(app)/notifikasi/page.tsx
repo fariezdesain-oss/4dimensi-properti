@@ -20,7 +20,8 @@ type NotificationType =
   | "project_delete"
   | "unit_create"
   | "unit_update"
-  | "unit_delete";
+  | "unit_delete"
+  | "maps_request";
 
 type NotificationFilter = "all" | "unread" | "low_stock" | "sales" | "crud";
 
@@ -103,6 +104,15 @@ function getNotificationMeta(type: NotificationType): {
         ctaLabel: "Buka Katalog",
         isSales: false,
         isCrud: true,
+        toUnits: false,
+      };
+    case "maps_request":
+      return {
+        label: "Minta Lokasi Maps",
+        badgeClass: "bento-badge--warn",
+        ctaLabel: "Lihat Perumahan",
+        isSales: true,
+        isCrud: false,
         toUnits: false,
       };
     case "unit_create":

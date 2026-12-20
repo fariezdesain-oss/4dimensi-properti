@@ -12,6 +12,8 @@ interface PublicProjectTopbarProps {
   brochureId?: string | null;
   siteplanUrl?: string | null;
   mapsUrl?: string | null;
+  mapsHidden?: boolean;
+  onOpenHiddenMaps?: () => void;
   onOpenSiteplan?: () => void;
   onCopyLink: () => void;
   onShare: () => void;
@@ -25,6 +27,8 @@ export function PublicProjectTopbar({
   brochureId,
   siteplanUrl,
   mapsUrl,
+  mapsHidden = false,
+  onOpenHiddenMaps,
   onOpenSiteplan,
   onCopyLink,
   onShare,
@@ -103,6 +107,14 @@ export function PublicProjectTopbar({
             >
               Lokasi
             </a>
+          ) : mapsHidden && onOpenHiddenMaps ? (
+            <button
+              type="button"
+              onClick={onOpenHiddenMaps}
+              className="py-1.5 bg-transparent border-0 text-inherit hover:text-[#171412] dark:hover:text-white cursor-pointer font-medium transition-colors"
+            >
+              Lokasi
+            </button>
           ) : null}
         </nav>
       ) : null}

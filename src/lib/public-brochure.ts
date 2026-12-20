@@ -84,6 +84,8 @@ function extractOwnerDefaults(
     brandTagline: config.brand.brandTagline,
     logoUrl: config.brand.logoUrl,
     logoScale: config.brand.logoScale,
+    logoBadgeEnabled: config.brand.logoBadgeEnabled,
+    logoBadgeColor: config.brand.logoBadgeColor,
     salesName: config.contact.salesName,
     whatsappNumber: config.contact.whatsappNumber,
     secondaryPhone: config.contact.secondaryPhone,

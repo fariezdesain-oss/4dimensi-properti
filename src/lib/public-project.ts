@@ -79,6 +79,7 @@ export interface PublicProjectDetailData {
   area: string;
   address: string | null;
   mapsUrl: string | null;
+  mapsHidden: boolean;
   housingType: HousingType;
   status: "active" | "sold_out";
   description: string | null;
@@ -90,6 +91,26 @@ export interface PublicProjectDetailData {
   units: PublicProjectUnit[];
   payments: PublicProjectPayment[];
   salesContact: PublicProjectSalesContact | null;
+}
+
+export function resolvePublicMapsState(params: {
+  rawMapsUrl: string | null | undefined;
+  projectHideMaps: boolean;
+  shareHideMaps: boolean | null | undefined;
+}): { mapsUrl: string | null; mapsHidden: boolean } {
+  const cleanUrl = params.rawMapsUrl?.trim() || null;
+  if (!cleanUrl) {
+    return { mapsUrl: null, mapsHidden: false };
+  }
+  const effectiveHide =
+    params.shareHideMaps !== null && params.shareHideMaps !== undefined
+      ? params.shareHideMaps
+      : Boolean(params.projectHideMaps);
+
+  if (effectiveHide) {
+    return { mapsUrl: null, mapsHidden: true };
+  }
+  return { mapsUrl: cleanUrl, mapsHidden: false };
 }
 
 export type PublicProjectResult =
@@ -107,6 +128,8 @@ export type UserProjectShareDraftResult =
         layoutId: PublicProjectLayoutId;
         salesName: string | null;
         whatsappNumber: string | null;
+        hideMaps: boolean | null;
+        projectHideMaps: boolean;
         brochureId: string | null;
       };
     };
@@ -120,6 +143,7 @@ async function loadProjectPublicBase(projectId: string) {
       area: projects.area,
       address: projects.address,
       mapsUrl: projects.mapsUrl,
+      hideMaps: projects.hideMaps,
       housingType: projects.housingType,
       status: projects.status,
       description: projects.description,
@@ -237,6 +261,7 @@ async function loadProjectPublicBase(projectId: string) {
     area: row.area,
     address: row.address,
     mapsUrl: row.mapsUrl,
+    hideMaps: Boolean(row.hideMaps),
     housingType: row.housingType,
     status: row.status,
     description: row.description,
@@ -278,7 +303,7 @@ export async function getUserProjectShareDraft(
 
   const [projectRows, existingShareRows, brochureRows] = await Promise.all([
     db
-      .select({ id: projects.id })
+      .select({ id: projects.id, hideMaps: projects.hideMaps })
       .from(projects)
       .where(eq(projects.id, projectId))
       .limit(1),
@@ -288,6 +313,7 @@ export async function getUserProjectShareDraft(
         layoutId: publicProjectShares.layoutId,
         salesName: publicProjectShares.salesName,
         whatsappNumber: publicProjectShares.whatsappNumber,
+        hideMaps: publicProjectShares.hideMaps,
       })
       .from(publicProjectShares)
       .where(
@@ -315,6 +341,7 @@ export async function getUserProjectShareDraft(
 
   const brochureId = brochureRows[0]?.id ?? null;
   const existingShare = existingShareRows[0] ?? null;
+  const projectHideMaps = Boolean(projectRows[0].hideMaps);
 
   if (existingShare) {
     return {
@@ -325,6 +352,11 @@ export async function getUserProjectShareDraft(
         salesName:
           existingShare.salesName?.trim() || defaultSalesName?.trim() || null,
         whatsappNumber: existingShare.whatsappNumber ?? null,
+        hideMaps:
+          typeof existingShare.hideMaps === "boolean"
+            ? existingShare.hideMaps
+            : null,
+        projectHideMaps,
         brochureId,
       },
     };
@@ -381,6 +413,8 @@ export async function getUserProjectShareDraft(
       layoutId: normalizePublicLayoutId(latestShareRows[0]?.layoutId),
       salesName: inheritedSalesName,
       whatsappNumber: inheritedWhatsapp,
+      hideMaps: null,
+      projectHideMaps,
       brochureId,
     },
   };
@@ -408,6 +442,7 @@ export async function getPublicProjectById(
       layoutId: publicProjectShares.layoutId,
       salesName: publicProjectShares.salesName,
       whatsappNumber: publicProjectShares.whatsappNumber,
+      hideMaps: publicProjectShares.hideMaps,
     })
     .from(publicProjectShares)
     .where(eq(publicProjectShares.id, id))
@@ -444,10 +479,20 @@ export async function getPublicProjectById(
       ? getAvatarUrl(ownerRows[0].image)
       : null;
 
+    const { hideMaps: projectHideMaps, mapsUrl: rawMapsUrl, ...publicBase } =
+      base;
+    const mapsState = resolvePublicMapsState({
+      rawMapsUrl,
+      projectHideMaps,
+      shareHideMaps: shareRow.hideMaps,
+    });
+
     return {
       status: "ok",
       project: {
-        ...base,
+        ...publicBase,
+        mapsUrl: mapsState.mapsUrl,
+        mapsHidden: mapsState.mapsHidden,
         shareId: shareRow.id,
         layoutId: normalizePublicLayoutId(shareRow.layoutId),
         brochureId: brochureRows[0]?.id ?? null,
@@ -464,10 +509,20 @@ export async function getPublicProjectById(
     return { status: "not_found" };
   }
 
+  const { hideMaps: projectHideMaps, mapsUrl: rawMapsUrl, ...publicBase } =
+    base;
+  const mapsState = resolvePublicMapsState({
+    rawMapsUrl,
+    projectHideMaps,
+    shareHideMaps: null,
+  });
+
   return {
     status: "ok",
     project: {
-      ...base,
+      ...publicBase,
+      mapsUrl: mapsState.mapsUrl,
+      mapsHidden: mapsState.mapsHidden,
       shareId: null,
       layoutId: DEFAULT_PUBLIC_LAYOUT_ID,
       brochureId: null,

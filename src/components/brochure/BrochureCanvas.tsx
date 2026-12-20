@@ -9,9 +9,15 @@ import {
 } from "react";
 import QRCode from "qrcode";
 import { TEMPLATE_REGISTRY } from "@/components/brochure/templates/registry";
-import { OptionalUnitTableSection } from "@/components/brochure/templates/shared";
+import {
+  BrochureLogoBadgeProvider,
+  OptionalUnitTableSection,
+} from "@/components/brochure/templates/shared";
 import { resolveBrochurePalette } from "@/lib/brochure/manifests";
-import type { BrochureState } from "@/lib/brochure/schema";
+import {
+  DEFAULT_LOGO_BADGE_COLOR,
+  type BrochureState,
+} from "@/lib/brochure/schema";
 import type { PublicBrochureProject } from "@/lib/public-brochure";
 
 export const BROCHURE_PAGE_WIDTH = 794;
@@ -136,12 +142,17 @@ export function BrochureCanvas({
             color: palette.text,
           }}
         >
-          <TemplateComponent
-            project={project}
-            brochure={brochure}
-            palette={palette}
-            qrDataUrl={qrDataUrl}
-          />
+          <BrochureLogoBadgeProvider
+            enabled={config.brand.logoBadgeEnabled ?? true}
+            color={config.brand.logoBadgeColor ?? DEFAULT_LOGO_BADGE_COLOR}
+          >
+            <TemplateComponent
+              project={project}
+              brochure={brochure}
+              palette={palette}
+              qrDataUrl={qrDataUrl}
+            />
+          </BrochureLogoBadgeProvider>
         </div>
         <OptionalUnitTableSection
           project={project}

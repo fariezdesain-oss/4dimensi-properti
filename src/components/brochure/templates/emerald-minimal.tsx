@@ -7,31 +7,9 @@ import {
   BrochureQrBadge,
   hexToRgba,
   resolveBrochureData,
+  resolveBrochureLogoUrl,
   type BrochureTemplateProps,
 } from "@/components/brochure/templates/shared";
-
-function BrandHouseSvg({ color }: { color: string }) {
-  return (
-    <svg
-      viewBox="0 0 50 44"
-      width={50}
-      height={44}
-      style={{ width: "50px", height: "44px", flexShrink: 0 }}
-      fill="none"
-      aria-hidden="true"
-    >
-      <path
-        d="M 2 22 L 25 4 L 48 22 L 43.5 26.5 L 25 11.5 L 6.5 26.5 Z"
-        fill={color}
-      />
-      <rect x="35" y="7.5" width="5.5" height="9.5" fill={color} />
-      <path
-        d="M 10 27.5 L 25 15.5 L 40 27.5 V 42 H 29.5 V 31 H 20.5 V 42 H 10 Z"
-        fill={color}
-      />
-    </svg>
-  );
-}
 
 function DeskPhoneSvg({
   color,
@@ -243,18 +221,14 @@ export function Template(props: BrochureTemplateProps) {
             maxWidth: "280px",
           }}
         >
-          {config.brand.logoUrl ? (
-            <BrochureLogoImg
-              src={config.brand.logoUrl}
-              alt={`Logo ${data.brandName}`}
-              baseHeight={46}
-              maxWidth={130}
-              maxHeight={78}
-              scale={config.brand.logoScale ?? 1}
-            />
-          ) : (
-            <BrandHouseSvg color={palette.primary} />
-          )}
+          <BrochureLogoImg
+            src={resolveBrochureLogoUrl(config.brand.logoUrl)}
+            alt={`Logo ${data.brandName}`}
+            baseHeight={46}
+            maxWidth={130}
+            maxHeight={78}
+            scale={config.brand.logoScale ?? 1}
+          />
 
           <div
             className="min-w-0 uppercase"
