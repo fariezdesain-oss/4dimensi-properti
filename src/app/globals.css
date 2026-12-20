@@ -2044,6 +2044,7 @@ html[data-theme="dark"] .dp-pub-btn--outline-green:hover:not(:disabled) {
 
 .dp-brand-logo-light {
   display: block;
+  filter: contrast(1.04) drop-shadow(0 1px 1.5px rgba(10, 42, 26, 0.16));
 }
 
 .dp-brand-logo-dark {
