@@ -10,6 +10,10 @@ import {
 import { Camera, Check, ImagePlus, LayoutGrid, Trash2 } from "lucide-react";
 import { CameraCaptureModal } from "@/components/media/CameraCaptureModal";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
+import {
+  discardDraftUploads,
+  useDraftUploads,
+} from "@/lib/draft-uploads";
 import { compressAndUploadPhoto } from "@/lib/image-upload";
 import { formatThousandDots, parseThousandDots } from "@/lib/format";
 import type {
@@ -84,6 +88,7 @@ function UnitFormBody({
   onSaved,
 }: UnitFormBodyProps) {
   const isOnline = useOnlineStatus();
+  const draftUploads = useDraftUploads();
   const cameraFallbackInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -189,29 +194,35 @@ function UnitFormBody({
           assetCategory: kind === "floor_plan" ? "floor_plan" : "unit_photo",
         });
         const label = file.name.replace(/\.[^/.]+$/, "").trim().slice(0, 80) || null;
-        const res = await fetch(
-          `/api/projects/${activeProjectId}/unit-assets`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              kind,
-              label,
-              cloudinaryPublicId: uploaded.cloudinaryPublicId,
-              url: uploaded.url,
-              width: uploaded.width,
-              height: uploaded.height,
-            }),
+        let savedAsset: ProjectUnitAssetItem;
+        try {
+          const res = await fetch(
+            `/api/projects/${activeProjectId}/unit-assets`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                kind,
+                label,
+                cloudinaryPublicId: uploaded.cloudinaryPublicId,
+                url: uploaded.url,
+                width: uploaded.width,
+                height: uploaded.height,
+              }),
+            }
+          );
+          const data = (await res.json()) as {
+            asset?: ProjectUnitAssetItem;
+            error?: string;
+          };
+          if (!res.ok || !data.asset) {
+            throw new Error(data.error ?? "Gagal menyimpan aset ke pustaka.");
           }
-        );
-        const data = (await res.json()) as {
-          asset?: ProjectUnitAssetItem;
-          error?: string;
-        };
-        if (!res.ok || !data.asset) {
-          throw new Error(data.error ?? "Gagal menyimpan aset ke pustaka.");
+          savedAsset = data.asset;
+        } catch (saveErr) {
+          void discardDraftUploads([uploaded.cloudinaryPublicId]);
+          throw saveErr;
         }
-        const savedAsset = data.asset;
         if (kind === "floor_plan") {
           setPoolFloorPlans((prev) => [savedAsset, ...prev]);
           setSelectedFloorPlanIds((prev) =>
@@ -242,6 +253,7 @@ function UnitFormBody({
       return;
     }
 
+    const prevPublicId = uploadedPhoto?.cloudinaryPublicId;
     setFormError(null);
     setUploadingPhoto(true);
     setPhotoStatusMsg("Mengompres foto unit (kualitas HD hingga 2560 px)...");
@@ -256,6 +268,7 @@ function UnitFormBody({
         assetCategory: "unit_photo",
         onProgress: (info) => setPhotoStatusMsg(info.message),
       });
+      draftUploads.replace(prevPublicId, uploaded.cloudinaryPublicId);
       if (uploaded.previewBlobUrl) {
         setPhotoPreviewUrl(uploaded.previewBlobUrl);
       }
@@ -292,6 +305,9 @@ function UnitFormBody({
   }
 
   function handleClearPhoto() {
+    if (uploadedPhoto?.cloudinaryPublicId) {
+      void draftUploads.discard(uploadedPhoto.cloudinaryPublicId);
+    }
     setUploadedPhoto(null);
     setPhotoPreviewUrl(null);
     setPhotoStatusMsg(null);
@@ -366,6 +382,7 @@ function UnitFormBody({
           setFormError(data.error ?? "Gagal menambah unit baru.");
           return;
         }
+        draftUploads.commit();
         onSaved({
           unit: data.unit,
           projectId: targetProjectId,
@@ -415,6 +432,7 @@ function UnitFormBody({
         return;
       }
 
+      draftUploads.commit();
       onSaved({
         unit: data.unit,
         projectId: targetProjectId,

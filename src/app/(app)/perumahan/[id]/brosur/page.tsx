@@ -42,6 +42,7 @@ export default function BrosurPerumahanPage() {
   const [loading, setLoading] = useState(isValidId);
   const [saving, setSaving] = useState(false);
   const [exportingPng, setExportingPng] = useState(false);
+  const [savedVersion, setSavedVersion] = useState(0);
   const [dirty, setDirty] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(
     isValidId ? null : "ID perumahan tidak valid."
@@ -139,6 +140,7 @@ export default function BrosurPerumahanPage() {
             }
           : prev
       );
+      setSavedVersion((v) => v + 1);
       setDirty(false);
       return nextBrochureId;
     } catch {
@@ -367,6 +369,7 @@ export default function BrosurPerumahanPage() {
           onSaveBrochure={handleSaveBrochure}
           saving={saving}
           dirty={dirty}
+          savedVersion={savedVersion}
           canvasRef={canvasRef}
         />
       )}

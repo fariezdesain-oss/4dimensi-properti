@@ -167,6 +167,7 @@ export async function POST(
     }
 
     // Update kondisional memastikan stok tidak pernah negatif saat ditekan bersamaan
+    let convertedFromBooked = false;
     let [updated] = await tx
       .update(unitListings)
       .set({
@@ -210,6 +211,7 @@ export async function POST(
           return { status: "out_of_stock" as const };
         }
         updated = converted;
+        convertedFromBooked = true;
       } else {
         return { status: "out_of_stock" as const };
       }
@@ -243,7 +245,9 @@ export async function POST(
         entityId: updated.id,
         action: "sold",
         actorId: session.user.id,
-        summary: `Menandai 1 unit terjual pada ${projectName} (${unitLabel}). Sisa stok: ${updated.unitsAvailable} unit.`,
+        summary: convertedFromBooked
+          ? `Menandai 1 unit terjual (konversi dari dibooking) pada ${projectName} (${unitLabel}). Sisa stok: ${updated.unitsAvailable} unit.`
+          : `Menandai 1 unit terjual pada ${projectName} (${unitLabel}). Sisa stok: ${updated.unitsAvailable} unit.`,
       },
       tx
     );

@@ -22,6 +22,7 @@ import { CameraCaptureModal } from "@/components/media/CameraCaptureModal";
 import { RevealCard, RevealSection } from "@/components/motion";
 import { ProjectCoverArtwork } from "@/components/perumahan/ProjectCoverArtwork";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
+import { discardDraftUploads } from "@/lib/draft-uploads";
 import { compressAndUploadPhoto } from "@/lib/image-upload";
 import {
   buildManageableProjectPhotos,
@@ -221,43 +222,59 @@ export default function FotoPerumahanPage() {
         },
       });
 
-      const saveRes = await fetch("/api/photos", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          projectId,
-          unitListingId: entry.targetUnitId,
-          cloudinaryPublicId: uploaded.cloudinaryPublicId,
-          url: uploaded.url,
-          width: uploaded.width,
-          height: uploaded.height,
-          sortOrder: nextOrder,
-          isCover: makeCover,
-        }),
-      });
-
-      const saveJson = (await saveRes.json()) as {
-        photo?: {
-          id: string;
-          url: string;
-          thumbnailUrl?: string;
-          fullUrl?: string;
-          width: number | null;
-          height: number | null;
-          sortOrder: number;
-          isCover: boolean;
-          unitListingId: string | null;
-        };
-        error?: string;
+      let saved: {
+        id: string;
+        url: string;
+        thumbnailUrl?: string;
+        fullUrl?: string;
+        width: number | null;
+        height: number | null;
+        sortOrder: number;
+        isCover: boolean;
+        unitListingId: string | null;
       };
+      try {
+        const saveRes = await fetch("/api/photos", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            projectId,
+            unitListingId: entry.targetUnitId,
+            cloudinaryPublicId: uploaded.cloudinaryPublicId,
+            url: uploaded.url,
+            width: uploaded.width,
+            height: uploaded.height,
+            sortOrder: nextOrder,
+            isCover: makeCover,
+          }),
+        });
 
-      if (!saveRes.ok || !saveJson.photo) {
-        throw new Error(
-          saveJson.error ?? "Gagal menyimpan metadata foto ke database."
-        );
+        const saveJson = (await saveRes.json()) as {
+          photo?: {
+            id: string;
+            url: string;
+            thumbnailUrl?: string;
+            fullUrl?: string;
+            width: number | null;
+            height: number | null;
+            sortOrder: number;
+            isCover: boolean;
+            unitListingId: string | null;
+          };
+          error?: string;
+        };
+
+        if (!saveRes.ok || !saveJson.photo) {
+          throw new Error(
+            saveJson.error ?? "Gagal menyimpan metadata foto ke database."
+          );
+        }
+
+        saved = saveJson.photo;
+      } catch (saveErr) {
+        void discardDraftUploads([uploaded.cloudinaryPublicId]);
+        throw saveErr;
       }
-
-      const saved = saveJson.photo;
       const savedCanonicalKey = extractCanonicalPhotoKey(
         saved.fullUrl ?? saved.url
       );

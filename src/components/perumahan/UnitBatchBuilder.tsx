@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { CameraCaptureModal } from "@/components/media/CameraCaptureModal";
 import { UnitMediaLightbox } from "@/components/perumahan/UnitMediaLightbox";
+import { discardDraftUploads } from "@/lib/draft-uploads";
 import { formatThousandDots, parseThousandDots } from "@/lib/format";
 import { compressAndUploadPhoto } from "@/lib/image-upload";
 import {
@@ -327,35 +328,41 @@ export function UnitBatchBuilder({
         const baseName = file.name.replace(/\.[^/.]+$/, "").trim();
         const label = baseName ? baseName.slice(0, 80) : null;
 
-        const saveRes = await fetch(
-          `/api/projects/${activeProject.id}/unit-assets`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              kind,
-              label,
-              cloudinaryPublicId: uploaded.cloudinaryPublicId,
-              url: uploaded.url,
-              width: uploaded.width,
-              height: uploaded.height,
-            }),
-          }
-        );
-
-        const saveData = (await saveRes.json()) as {
-          asset?: ProjectUnitAssetItem;
-          error?: string;
-        };
-
-        if (!saveRes.ok || !saveData.asset) {
-          throw new Error(
-            saveData.error ??
-              `Gagal menyimpan metadata ${kind === "floor_plan" ? "denah" : "foto"} ke database.`
+        let savedAsset: ProjectUnitAssetItem;
+        try {
+          const saveRes = await fetch(
+            `/api/projects/${activeProject.id}/unit-assets`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                kind,
+                label,
+                cloudinaryPublicId: uploaded.cloudinaryPublicId,
+                url: uploaded.url,
+                width: uploaded.width,
+                height: uploaded.height,
+              }),
+            }
           );
-        }
 
-        const savedAsset = saveData.asset;
+          const saveData = (await saveRes.json()) as {
+            asset?: ProjectUnitAssetItem;
+            error?: string;
+          };
+
+          if (!saveRes.ok || !saveData.asset) {
+            throw new Error(
+              saveData.error ??
+                `Gagal menyimpan metadata ${kind === "floor_plan" ? "denah" : "foto"} ke database.`
+            );
+          }
+
+          savedAsset = saveData.asset;
+        } catch (saveErr) {
+          void discardDraftUploads([uploaded.cloudinaryPublicId]);
+          throw saveErr;
+        }
         if (kind === "floor_plan") {
           setFloorPlans((prev) => [savedAsset, ...prev]);
         } else {

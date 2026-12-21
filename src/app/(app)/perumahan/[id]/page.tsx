@@ -36,6 +36,10 @@ import {
   toggleHousingTypeSelection,
   type HousingType,
 } from "@/lib/format";
+import {
+  isDiscardableDraftPublicId,
+  useDraftUploads,
+} from "@/lib/draft-uploads";
 import { compressAndUploadPhoto } from "@/lib/image-upload";
 import { mergeProjectGalleryPhotos } from "@/lib/unit-assets";
 import {
@@ -165,6 +169,7 @@ export default function DetailPerumahanPage() {
   const [siteplanUploadMsg, setSiteplanUploadMsg] = useState<string | null>(
     null
   );
+  const editDraftUploads = useDraftUploads();
   const [editError, setEditError] = useState<string | null>(null);
 
   const fetchDetailRecord = useCallback(async () => {
@@ -360,6 +365,7 @@ export default function DetailPerumahanPage() {
       return;
     }
 
+    const prevPublicId = editSiteplan?.cloudinaryPublicId;
     setEditError(null);
     setUploadingSiteplan(true);
     setSiteplanUploadMsg("Mengompres gambar siteplan (HD hingga 2560 px)...");
@@ -378,6 +384,7 @@ export default function DetailPerumahanPage() {
         assetCategory: "siteplan",
         onProgress: (info) => setSiteplanUploadMsg(info.message),
       });
+      editDraftUploads.replace(prevPublicId, uploaded.cloudinaryPublicId);
       setEditSiteplan({
         cloudinaryPublicId: uploaded.cloudinaryPublicId,
         url: uploaded.url,
@@ -461,6 +468,7 @@ export default function DetailPerumahanPage() {
         return;
       }
 
+      editDraftUploads.commit();
       setEditOpen(false);
       setStatusMsg("Perubahan data perumahan tersimpan.");
       await loadDetail();
@@ -855,7 +863,11 @@ export default function DetailPerumahanPage() {
 
       <AccessibleModal
         open={editOpen}
-        onClose={() => !saving && setEditOpen(false)}
+        onClose={() => {
+          if (saving) return;
+          void editDraftUploads.discardAll();
+          setEditOpen(false);
+        }}
         title="Ubah Data Perumahan"
         maxWidth="540px"
         footer={
@@ -863,7 +875,10 @@ export default function DetailPerumahanPage() {
             <button
               type="button"
               disabled={saving}
-              onClick={() => setEditOpen(false)}
+              onClick={() => {
+                void editDraftUploads.discardAll();
+                setEditOpen(false);
+              }}
               className="vk-btn vk-btn--lg"
             >
               Batal
@@ -1132,9 +1147,24 @@ export default function DetailPerumahanPage() {
                   type="button"
                   disabled={uploadingSiteplan}
                   onClick={() => {
+                    if (
+                      editSiteplan?.cloudinaryPublicId &&
+                      isDiscardableDraftPublicId(editSiteplan.cloudinaryPublicId)
+                    ) {
+                      void editDraftUploads.discard(
+                        editSiteplan.cloudinaryPublicId
+                      );
+                    }
                     setEditSiteplan(null);
-                    setEditRemoveSiteplan(true);
-                    setSiteplanUploadMsg("Siteplan akan dihapus saat disimpan.");
+                    if (detail?.siteplanUrl) {
+                      setEditRemoveSiteplan(true);
+                      setSiteplanUploadMsg(
+                        "Siteplan akan dihapus saat disimpan."
+                      );
+                    } else {
+                      setEditRemoveSiteplan(false);
+                      setSiteplanUploadMsg(null);
+                    }
                   }}
                   className="vk-btn vk-btn--ghost"
                   style={{ color: "var(--vk-color-danger)" }}

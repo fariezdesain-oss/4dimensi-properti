@@ -1202,6 +1202,9 @@ html[data-theme="dark"] {
     padding: 10px 12px;
     gap: 8px;
   }
+  .vk-modal--compact .vk-modal-foot {
+    padding: 10px 12px;
+  }
 }
 
 .vk-form-grid {

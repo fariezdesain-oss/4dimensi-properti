@@ -1,16 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { projectBrochures, projects } from "@/db/schema";
 import { buildDefaultBrochureState } from "@/lib/brochure/schema";
+import { hashOwnerFolderSegment } from "@/lib/cloudinary";
 
 const {
   mockRequireApiSession,
   mockGetUserProjectBrochure,
   mockLogActivity,
+  mockDeleteCloudinaryAsset,
   mockSelect,
   mockTransaction,
 } = vi.hoisted(() => ({
   mockRequireApiSession: vi.fn(),
   mockGetUserProjectBrochure: vi.fn(),
   mockLogActivity: vi.fn(),
+  mockDeleteCloudinaryAsset: vi.fn(),
   mockSelect: vi.fn(),
   mockTransaction: vi.fn(),
 }));
@@ -26,6 +30,14 @@ vi.mock("@/lib/public-brochure", () => ({
 vi.mock("@/lib/activity", () => ({
   logActivity: mockLogActivity,
 }));
+
+vi.mock("@/lib/cloudinary", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/cloudinary")>();
+  return {
+    ...actual,
+    deleteCloudinaryAsset: mockDeleteCloudinaryAsset,
+  };
+});
 
 vi.mock("@/db", () => ({
   db: {
@@ -148,6 +160,13 @@ describe("Isolasi Brosur Per Akun (GET/PUT & Upload Sign)", () => {
     mockTransaction.mockImplementation(async (callback) => {
       let insertedPayload: { ownerId: string; templateId: string } | null = null;
       const tx = {
+        select: () => ({
+          from: () => ({
+            where: () => ({
+              limit: async () => [],
+            }),
+          }),
+        }),
         insert: () => ({
           values: (vals: { ownerId: string; templateId: string }) => {
             insertedPayload = vals;
@@ -265,5 +284,102 @@ describe("Isolasi Brosur Per Akun (GET/PUT & Upload Sign)", () => {
     expect(inherited.config.brand.logoScale).toBe(1.4);
     expect(inherited.config.contact.whatsappNumber).toBe("081234567890");
     expect(inherited.config.contact.salesName).toBe("Sales A");
+  });
+
+  it("PUT /api/projects/[id]/brochure menghapus aset brosur lama yang tidak lagi dipakai, namun menjaga logo bersama dan foto galeri proyek", async () => {
+    const ownerId = "user-a";
+    const ownerHash = hashOwnerFolderSegment(ownerId);
+    const removedHeroId = `data-properti/brosur/${ownerHash}/old-hero`;
+    const newHeroId = `data-properti/brosur/${ownerHash}/new-hero`;
+    const sharedLogoId = `data-properti/brosur/${ownerHash}/shared-logo`;
+    const projectGalleryUrl =
+      "https://res.cloudinary.com/demo-cloud/image/upload/v1/data-properti/foto-1.webp";
+
+    const urlFor = (publicId: string) =>
+      `https://res.cloudinary.com/demo-cloud/image/upload/v1/${publicId}.webp`;
+
+    mockRequireApiSession.mockResolvedValue({
+      session: { user: { id: ownerId, name: "Sales A" } },
+      errorResponse: null,
+    });
+    mockDeleteCloudinaryAsset.mockResolvedValue(true);
+
+    mockSelect.mockImplementation(() => ({
+      from: (table: unknown) => ({
+        where: () => {
+          if (table === projects) {
+            return {
+              limit: async () => [{ id: PROJ_ID, name: "Griya Asri" }],
+            };
+          }
+          if (table === projectBrochures) {
+            return Promise.resolve([
+              {
+                ownerId,
+                config: {
+                  brand: { logoUrl: urlFor(sharedLogoId) },
+                  assets: { heroPhotoUrl: urlFor(newHeroId), galleryItems: [] },
+                },
+              },
+            ]);
+          }
+          return Promise.resolve([]);
+        },
+      }),
+    }));
+
+    mockTransaction.mockImplementation(async (callback) => {
+      const tx = {
+        select: () => ({
+          from: () => ({
+            where: () => ({
+              limit: async () => [
+                {
+                  config: {
+                    brand: { logoUrl: urlFor(sharedLogoId) },
+                    assets: {
+                      heroPhotoUrl: urlFor(removedHeroId),
+                      galleryItems: [
+                        { url: projectGalleryUrl, label: "Galeri" },
+                      ],
+                    },
+                  },
+                },
+              ],
+            }),
+          }),
+        }),
+        insert: () => ({
+          values: () => ({
+            onConflictDoUpdate: () => ({
+              returning: async () => [{ id: BROCHURE_A_ID }],
+            }),
+          }),
+        }),
+      };
+      return callback(tx);
+    });
+
+    const nextPayload = buildDefaultBrochureState({}, "Sales A");
+    nextPayload.config.brand.logoUrl = null;
+    nextPayload.config.assets.heroPhotoUrl = urlFor(newHeroId);
+    nextPayload.config.assets.galleryItems = [];
+
+    const res = await PUT(
+      new Request(`http://localhost/api/projects/${PROJ_ID}/brochure`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(nextPayload),
+      }),
+      { params: Promise.resolve({ id: PROJ_ID }) }
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockDeleteCloudinaryAsset).toHaveBeenCalledTimes(1);
+    expect(mockDeleteCloudinaryAsset).toHaveBeenCalledWith(removedHeroId);
+    expect(mockDeleteCloudinaryAsset).not.toHaveBeenCalledWith(sharedLogoId);
+    expect(mockDeleteCloudinaryAsset).not.toHaveBeenCalledWith(
+      "data-properti/foto-1"
+    );
   });
 });

@@ -5,6 +5,7 @@ import { Camera, ImagePlus, Loader2, Trash2 } from "lucide-react";
 import { CameraCaptureModal } from "@/components/media/CameraCaptureModal";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
 import { getAvatarUrl } from "@/lib/cloudinary-urls";
+import { useDraftUploads } from "@/lib/draft-uploads";
 import { compressAndUploadPhoto } from "@/lib/image-upload";
 import { OFFLINE_MUTATION_MESSAGE, useOnlineStatus } from "@/lib/use-online-status";
 import { profileUpdateSchema } from "@/lib/validators";
@@ -39,6 +40,8 @@ function ProfileEditModalBody({
   onSaved,
 }: Omit<ProfileEditModalProps, "open">) {
   const isOnline = useOnlineStatus();
+  const draftUploads = useDraftUploads();
+  const draftPublicIdRef = useRef<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [name, setName] = useState(initialName);
@@ -74,6 +77,11 @@ function ProfileEditModalBody({
           setUploadMsg(info.message);
         },
       });
+      draftUploads.replace(
+        draftPublicIdRef.current,
+        uploaded.cloudinaryPublicId
+      );
+      draftPublicIdRef.current = uploaded.cloudinaryPublicId;
       setImageUrl(uploaded.url);
       setImgFailed(false);
       setUploadMsg("Foto siap disimpan. Klik Simpan Profil untuk menerapkan.");
@@ -98,6 +106,10 @@ function ProfileEditModalBody({
   }
 
   function handleRemovePhoto() {
+    if (draftPublicIdRef.current) {
+      void draftUploads.discard(draftPublicIdRef.current);
+      draftPublicIdRef.current = null;
+    }
     setImageUrl(null);
     setImgFailed(false);
     setUploadMsg(null);
@@ -152,6 +164,8 @@ function ProfileEditModalBody({
         return;
       }
 
+      draftUploads.commit();
+      draftPublicIdRef.current = null;
       onSaved({
         name: data.user.name,
         phone: data.user.phone ?? null,

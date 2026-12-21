@@ -1,16 +1,23 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import {
   developers,
   paymentOptions,
   photos,
+  projectBrochures,
+  projectUnitAssets,
   projects,
+  publicCatalogShares,
   unitListings,
   user,
 } from "@/db/schema";
 import { logActivity } from "@/lib/activity";
 import { parseJsonBody, validateUuid, zodErrorResponse } from "@/lib/api-utils";
+import {
+  extractOwnedBrochureCloudinaryPublicIds,
+  findUnusedBrochureCloudinaryPublicIds,
+} from "@/lib/brochure/cloudinary-assets";
 import { deleteCloudinaryAsset } from "@/lib/cloudinary";
 import {
   getHighResUrl,
@@ -382,12 +389,34 @@ export async function DELETE(
   }
 
   const deleted = await db.transaction(async (tx) => {
-    const projectPhotoRows = await tx
-      .select({ cloudinaryPublicId: photos.cloudinaryPublicId })
-      .from(photos)
-      .where(eq(photos.projectId, projectId));
+    const [projectPhotoRows, unitAssetRows, brochureRows] = await Promise.all([
+      tx
+        .select({ cloudinaryPublicId: photos.cloudinaryPublicId })
+        .from(photos)
+        .where(eq(photos.projectId, projectId)),
+      tx
+        .select({ cloudinaryPublicId: projectUnitAssets.cloudinaryPublicId })
+        .from(projectUnitAssets)
+        .where(eq(projectUnitAssets.projectId, projectId)),
+      tx
+        .select({
+          ownerId: projectBrochures.ownerId,
+          config: projectBrochures.config,
+        })
+        .from(projectBrochures)
+        .where(eq(projectBrochures.projectId, projectId)),
+    ]);
 
     await tx.delete(projects).where(eq(projects.id, projectId));
+    await tx
+      .update(publicCatalogShares)
+      .set({
+        selectedProjectIds: sql`${publicCatalogShares.selectedProjectIds} - ${projectId}::text`,
+        updatedAt: new Date(),
+      })
+      .where(
+        sql`${publicCatalogShares.selectedProjectIds} @> ${JSON.stringify([projectId])}::jsonb`
+      );
     await logActivity(
       {
         entityType: "project",
@@ -399,16 +428,98 @@ export async function DELETE(
       tx
     );
 
-    const idsToDelete = projectPhotoRows.map((p) => p.cloudinaryPublicId);
-    if (existing.siteplanPublicId) {
-      idsToDelete.push(existing.siteplanPublicId);
+    const candidateMediaSet = new Set<string>();
+    for (const row of projectPhotoRows) {
+      if (row.cloudinaryPublicId) candidateMediaSet.add(row.cloudinaryPublicId);
     }
-    return idsToDelete;
+    for (const row of unitAssetRows) {
+      if (row.cloudinaryPublicId) candidateMediaSet.add(row.cloudinaryPublicId);
+    }
+    if (existing.siteplanPublicId) {
+      candidateMediaSet.add(existing.siteplanPublicId);
+    }
+
+    return {
+      candidateMediaIds: Array.from(candidateMediaSet),
+      brochureRows,
+    };
   });
 
-  if (deleted.length > 0) {
+  const idsToDelete = new Set<string>();
+
+  if (deleted.candidateMediaIds.length > 0) {
+    const [remainingPhotos, remainingUnitAssets] = await Promise.all([
+      db
+        .select({ cloudinaryPublicId: photos.cloudinaryPublicId })
+        .from(photos)
+        .where(inArray(photos.cloudinaryPublicId, deleted.candidateMediaIds)),
+      db
+        .select({ cloudinaryPublicId: projectUnitAssets.cloudinaryPublicId })
+        .from(projectUnitAssets)
+        .where(
+          inArray(
+            projectUnitAssets.cloudinaryPublicId,
+            deleted.candidateMediaIds
+          )
+        ),
+    ]);
+
+    const stillReferenced = new Set<string>();
+    for (const row of remainingPhotos) {
+      stillReferenced.add(row.cloudinaryPublicId);
+    }
+    for (const row of remainingUnitAssets) {
+      stillReferenced.add(row.cloudinaryPublicId);
+    }
+
+    for (const publicId of deleted.candidateMediaIds) {
+      if (!stillReferenced.has(publicId)) {
+        idsToDelete.add(publicId);
+      }
+    }
+  }
+
+  const candidatesByOwner = new Map<string, Set<string>>();
+  for (const row of deleted.brochureRows) {
+    const ownedIds = extractOwnedBrochureCloudinaryPublicIds(
+      row.config,
+      row.ownerId
+    );
+    if (ownedIds.length === 0) continue;
+
+    let set = candidatesByOwner.get(row.ownerId);
+    if (!set) {
+      set = new Set<string>();
+      candidatesByOwner.set(row.ownerId, set);
+    }
+    for (const publicId of ownedIds) {
+      set.add(publicId);
+    }
+  }
+
+  if (candidatesByOwner.size > 0) {
+    const remainingBrochures = await db
+      .select({
+        ownerId: projectBrochures.ownerId,
+        config: projectBrochures.config,
+      })
+      .from(projectBrochures)
+      .where(
+        inArray(projectBrochures.ownerId, Array.from(candidatesByOwner.keys()))
+      );
+
+    const unusedBrochureIds = findUnusedBrochureCloudinaryPublicIds(
+      candidatesByOwner,
+      remainingBrochures
+    );
+    for (const publicId of unusedBrochureIds) {
+      idsToDelete.add(publicId);
+    }
+  }
+
+  if (idsToDelete.size > 0) {
     await Promise.allSettled(
-      deleted.map((publicId) => deleteCloudinaryAsset(publicId))
+      Array.from(idsToDelete).map((publicId) => deleteCloudinaryAsset(publicId))
     );
   }
 

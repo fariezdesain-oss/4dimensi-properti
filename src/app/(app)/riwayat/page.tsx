@@ -20,12 +20,25 @@ import {
   getLastNDaysRange,
 } from "@/lib/history-range";
 
-type HistoryFilter = "all" | "sold" | "undo_sold" | "mutation";
+type HistoryFilter =
+  | "all"
+  | "sold"
+  | "undo_sold"
+  | "booked"
+  | "undo_booked"
+  | "mutation";
 type DateRangePreset = "7d" | "30d" | "all" | "custom";
 
 export interface HistoryItem {
   id: string;
-  action: "create" | "update" | "delete" | "sold" | "undo_sold";
+  action:
+    | "create"
+    | "update"
+    | "delete"
+    | "sold"
+    | "undo_sold"
+    | "booked"
+    | "undo_booked";
   entityType: "project" | "unit" | "payment" | "photo" | "developer" | "mcp";
   entityId: string;
   actorName: string;
@@ -36,16 +49,18 @@ export interface HistoryItem {
 }
 
 const INITIAL_WEEKLY_SERIES = [
-  { label: "Minggu 1", total: 0 },
-  { label: "Minggu 2", total: 0 },
-  { label: "Minggu 3", total: 0 },
-  { label: "Minggu 4", total: 0 },
+  { label: "Minggu 1", total: 0, sold: 0, booked: 0 },
+  { label: "Minggu 2", total: 0, sold: 0, booked: 0 },
+  { label: "Minggu 3", total: 0, sold: 0, booked: 0 },
+  { label: "Minggu 4", total: 0, sold: 0, booked: 0 },
 ];
 
 const FILTER_CHIPS: Array<{ value: HistoryFilter; label: string }> = [
   { value: "all", label: "Semua" },
   { value: "sold", label: "Unit Terjual" },
   { value: "undo_sold", label: "Batal Terjual" },
+  { value: "booked", label: "Unit Dibooking" },
+  { value: "undo_booked", label: "Batal Booking" },
   { value: "mutation", label: "Perubahan Data" },
 ];
 
@@ -57,6 +72,18 @@ function getActionBadge(action: HistoryItem["action"]) {
     return {
       label: "Batal Terjual",
       className: "bento-badge bento-badge--warn",
+    };
+  }
+  if (action === "booked") {
+    return {
+      label: "Unit Dibooking",
+      className: "bento-badge bento-badge--warn",
+    };
+  }
+  if (action === "undo_booked") {
+    return {
+      label: "Batal Booking",
+      className: "bento-badge bento-badge--subsidi",
     };
   }
   if (action === "delete") {
@@ -83,6 +110,7 @@ export default function RiwayatPage() {
   const [dateTo, setDateTo] = useState(initialRange.to);
   const [items, setItems] = useState<HistoryItem[]>([]);
   const [weeklySales, setWeeklySales] = useState(INITIAL_WEEKLY_SERIES);
+  const [weeklyTotals, setWeeklyTotals] = useState({ sold: 0, booked: 0 });
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const chartMounted = useSyncExternalStore(
@@ -92,9 +120,17 @@ export default function RiwayatPage() {
   );
 
   const loadHistory = useCallback(
-    async (activeFilter: HistoryFilter, activeFrom: string, activeTo: string) => {
-      setLoading(true);
-      setErrorMsg(null);
+    async (
+      activeFilter: HistoryFilter,
+      activeFrom: string,
+      activeTo: string,
+      options?: { silent?: boolean }
+    ) => {
+      const silent = options?.silent === true;
+      if (!silent) {
+        setLoading(true);
+        setErrorMsg(null);
+      }
       try {
         const params = new URLSearchParams({ type: activeFilter });
         if (activeFrom) params.set("from", activeFrom);
@@ -104,26 +140,52 @@ export default function RiwayatPage() {
         });
         const data = (await res.json()) as {
           items?: HistoryItem[];
-          weeklySales?: Array<{ label: string; total: number }>;
+          weeklySales?: Array<{
+            label: string;
+            total: number;
+            sold?: number;
+            booked?: number;
+          }>;
+          weeklyTotals?: { sold: number; booked: number };
           error?: string;
         };
         if (!res.ok) {
-          setErrorMsg(
-            data.error ??
-              "Gagal memuat riwayat aktivitas. Tekan Muat Ulang untuk mencoba kembali."
-          );
+          if (!silent) {
+            setErrorMsg(
+              data.error ??
+                "Gagal memuat riwayat aktivitas. Tekan Muat Ulang untuk mencoba kembali."
+            );
+          }
           return;
         }
         setItems(data.items ?? []);
         if (data.weeklySales && data.weeklySales.length > 0) {
-          setWeeklySales(data.weeklySales);
+          const normalized = data.weeklySales.map((point) => ({
+            label: point.label,
+            total: point.total,
+            sold: point.sold ?? point.total,
+            booked: point.booked ?? 0,
+          }));
+          setWeeklySales(normalized);
+          if (data.weeklyTotals) {
+            setWeeklyTotals(data.weeklyTotals);
+          } else {
+            setWeeklyTotals({
+              sold: normalized.reduce((sum, p) => sum + p.sold, 0),
+              booked: normalized.reduce((sum, p) => sum + p.booked, 0),
+            });
+          }
         }
       } catch {
-        setErrorMsg(
-          "Koneksi terputus saat mengambil linimasa. Tekan Muat Ulang untuk mencoba kembali."
-        );
+        if (!silent) {
+          setErrorMsg(
+            "Koneksi terputus saat mengambil linimasa. Tekan Muat Ulang untuk mencoba kembali."
+          );
+        }
       } finally {
-        setLoading(false);
+        if (!silent) {
+          setLoading(false);
+        }
       }
     },
     []
@@ -134,6 +196,24 @@ export default function RiwayatPage() {
       void loadHistory(filter, dateFrom, dateTo);
     }, 0);
     return () => window.clearTimeout(timer);
+  }, [filter, dateFrom, dateTo, loadHistory]);
+
+  useEffect(() => {
+    const refreshSilently = () => {
+      if (document.visibilityState === "visible") {
+        void loadHistory(filter, dateFrom, dateTo, { silent: true });
+      }
+    };
+
+    window.addEventListener("focus", refreshSilently);
+    document.addEventListener("visibilitychange", refreshSilently);
+    const interval = window.setInterval(refreshSilently, 15_000);
+
+    return () => {
+      window.removeEventListener("focus", refreshSilently);
+      document.removeEventListener("visibilitychange", refreshSilently);
+      window.clearInterval(interval);
+    };
   }, [filter, dateFrom, dateTo, loadHistory]);
 
   function applyDatePreset(preset: Exclude<DateRangePreset, "custom">) {
@@ -171,14 +251,48 @@ export default function RiwayatPage() {
             <div className="bento-tile-head flex-wrap gap-2">
               <div className="min-w-0 flex-1">
                 <h2 className="bento-tile-title">
-                  Unit Terjual per Minggu (4 Minggu Terakhir)
+                  Unit Terjual &amp; Dibooking per Minggu (4 Minggu Terakhir)
                 </h2>
                 <p className="bento-muted">
-                  Ringkasan konfirmasi terjual seluruh tim sales.
+                  Angka bersih otomatis menyesuaikan terjual, dibooking, batal
+                  jual, dan batal booking.
                 </p>
               </div>
               <span className="bento-badge bento-badge--subsidi shrink-0">
                 Data Langsung
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-[12px]">
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-semibold"
+                style={{
+                  borderColor: "rgba(15, 81, 50, 0.25)",
+                  backgroundColor: "rgba(15, 81, 50, 0.08)",
+                  color: "#0F5132",
+                }}
+              >
+                <span
+                  className="h-2.5 w-2.5 rounded-sm"
+                  style={{ backgroundColor: "#0F5132" }}
+                  aria-hidden="true"
+                />
+                <span>Terjual: {weeklyTotals.sold} unit</span>
+              </span>
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-semibold"
+                style={{
+                  borderColor: "rgba(217, 119, 6, 0.3)",
+                  backgroundColor: "rgba(217, 119, 6, 0.1)",
+                  color: "#B45309",
+                }}
+              >
+                <span
+                  className="h-2.5 w-2.5 rounded-sm"
+                  style={{ backgroundColor: "#D97706" }}
+                  aria-hidden="true"
+                />
+                <span>Dibooking: {weeklyTotals.booked} unit</span>
               </span>
             </div>
 
@@ -203,10 +317,18 @@ export default function RiwayatPage() {
                     />
                     <Tooltip />
                     <Bar
-                      dataKey="total"
-                      name="Unit Terjual"
-                      fill="var(--vk-chart-1)"
-                      radius={[8, 8, 0, 0]}
+                      dataKey="sold"
+                      name="Terjual"
+                      fill="#0F5132"
+                      radius={[6, 6, 0, 0]}
+                      maxBarSize={36}
+                    />
+                    <Bar
+                      dataKey="booked"
+                      name="Dibooking"
+                      fill="#D97706"
+                      radius={[6, 6, 0, 0]}
+                      maxBarSize={36}
                     />
                   </BarChart>
                 </ResponsiveContainer>

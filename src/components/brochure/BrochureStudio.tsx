@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import {
   Check,
   ImagePlus,
@@ -32,6 +32,7 @@ import {
   type HeroFocus,
 } from "@/lib/brochure/schema";
 import { getHighResUrl, getLogoAssetUrl } from "@/lib/cloudinary-urls";
+import { useDraftUploads } from "@/lib/draft-uploads";
 import { formatPriceOverrideInput, formatRupiah } from "@/lib/format";
 import {
   compressImageForUpload,
@@ -58,6 +59,7 @@ interface BrochureStudioProps {
   onSaveBrochure: () => Promise<void>;
   saving: boolean;
   dirty: boolean;
+  savedVersion?: number;
   canvasRef: React.RefObject<HTMLDivElement | null>;
 }
 
@@ -81,8 +83,11 @@ export function BrochureStudio({
   onSaveBrochure,
   saving,
   dirty,
+  savedVersion = 0,
   canvasRef,
 }: BrochureStudioProps) {
+  const draftUploads = useDraftUploads();
+  const draftUrlToPublicIdRef = useRef<Map<string, string>>(new Map());
   const [activeTab, setActiveTab] = useState<StudioTab>("template");
   const [mobilePane, setMobilePane] = useState<"editor" | "preview">("editor");
   const [pickerSlot, setPickerSlot] = useState<AssetSlotTarget | null>(null);
@@ -93,6 +98,13 @@ export function BrochureStudio({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pendingUploadSlotRef = useRef<AssetSlotTarget | null>(null);
+
+  useEffect(() => {
+    if (savedVersion > 0) {
+      draftUploads.commit();
+      draftUrlToPublicIdRef.current.clear();
+    }
+  }, [savedVersion, draftUploads]);
 
   const manifest =
     BROCHURE_MANIFESTS[brochure.templateId] ?? BROCHURE_MANIFESTS.teal_glass;
@@ -118,15 +130,51 @@ export function BrochureStudio({
     return slot.kind === "gallery" ? `gallery-${slot.index}` : slot.kind;
   }
 
+  function isUrlUsedInConfig(
+    url: string,
+    config: BrochureState["config"]
+  ): boolean {
+    if (config.brand.logoUrl === url) return true;
+    if (config.assets.heroPhotoUrl === url) return true;
+    if (config.assets.floorplanUrl === url) return true;
+    return config.assets.galleryItems.some((item) => item.url === url);
+  }
+
+  function discardUnusedDraftUrl(
+    removedUrl: string | null | undefined,
+    nextConfig: BrochureState["config"]
+  ) {
+    if (!removedUrl) return;
+    const publicId = draftUrlToPublicIdRef.current.get(removedUrl);
+    if (!publicId) return;
+    if (!isUrlUsedInConfig(removedUrl, nextConfig)) {
+      draftUrlToPublicIdRef.current.delete(removedUrl);
+      void draftUploads.discard(publicId);
+    }
+  }
+
   function applyAssetToSlot(slot: AssetSlotTarget, url: string) {
-    updateConfig((prev) => {
-      if (slot.kind === "hero") {
-        return { ...prev, assets: { ...prev.assets, heroPhotoUrl: url } };
-      }
-      if (slot.kind === "logo") {
-        return { ...prev, brand: { ...prev.brand, logoUrl: url } };
-      }
-      const nextItems = [...prev.assets.galleryItems];
+    const prevConfig = brochure.config;
+    const removedUrl =
+      slot.kind === "hero"
+        ? prevConfig.assets.heroPhotoUrl
+        : slot.kind === "logo"
+          ? prevConfig.brand.logoUrl
+          : (prevConfig.assets.galleryItems[slot.index]?.url ?? null);
+
+    let nextConfig = prevConfig;
+    if (slot.kind === "hero") {
+      nextConfig = {
+        ...prevConfig,
+        assets: { ...prevConfig.assets, heroPhotoUrl: url },
+      };
+    } else if (slot.kind === "logo") {
+      nextConfig = {
+        ...prevConfig,
+        brand: { ...prevConfig.brand, logoUrl: url },
+      };
+    } else {
+      const nextItems = [...prevConfig.assets.galleryItems];
       while (nextItems.length <= slot.index) {
         nextItems.push({ url, label: null });
       }
@@ -134,22 +182,33 @@ export function BrochureStudio({
         url,
         label: nextItems[slot.index]?.label ?? null,
       };
-      return {
-        ...prev,
-        assets: { ...prev.assets, galleryItems: nextItems.slice(0, 5) },
+      nextConfig = {
+        ...prevConfig,
+        assets: { ...prevConfig.assets, galleryItems: nextItems.slice(0, 5) },
       };
-    });
+    }
+
+    onChangeBrochure({ ...brochure, config: nextConfig });
+    if (removedUrl && removedUrl !== url) {
+      discardUnusedDraftUrl(removedUrl, nextConfig);
+    }
     setPickerSlot(null);
   }
 
   function handleRemoveGallerySlot(index: number) {
-    updateConfig((prev) => ({
-      ...prev,
+    const prevConfig = brochure.config;
+    const removedUrl = prevConfig.assets.galleryItems[index]?.url ?? null;
+    const nextConfig: BrochureState["config"] = {
+      ...prevConfig,
       assets: {
-        ...prev.assets,
-        galleryItems: prev.assets.galleryItems.filter((_, i) => i !== index),
+        ...prevConfig.assets,
+        galleryItems: prevConfig.assets.galleryItems.filter(
+          (_, i) => i !== index
+        ),
       },
-    }));
+    };
+    onChangeBrochure({ ...brochure, config: nextConfig });
+    discardUnusedDraftUrl(removedUrl, nextConfig);
   }
 
   function handleGalleryLabelChange(index: number, label: string) {
@@ -189,6 +248,8 @@ export function BrochureStudio({
       const resolvedUrl = isLogo
         ? getLogoAssetUrl(uploaded.secure_url)
         : getHighResUrl(uploaded.secure_url);
+      draftUrlToPublicIdRef.current.set(resolvedUrl, uploaded.public_id);
+      draftUploads.track(uploaded.public_id);
       applyAssetToSlot(targetSlot, resolvedUrl);
     } catch (err) {
       setUploadErr(
@@ -613,12 +674,19 @@ export function BrochureStudio({
                   {brochure.config.brand.logoUrl ? (
                     <button
                       type="button"
-                      onClick={() =>
-                        updateConfig((p) => ({
-                          ...p,
-                          brand: { ...p.brand, logoUrl: null, logoScale: 1 },
-                        }))
-                      }
+                      onClick={() => {
+                        const prevLogoUrl = brochure.config.brand.logoUrl;
+                        const nextConfig: BrochureState["config"] = {
+                          ...brochure.config,
+                          brand: {
+                            ...brochure.config.brand,
+                            logoUrl: null,
+                            logoScale: 1,
+                          },
+                        };
+                        onChangeBrochure({ ...brochure, config: nextConfig });
+                        discardUnusedDraftUrl(prevLogoUrl, nextConfig);
+                      }}
                       className="vk-btn"
                       aria-label="Kembalikan ke logo default emas"
                       title="Kembalikan ke logo default emas"
@@ -930,12 +998,18 @@ export function BrochureStudio({
                   {brochure.config.assets.heroPhotoUrl ? (
                     <button
                       type="button"
-                      onClick={() =>
-                        updateConfig((p) => ({
-                          ...p,
-                          assets: { ...p.assets, heroPhotoUrl: null },
-                        }))
-                      }
+                      onClick={() => {
+                        const prevHeroUrl = brochure.config.assets.heroPhotoUrl;
+                        const nextConfig: BrochureState["config"] = {
+                          ...brochure.config,
+                          assets: {
+                            ...brochure.config.assets,
+                            heroPhotoUrl: null,
+                          },
+                        };
+                        onChangeBrochure({ ...brochure, config: nextConfig });
+                        discardUnusedDraftUrl(prevHeroUrl, nextConfig);
+                      }}
                       className="vk-btn"
                       aria-label="Reset foto utama ke sampul proyek"
                     >

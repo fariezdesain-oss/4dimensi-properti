@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { RotateCcw, Save, ShieldCheck, Trash2, Upload } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { WatermarkPreviewCanvas } from "@/components/settings/WatermarkPreviewCanvas";
+import { useDraftUploads } from "@/lib/draft-uploads";
 import {
   prepareLogoForUpload,
   requestCloudinarySignature,
@@ -34,6 +35,8 @@ const CHECKERBOARD_STYLE = {
 
 export default function PengaturanWatermarkPage() {
   const isOnline = useOnlineStatus();
+  const draftUploads = useDraftUploads();
+  const draftLogoPublicIdRef = useRef<string | null>(null);
   const logoInputRef = useRef<HTMLInputElement | null>(null);
 
   const [config, setConfig] = useState<WatermarkConfig>({
@@ -122,6 +125,8 @@ export default function PengaturanWatermarkPage() {
         WATERMARK_CLOUDINARY_FOLDER
       );
       const uploaded = await uploadToCloudinaryDirect(prepared, signed);
+      draftUploads.replace(draftLogoPublicIdRef.current, uploaded.public_id);
+      draftLogoPublicIdRef.current = uploaded.public_id;
 
       if (localLogoPreviewUrl) {
         URL.revokeObjectURL(localLogoPreviewUrl);
@@ -151,6 +156,10 @@ export default function PengaturanWatermarkPage() {
   function handleRemoveLogo() {
     setStatusMsg(null);
     setErrorMsg(null);
+    if (draftLogoPublicIdRef.current) {
+      void draftUploads.discard(draftLogoPublicIdRef.current);
+      draftLogoPublicIdRef.current = null;
+    }
     if (localLogoPreviewUrl) {
       URL.revokeObjectURL(localLogoPreviewUrl);
       setLocalLogoPreviewUrl(null);
@@ -206,6 +215,8 @@ export default function PengaturanWatermarkPage() {
         return;
       }
 
+      draftUploads.commit();
+      draftLogoPublicIdRef.current = null;
       setConfig(data.watermark);
       setCachedWatermarkConfig(data.watermark);
       if (localLogoPreviewUrl) {

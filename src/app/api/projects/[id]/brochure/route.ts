@@ -1,13 +1,18 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { photos, projectBrochures, projects } from "@/db/schema";
 import { logActivity } from "@/lib/activity";
 import { parseJsonBody, validateUuid, zodErrorResponse } from "@/lib/api-utils";
 import {
+  extractOwnedBrochureCloudinaryPublicIds,
+  findUnusedBrochureCloudinaryPublicIds,
+} from "@/lib/brochure/cloudinary-assets";
+import {
   brochurePayloadSchema,
   type BrochureState,
 } from "@/lib/brochure/schema";
+import { deleteCloudinaryAsset } from "@/lib/cloudinary";
 import { getHighResUrl, getThumbnailUrl } from "@/lib/cloudinary-urls";
 import { getUserProjectBrochure } from "@/lib/public-brochure";
 import { requireApiSession } from "@/lib/session";
@@ -114,7 +119,18 @@ export async function PUT(
 
   const brochureData: BrochureState = parsed.data;
 
-  const savedId = await db.transaction(async (tx) => {
+  const { savedId, previousConfig } = await db.transaction(async (tx) => {
+    const [previousRow] = await tx
+      .select({ config: projectBrochures.config })
+      .from(projectBrochures)
+      .where(
+        and(
+          eq(projectBrochures.projectId, projectId),
+          eq(projectBrochures.ownerId, session.user.id)
+        )
+      )
+      .limit(1);
+
     const [upserted] = await tx
       .insert(projectBrochures)
       .values({
@@ -148,8 +164,46 @@ export async function PUT(
       tx
     );
 
-    return upserted?.id ?? null;
+    return {
+      savedId: upserted?.id ?? null,
+      previousConfig: previousRow?.config ?? null,
+    };
   });
+
+  const previousIds = extractOwnedBrochureCloudinaryPublicIds(
+    previousConfig,
+    session.user.id
+  );
+  if (previousIds.length > 0) {
+    const nextIds = new Set(
+      extractOwnedBrochureCloudinaryPublicIds(
+        brochureData.config,
+        session.user.id
+      )
+    );
+    const removedIds = previousIds.filter((id) => !nextIds.has(id));
+
+    if (removedIds.length > 0) {
+      const remainingBrochures = await db
+        .select({
+          ownerId: projectBrochures.ownerId,
+          config: projectBrochures.config,
+        })
+        .from(projectBrochures)
+        .where(eq(projectBrochures.ownerId, session.user.id));
+
+      const unusedIds = findUnusedBrochureCloudinaryPublicIds(
+        new Map([[session.user.id, new Set(removedIds)]]),
+        remainingBrochures
+      );
+
+      if (unusedIds.length > 0) {
+        await Promise.allSettled(
+          unusedIds.map((publicId) => deleteCloudinaryAsset(publicId))
+        );
+      }
+    }
+  }
 
   return NextResponse.json({ brochure: brochureData, brochureId: savedId });
 }

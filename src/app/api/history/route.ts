@@ -1,13 +1,25 @@
-import { and, desc, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { activityLog, unitListings, unitSaleEvents, user } from "@/db/schema";
+import { activityLog, unitListings, user } from "@/db/schema";
+import { buildWeeklyUnitMetrics } from "@/lib/history-metrics";
 import { parseHistoryDateRange } from "@/lib/history-range";
 import { requireApiSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-type HistoryFilter = "all" | "sold" | "undo_sold" | "mutation";
+type HistoryFilter =
+  | "all"
+  | "sold"
+  | "undo_sold"
+  | "booked"
+  | "undo_booked"
+  | "mutation";
+
+const PRIVATE_NO_STORE_HEADERS = {
+  "Cache-Control": "private, no-store, must-revalidate",
+  Vary: "Cookie",
+} as const;
 
 export async function GET(request: Request) {
   const { errorResponse } = await requireApiSession(request.headers);
@@ -27,6 +39,10 @@ export async function GET(request: Request) {
     whereConditions.push(eq(activityLog.action, "sold"));
   } else if (typeParam === "undo_sold") {
     whereConditions.push(eq(activityLog.action, "undo_sold"));
+  } else if (typeParam === "booked") {
+    whereConditions.push(eq(activityLog.action, "booked"));
+  } else if (typeParam === "undo_booked") {
+    whereConditions.push(eq(activityLog.action, "undo_booked"));
   } else if (typeParam === "mutation") {
     whereConditions.push(
       inArray(activityLog.action, ["create", "update", "delete"])
@@ -43,7 +59,7 @@ export async function GET(request: Request) {
 
   const fourWeeksAgo = new Date(Date.now() - 28 * 24 * 60 * 60 * 1000);
 
-  const [logRows, saleEvents] = await Promise.all([
+  const [logRows, statusEvents] = await Promise.all([
     db
       .select({
         id: activityLog.id,
@@ -61,11 +77,29 @@ export async function GET(request: Request) {
       .limit(limit),
     db
       .select({
-        action: unitSaleEvents.action,
-        occurredAt: unitSaleEvents.occurredAt,
+        unitId: activityLog.entityId,
+        action: activityLog.action,
+        occurredAt: activityLog.createdAt,
+        summary: activityLog.summary,
+        currentUnitsBooked: unitListings.unitsBooked,
       })
-      .from(unitSaleEvents)
-      .where(gte(unitSaleEvents.occurredAt, fourWeeksAgo)),
+      .from(activityLog)
+      .innerJoin(
+        unitListings,
+        eq(activityLog.entityId, sql`${unitListings.id}::text`)
+      )
+      .where(
+        and(
+          eq(activityLog.entityType, "unit"),
+          inArray(activityLog.action, [
+            "sold",
+            "undo_sold",
+            "booked",
+            "undo_booked",
+          ]),
+          gte(activityLog.createdAt, fourWeeksAgo)
+        )
+      ),
   ]);
 
   // Ambil mapping unitId -> projectId agar tautan riwayat unit mengarah ke halaman Kelola Unit perumahan terkait
@@ -89,22 +123,10 @@ export async function GET(request: Request) {
     }
   }
 
-  const nowMs = Date.now();
-  const weekBuckets = [0, 0, 0, 0];
-  for (const evt of saleEvents) {
-    if (evt.action !== "sold") continue;
-    const diffDays = Math.floor(
-      (nowMs - new Date(evt.occurredAt).getTime()) / (24 * 60 * 60 * 1000)
-    );
-    const idxFromEnd = Math.min(Math.max(Math.floor(diffDays / 7), 0), 3);
-    const bucketIndex = 3 - idxFromEnd;
-    weekBuckets[bucketIndex] += 1;
-  }
-
-  const weeklySales = weekBuckets.map((total, index) => ({
-    label: `Minggu ${index + 1}`,
-    total,
-  }));
+  const { weeklySales, totals: weeklyTotals } = buildWeeklyUnitMetrics(
+    statusEvents,
+    Date.now()
+  );
 
   const items = logRows.map((row) => {
     let href: string | null = null;
@@ -137,6 +159,9 @@ export async function GET(request: Request) {
     };
   });
 
-  return NextResponse.json({ items, weeklySales });
+  return NextResponse.json(
+    { items, weeklySales, weeklyTotals },
+    { headers: PRIVATE_NO_STORE_HEADERS }
+  );
 }
 

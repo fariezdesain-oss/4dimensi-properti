@@ -20,6 +20,7 @@ import {
   toggleHousingTypeSelection,
   type HousingType,
 } from "@/lib/format";
+import { useDraftUploads } from "@/lib/draft-uploads";
 import { compressAndUploadPhoto } from "@/lib/image-upload";
 import { OFFLINE_MUTATION_MESSAGE, useOnlineStatus } from "@/lib/use-online-status";
 import { createProjectSchema, developerSchema } from "@/lib/validators";
@@ -48,6 +49,7 @@ const PAYMENT_METHOD_CHOICES: Array<{ id: PaymentMethodKey; label: string }> = [
 export default function PerumahanBaruPage() {
   const router = useRouter();
   const isOnline = useOnlineStatus();
+  const draftUploads = useDraftUploads();
 
   const [developers, setDevelopers] = useState<DevOption[]>([]);
   const [loadingDevs, setLoadingDevs] = useState(true);
@@ -116,6 +118,7 @@ export default function PerumahanBaruPage() {
       return;
     }
 
+    const prevPublicId = coverPhoto?.cloudinaryPublicId;
     setErrorMsg(null);
     setUploadingPhoto(true);
     setPhotoStatusMsg("Mengompres foto sampul (kualitas HD hingga 2560 px)...");
@@ -134,6 +137,7 @@ export default function PerumahanBaruPage() {
         assetCategory: "property_photo",
         onProgress: (info) => setPhotoStatusMsg(info.message),
       });
+      draftUploads.replace(prevPublicId, uploaded.cloudinaryPublicId);
       setCoverPhoto({
         cloudinaryPublicId: uploaded.cloudinaryPublicId,
         url: uploaded.url,
@@ -176,6 +180,7 @@ export default function PerumahanBaruPage() {
       return;
     }
 
+    const prevPublicId = siteplanDraft?.cloudinaryPublicId;
     setErrorMsg(null);
     setUploadingSiteplan(true);
     setSiteplanStatusMsg("Mengompres gambar siteplan (HD hingga 2560 px)...");
@@ -193,6 +198,7 @@ export default function PerumahanBaruPage() {
         assetCategory: "siteplan",
         onProgress: (info) => setSiteplanStatusMsg(info.message),
       });
+      draftUploads.replace(prevPublicId, uploaded.cloudinaryPublicId);
       setSiteplanDraft({
         cloudinaryPublicId: uploaded.cloudinaryPublicId,
         url: uploaded.url,
@@ -352,6 +358,7 @@ export default function PerumahanBaruPage() {
         return;
       }
 
+      draftUploads.commit();
       router.replace(`/perumahan/${data.project.id}?created=1`);
     } catch {
       setErrorMsg(
@@ -687,6 +694,9 @@ export default function PerumahanBaruPage() {
                   className="vk-btn vk-btn--ghost vk-btn--lg"
                   disabled={uploadingPhoto}
                   onClick={() => {
+                    if (coverPhoto?.cloudinaryPublicId) {
+                      void draftUploads.discard(coverPhoto.cloudinaryPublicId);
+                    }
                     setCoverPhoto(null);
                     setPhotoStatusMsg(null);
                   }}
@@ -751,6 +761,9 @@ export default function PerumahanBaruPage() {
                   className="vk-btn vk-btn--ghost"
                   disabled={uploadingSiteplan}
                   onClick={() => {
+                    if (siteplanDraft?.cloudinaryPublicId) {
+                      void draftUploads.discard(siteplanDraft.cloudinaryPublicId);
+                    }
                     setSiteplanDraft(null);
                     setSiteplanStatusMsg(null);
                   }}
@@ -795,7 +808,11 @@ export default function PerumahanBaruPage() {
         </RevealCard>
 
         <div className="bento-actionbar">
-          <Link href="/" className="vk-btn vk-btn--lg sm:min-w-[96px]">
+          <Link
+            href="/"
+            onClick={() => void draftUploads.discardAll()}
+            className="vk-btn vk-btn--lg sm:min-w-[96px]"
+          >
             Batal
           </Link>
           <button

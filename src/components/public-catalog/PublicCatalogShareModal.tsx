@@ -535,6 +535,7 @@ export function PublicCatalogShareModal({
       }}
       title={modalTitle}
       maxWidth="820px"
+      compactMobile
       footer={
         viewMode === "list" ? (
           <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -564,22 +565,22 @@ export function PublicCatalogShareModal({
             </div>
           </div>
         ) : (
-          <div className="flex w-full flex-wrap items-center justify-between gap-2">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-between">
             <button
               type="button"
               disabled={saving}
               onClick={backToList}
-              className="vk-btn vk-btn--lg"
+              className="vk-btn vk-btn--lg justify-center !min-h-[40px] !px-3 !text-[13px] sm:!min-h-[44px] sm:!px-4 sm:!text-sm"
             >
               <ArrowLeft size={16} aria-hidden="true" />
               <span>Daftar Link</span>
             </button>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
               <button
                 type="button"
                 disabled={saving}
                 onClick={() => void saveCatalog(false)}
-                className="vk-btn vk-btn--lg"
+                className="vk-btn vk-btn--lg justify-center !min-h-[40px] !px-3 !text-[13px] sm:!min-h-[44px] sm:!px-4 sm:!text-sm"
               >
                 {saving
                   ? "Menyimpan..."
@@ -591,7 +592,7 @@ export function PublicCatalogShareModal({
                 type="button"
                 disabled={saving}
                 onClick={() => void saveCatalog(true)}
-                className="vk-btn vk-btn--primary vk-btn--lg"
+                className="vk-btn vk-btn--primary vk-btn--lg col-span-2 w-full justify-center !min-h-[42px] !px-3 !text-[13.5px] sm:col-span-1 sm:w-auto sm:!min-h-[44px] sm:!px-4 sm:!text-sm"
               >
                 <ExternalLink size={16} aria-hidden="true" />
                 <span>
@@ -915,10 +916,10 @@ export function PublicCatalogShareModal({
             )}
           </>
         ) : (
-          <div className="flex flex-col gap-5">
-            <div className="rounded-xl border border-[#C6E3D5] bg-[#ECF6F1] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[#134E3A] dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-200 flex items-start gap-2.5">
+          <div className="flex flex-col gap-3.5 sm:gap-5">
+            <div className="rounded-xl border border-[#C6E3D5] bg-[#ECF6F1] px-3 py-2 sm:px-3.5 sm:py-2.5 text-[11.5px] sm:text-[12.5px] leading-snug sm:leading-relaxed text-[#134E3A] dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-200 flex items-start gap-2 sm:gap-2.5">
               <Info
-                size={16}
+                size={15}
                 className="mt-0.5 shrink-0"
                 aria-hidden="true"
               />
@@ -931,7 +932,10 @@ export function PublicCatalogShareModal({
 
             {/* Langkah 1: Nama Link (Biar Mudah Diingat) */}
             <section className="bento-field">
-              <label className="bento-label" htmlFor="catalog-client-label">
+              <label
+                className="bento-label !text-[13px] sm:!text-[13.5px]"
+                htmlFor="catalog-client-label"
+              >
                 1. Nama Link (Biar Mudah Diingat)
               </label>
               <input
@@ -941,10 +945,10 @@ export function PublicCatalogShareModal({
                 onChange={(e) => setLabel(e.target.value)}
                 placeholder="Misal: Pak Andi - Subsidi, Lead IG Bu Sari, Promo Mertoyudan..."
                 maxLength={100}
-                className="bento-input"
+                className="bento-input !min-h-[40px] sm:!min-h-[44px] !text-[13.5px] sm:!text-sm"
               />
               <span
-                className="bento-hint !text-[11.5px]"
+                className="bento-hint !text-[11px] sm:!text-[11.5px] !leading-snug"
                 style={{ margin: 0 }}
               >
                 Terserah Anda mau kasih nama apa agar mudah diingat. Hanya
@@ -953,33 +957,36 @@ export function PublicCatalogShareModal({
             </section>
 
             {/* Langkah 2: Pemilihan Wajib Perumahan */}
-            <section className="flex flex-col gap-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
+            <section className="flex flex-col gap-2 sm:gap-2.5">
+              <div className="flex flex-col gap-1">
+                <div className="flex items-start justify-between gap-2">
                   <h3
-                    className="font-semibold text-[14.5px]"
+                    className="font-semibold text-[13.5px] sm:text-[14.5px] leading-snug"
                     style={{ color: "var(--vk-color-text)", margin: 0 }}
                   >
                     2. Pilih Perumahan yang Ditampilkan (Wajib)
                   </h3>
-                  <p className="bento-hint !text-[12px]" style={{ margin: 0 }}>
-                    Hanya perumahan yang dicentang yang muncul di link ini.
-                    Tombol Google Maps pada detailnya otomatis terkunci.
-                  </p>
+                  <span
+                    className={`bento-badge shrink-0 !text-[11px] !px-2 !py-0.5 ${
+                      validSelectedCount > 0
+                        ? "bento-badge--ok"
+                        : "bento-badge--warn"
+                    }`}
+                  >
+                    {validSelectedCount} dari {projectOptions.length} dipilih
+                  </span>
                 </div>
-                <span
-                  className={`bento-badge shrink-0 ${
-                    validSelectedCount > 0
-                      ? "bento-badge--ok"
-                      : "bento-badge--warn"
-                  }`}
+                <p
+                  className="bento-hint !text-[11.5px] sm:!text-[12px] !leading-snug"
+                  style={{ margin: 0 }}
                 >
-                  {validSelectedCount} dari {projectOptions.length} dipilih
-                </span>
+                  Hanya perumahan yang dicentang yang muncul di link ini.
+                  Tombol Google Maps pada detailnya otomatis terkunci.
+                </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="relative min-w-[200px] flex-1">
+              <div className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2">
+                <div className="relative w-full sm:min-w-[200px] sm:flex-1">
                   <Search
                     size={16}
                     className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
@@ -995,27 +1002,29 @@ export function PublicCatalogShareModal({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Cari nama perumahan atau daerah..."
-                    className="bento-input w-full !pl-9"
+                    className="bento-input w-full !pl-9 !min-h-[38px] sm:!min-h-[42px] !text-[13px] sm:!text-sm"
                   />
                 </div>
-                <button
-                  type="button"
-                  onClick={handleSelectAllActive}
-                  className="vk-btn !min-h-[40px] !px-3 !text-[12.5px]"
-                >
-                  Pilih Semua Aktif
-                </button>
-                <button
-                  type="button"
-                  onClick={handleClearSelection}
-                  className="vk-btn !min-h-[40px] !px-3 !text-[12.5px]"
-                >
-                  Bersihkan
-                </button>
+                <div className="grid grid-cols-2 gap-1.5 sm:flex sm:w-auto sm:gap-2">
+                  <button
+                    type="button"
+                    onClick={handleSelectAllActive}
+                    className="vk-btn !min-h-[36px] sm:!min-h-[40px] !px-2.5 sm:!px-3 !text-[12px] sm:!text-[12.5px] justify-center"
+                  >
+                    Pilih Semua Aktif
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleClearSelection}
+                    className="vk-btn !min-h-[36px] sm:!min-h-[40px] !px-2.5 sm:!px-3 !text-[12px] sm:!text-[12.5px] justify-center"
+                  >
+                    Bersihkan
+                  </button>
+                </div>
               </div>
 
               <div
-                className="max-h-[240px] overflow-y-auto rounded-xl border p-1.5 flex flex-col gap-1"
+                className="max-h-[210px] sm:max-h-[240px] overflow-y-auto rounded-xl border p-1.5 flex flex-col gap-1"
                 style={{
                   borderColor: "var(--vk-color-border)",
                   backgroundColor: "var(--vk-color-surface-alt)",
@@ -1038,7 +1047,7 @@ export function PublicCatalogShareModal({
                     return (
                       <label
                         key={project.id}
-                        className="flex min-h-[52px] items-center gap-3 rounded-lg border px-2.5 py-1.5 cursor-pointer transition-colors"
+                        className="flex min-h-[46px] sm:min-h-[52px] items-center gap-2 sm:gap-3 rounded-lg border px-2 sm:px-2.5 py-1.5 cursor-pointer transition-colors"
                         style={{
                           borderColor: checked
                             ? "var(--vk-color-primary)"
@@ -1055,7 +1064,7 @@ export function PublicCatalogShareModal({
                           className="h-5 w-5 shrink-0 accent-[#0F5132] cursor-pointer"
                         />
                         <div
-                          className="h-10 w-14 shrink-0 overflow-hidden rounded-md border"
+                          className="h-9 w-12 sm:h-10 sm:w-14 shrink-0 overflow-hidden rounded-md border"
                           style={{
                             borderColor: "var(--vk-color-border)",
                             backgroundColor: "var(--vk-color-surface-alt)",
@@ -1074,7 +1083,7 @@ export function PublicCatalogShareModal({
                         </div>
                         <div className="min-w-0 flex-1">
                           <p
-                            className="truncate font-semibold text-[13.5px]"
+                            className="truncate font-semibold text-[13px] sm:text-[13.5px]"
                             style={{ color: "var(--vk-color-text)", margin: 0 }}
                           >
                             {project.name}
@@ -1106,21 +1115,24 @@ export function PublicCatalogShareModal({
             </section>
 
             {/* Langkah 3: Pilih 6 Gaya Katalog */}
-            <section className="flex flex-col gap-2.5">
+            <section className="flex flex-col gap-2 sm:gap-2.5">
               <div>
                 <h3
-                  className="font-semibold text-[14.5px]"
+                  className="font-semibold text-[13.5px] sm:text-[14.5px]"
                   style={{ color: "var(--vk-color-text)", margin: 0 }}
                 >
                   3. Pilih Gaya Katalog Publik (6 Pilihan Elegan)
                 </h3>
-                <p className="bento-hint !text-[12px]" style={{ margin: 0 }}>
+                <p
+                  className="bento-hint !text-[11.5px] sm:!text-[12px]"
+                  style={{ margin: 0 }}
+                >
                   Berlaku khusus untuk link ini, tidak memengaruhi link lain.
                 </p>
               </div>
 
               <div
-                className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3"
+                className="grid grid-cols-2 gap-2 sm:gap-2.5 md:grid-cols-3"
                 role="radiogroup"
                 aria-label="Pilihan 6 gaya katalog publik"
               >
@@ -1133,7 +1145,7 @@ export function PublicCatalogShareModal({
                       role="radio"
                       aria-checked={active}
                       onClick={() => setLayoutId(layout.id)}
-                      className="flex flex-col gap-2 rounded-xl border p-2.5 text-left transition cursor-pointer"
+                      className="flex flex-col gap-1.5 sm:gap-2 rounded-xl border p-2 sm:p-2.5 text-left transition cursor-pointer"
                       style={{
                         borderColor: active
                           ? "var(--vk-color-primary)"
@@ -1182,14 +1194,14 @@ export function PublicCatalogShareModal({
             </section>
 
             {/* Langkah 4: Judul Publik & Kontak Sales */}
-            <section className="flex flex-col gap-2.5">
+            <section className="flex flex-col gap-2 sm:gap-2.5">
               <h3
-                className="font-semibold text-[14.5px]"
+                className="font-semibold text-[13.5px] sm:text-[14.5px]"
                 style={{ color: "var(--vk-color-text)", margin: 0 }}
               >
                 4. Judul Publik & Kontak Sales
               </h3>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
                 <div className="bento-field">
                   <label className="bento-label" htmlFor="catalog-title">
                     Judul Katalog Publik (Opsional)
@@ -1201,7 +1213,7 @@ export function PublicCatalogShareModal({
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="Katalog Perumahan Pilihan"
                     maxLength={120}
-                    className="bento-input"
+                    className="bento-input !min-h-[40px] sm:!min-h-[44px] !text-[13.5px] sm:!text-sm"
                   />
                 </div>
                 <div className="bento-field">
@@ -1215,7 +1227,7 @@ export function PublicCatalogShareModal({
                     onChange={(e) => setSubtitle(e.target.value)}
                     placeholder="Daftar hunian aktif siap survei dan konsultasi KPR"
                     maxLength={240}
-                    className="bento-input"
+                    className="bento-input !min-h-[40px] sm:!min-h-[44px] !text-[13.5px] sm:!text-sm"
                   />
                 </div>
                 <div className="bento-field">
@@ -1229,7 +1241,7 @@ export function PublicCatalogShareModal({
                     onChange={(e) => setSalesName(e.target.value)}
                     placeholder="Nama Anda"
                     maxLength={120}
-                    className="bento-input"
+                    className="bento-input !min-h-[40px] sm:!min-h-[44px] !text-[13.5px] sm:!text-sm"
                   />
                 </div>
                 <div className="bento-field">
@@ -1243,7 +1255,7 @@ export function PublicCatalogShareModal({
                     onChange={(e) => setWhatsappNumber(e.target.value)}
                     placeholder="0812xxxxxxxx"
                     maxLength={40}
-                    className="bento-input"
+                    className="bento-input !min-h-[40px] sm:!min-h-[44px] !text-[13.5px] sm:!text-sm"
                   />
                   {ownerWaPreview ? (
                     <span
