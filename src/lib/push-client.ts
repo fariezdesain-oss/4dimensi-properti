@@ -135,3 +135,49 @@ export async function unsubscribeCurrentDeviceFromPush(): Promise<void> {
     // Abaikan error unsubscribe
   }
 }
+
+export async function syncActivePushSubscriptionToCurrentUser(): Promise<boolean> {
+  if (!isWebPushSupported() || Notification.permission !== "granted") {
+    return false;
+  }
+
+  try {
+    const subscription = await getCurrentPushSubscription();
+    if (!subscription) return false;
+
+    const json = subscription.toJSON();
+    const endpoint = json.endpoint?.trim();
+    const p256dh = json.keys?.p256dh?.trim();
+    const auth = json.keys?.auth?.trim();
+    if (!endpoint || !p256dh || !auth) return false;
+
+    const res = await fetch("/api/push/subscribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        endpoint,
+        keys: { p256dh, auth },
+      }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function detachCurrentDevicePushSubscription(): Promise<void> {
+  const existing = await getCurrentPushSubscription();
+  const endpoint = existing?.endpoint?.trim();
+  if (!endpoint) return;
+
+  try {
+    await fetch("/api/push/subscribe", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ endpoint }),
+      keepalive: true,
+    });
+  } catch {
+    // Pelepasan langganan push bersifat best-effort agar logout tidak terhambat
+  }
+}

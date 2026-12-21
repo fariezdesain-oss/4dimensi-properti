@@ -27,6 +27,7 @@ interface PublicPhotoGalleryProps {
   photos: PublicProjectPhoto[];
   onOpenLightbox: (index: number) => void;
   brochureId?: string | null;
+  brochureCatalogId?: string | null;
   sectionId?: string;
 }
 
@@ -41,6 +42,7 @@ export function PublicPhotoGallery({
   photos,
   onOpenLightbox,
   brochureId,
+  brochureCatalogId,
   sectionId = "galeri-foto",
 }: PublicPhotoGalleryProps) {
   const [slideIdx, setSlideIdx] = useState(0);
@@ -525,7 +527,11 @@ export function PublicPhotoGallery({
 
         {isTightMosaic && brochureId ? (
           <Link
-            href={`/brosur/${brochureId}`}
+            href={
+              brochureCatalogId
+                ? `/brosur/${brochureId}?fromCatalog=${brochureCatalogId}`
+                : `/brosur/${brochureId}`
+            }
             className="dp-pub-btn dp-pub-btn--sm !bg-white/95 !text-[#18342A] !border-white/90 shadow-md"
           >
             <FileText size={14} aria-hidden="true" />

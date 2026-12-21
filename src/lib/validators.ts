@@ -410,6 +410,15 @@ export const profileUpdateSchema = z.object({
     .trim()
     .min(2, "Nama wajib diisi minimal 2 karakter.")
     .max(80, "Nama maksimal 80 karakter."),
+  phone: z.preprocess(
+    (v) => (typeof v === "string" && v.trim() === "" ? null : v),
+    z
+      .string()
+      .trim()
+      .max(40, "Nomor kontak maksimal 40 karakter.")
+      .nullable()
+      .optional()
+  ),
   image: z.preprocess(
     emptyToNull,
     z

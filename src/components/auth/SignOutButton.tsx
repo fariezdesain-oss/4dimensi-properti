@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { LogOut } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
+import { detachCurrentDevicePushSubscription } from "@/lib/push-client";
 
 export function SignOutButton({
   className = "vk-btn vk-btn--danger vk-btn--lg vk-btn--block",
@@ -18,6 +19,7 @@ export function SignOutButton({
   async function handleSignOut() {
     setLoading(true);
     try {
+      await detachCurrentDevicePushSubscription();
       await authClient.signOut();
       router.replace("/masuk");
       router.refresh();

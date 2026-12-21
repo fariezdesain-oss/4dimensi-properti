@@ -12,7 +12,7 @@ import { resolvePublicMapsState } from "@/lib/public-project";
 export const dynamic = "force-dynamic";
 
 export async function POST(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
@@ -23,15 +23,33 @@ export async function POST(
       { status: 400 }
     );
   }
+  const { searchParams } = new URL(request.url);
+  const rawFromCatalog = searchParams.get("fromCatalog");
+  const forceHideMaps = Boolean(
+    rawFromCatalog && validateUuid(rawFromCatalog)
+  );
 
   const [shareRow] = await db
     .select({
+      id: publicProjectShares.id,
       projectId: publicProjectShares.projectId,
+      ownerId: publicProjectShares.ownerId,
       hideMaps: publicProjectShares.hideMaps,
+      isActive: publicProjectShares.isActive,
     })
     .from(publicProjectShares)
     .where(eq(publicProjectShares.id, targetId))
     .limit(1);
+
+  if (shareRow && shareRow.isActive === false) {
+    return NextResponse.json(
+      {
+        error:
+          "Tautan detail perumahan ini sedang dinonaktifkan oleh sales.",
+      },
+      { status: 404 }
+    );
+  }
 
   const projectId = shareRow?.projectId ?? targetId;
 
@@ -41,6 +59,7 @@ export async function POST(
       name: projects.name,
       mapsUrl: projects.mapsUrl,
       hideMaps: projects.hideMaps,
+      createdBy: projects.createdBy,
     })
     .from(projects)
     .where(eq(projects.id, projectId))
@@ -57,15 +76,21 @@ export async function POST(
     rawMapsUrl: projectRow.mapsUrl,
     projectHideMaps: Boolean(projectRow.hideMaps),
     shareHideMaps: shareRow?.hideMaps ?? null,
+    forceHideMaps,
   });
 
   if (!mapsState.mapsHidden) {
     return NextResponse.json({ ok: true, notified: false });
   }
 
-  if (!shouldNotifyMapsRequest(`public:${projectRow.id}`)) {
+  const throttleKey = shareRow
+    ? `share:${shareRow.id}`
+    : `public:${projectRow.id}`;
+  if (!shouldNotifyMapsRequest(throttleKey)) {
     return NextResponse.json({ ok: true, notified: false, throttled: true });
   }
+
+  const targetUserId = shareRow?.ownerId ?? projectRow.createdBy ?? null;
 
   await createAndPushNotifications([
     {
@@ -73,6 +98,7 @@ export async function POST(
       projectId: projectRow.id,
       unitListingId: null,
       actorId: null,
+      targetUserId,
       projectName: projectRow.name,
       message: `Klien membuka tombol lokasi Google Maps pada tampilan publik ${projectRow.name}. Segera hubungi/kirimkan lokasi ke klien.`,
     },

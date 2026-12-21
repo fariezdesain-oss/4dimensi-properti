@@ -6,7 +6,10 @@ import {
   unitListings,
   type NotificationType,
 } from "@/db/schema";
-import { sendWebPushToAllSubscribers } from "@/lib/web-push";
+import {
+  sendWebPushToAllSubscribers,
+  sendWebPushToUser,
+} from "@/lib/web-push";
 
 export type { NotificationType };
 
@@ -17,6 +20,7 @@ export interface CreateNotificationInput {
   projectId: string | null;
   unitListingId?: string | null;
   actorId: string | null;
+  targetUserId?: string | null;
   message: string;
   projectName?: string | null;
 }
@@ -114,13 +118,19 @@ export function dispatchWebPushNotifications(
   rows: CreateNotificationInput[]
 ): void {
   for (const row of rows) {
-    void sendWebPushToAllSubscribers({
+    const payload = {
       title: getNotificationTitle(row.type, row.projectName),
       body: row.message,
       url: getNotificationTargetUrl(row.type, row.projectId),
       tag: row.projectId ? `${row.type}:${row.projectId}` : row.type,
       type: row.type,
-    });
+    };
+    const targetUserId = row.targetUserId?.trim();
+    if (targetUserId) {
+      void sendWebPushToUser(targetUserId, payload);
+    } else {
+      void sendWebPushToAllSubscribers(payload);
+    }
   }
 }
 
@@ -136,6 +146,7 @@ export async function createAndPushNotifications(
         projectId: row.projectId,
         unitListingId: row.unitListingId ?? null,
         actorId: row.actorId,
+        targetUserId: row.targetUserId?.trim() || null,
         message: row.message,
       }))
     );

@@ -7,6 +7,7 @@ import {
   playNotificationChime,
   primeNotificationAudio,
 } from "@/lib/notification-sound";
+import { syncActivePushSubscriptionToCurrentUser } from "@/lib/push-client";
 
 interface LiveToast {
   id: string;
@@ -117,6 +118,7 @@ export function NotificationRealtimeBridge() {
     };
 
     void checkUnread();
+    void syncActivePushSubscriptionToCurrentUser();
 
     const intervalId = window.setInterval(() => {
       if (document.visibilityState === "visible") {

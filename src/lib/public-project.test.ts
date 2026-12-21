@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { projects, projectBrochures, publicProjectShares } from "@/db/schema";
+import { projects, projectBrochures, publicProjectShares, user } from "@/db/schema";
 
 const { mockSelect } = vi.hoisted(() => ({
   mockSelect: vi.fn(),
@@ -56,6 +56,84 @@ describe("getUserProjectShareDraft", () => {
               // existing share query
               limit: async () => [],
               // latest share query
+              orderBy: () => ({
+                limit: async () => [
+                  {
+                    layoutId: "editorial_luxury",
+                    salesName: "Nama Lama Share",
+                    whatsappNumber: null,
+                  },
+                ],
+              }),
+            }),
+          };
+        }
+        if (table === projectBrochures) {
+          return {
+            where: () => ({
+              limit: async () => [],
+              orderBy: () => ({
+                limit: async () => [
+                  {
+                    templateId: "navy_chevron",
+                    themeId: "template_default",
+                    config: {
+                      contact: {
+                        salesName: "Nama Lama Brosur",
+                        whatsappNumber: "081234567890",
+                      },
+                    },
+                  },
+                ],
+              }),
+            }),
+          };
+        }
+        if (table === user) {
+          return {
+            where: () => ({
+              limit: async () => [{ name: "Nama Profil Baru", phone: "083110396009" }],
+            }),
+          };
+        }
+        return makeSelectChain([]).from(table);
+      },
+    }));
+
+    const result = await getUserProjectShareDraft(
+      PROJ_ID,
+      "user-1",
+      "Nama Profil Baru"
+    );
+
+    expect(result.status).toBe("ok");
+    if (result.status !== "ok") return;
+    expect(result.share.salesName).toBe("Nama Profil Baru");
+    expect(result.share.whatsappNumber).toBe("083110396009");
+    expect(result.share.layoutId).toBe("editorial_luxury");
+  });
+
+  it("falls back to stale latestShare/latestBrochure WhatsApp when profile phone is null", async () => {
+    mockSelect.mockImplementation(() => ({
+      from: (table: unknown) => {
+        if (table === projects) {
+          return {
+            where: () => ({
+              limit: async () => [{ id: PROJ_ID }],
+            }),
+          };
+        }
+        if (table === user) {
+          return {
+            where: () => ({
+              limit: async () => [{ name: "Nama Profil Baru", phone: null }],
+            }),
+          };
+        }
+        if (table === publicProjectShares) {
+          return {
+            where: () => ({
+              limit: async () => [],
               orderBy: () => ({
                 limit: async () => [
                   {
@@ -201,5 +279,25 @@ describe("resolvePublicMapsState", () => {
         shareHideMaps: true,
       })
     ).toEqual({ mapsUrl: null, mapsHidden: true });
+  });
+
+  it("forces maps hidden when forceHideMaps is true even if project and share allow maps", () => {
+    expect(
+      resolvePublicMapsState({
+        rawMapsUrl: sampleUrl,
+        projectHideMaps: false,
+        shareHideMaps: false,
+        forceHideMaps: true,
+      })
+    ).toEqual({ mapsUrl: null, mapsHidden: true });
+
+    expect(
+      resolvePublicMapsState({
+        rawMapsUrl: null,
+        projectHideMaps: false,
+        shareHideMaps: false,
+        forceHideMaps: true,
+      })
+    ).toEqual({ mapsUrl: null, mapsHidden: false });
   });
 });

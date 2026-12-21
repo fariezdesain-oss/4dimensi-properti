@@ -290,10 +290,16 @@ export const notifications = pgTable(
     actorId: text("actor_id").references(() => user.id, {
       onDelete: "set null",
     }),
+    targetUserId: text("target_user_id").references(() => user.id, {
+      onDelete: "cascade",
+    }),
     message: text("message").notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
-  (table) => [index("notifications_created_at_idx").on(table.createdAt)]
+  (table) => [
+    index("notifications_created_at_idx").on(table.createdAt),
+    index("notifications_target_user_idx").on(table.targetUserId),
+  ]
 );
 
 export const notificationReads = pgTable(
@@ -383,6 +389,8 @@ export const publicProjectShares = pgTable(
     ownerId: text("owner_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    label: text("label"),
+    isActive: boolean("is_active").default(true).notNull(),
     salesName: text("sales_name"),
     whatsappNumber: text("whatsapp_number"),
     hideMaps: boolean("hide_maps"),
@@ -394,11 +402,41 @@ export const publicProjectShares = pgTable(
       .notNull(),
   },
   (table) => [
-    uniqueIndex("public_project_shares_project_owner_idx").on(
+    index("public_project_shares_project_owner_idx").on(
       table.projectId,
       table.ownerId
     ),
     index("public_project_shares_owner_id_idx").on(table.ownerId),
+    index("public_project_shares_owner_updated_idx").on(
+      table.ownerId,
+      table.updatedAt
+    ),
+  ]
+);
+
+export const userProjectLayoutPreferences = pgTable(
+  "user_project_layout_preferences",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    layoutId: text("layout_id").default("portal_modern").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("user_project_layout_prefs_project_owner_idx").on(
+      table.projectId,
+      table.ownerId
+    ),
+    index("user_project_layout_prefs_owner_idx").on(table.ownerId),
   ]
 );
 
@@ -455,6 +493,7 @@ export const publicCatalogShares = pgTable(
     ownerId: text("owner_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    label: text("label"),
     layoutId: text("layout_id").default("signature_gallery").notNull(),
     selectedProjectIds: jsonb("selected_project_ids")
       .$type<string[]>()
@@ -469,5 +508,11 @@ export const publicCatalogShares = pgTable(
       .$onUpdate(() => new Date())
       .notNull(),
   },
-  (table) => [uniqueIndex("public_catalog_shares_owner_idx").on(table.ownerId)]
+  (table) => [
+    index("public_catalog_shares_owner_idx").on(table.ownerId),
+    index("public_catalog_shares_owner_updated_idx").on(
+      table.ownerId,
+      table.updatedAt
+    ),
+  ]
 );

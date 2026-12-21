@@ -10,6 +10,7 @@ import {
   publicProjectShares,
   unitListings,
   user,
+  userProjectLayoutPreferences,
 } from "@/db/schema";
 import { validateUuid } from "@/lib/api-utils";
 import { brochurePayloadSchema } from "@/lib/brochure/schema";
@@ -73,41 +74,139 @@ export interface UserCatalogShareDraft {
   whatsappNumber: string | null;
 }
 
+export interface UserCatalogShareItem {
+  catalogId: string;
+  label: string | null;
+  layoutId: PublicCatalogLayoutId;
+  selectedProjectIds: string[];
+  selectedProjectNames: string[];
+  title: string | null;
+  subtitle: string | null;
+  salesName: string | null;
+  whatsappNumber: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UserCatalogSharesList {
+  shares: UserCatalogShareItem[];
+  defaults: {
+    salesName: string | null;
+    whatsappNumber: string | null;
+  };
+}
+
 export type PublicCatalogResult =
   | { status: "invalid_id" }
   | { status: "not_found" }
   | { status: "ok"; catalog: PublicCatalogData };
 
-export async function getUserCatalogShareDraft(
+export async function listUserCatalogShares(
   ownerId: string,
   fallbackSalesName: string | null
-): Promise<UserCatalogShareDraft> {
-  const [existing] = await db
-    .select({
-      id: publicCatalogShares.id,
-      layoutId: publicCatalogShares.layoutId,
-      selectedProjectIds: publicCatalogShares.selectedProjectIds,
-      title: publicCatalogShares.title,
-      subtitle: publicCatalogShares.subtitle,
-      salesName: publicCatalogShares.salesName,
-      whatsappNumber: publicCatalogShares.whatsappNumber,
-    })
-    .from(publicCatalogShares)
-    .where(eq(publicCatalogShares.ownerId, ownerId))
-    .limit(1);
+): Promise<UserCatalogSharesList> {
+  const [rows, ownerRows] = await Promise.all([
+    db
+      .select({
+        id: publicCatalogShares.id,
+        label: publicCatalogShares.label,
+        layoutId: publicCatalogShares.layoutId,
+        selectedProjectIds: publicCatalogShares.selectedProjectIds,
+        title: publicCatalogShares.title,
+        subtitle: publicCatalogShares.subtitle,
+        salesName: publicCatalogShares.salesName,
+        whatsappNumber: publicCatalogShares.whatsappNumber,
+        createdAt: publicCatalogShares.createdAt,
+        updatedAt: publicCatalogShares.updatedAt,
+      })
+      .from(publicCatalogShares)
+      .where(eq(publicCatalogShares.ownerId, ownerId))
+      .orderBy(
+        desc(publicCatalogShares.updatedAt),
+        desc(publicCatalogShares.createdAt)
+      ),
+    db
+      .select({ name: user.name, phone: user.phone })
+      .from(user)
+      .where(eq(user.id, ownerId))
+      .limit(1),
+  ]);
 
-  if (existing) {
-    const cleanIds = Array.isArray(existing.selectedProjectIds)
-      ? existing.selectedProjectIds.filter((id): id is string => typeof id === "string")
+  const profileName =
+    ownerRows[0]?.name?.trim() || fallbackSalesName?.trim() || null;
+  const profilePhone = ownerRows[0]?.phone?.trim() || null;
+
+  const uniqueIds = new Set<string>();
+  for (const row of rows) {
+    const rawList = Array.isArray(row.selectedProjectIds)
+      ? row.selectedProjectIds
       : [];
+    for (const id of rawList) {
+      if (typeof id === "string" && validateUuid(id)) {
+        uniqueIds.add(id);
+      }
+    }
+  }
+
+  const projectNameById = new Map<string, string>();
+  if (uniqueIds.size > 0) {
+    const projectRows = await db
+      .select({ id: projects.id, name: projects.name })
+      .from(projects)
+      .where(inArray(projects.id, Array.from(uniqueIds)));
+    for (const p of projectRows) {
+      projectNameById.set(p.id, p.name);
+    }
+  }
+
+  const shares: UserCatalogShareItem[] = rows.map((row) => {
+    const cleanIds = Array.isArray(row.selectedProjectIds)
+      ? row.selectedProjectIds.filter(
+          (id): id is string => typeof id === "string" && Boolean(validateUuid(id))
+        )
+      : [];
+    const seen = new Set<string>();
+    const dedupedIds: string[] = [];
+    for (const id of cleanIds) {
+      if (!seen.has(id)) {
+        seen.add(id);
+        dedupedIds.push(id);
+      }
+    }
+    const selectedProjectNames = dedupedIds
+      .map((id) => projectNameById.get(id))
+      .filter((name): name is string => Boolean(name));
+
     return {
-      catalogId: existing.id,
-      layoutId: normalizePublicCatalogLayoutId(existing.layoutId),
-      selectedProjectIds: cleanIds,
-      title: existing.title ?? null,
-      subtitle: existing.subtitle ?? null,
-      salesName: existing.salesName?.trim() || fallbackSalesName?.trim() || null,
-      whatsappNumber: existing.whatsappNumber?.trim() || null,
+      catalogId: row.id,
+      label: row.label ?? null,
+      layoutId: normalizePublicCatalogLayoutId(row.layoutId),
+      selectedProjectIds: dedupedIds,
+      selectedProjectNames,
+      title: row.title ?? null,
+      subtitle: row.subtitle ?? null,
+      salesName: row.salesName?.trim() || null,
+      whatsappNumber: row.whatsappNumber?.trim() || null,
+      createdAt:
+        row.createdAt instanceof Date
+          ? row.createdAt.toISOString()
+          : String(row.createdAt),
+      updatedAt:
+        row.updatedAt instanceof Date
+          ? row.updatedAt.toISOString()
+          : String(row.updatedAt),
+    };
+  });
+
+  if (shares.length > 0) {
+    const latestWithPhone = shares.find((s) => Boolean(s.whatsappNumber));
+    const latest = shares[0];
+    return {
+      shares,
+      defaults: {
+        salesName: profileName || latest.salesName || null,
+        whatsappNumber: profilePhone || latestWithPhone?.whatsappNumber || null,
+      },
     };
   }
 
@@ -133,9 +232,103 @@ export async function getUserCatalogShareDraft(
       .limit(1),
   ]);
 
-  let inheritedWhatsapp = latestShareRows[0]?.whatsappNumber?.trim() || null;
+  let inheritedWhatsapp =
+    profilePhone || latestShareRows[0]?.whatsappNumber?.trim() || null;
   const inheritedSalesName =
-    fallbackSalesName?.trim() || latestShareRows[0]?.salesName?.trim() || null;
+    profileName || latestShareRows[0]?.salesName?.trim() || null;
+
+  if (!inheritedWhatsapp && latestBrochureRows[0]) {
+    const parsedBrochure = brochurePayloadSchema.safeParse({
+      templateId: latestBrochureRows[0].templateId,
+      themeId: latestBrochureRows[0].themeId,
+      config: latestBrochureRows[0].config,
+    });
+    if (parsedBrochure.success) {
+      inheritedWhatsapp =
+        parsedBrochure.data.config.contact?.whatsappNumber?.trim() || null;
+    }
+  }
+
+  return {
+    shares,
+    defaults: {
+      salesName: inheritedSalesName,
+      whatsappNumber: inheritedWhatsapp,
+    },
+  };
+}
+
+export async function getUserCatalogShareDraft(
+  ownerId: string,
+  fallbackSalesName: string | null
+): Promise<UserCatalogShareDraft> {
+  const [existingRows, ownerRows] = await Promise.all([
+    db
+      .select({
+        id: publicCatalogShares.id,
+        layoutId: publicCatalogShares.layoutId,
+        selectedProjectIds: publicCatalogShares.selectedProjectIds,
+        title: publicCatalogShares.title,
+        subtitle: publicCatalogShares.subtitle,
+        salesName: publicCatalogShares.salesName,
+        whatsappNumber: publicCatalogShares.whatsappNumber,
+      })
+      .from(publicCatalogShares)
+      .where(eq(publicCatalogShares.ownerId, ownerId))
+      .limit(1),
+    db
+      .select({ name: user.name, phone: user.phone })
+      .from(user)
+      .where(eq(user.id, ownerId))
+      .limit(1),
+  ]);
+
+  const existing = existingRows[0] ?? null;
+  const profileName =
+    ownerRows[0]?.name?.trim() || fallbackSalesName?.trim() || null;
+  const profilePhone = ownerRows[0]?.phone?.trim() || null;
+
+  if (existing) {
+    const cleanIds = Array.isArray(existing.selectedProjectIds)
+      ? existing.selectedProjectIds.filter((id): id is string => typeof id === "string")
+      : [];
+    return {
+      catalogId: existing.id,
+      layoutId: normalizePublicCatalogLayoutId(existing.layoutId),
+      selectedProjectIds: cleanIds,
+      title: existing.title ?? null,
+      subtitle: existing.subtitle ?? null,
+      salesName: profileName || existing.salesName?.trim() || null,
+      whatsappNumber: profilePhone || existing.whatsappNumber?.trim() || null,
+    };
+  }
+
+  const [latestShareRows, latestBrochureRows] = await Promise.all([
+    db
+      .select({
+        salesName: publicProjectShares.salesName,
+        whatsappNumber: publicProjectShares.whatsappNumber,
+      })
+      .from(publicProjectShares)
+      .where(eq(publicProjectShares.ownerId, ownerId))
+      .orderBy(desc(publicProjectShares.updatedAt))
+      .limit(1),
+    db
+      .select({
+        templateId: projectBrochures.templateId,
+        themeId: projectBrochures.themeId,
+        config: projectBrochures.config,
+      })
+      .from(projectBrochures)
+      .where(eq(projectBrochures.ownerId, ownerId))
+      .orderBy(desc(projectBrochures.updatedAt))
+      .limit(1),
+  ]);
+
+  let inheritedWhatsapp =
+    profilePhone || latestShareRows[0]?.whatsappNumber?.trim() || null;
+  const inheritedSalesName =
+    profileName || latestShareRows[0]?.salesName?.trim() || null;
 
   if (!inheritedWhatsapp && latestBrochureRows[0]) {
     const parsedBrochure = brochurePayloadSchema.safeParse({
@@ -161,8 +354,8 @@ export async function getUserCatalogShareDraft(
 }
 
 /**
- * Memastikan setiap perumahan terpilih memiliki tautan detail publik milik akun sales terkait,
- * mewarisi gaya detail terakhir serta kontak sales tanpa menimpa pengaturan perumahan yang sudah ada.
+ * Memastikan setiap perumahan terpilih memiliki preferensi gaya detail milik akun sales terkait,
+ * tanpa mencemari daftar link detail publik mandiri (public_project_shares).
  */
 export async function ensureProjectSharesForCatalog(params: {
   ownerId: string;
@@ -170,19 +363,25 @@ export async function ensureProjectSharesForCatalog(params: {
   salesName: string | null;
   whatsappNumber: string | null;
 }): Promise<void> {
-  const { ownerId, projectIds, salesName, whatsappNumber } = params;
+  const { ownerId, projectIds } = params;
   if (projectIds.length === 0) return;
 
-  const [existingRows, latestRow] = await Promise.all([
+  const [existingRows, latestPrefRow, latestShareRow] = await Promise.all([
     db
-      .select({ projectId: publicProjectShares.projectId })
-      .from(publicProjectShares)
+      .select({ projectId: userProjectLayoutPreferences.projectId })
+      .from(userProjectLayoutPreferences)
       .where(
         and(
-          eq(publicProjectShares.ownerId, ownerId),
-          inArray(publicProjectShares.projectId, projectIds)
+          eq(userProjectLayoutPreferences.ownerId, ownerId),
+          inArray(userProjectLayoutPreferences.projectId, projectIds)
         )
       ),
+    db
+      .select({ layoutId: userProjectLayoutPreferences.layoutId })
+      .from(userProjectLayoutPreferences)
+      .where(eq(userProjectLayoutPreferences.ownerId, ownerId))
+      .orderBy(desc(userProjectLayoutPreferences.updatedAt))
+      .limit(1),
     db
       .select({ layoutId: publicProjectShares.layoutId })
       .from(publicProjectShares)
@@ -195,19 +394,19 @@ export async function ensureProjectSharesForCatalog(params: {
   const missingIds = projectIds.filter((id) => !existingSet.has(id));
   if (missingIds.length === 0) return;
 
-  const inheritedLayoutId = latestRow[0]
-    ? normalizePublicLayoutId(latestRow[0].layoutId)
-    : DEFAULT_PUBLIC_LAYOUT_ID;
+  const inheritedLayoutId = latestPrefRow[0]
+    ? normalizePublicLayoutId(latestPrefRow[0].layoutId)
+    : latestShareRow[0]
+      ? normalizePublicLayoutId(latestShareRow[0].layoutId)
+      : DEFAULT_PUBLIC_LAYOUT_ID;
 
   await db
-    .insert(publicProjectShares)
+    .insert(userProjectLayoutPreferences)
     .values(
       missingIds.map((projectId) => ({
         projectId,
         ownerId,
         layoutId: inheritedLayoutId,
-        salesName: salesName?.trim() || null,
-        whatsappNumber: whatsappNumber?.trim() || null,
       }))
     )
     .onConflictDoNothing();
@@ -255,15 +454,16 @@ export async function getPublicCatalogById(
 
   const [ownerRows] = await Promise.all([
     db
-      .select({ name: user.name, image: user.image })
+      .select({ name: user.name, image: user.image, phone: user.phone })
       .from(user)
       .where(eq(user.id, catalogRow.ownerId))
       .limit(1),
   ]);
 
   const resolvedSalesName =
-    catalogRow.salesName?.trim() || ownerRows[0]?.name?.trim() || null;
-  const resolvedWhatsapp = catalogRow.whatsappNumber?.trim() || null;
+    ownerRows[0]?.name?.trim() || catalogRow.salesName?.trim() || null;
+  const resolvedWhatsapp =
+    catalogRow.whatsappNumber?.trim() || ownerRows[0]?.phone?.trim() || null;
   const resolvedAvatar = ownerRows[0]?.image
     ? getAvatarUrl(ownerRows[0].image)
     : null;

@@ -268,7 +268,7 @@ export default function BrosurPerumahanPage() {
             type="button"
             onClick={() => void handleOpenPublic()}
             disabled={!project || saving}
-            className="vk-btn"
+            className="vk-btn vk-btn--primary"
           >
             <ExternalLink aria-hidden="true" />
             <span>Tampilan Publik</span>

@@ -20,8 +20,10 @@ import { NotificationPreferencesCard } from "@/components/pwa/NotificationPrefer
 import { ProfileEditModal } from "@/components/settings/ProfileEditModal";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
 import { authClient } from "@/lib/auth-client";
+import { detachCurrentDevicePushSubscription } from "@/lib/push-client";
 import { getAvatarUrl } from "@/lib/cloudinary-urls";
 import { formatDateTimeId } from "@/lib/format";
+import { formatIndonesianPhoneDisplay } from "@/lib/public-catalog-layouts";
 import { OFFLINE_MUTATION_MESSAGE, useOnlineStatus } from "@/lib/use-online-status";
 import { lowStockThresholdSchema } from "@/lib/validators";
 
@@ -75,14 +77,23 @@ export default function PengaturanPage() {
 
   const [profileOverride, setProfileOverride] = useState<{
     name: string;
+    phone: string | null;
     image: string | null;
   } | null>(null);
   const [avatarFailedSrc, setAvatarFailedSrc] = useState<string | null>(null);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [profileMsg, setProfileMsg] = useState<string | null>(null);
 
+  const sessionPhone =
+    typeof (session?.user as { phone?: string | null } | undefined)?.phone ===
+    "string"
+      ? (session?.user as { phone?: string | null }).phone ?? null
+      : null;
+
   const userName =
     profileOverride?.name ?? session?.user?.name ?? "Tim Sales Properti";
+  const userPhone =
+    profileOverride !== null ? profileOverride.phone : sessionPhone;
   const userImage =
     profileOverride !== null
       ? profileOverride.image
@@ -124,10 +135,28 @@ export default function PengaturanPage() {
     async function loadSettingsAndMcp() {
       setLoadingSettings(true);
       try {
-        const [settingsRes, mcpRes] = await Promise.all([
+        const [settingsRes, mcpRes, profileRes] = await Promise.all([
           fetch("/api/settings", { cache: "no-store" }),
           fetch("/api/mcp-connection", { cache: "no-store" }),
+          fetch("/api/profile", { cache: "no-store" }),
         ]);
+
+        if (!cancelled && profileRes.ok) {
+          const profileData = (await profileRes.json()) as {
+            user?: {
+              name?: string;
+              image?: string | null;
+              phone?: string | null;
+            };
+          };
+          if (profileData.user?.name) {
+            setProfileOverride({
+              name: profileData.user.name,
+              image: profileData.user.image ?? null,
+              phone: profileData.user.phone ?? null,
+            });
+          }
+        }
 
         if (!cancelled && settingsRes.ok) {
           const data = (await settingsRes.json()) as SettingsApiResponse;
@@ -292,6 +321,7 @@ export default function PengaturanPage() {
   async function handleConfirmLogout() {
     setLoggingOut(true);
     try {
+      await detachCurrentDevicePushSubscription();
       await authClient.signOut();
       router.replace("/masuk");
       router.refresh();
@@ -366,6 +396,10 @@ export default function PengaturanPage() {
                   {userName}
                 </h2>
                 <p className="bento-muted truncate">{userEmail}</p>
+                <p className="bento-muted truncate !text-[12.5px] mt-0.5">
+                  {formatIndonesianPhoneDisplay(userPhone) ??
+                    "Nomor kontak belum diisi"}
+                </p>
               </div>
             </div>
             <p className="bento-muted mt-auto">
@@ -691,13 +725,16 @@ export default function PengaturanPage() {
       <ProfileEditModal
         open={profileModalOpen}
         initialName={userName}
+        initialPhone={userPhone}
         initialImage={userImage}
         email={userEmail}
         onClose={() => setProfileModalOpen(false)}
         onSaved={(updated) => {
           setProfileOverride(updated);
           setAvatarFailedSrc(null);
-          setProfileMsg("Profil akun sales berhasil diperbarui.");
+          setProfileMsg(
+            "Profil dan nomor kontak diperbarui serta otomatis tersinkron ke semua tampilan publik."
+          );
           void refetchSession();
           router.refresh();
         }}

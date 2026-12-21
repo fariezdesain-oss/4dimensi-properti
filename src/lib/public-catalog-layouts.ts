@@ -75,6 +75,12 @@ export const upsertCatalogShareSchema = z.object({
     .array(z.string().uuid("ID perumahan tidak valid."))
     .min(1, "Pilih minimal 1 perumahan untuk ditampilkan ke publik.")
     .max(200, "Maksimal 200 perumahan dalam satu katalog."),
+  label: z
+    .string()
+    .trim()
+    .max(100, "Label klien maksimal 100 karakter.")
+    .nullable()
+    .optional(),
   title: z
     .string()
     .trim()
@@ -99,6 +105,14 @@ export const upsertCatalogShareSchema = z.object({
     .max(40, "Nomor WhatsApp maksimal 40 karakter.")
     .nullable()
     .optional(),
+});
+
+export const renameCatalogShareSchema = z.object({
+  label: z
+    .string()
+    .trim()
+    .max(100, "Nama link maksimal 100 karakter.")
+    .nullable(),
 });
 
 export function normalizePublicCatalogLayoutId(

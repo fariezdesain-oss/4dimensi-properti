@@ -7,14 +7,14 @@ const {
   mockInsert,
   mockLogActivity,
   mockEnsureProjectSharesForCatalog,
-  mockGetUserCatalogShareDraft,
+  mockListUserCatalogShares,
 } = vi.hoisted(() => ({
   mockRequireApiSession: vi.fn(),
   mockSelect: vi.fn(),
   mockInsert: vi.fn(),
   mockLogActivity: vi.fn(),
   mockEnsureProjectSharesForCatalog: vi.fn(),
-  mockGetUserCatalogShareDraft: vi.fn(),
+  mockListUserCatalogShares: vi.fn(),
 }));
 
 vi.mock("@/lib/session", () => ({
@@ -34,16 +34,17 @@ vi.mock("@/lib/activity", () => ({
 
 vi.mock("@/lib/public-catalog", () => ({
   ensureProjectSharesForCatalog: mockEnsureProjectSharesForCatalog,
-  getUserCatalogShareDraft: mockGetUserCatalogShareDraft,
+  listUserCatalogShares: mockListUserCatalogShares,
 }));
 
-import { GET, PUT } from "./route";
+import { GET, POST } from "./route";
 
 const PROJ_1 = "11111111-1111-4111-8111-111111111111";
 const PROJ_2 = "22222222-2222-4222-8222-222222222222";
-const CATALOG_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const CATALOG_ID_1 = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const CATALOG_ID_2 = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
-describe("API Pengaturan Tampilan Publik Katalog (/api/catalog/public-share)", () => {
+describe("API Manajemen Multi-Link Katalog Publik (/api/catalog/public-share)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -59,24 +60,71 @@ describe("API Pengaturan Tampilan Publik Katalog (/api/catalog/public-share)", (
     );
     expect(getRes.status).toBe(401);
 
-    const putRes = await PUT(
+    const postRes = await POST(
       new Request("http://localhost/api/catalog/public-share", {
-        method: "PUT",
+        method: "POST",
         body: JSON.stringify({ selectedProjectIds: [PROJ_1] }),
       })
     );
-    expect(putRes.status).toBe(401);
+    expect(postRes.status).toBe(401);
   });
 
-  it("menolak PUT jika tidak ada perumahan yang dipilih", async () => {
+  it("mengembalikan seluruh daftar link milik akun dengan header private, no-store", async () => {
+    mockRequireApiSession.mockResolvedValue({
+      session: { user: { id: "sales-a", name: "Fariz" } },
+      errorResponse: null,
+    });
+    mockListUserCatalogShares.mockResolvedValue({
+      shares: [
+        {
+          catalogId: CATALOG_ID_1,
+          label: "Klien 1",
+          layoutId: "signature_gallery",
+          selectedProjectIds: [PROJ_1],
+          selectedProjectNames: ["Griya Asri"],
+          title: "Katalog 1",
+          subtitle: null,
+          salesName: "Fariz",
+          whatsappNumber: "083110396009",
+          createdAt: "2026-12-21T01:00:00.000Z",
+          updatedAt: "2026-12-21T01:00:00.000Z",
+        },
+        {
+          catalogId: CATALOG_ID_2,
+          label: "Klien 2",
+          layoutId: "obsidian_prestige",
+          selectedProjectIds: [PROJ_1, PROJ_2],
+          selectedProjectNames: ["Griya Asri", "Pesona Mertoyudan"],
+          title: "Katalog 2",
+          subtitle: null,
+          salesName: "Fariz",
+          whatsappNumber: "083110396009",
+          createdAt: "2026-12-21T01:05:00.000Z",
+          updatedAt: "2026-12-21T01:05:00.000Z",
+        },
+      ],
+      defaults: { salesName: "Fariz", whatsappNumber: "083110396009" },
+    });
+
+    const res = await GET(
+      new Request("http://localhost/api/catalog/public-share")
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toContain("private, no-store");
+    const data = await res.json();
+    expect(data.shares).toHaveLength(2);
+    expect(data.defaults.whatsappNumber).toBe("083110396009");
+  });
+
+  it("menolak POST jika tidak ada perumahan yang dipilih", async () => {
     mockRequireApiSession.mockResolvedValue({
       session: { user: { id: "sales-a", name: "Fariz" } },
       errorResponse: null,
     });
 
-    const res = await PUT(
+    const res = await POST(
       new Request("http://localhost/api/catalog/public-share", {
-        method: "PUT",
+        method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           layoutId: "obsidian_prestige",
@@ -88,7 +136,7 @@ describe("API Pengaturan Tampilan Publik Katalog (/api/catalog/public-share)", (
     expect(mockEnsureProjectSharesForCatalog).not.toHaveBeenCalled();
   });
 
-  it("menyimpan pilihan perumahan, gaya katalog, dan memicu auto-ensure share detail", async () => {
+  it("membuat link katalog baru dengan HTTP 201, label internal, dan auto-ensure share detail", async () => {
     mockRequireApiSession.mockResolvedValue({
       session: { user: { id: "sales-a", name: "Fariz" } },
       errorResponse: null,
@@ -96,33 +144,39 @@ describe("API Pengaturan Tampilan Publik Katalog (/api/catalog/public-share)", (
 
     mockSelect.mockReturnValueOnce({
       from: () => ({
-        where: async () => [{ id: PROJ_1 }, { id: PROJ_2 }],
+        where: async () => [
+          { id: PROJ_1, name: "Griya Asri" },
+          { id: PROJ_2, name: "Pesona Mertoyudan" },
+        ],
       }),
     });
 
+    const now = new Date("2026-12-21T02:00:00.000Z");
     mockInsert.mockReturnValueOnce({
       values: () => ({
-        onConflictDoUpdate: () => ({
-          returning: async () => [
-            {
-              id: CATALOG_ID,
-              layoutId: "editorial_magazine",
-              selectedProjectIds: [PROJ_1, PROJ_2],
-              title: "Hunian Pilihan",
-              subtitle: null,
-              salesName: "Fariz",
-              whatsappNumber: "081234567890",
-            },
-          ],
-        }),
+        returning: async () => [
+          {
+            id: CATALOG_ID_2,
+            label: "Klien Pak Andi",
+            layoutId: "editorial_magazine",
+            selectedProjectIds: [PROJ_1, PROJ_2],
+            title: "Hunian Pilihan",
+            subtitle: null,
+            salesName: "Fariz",
+            whatsappNumber: "081234567890",
+            createdAt: now,
+            updatedAt: now,
+          },
+        ],
       }),
     });
 
-    const res = await PUT(
+    const res = await POST(
       new Request("http://localhost/api/catalog/public-share", {
-        method: "PUT",
+        method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          label: "Klien Pak Andi",
           layoutId: "editorial_magazine",
           selectedProjectIds: [PROJ_1, PROJ_2, PROJ_1],
           title: "Hunian Pilihan",
@@ -131,11 +185,16 @@ describe("API Pengaturan Tampilan Publik Katalog (/api/catalog/public-share)", (
       })
     );
 
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(201);
     expect(res.headers.get("Cache-Control")).toContain("private, no-store");
     const data = await res.json();
-    expect(data.share.catalogId).toBe(CATALOG_ID);
+    expect(data.share.catalogId).toBe(CATALOG_ID_2);
+    expect(data.share.label).toBe("Klien Pak Andi");
     expect(data.share.layoutId).toBe("editorial_magazine");
+    expect(data.share.selectedProjectNames).toEqual([
+      "Griya Asri",
+      "Pesona Mertoyudan",
+    ]);
     expect(mockEnsureProjectSharesForCatalog).toHaveBeenCalledWith({
       ownerId: "sales-a",
       projectIds: [PROJ_1, PROJ_2],

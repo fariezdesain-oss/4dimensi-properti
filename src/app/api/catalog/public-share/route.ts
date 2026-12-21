@@ -6,7 +6,8 @@ import { logActivity } from "@/lib/activity";
 import { parseJsonBody, zodErrorResponse } from "@/lib/api-utils";
 import {
   ensureProjectSharesForCatalog,
-  getUserCatalogShareDraft,
+  listUserCatalogShares,
+  type UserCatalogShareItem,
 } from "@/lib/public-catalog";
 import {
   normalizePublicCatalogLayoutId,
@@ -25,21 +26,22 @@ export async function GET(request: Request) {
   const { session, errorResponse } = await requireApiSession(request.headers);
   if (errorResponse || !session) return errorResponse;
 
-  const share = await getUserCatalogShareDraft(
+  const { shares, defaults } = await listUserCatalogShares(
     session.user.id,
     session.user.name ?? null
   );
 
   return NextResponse.json(
     {
-      share,
+      shares,
+      defaults,
       currentUserName: session.user.name ?? null,
     },
     { headers: PRIVATE_NO_STORE_HEADERS }
   );
 }
 
-export async function PUT(request: Request) {
+export async function POST(request: Request) {
   const { session, errorResponse } = await requireApiSession(request.headers);
   if (errorResponse || !session) return errorResponse;
 
@@ -61,24 +63,25 @@ export async function PUT(request: Request) {
   }
 
   const existingProjects = await db
-    .select({ id: projects.id })
+    .select({ id: projects.id, name: projects.name })
     .from(projects)
     .where(inArray(projects.id, dedupedIds));
 
-  const validSet = new Set(existingProjects.map((row) => row.id));
-  const verifiedIds = dedupedIds.filter((id) => validSet.has(id));
+  const projectNameById = new Map(existingProjects.map((row) => [row.id, row.name]));
+  const verifiedIds = dedupedIds.filter((id) => projectNameById.has(id));
 
   if (verifiedIds.length === 0) {
     return NextResponse.json(
       {
         error:
-          "Perumahan yang dipilih tidak ditemukan. Pilih minimal 1 perumahan aktif terlebih dahulu.",
+          "Perumahan yang dipilih tidak ditemukan. Pilih minimal 1 perumahan terlebih dahulu.",
       },
       { status: 400 }
     );
   }
 
   const layoutId = normalizePublicCatalogLayoutId(parsed.data.layoutId);
+  const label = parsed.data.label?.trim() || null;
   const title = parsed.data.title?.trim() || null;
   const subtitle = parsed.data.subtitle?.trim() || null;
   const salesName =
@@ -92,6 +95,7 @@ export async function PUT(request: Request) {
       .insert(publicCatalogShares)
       .values({
         ownerId: session.user.id,
+        label,
         layoutId,
         selectedProjectIds: selectedProjectIdsJson,
         title,
@@ -99,29 +103,19 @@ export async function PUT(request: Request) {
         salesName,
         whatsappNumber,
       })
-      .onConflictDoUpdate({
-        target: publicCatalogShares.ownerId,
-        set: {
-          layoutId,
-          selectedProjectIds: selectedProjectIdsJson,
-          title,
-          subtitle,
-          salesName,
-          whatsappNumber,
-          updatedAt: new Date(),
-        },
-      })
       .returning({
         id: publicCatalogShares.id,
+        label: publicCatalogShares.label,
         layoutId: publicCatalogShares.layoutId,
         selectedProjectIds: publicCatalogShares.selectedProjectIds,
         title: publicCatalogShares.title,
         subtitle: publicCatalogShares.subtitle,
         salesName: publicCatalogShares.salesName,
         whatsappNumber: publicCatalogShares.whatsappNumber,
+        createdAt: publicCatalogShares.createdAt,
+        updatedAt: publicCatalogShares.updatedAt,
       });
 
-    // Pastikan setiap perumahan terpilih memiliki tautan detail publik milik akun sales ini.
     await ensureProjectSharesForCatalog({
       ownerId: session.user.id,
       projectIds: verifiedIds,
@@ -132,34 +126,44 @@ export async function PUT(request: Request) {
     await logActivity({
       entityType: "public_catalog",
       entityId: saved.id,
-      action: "update",
+      action: "create",
       actorId: session.user.id,
-      summary: `Memperbarui tampilan publik katalog (${verifiedIds.length} perumahan, gaya ${layoutId}).`,
+      summary: `Membuat tautan katalog publik baru${label ? ` "${label}"` : ""} (${verifiedIds.length} perumahan, gaya ${layoutId}).`,
     });
+
+    const finalIds = Array.isArray(saved.selectedProjectIds)
+      ? saved.selectedProjectIds
+      : verifiedIds;
+
+    const item: UserCatalogShareItem = {
+      catalogId: saved.id,
+      label: saved.label ?? null,
+      layoutId: normalizePublicCatalogLayoutId(saved.layoutId),
+      selectedProjectIds: finalIds,
+      selectedProjectNames: finalIds
+        .map((id) => projectNameById.get(id))
+        .filter((name): name is string => Boolean(name)),
+      title: saved.title ?? null,
+      subtitle: saved.subtitle ?? null,
+      salesName: saved.salesName ?? null,
+      whatsappNumber: saved.whatsappNumber ?? null,
+      createdAt: saved.createdAt.toISOString(),
+      updatedAt: saved.updatedAt.toISOString(),
+    };
 
     return NextResponse.json(
       {
-        share: {
-          catalogId: saved.id,
-          layoutId: normalizePublicCatalogLayoutId(saved.layoutId),
-          selectedProjectIds: Array.isArray(saved.selectedProjectIds)
-            ? saved.selectedProjectIds
-            : verifiedIds,
-          title: saved.title ?? null,
-          subtitle: saved.subtitle ?? null,
-          salesName: saved.salesName ?? null,
-          whatsappNumber: saved.whatsappNumber ?? null,
-        },
+        share: item,
         currentUserName: session.user.name ?? null,
       },
-      { headers: PRIVATE_NO_STORE_HEADERS }
+      { status: 201, headers: PRIVATE_NO_STORE_HEADERS }
     );
   } catch (err) {
-    console.error("[PUT /api/catalog/public-share] gagal menyimpan:", err);
+    console.error("[POST /api/catalog/public-share] gagal menyimpan:", err);
     return NextResponse.json(
       {
         error:
-          "Terjadi kesalahan saat menyimpan katalog publik. Silakan coba lagi.",
+          "Terjadi kesalahan saat membuat tautan katalog publik. Silakan coba lagi.",
       },
       { status: 500, headers: PRIVATE_NO_STORE_HEADERS }
     );

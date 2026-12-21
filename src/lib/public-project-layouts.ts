@@ -74,6 +74,13 @@ export function normalizePublicLayoutId(raw: unknown): PublicProjectLayoutId {
   return DEFAULT_PUBLIC_LAYOUT_ID;
 }
 
+export function getPublicDetailShareUrl(shareId: string): string {
+  if (typeof window !== "undefined" && window.location?.origin) {
+    return `${window.location.origin}/publik/${shareId}`;
+  }
+  return `/publik/${shareId}`;
+}
+
 export function getPublicCanvasBgClass(
   layoutId: PublicProjectLayoutId
 ): string {

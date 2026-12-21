@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull, or } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db";
@@ -43,11 +43,16 @@ export async function POST(request: Request) {
     }
   }
 
+  const visibleToUser = or(
+    isNull(notifications.targetUserId),
+    eq(notifications.targetUserId, session.user.id)
+  );
+
   if (notificationId) {
     const [exists] = await db
       .select({ id: notifications.id })
       .from(notifications)
-      .where(eq(notifications.id, notificationId))
+      .where(and(eq(notifications.id, notificationId), visibleToUser))
       .limit(1);
 
     if (!exists) {
@@ -72,7 +77,8 @@ export async function POST(request: Request) {
 
   const allNotifs = await db
     .select({ id: notifications.id })
-    .from(notifications);
+    .from(notifications)
+    .where(visibleToUser);
 
   if (allNotifs.length > 0) {
     await db

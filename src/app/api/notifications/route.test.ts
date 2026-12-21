@@ -68,33 +68,35 @@ describe("API Notifikasi & Status Baca per Sales (T-039)", () => {
           leftJoin: () => ({
             leftJoin: () => ({
               leftJoin: () => ({
-                orderBy: () => ({
-                  limit: async () => [
-                    {
-                      id: NOTIF_ID,
-                      type: "unit_sold",
-                      projectId: "22222222-2222-4222-8222-222222222222",
-                      projectName: "Griya Asri",
-                      unitListingId: null,
-                      actorId: "sales-2",
-                      actorName: "Rina",
-                      message: "Rina menandai 1 unit terjual",
-                      createdAt: now,
-                      readAt: null,
-                    },
-                    {
-                      id: "33333333-3333-4333-8333-333333333333",
-                      type: "low_stock",
-                      projectId: "22222222-2222-4222-8222-222222222222",
-                      projectName: "Griya Asri",
-                      unitListingId: null,
-                      actorId: "sales-1",
-                      actorName: "Budi",
-                      message: "Stok tersisa 2 unit",
-                      createdAt: now,
-                      readAt: now,
-                    },
-                  ],
+                where: () => ({
+                  orderBy: () => ({
+                    limit: async () => [
+                      {
+                        id: NOTIF_ID,
+                        type: "unit_sold",
+                        projectId: "22222222-2222-4222-8222-222222222222",
+                        projectName: "Griya Asri",
+                        unitListingId: null,
+                        actorId: "sales-2",
+                        actorName: "Rina",
+                        message: "Rina menandai 1 unit terjual",
+                        createdAt: now,
+                        readAt: null,
+                      },
+                      {
+                        id: "33333333-3333-4333-8333-333333333333",
+                        type: "low_stock",
+                        projectId: "22222222-2222-4222-8222-222222222222",
+                        projectName: "Griya Asri",
+                        unitListingId: null,
+                        actorId: "sales-1",
+                        actorName: "Budi",
+                        message: "Stok tersisa 2 unit",
+                        createdAt: now,
+                        readAt: now,
+                      },
+                    ],
+                  }),
                 }),
               }),
             }),
@@ -113,6 +115,10 @@ describe("API Notifikasi & Status Baca per Sales (T-039)", () => {
       new Request("http://localhost/api/notifications")
     );
     expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe(
+      "private, no-store, must-revalidate"
+    );
+    expect(res.headers.get("Vary")).toBe("Cookie");
     const json = await res.json();
     expect(json.unreadCount).toBe(1);
     expect(json.totalCount).toBe(2);
@@ -152,7 +158,9 @@ describe("API Notifikasi & Status Baca per Sales (T-039)", () => {
     expect(onConflictSpy).toHaveBeenCalledTimes(1);
 
     mockSelect.mockReturnValueOnce({
-      from: async () => [{ id: NOTIF_ID }],
+      from: () => ({
+        where: async () => [{ id: NOTIF_ID }],
+      }),
     });
     mockInsert.mockReturnValueOnce({
       values: () => ({
@@ -168,6 +176,31 @@ describe("API Notifikasi & Status Baca per Sales (T-039)", () => {
     );
     expect(allRes.status).toBe(200);
     expect(onConflictSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it("mengembalikan HTTP 404 saat mencoba menandai baca notifikasi privat milik akun lain", async () => {
+    mockRequireApiSession.mockResolvedValue({
+      session: { user: { id: "sales-2", name: "Rina" } },
+      errorResponse: null,
+    });
+
+    mockSelect.mockReturnValueOnce({
+      from: () => ({
+        where: () => ({
+          limit: async () => [],
+        }),
+      }),
+    });
+
+    const res = await postReadNotifications(
+      new Request("http://localhost/api/notifications/read", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ notificationId: NOTIF_ID }),
+      })
+    );
+    expect(res.status).toBe(404);
+    expect(mockInsert).not.toHaveBeenCalled();
   });
 });
 

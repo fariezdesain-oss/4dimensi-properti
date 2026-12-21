@@ -19,14 +19,20 @@ function getInitials(name: string) {
 export interface ProfileEditModalProps {
   open: boolean;
   initialName: string;
+  initialPhone: string | null;
   initialImage: string | null;
   email: string;
   onClose: () => void;
-  onSaved: (updated: { name: string; image: string | null }) => void;
+  onSaved: (updated: {
+    name: string;
+    phone: string | null;
+    image: string | null;
+  }) => void;
 }
 
 function ProfileEditModalBody({
   initialName,
+  initialPhone,
   initialImage,
   email,
   onClose,
@@ -36,6 +42,7 @@ function ProfileEditModalBody({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [name, setName] = useState(initialName);
+  const [phone, setPhone] = useState(initialPhone ?? "");
   const [imageUrl, setImageUrl] = useState<string | null>(initialImage);
   const [imgFailed, setImgFailed] = useState(false);
 
@@ -108,6 +115,7 @@ function ProfileEditModalBody({
 
     const parsed = profileUpdateSchema.safeParse({
       name,
+      phone,
       image: imageUrl,
     });
     if (!parsed.success) {
@@ -124,11 +132,18 @@ function ProfileEditModalBody({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: parsed.data.name,
+          phone: parsed.data.phone ?? null,
           image: parsed.data.image ?? null,
         }),
       });
       const data = (await res.json()) as {
-        user?: { id: string; name: string; email: string; image: string | null };
+        user?: {
+          id: string;
+          name: string;
+          email: string;
+          image: string | null;
+          phone?: string | null;
+        };
         error?: string;
       };
 
@@ -137,7 +152,11 @@ function ProfileEditModalBody({
         return;
       }
 
-      onSaved({ name: data.user.name, image: data.user.image });
+      onSaved({
+        name: data.user.name,
+        phone: data.user.phone ?? null,
+        image: data.user.image,
+      });
       onClose();
     } catch {
       setErrorMsg(
@@ -252,6 +271,29 @@ function ProfileEditModalBody({
         </div>
 
         <div className="bento-field">
+          <label className="bento-label" htmlFor="profile-phone-input">
+            Nomor Kontak / WhatsApp
+          </label>
+          <input
+            id="profile-phone-input"
+            type="tel"
+            className="bento-input"
+            value={phone}
+            onChange={(e) => {
+              setPhone(e.target.value);
+              if (errorMsg) setErrorMsg(null);
+            }}
+            placeholder="Contoh: 083110396009"
+            maxLength={40}
+            disabled={isBusy}
+          />
+          <span className="bento-hint">
+            Otomatis mengisi dan memperbarui kontak sales di semua halaman
+            publik (Katalog, Detail, dan Brosur).
+          </span>
+        </div>
+
+        <div className="bento-field">
           <label className="bento-label" htmlFor="profile-email-readonly">
             Email Akun
           </label>
@@ -316,6 +358,7 @@ function ProfileEditModalBody({
 export function ProfileEditModal({
   open,
   initialName,
+  initialPhone,
   initialImage,
   email,
   onClose,
@@ -330,8 +373,9 @@ export function ProfileEditModal({
     >
       {open ? (
         <ProfileEditModalBody
-          key={`${initialName}:${initialImage ?? ""}`}
+          key={`${initialName}:${initialPhone ?? ""}:${initialImage ?? ""}`}
           initialName={initialName}
+          initialPhone={initialPhone}
           initialImage={initialImage}
           email={email}
           onClose={onClose}

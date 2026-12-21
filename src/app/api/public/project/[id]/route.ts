@@ -1,19 +1,40 @@
 import { NextResponse } from "next/server";
+import { validateUuid } from "@/lib/api-utils";
 import { getPublicProjectById } from "@/lib/public-project";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  const result = await getPublicProjectById(id);
+  const { searchParams } = new URL(request.url);
+  const rawFromCatalog = searchParams.get("fromCatalog");
+  const forceHideMaps = Boolean(
+    rawFromCatalog && validateUuid(rawFromCatalog)
+  );
+  const result = await getPublicProjectById(id, { forceHideMaps });
 
   if (result.status === "invalid_id") {
     return NextResponse.json(
       { error: "Tautan tampilan publik perumahan tidak valid." },
       { status: 400 }
+    );
+  }
+
+  if (result.status === "inactive") {
+    return NextResponse.json(
+      {
+        error:
+          "Tautan detail perumahan ini sedang dinonaktifkan oleh sales.",
+      },
+      {
+        status: 404,
+        headers: {
+          "Cache-Control": "no-store, must-revalidate",
+        },
+      }
     );
   }
 

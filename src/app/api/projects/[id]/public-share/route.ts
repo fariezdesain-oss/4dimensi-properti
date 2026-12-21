@@ -1,10 +1,18 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db";
-import { projectBrochures, projects, publicProjectShares } from "@/db/schema";
+import {
+  projects,
+  publicProjectShares,
+  userProjectLayoutPreferences,
+} from "@/db/schema";
+import { logActivity } from "@/lib/activity";
 import { parseJsonBody, validateUuid, zodErrorResponse } from "@/lib/api-utils";
-import { getUserProjectShareDraft } from "@/lib/public-project";
+import {
+  listUserProjectShares,
+  type UserProjectShareItem,
+} from "@/lib/public-project";
 import {
   DEFAULT_PUBLIC_LAYOUT_ID,
   normalizePublicLayoutId,
@@ -19,7 +27,13 @@ const PRIVATE_NO_STORE_HEADERS = {
   Vary: "Cookie",
 } as const;
 
-const upsertShareSchema = z.object({
+const createShareSchema = z.object({
+  label: z
+    .string()
+    .trim()
+    .max(100, "Nama link maksimal 100 karakter.")
+    .nullable()
+    .optional(),
   layoutId: z.enum(PUBLIC_PROJECT_LAYOUT_IDS).optional(),
   salesName: z
     .string()
@@ -34,6 +48,11 @@ const upsertShareSchema = z.object({
     .nullable()
     .optional(),
   hideMaps: z.boolean().nullable().optional(),
+  isActive: z.boolean().optional(),
+});
+
+const upsertLayoutPrefSchema = z.object({
+  layoutId: z.enum(PUBLIC_PROJECT_LAYOUT_IDS),
 });
 
 export async function GET(
@@ -52,7 +71,7 @@ export async function GET(
     );
   }
 
-  const result = await getUserProjectShareDraft(
+  const result = await listUserProjectShares(
     projectId,
     session.user.id,
     session.user.name ?? null
@@ -72,15 +91,149 @@ export async function GET(
     );
   }
 
+  const latestShare = result.shares[0] ?? null;
+
   return NextResponse.json(
     {
-      share: result.share,
+      shares: result.shares,
+      defaults: result.defaults,
+      share: {
+        shareId: latestShare?.shareId ?? null,
+        layoutId: result.defaults.layoutId,
+        salesName: result.defaults.salesName,
+        whatsappNumber: result.defaults.whatsappNumber,
+        hideMaps: latestShare?.hideMaps ?? null,
+        projectHideMaps: result.defaults.projectHideMaps,
+        brochureId: result.defaults.brochureId,
+      },
       currentUserName: session.user.name ?? null,
     },
     { headers: PRIVATE_NO_STORE_HEADERS }
   );
 }
 
+/**
+ * Membuat link publik detail perumahan baru dengan UUID unik tanpa mengubah
+ * link publik maupun preferensi gaya internal yang sudah ada.
+ */
+export async function POST(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const { session, errorResponse } = await requireApiSession(request.headers);
+  if (errorResponse || !session) return errorResponse;
+
+  const { id } = await context.params;
+  const projectId = validateUuid(id);
+  if (!projectId) {
+    return NextResponse.json(
+      { error: "ID perumahan tidak valid." },
+      { status: 400, headers: PRIVATE_NO_STORE_HEADERS }
+    );
+  }
+
+  const body = await parseJsonBody(request);
+  if (!body.ok) return body.response;
+
+  const parsed = createShareSchema.safeParse(body.data);
+  if (!parsed.success) {
+    return zodErrorResponse(parsed.error);
+  }
+
+  const draftResult = await listUserProjectShares(
+    projectId,
+    session.user.id,
+    session.user.name ?? null
+  );
+  if (draftResult.status === "invalid_id") {
+    return NextResponse.json(
+      { error: "ID perumahan tidak valid." },
+      { status: 400, headers: PRIVATE_NO_STORE_HEADERS }
+    );
+  }
+  if (draftResult.status === "not_found") {
+    return NextResponse.json(
+      { error: "Perumahan tidak ditemukan." },
+      { status: 404, headers: PRIVATE_NO_STORE_HEADERS }
+    );
+  }
+
+  const label = parsed.data.label?.trim() || null;
+  const layoutId = normalizePublicLayoutId(
+    parsed.data.layoutId ?? draftResult.defaults.layoutId ?? DEFAULT_PUBLIC_LAYOUT_ID
+  );
+  const salesName =
+    parsed.data.salesName !== undefined
+      ? parsed.data.salesName?.trim() || draftResult.defaults.salesName || null
+      : draftResult.defaults.salesName || session.user.name?.trim() || null;
+  const whatsappNumber =
+    parsed.data.whatsappNumber !== undefined
+      ? parsed.data.whatsappNumber?.trim() || null
+      : draftResult.defaults.whatsappNumber ?? null;
+  // Default aman saat membuat link baru: Maps disembunyikan (pop-up sales)
+  const hideMaps =
+    parsed.data.hideMaps !== undefined && parsed.data.hideMaps !== null
+      ? parsed.data.hideMaps
+      : true;
+  const isActive = parsed.data.isActive ?? true;
+
+  const [created] = await db
+    .insert(publicProjectShares)
+    .values({
+      projectId,
+      ownerId: session.user.id,
+      label,
+      isActive,
+      layoutId,
+      salesName,
+      whatsappNumber,
+      hideMaps,
+    })
+    .returning({
+      id: publicProjectShares.id,
+      label: publicProjectShares.label,
+      isActive: publicProjectShares.isActive,
+      layoutId: publicProjectShares.layoutId,
+      salesName: publicProjectShares.salesName,
+      whatsappNumber: publicProjectShares.whatsappNumber,
+      hideMaps: publicProjectShares.hideMaps,
+      createdAt: publicProjectShares.createdAt,
+      updatedAt: publicProjectShares.updatedAt,
+    });
+
+  await logActivity({
+    entityType: "public_project",
+    entityId: created.id,
+    action: "create",
+    actorId: session.user.id,
+    summary: `Membuat tautan detail publik baru${label ? ` "${label}"` : ""} (gaya ${layoutId}, maps ${hideMaps ? "terkunci" : "terbuka"}).`,
+  });
+
+  const item: UserProjectShareItem = {
+    shareId: created.id,
+    label: created.label ?? null,
+    layoutId: normalizePublicLayoutId(created.layoutId),
+    salesName: created.salesName ?? null,
+    whatsappNumber: created.whatsappNumber ?? null,
+    hideMaps: typeof created.hideMaps === "boolean" ? created.hideMaps : null,
+    isActive: created.isActive !== false,
+    createdAt: created.createdAt.toISOString(),
+    updatedAt: created.updatedAt.toISOString(),
+  };
+
+  return NextResponse.json(
+    {
+      share: item,
+      currentUserName: session.user.name ?? null,
+    },
+    { status: 201, headers: PRIVATE_NO_STORE_HEADERS }
+  );
+}
+
+/**
+ * Menyimpan preferensi gaya tampilan internal akun pada user_project_layout_preferences
+ * tanpa mengubah gaya maupun pengaturan link publik yang sudah pernah dibuat.
+ */
 export async function PUT(
   request: Request,
   context: { params: Promise<{ id: string }> }
@@ -93,14 +246,14 @@ export async function PUT(
   if (!projectId) {
     return NextResponse.json(
       { error: "ID perumahan tidak valid." },
-      { status: 400 }
+      { status: 400, headers: PRIVATE_NO_STORE_HEADERS }
     );
   }
 
   const body = await parseJsonBody(request);
   if (!body.ok) return body.response;
 
-  const parsed = upsertShareSchema.safeParse(body.data);
+  const parsed = upsertLayoutPrefSchema.safeParse(body.data);
   if (!parsed.success) {
     return zodErrorResponse(parsed.error);
   }
@@ -114,116 +267,40 @@ export async function PUT(
   if (!existingProject) {
     return NextResponse.json(
       { error: "Perumahan tidak ditemukan." },
-      { status: 404 }
+      { status: 404, headers: PRIVATE_NO_STORE_HEADERS }
     );
   }
 
-  const [[existingShare], [brochureRow]] = await Promise.all([
-    db
-      .select({
-        layoutId: publicProjectShares.layoutId,
-        salesName: publicProjectShares.salesName,
-        whatsappNumber: publicProjectShares.whatsappNumber,
-        hideMaps: publicProjectShares.hideMaps,
-      })
-      .from(publicProjectShares)
-      .where(
-        and(
-          eq(publicProjectShares.projectId, projectId),
-          eq(publicProjectShares.ownerId, session.user.id)
-        )
-      )
-      .limit(1),
-    db
-      .select({ id: projectBrochures.id })
-      .from(projectBrochures)
-      .where(
-        and(
-          eq(projectBrochures.projectId, projectId),
-          eq(projectBrochures.ownerId, session.user.id)
-        )
-      )
-      .limit(1),
-  ]);
+  const nextLayoutId = normalizePublicLayoutId(parsed.data.layoutId);
 
-  const shouldInheritContact =
-    !existingShare &&
-    (parsed.data.salesName === undefined ||
-      parsed.data.whatsappNumber === undefined);
-  const inheritedDraft = shouldInheritContact
-    ? await getUserProjectShareDraft(
-        projectId,
-        session.user.id,
-        session.user.name ?? null
-      )
-    : null;
-  const fallbackDraftShare =
-    inheritedDraft && inheritedDraft.status === "ok"
-      ? inheritedDraft.share
-      : null;
-
-  const cleanSalesName =
-    parsed.data.salesName !== undefined
-      ? parsed.data.salesName?.trim() || null
-      : existingShare?.salesName ??
-        fallbackDraftShare?.salesName ??
-        session.user.name?.trim() ??
-        null;
-  const cleanWhatsapp =
-    parsed.data.whatsappNumber !== undefined
-      ? parsed.data.whatsappNumber?.trim() || null
-      : existingShare?.whatsappNumber ?? fallbackDraftShare?.whatsappNumber ?? null;
-  const nextHideMaps =
-    parsed.data.hideMaps !== undefined
-      ? parsed.data.hideMaps
-      : existingShare?.hideMaps ?? null;
-  const nextLayoutId =
-    parsed.data.layoutId ??
-    normalizePublicLayoutId(
-      existingShare?.layoutId ??
-        fallbackDraftShare?.layoutId ??
-        DEFAULT_PUBLIC_LAYOUT_ID
-    );
-
-  const [saved] = await db
-    .insert(publicProjectShares)
+  await db
+    .insert(userProjectLayoutPreferences)
     .values({
       projectId,
       ownerId: session.user.id,
       layoutId: nextLayoutId,
-      salesName: cleanSalesName,
-      whatsappNumber: cleanWhatsapp,
-      hideMaps: nextHideMaps,
     })
     .onConflictDoUpdate({
-      target: [publicProjectShares.projectId, publicProjectShares.ownerId],
+      target: [
+        userProjectLayoutPreferences.projectId,
+        userProjectLayoutPreferences.ownerId,
+      ],
       set: {
         layoutId: nextLayoutId,
-        salesName: cleanSalesName,
-        whatsappNumber: cleanWhatsapp,
-        hideMaps: nextHideMaps,
         updatedAt: new Date(),
       },
-    })
-    .returning({
-      id: publicProjectShares.id,
-      layoutId: publicProjectShares.layoutId,
-      salesName: publicProjectShares.salesName,
-      whatsappNumber: publicProjectShares.whatsappNumber,
-      hideMaps: publicProjectShares.hideMaps,
     });
 
   return NextResponse.json(
     {
+      preference: {
+        projectId,
+        layoutId: nextLayoutId,
+      },
       share: {
-        shareId: saved?.id ?? null,
-        layoutId: normalizePublicLayoutId(saved?.layoutId ?? nextLayoutId),
-        salesName: saved?.salesName ?? cleanSalesName,
-        whatsappNumber: saved?.whatsappNumber ?? cleanWhatsapp,
-        hideMaps:
-          saved?.hideMaps !== undefined ? saved.hideMaps : nextHideMaps,
+        shareId: null,
+        layoutId: nextLayoutId,
         projectHideMaps: Boolean(existingProject.hideMaps),
-        brochureId: brochureRow?.id ?? null,
       },
       currentUserName: session.user.name ?? null,
     },

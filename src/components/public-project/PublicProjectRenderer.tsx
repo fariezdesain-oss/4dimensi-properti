@@ -16,6 +16,12 @@ import {
   Wallet,
 } from "lucide-react";
 import { ProjectPaymentMethods } from "@/components/public-project/ProjectPaymentMethods";
+import {
+  PublicHeroItem,
+  PublicHeroStagger,
+  PublicMotionScope,
+  PublicScrollReveal,
+} from "@/components/motion";
 import { ProjectStatusBadges } from "@/components/public-project/ProjectStatusBadges";
 import { PublicPhotoGallery } from "@/components/public-project/PublicPhotoGallery";
 import { PublicProjectTopbar } from "@/components/public-project/PublicProjectTopbar";
@@ -54,6 +60,8 @@ interface PublicProjectRendererProps {
   hideInsideSheetTopbar?: boolean;
   hideMobileStickyBar?: boolean;
   compact?: boolean;
+  brochureCatalogId?: string | null;
+  enableEntranceMotion?: boolean;
 }
 
 function getProjectStats(project: PublicProjectDetailData) {
@@ -153,8 +161,15 @@ export function PublicProjectRenderer({
   hideInsideSheetTopbar = false,
   hideMobileStickyBar = false,
   compact = false,
+  brochureCatalogId = null,
+  enableEntranceMotion = false,
 }: PublicProjectRendererProps) {
   const stats = getProjectStats(project);
+  const brochureHref = project.brochureId
+    ? brochureCatalogId
+      ? `/brosur/${project.brochureId}?fromCatalog=${brochureCatalogId}`
+      : `/brosur/${project.brochureId}`
+    : null;
 
   const renderUnitSection = (options: PublicUnitSlotOptions) => {
     if (renderUnits) {
@@ -178,23 +193,27 @@ export function PublicProjectRenderer({
       case "editorial_luxury":
         return (
           <div className="flex flex-col gap-5">
-            <PublicPhotoGallery
-              variant="hero_banner"
-              projectName={project.name}
-              housingType={project.housingType}
-              status={project.status}
-              area={project.area}
-              address={project.address}
-              coverUrl={project.coverUrl}
-              photos={project.photos}
-              onOpenLightbox={onOpenLightbox}
-            />
+            <PublicHeroStagger className="flex flex-col gap-5">
+              <PublicHeroItem>
+                <PublicPhotoGallery
+                  variant="hero_banner"
+                  projectName={project.name}
+                  housingType={project.housingType}
+                  status={project.status}
+                  area={project.area}
+                  address={project.address}
+                  coverUrl={project.coverUrl}
+                  photos={project.photos}
+                  onOpenLightbox={onOpenLightbox}
+                />
+              </PublicHeroItem>
 
-            {/* Bar Tab & Ringkasan Harga (Persis Ref B) */}
-            <nav
-              aria-label="Navigasi bagian halaman"
-              className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6E3DC] dark:border-white/12 pb-3"
-            >
+              {/* Bar Tab & Ringkasan Harga (Persis Ref B) */}
+              <PublicHeroItem>
+                <nav
+                  aria-label="Navigasi bagian halaman"
+                  className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6E3DC] dark:border-white/12 pb-3"
+                >
               <div className="flex flex-wrap items-center gap-5 text-[13.5px] font-medium text-[#575049] dark:text-[#B5AEA3]">
                 <a
                   href="#galeri-foto"
@@ -251,12 +270,18 @@ export function PublicProjectRenderer({
                   · {stats.totalAvailable} Unit Tersedia
                 </span>
               </div>
-            </nav>
+                </nav>
+              </PublicHeroItem>
+            </PublicHeroStagger>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
               <div className="min-w-0 lg:col-span-8 flex flex-col gap-6">
                 {/* Deskripsi flat di kanvas ivory dengan serif heading (Persis Ref B) */}
-                <section id="tentang-perumahan" className="flex flex-col gap-3">
+                <PublicScrollReveal
+                  as="section"
+                  id="tentang-perumahan"
+                  className="flex flex-col gap-3"
+                >
                   <h2 className="font-serif text-[22px] font-bold text-[#18342A] dark:text-[#6EE7B7]">
                     Tentang Perumahan
                   </h2>
@@ -301,7 +326,7 @@ export function PublicProjectRenderer({
                       </button>
                     ) : null}
                   </div>
-                </section>
+                </PublicScrollReveal>
 
                 {project.units.length < 4
                   ? renderUnitSection({
@@ -314,7 +339,8 @@ export function PublicProjectRenderer({
 
               {/* Kartu Kontak Sales putih minimalis TANPA mengulang harga (Persis Ref B) */}
               <div className="min-w-0 lg:col-span-4 flex flex-col gap-3.5 lg:sticky lg:top-20">
-                <aside className="rounded-2xl border border-[#E6E3DC] dark:border-white/12 bg-white dark:bg-[#1A1815] p-5 shadow-[0_6px_24px_rgba(23,20,18,0.05)] flex flex-col gap-4">
+                <PublicScrollReveal delay={0.06}>
+                  <aside className="rounded-2xl border border-[#E6E3DC] dark:border-white/12 bg-white dark:bg-[#1A1815] p-5 shadow-[0_6px_24px_rgba(23,20,18,0.05)] flex flex-col gap-4">
                   {project.salesContact ? (
                     <div className="flex items-center gap-3">
                       <SalesAvatar
@@ -355,9 +381,9 @@ export function PublicProjectRenderer({
                       </a>
                     ) : null}
 
-                    {project.brochureId ? (
+                    {brochureHref ? (
                       <Link
-                        href={`/brosur/${project.brochureId}`}
+                        href={brochureHref}
                         className="dp-pub-btn w-full justify-center"
                       >
                         <FileText size={15} aria-hidden="true" />
@@ -366,14 +392,19 @@ export function PublicProjectRenderer({
                     ) : null}
                   </div>
                 </aside>
+                </PublicScrollReveal>
 
-                <SiteplanMiniCard
-                  siteplanUrl={project.siteplanUrl}
-                  siteplanThumbnailUrl={project.siteplanThumbnailUrl}
-                  projectName={project.name}
-                  onOpen={onOpenSiteplan}
-                  compact
-                />
+                {project.siteplanUrl ? (
+                  <PublicScrollReveal delay={0.1}>
+                    <SiteplanMiniCard
+                      siteplanUrl={project.siteplanUrl}
+                      siteplanThumbnailUrl={project.siteplanThumbnailUrl}
+                      projectName={project.name}
+                      onOpen={onOpenSiteplan}
+                      compact
+                    />
+                  </PublicScrollReveal>
+                ) : null}
               </div>
             </div>
 
@@ -394,6 +425,7 @@ export function PublicProjectRenderer({
               <PublicProjectTopbar
                 layoutId="compact_split"
                 projectName={project.name}
+                brochureCatalogId={brochureCatalogId}
                 onCopyLink={onCopyLink}
                 onShare={onShare}
                 insideSheet
@@ -408,8 +440,8 @@ export function PublicProjectRenderer({
               ) : null}
 
               {/* Baris Atas 50/50 (Persis Ref C) */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
-                <div className="min-w-0">
+              <PublicHeroStagger className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
+                <PublicHeroItem className="min-w-0">
                   <PublicPhotoGallery
                     variant="compact_c"
                     projectName={project.name}
@@ -421,9 +453,9 @@ export function PublicProjectRenderer({
                     photos={project.photos}
                     onOpenLightbox={onOpenLightbox}
                   />
-                </div>
+                </PublicHeroItem>
 
-                <div className="min-w-0 rounded-2xl border border-[#E6E3DC] dark:border-white/12 bg-white dark:bg-[#1A1815] p-5 shadow-[0_2px_10px_rgba(23,20,18,0.03)] flex flex-col gap-3.5">
+                <PublicHeroItem className="min-w-0 rounded-2xl border border-[#E6E3DC] dark:border-white/12 bg-white dark:bg-[#1A1815] p-5 shadow-[0_2px_10px_rgba(23,20,18,0.03)] flex flex-col gap-3.5">
                   <div>
                     <ProjectStatusBadges
                       layoutId="compact_split"
@@ -504,9 +536,9 @@ export function PublicProjectRenderer({
                             : "grid-cols-1"
                         }`}
                       >
-                        {project.brochureId ? (
+                        {brochureHref ? (
                           <Link
-                            href={`/brosur/${project.brochureId}`}
+                            href={brochureHref}
                             className="dp-pub-btn dp-pub-btn--sm justify-center"
                           >
                             <FileText size={14} aria-hidden="true" />
@@ -536,8 +568,8 @@ export function PublicProjectRenderer({
                       </div>
                     ) : null}
                   </div>
-                </div>
-              </div>
+                </PublicHeroItem>
+              </PublicHeroStagger>
 
               {/* Tentang Perumahan + Siteplan full-width row */}
               <div
@@ -545,7 +577,8 @@ export function PublicProjectRenderer({
                   project.siteplanUrl ? "lg:grid-cols-12" : ""
                 }`}
               >
-                <section
+                <PublicScrollReveal
+                  as="section"
                   id="tentang-perumahan"
                   className={`${
                     project.siteplanUrl ? "lg:col-span-8" : ""
@@ -563,10 +596,10 @@ export function PublicProjectRenderer({
                       Catatan pembayaran: {stats.paymentNote}
                     </p>
                   ) : null}
-                </section>
+                </PublicScrollReveal>
 
                 {project.siteplanUrl ? (
-                  <div className="lg:col-span-4">
+                  <PublicScrollReveal delay={0.08} className="lg:col-span-4">
                     <SiteplanMiniCard
                       siteplanUrl={project.siteplanUrl}
                       siteplanThumbnailUrl={project.siteplanThumbnailUrl}
@@ -574,7 +607,7 @@ export function PublicProjectRenderer({
                       onOpen={onOpenSiteplan}
                       compact
                     />
-                  </div>
+                  </PublicScrollReveal>
                 ) : null}
               </div>
 
@@ -590,8 +623,8 @@ export function PublicProjectRenderer({
         return (
           <div className={`flex flex-col ${compact ? "gap-3.5" : "gap-4"}`}>
             {/* Row 1: 50% Foto+Thums / 50% Hero Info Bento Card (Persis Ref D) */}
-            <div className={`grid grid-cols-1 lg:grid-cols-2 ${compact ? "gap-3.5" : "gap-4"} items-stretch`}>
-              <div className="min-w-0">
+            <PublicHeroStagger className={`grid grid-cols-1 lg:grid-cols-2 ${compact ? "gap-3.5" : "gap-4"} items-stretch`}>
+              <PublicHeroItem className="min-w-0">
                 <PublicPhotoGallery
                   variant="bento_d"
                   projectName={project.name}
@@ -603,9 +636,9 @@ export function PublicProjectRenderer({
                   photos={project.photos}
                   onOpenLightbox={onOpenLightbox}
                 />
-              </div>
+              </PublicHeroItem>
 
-              <div className={`min-w-0 rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-white dark:bg-[#1A1815] ${compact ? "p-4 sm:p-5 gap-3" : "p-5 sm:p-6 gap-4"} shadow-[0_2px_10px_rgba(23,20,18,0.03)] flex flex-col justify-between`}>
+              <PublicHeroItem className={`min-w-0 rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-white dark:bg-[#1A1815] ${compact ? "p-4 sm:p-5 gap-3" : "p-5 sm:p-6 gap-4"} shadow-[0_2px_10px_rgba(23,20,18,0.03)] flex flex-col justify-between`}>
                 <div>
                   <ProjectStatusBadges
                     layoutId="architectural_bento"
@@ -670,9 +703,9 @@ export function PublicProjectRenderer({
                           : "grid-cols-1"
                       }`}
                     >
-                      {project.brochureId ? (
+                      {brochureHref ? (
                         <Link
-                          href={`/brosur/${project.brochureId}`}
+                          href={brochureHref}
                           className="dp-pub-btn justify-center"
                         >
                           <FileText size={14} aria-hidden="true" />
@@ -702,21 +735,21 @@ export function PublicProjectRenderer({
                     </div>
                   ) : null}
                 </div>
-              </div>
-            </div>
+              </PublicHeroItem>
+            </PublicHeroStagger>
 
             {/* Row 2: 3-Column Equal Bento Strip (Persis Ref D) */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-white dark:bg-[#1A1815] px-4 py-3 shadow-[0_2px_10px_rgba(23,20,18,0.03)]">
+              <PublicScrollReveal delay={0} className="rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-white dark:bg-[#1A1815] px-4 py-3 shadow-[0_2px_10px_rgba(23,20,18,0.03)]">
                 <ProjectPaymentMethods
                   layoutId="architectural_bento"
                   methods={stats.uniqueMethods}
                   paymentNote={stats.paymentNote}
                   emptyLabel="Tanyakan ke konsultan"
                 />
-              </div>
+              </PublicScrollReveal>
 
-              <div className="rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-white dark:bg-[#1A1815] px-4 py-3 shadow-[0_2px_10px_rgba(23,20,18,0.03)] flex flex-col gap-1.5">
+              <PublicScrollReveal delay={0.06} className="rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-white dark:bg-[#1A1815] px-4 py-3 shadow-[0_2px_10px_rgba(23,20,18,0.03)] flex flex-col gap-1.5">
                 <span className="font-semibold text-[13.5px]">
                   Lokasi &amp; Akses
                 </span>
@@ -752,9 +785,9 @@ export function PublicProjectRenderer({
                     </button>
                   </div>
                 ) : null}
-              </div>
+              </PublicScrollReveal>
 
-              <div className="rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-white dark:bg-[#1A1815] px-4 py-3 shadow-[0_2px_10px_rgba(23,20,18,0.03)] flex items-center justify-between gap-3">
+              <PublicScrollReveal delay={0.12} className="rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-white dark:bg-[#1A1815] px-4 py-3 shadow-[0_2px_10px_rgba(23,20,18,0.03)] flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <SalesAvatar
                     name={project.salesContact?.salesName}
@@ -782,7 +815,7 @@ export function PublicProjectRenderer({
                     <span>Chat WA</span>
                   </a>
                 ) : null}
-              </div>
+              </PublicScrollReveal>
             </div>
 
             {/* Row 3: Tentang Perumahan (+ Siteplan bila ada) & Row 4: Daftar Unit Bento Lebar Penuh */}
@@ -792,7 +825,8 @@ export function PublicProjectRenderer({
                   project.siteplanUrl ? "lg:grid-cols-12" : ""
                 }`}
               >
-                <section
+                <PublicScrollReveal
+                  as="section"
                   id="tentang-perumahan"
                   className={`${
                     project.siteplanUrl ? "lg:col-span-8" : ""
@@ -805,25 +839,25 @@ export function PublicProjectRenderer({
                     {project.description ||
                       `Hunian modern di ${project.area} yang dirancang untuk kenyamanan keluarga.`}
                   </p>
-                </section>
+                </PublicScrollReveal>
                 {project.siteplanUrl ? (
-                  <div className="lg:col-span-4">
+                  <PublicScrollReveal delay={0.08} className="lg:col-span-4">
                     <SiteplanMiniCard
                       siteplanUrl={project.siteplanUrl}
                       siteplanThumbnailUrl={project.siteplanThumbnailUrl}
                       projectName={project.name}
                       onOpen={onOpenSiteplan}
                     />
-                  </div>
+                  </PublicScrollReveal>
                 ) : null}
               </div>
 
-              <div className="rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-white dark:bg-[#1A1815] p-5 shadow-[0_2px_10px_rgba(23,20,18,0.03)]">
+              <PublicScrollReveal className="rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-white dark:bg-[#1A1815] p-5 shadow-[0_2px_10px_rgba(23,20,18,0.03)]">
                 {renderUnitSection({
                   mode: "wide",
                   cardStyle: "bento_nested",
                 })}
-              </div>
+              </PublicScrollReveal>
             </div>
           </div>
         );
@@ -831,21 +865,25 @@ export function PublicProjectRenderer({
       case "zillow_premier":
         return (
           <div className="flex flex-col gap-6">
-            <PublicPhotoGallery
-              variant="mosaic_e"
-              projectName={project.name}
-              housingType={project.housingType}
-              status={project.status}
-              area={project.area}
-              address={project.address}
-              coverUrl={project.coverUrl}
-              photos={project.photos}
-              onOpenLightbox={onOpenLightbox}
-            />
+            <PublicHeroStagger>
+              <PublicHeroItem>
+                <PublicPhotoGallery
+                  variant="mosaic_e"
+                  projectName={project.name}
+                  housingType={project.housingType}
+                  status={project.status}
+                  area={project.area}
+                  address={project.address}
+                  coverUrl={project.coverUrl}
+                  photos={project.photos}
+                  onOpenLightbox={onOpenLightbox}
+                />
+              </PublicHeroItem>
+            </PublicHeroStagger>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
               <div className="min-w-0 lg:col-span-8 flex flex-col gap-5">
-                <header>
+                <PublicScrollReveal as="header">
                   <ProjectStatusBadges
                     layoutId="zillow_premier"
                     housingType={project.housingType}
@@ -885,10 +923,10 @@ export function PublicProjectRenderer({
                       </button>
                     ) : null}
                   </div>
-                </header>
+                </PublicScrollReveal>
 
                 {/* 4 Kartu KPI ber-ikon (Persis Ref E) */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <PublicScrollReveal delay={0.05} className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className="rounded-xl border border-[#E2E5E3] dark:border-white/12 bg-white dark:bg-[#1A1815] p-3.5 shadow-[0_2px_8px_rgba(20,74,53,0.03)]">
                     <span className="flex items-center gap-1.5 text-[11.5px] text-[#575049] dark:text-[#B5AEA3] font-medium">
                       <Tag size={12} aria-hidden="true" />
@@ -928,10 +966,15 @@ export function PublicProjectRenderer({
                       className="mt-1"
                     />
                   </div>
-                </div>
+                </PublicScrollReveal>
 
                 {/* Tentang Perumahan flat langsung di kanvas (Persis Ref E) */}
-                <section id="tentang-perumahan" className="flex flex-col gap-2">
+                <PublicScrollReveal
+                  as="section"
+                  id="tentang-perumahan"
+                  delay={0.08}
+                  className="flex flex-col gap-2"
+                >
                   <h3 className="font-serif text-[19px] font-bold">
                     Tentang Perumahan
                   </h3>
@@ -944,7 +987,7 @@ export function PublicProjectRenderer({
                       Info pembayaran: {stats.paymentNote}
                     </p>
                   ) : null}
-                </section>
+                </PublicScrollReveal>
 
                 {project.units.length < 4
                   ? renderUnitSection({
@@ -955,27 +998,34 @@ export function PublicProjectRenderer({
               </div>
 
               <div className="min-w-0 lg:col-span-4 flex flex-col gap-3.5 lg:sticky lg:top-20">
-                <PublicSalesCard
-                  variant="dark_forest"
-                  minPrice={stats.minPrice}
-                  totalAvailable={stats.totalAvailable}
-                  totalUnits={stats.totalUnits}
-                  salesContact={project.salesContact}
-                  whatsappHref={stats.whatsappHref}
-                  brochureId={project.brochureId}
-                  mapsUrl={project.mapsUrl}
-                  mapsHidden={project.mapsHidden}
-                  onOpenHiddenMaps={onOpenHiddenMaps}
-                  siteplanUrl={null}
-                />
-                <SiteplanMiniCard
-                  siteplanUrl={project.siteplanUrl}
-                  siteplanThumbnailUrl={project.siteplanThumbnailUrl}
-                  projectName={project.name}
-                  onOpen={onOpenSiteplan}
-                  compact
-                  variant="dark_forest"
-                />
+                <PublicScrollReveal delay={0.06}>
+                  <PublicSalesCard
+                    variant="dark_forest"
+                    minPrice={stats.minPrice}
+                    totalAvailable={stats.totalAvailable}
+                    totalUnits={stats.totalUnits}
+                    salesContact={project.salesContact}
+                    whatsappHref={stats.whatsappHref}
+                    brochureId={project.brochureId}
+                    brochureCatalogId={brochureCatalogId}
+                    mapsUrl={project.mapsUrl}
+                    mapsHidden={project.mapsHidden}
+                    onOpenHiddenMaps={onOpenHiddenMaps}
+                    siteplanUrl={null}
+                  />
+                </PublicScrollReveal>
+                {project.siteplanUrl ? (
+                  <PublicScrollReveal delay={0.1}>
+                    <SiteplanMiniCard
+                      siteplanUrl={project.siteplanUrl}
+                      siteplanThumbnailUrl={project.siteplanThumbnailUrl}
+                      projectName={project.name}
+                      onOpen={onOpenSiteplan}
+                      compact
+                      variant="dark_forest"
+                    />
+                  </PublicScrollReveal>
+                ) : null}
               </div>
             </div>
 
@@ -991,8 +1041,12 @@ export function PublicProjectRenderer({
       case "warm_tropical":
         return (
           <div className="flex flex-col gap-6">
-            {/* Header Terpusat Khas Warm Living (Persis Ref F) */}
-            <header className="text-center flex flex-col items-center gap-2.5 max-w-[760px] mx-auto">
+            <PublicHeroStagger className="flex flex-col gap-6">
+              {/* Header Terpusat Khas Warm Living (Persis Ref F) */}
+              <PublicHeroItem
+                as="header"
+                className="text-center flex flex-col items-center gap-2.5 max-w-[760px] mx-auto"
+              >
               <ProjectStatusBadges
                 layoutId="warm_tropical"
                 housingType={project.housingType}
@@ -1030,22 +1084,26 @@ export function PublicProjectRenderer({
                   </button>
                 ) : null}
               </div>
-            </header>
+              </PublicHeroItem>
 
-            <PublicPhotoGallery
-              variant="filmstrip_f"
-              projectName={project.name}
-              housingType={project.housingType}
-              status={project.status}
-              area={project.area}
-              address={project.address}
-              coverUrl={project.coverUrl}
-              photos={project.photos}
-              onOpenLightbox={onOpenLightbox}
-            />
+              <PublicHeroItem>
+                <PublicPhotoGallery
+                  variant="filmstrip_f"
+                  projectName={project.name}
+                  housingType={project.housingType}
+                  status={project.status}
+                  area={project.area}
+                  address={project.address}
+                  coverUrl={project.coverUrl}
+                  photos={project.photos}
+                  onOpenLightbox={onOpenLightbox}
+                />
+              </PublicHeroItem>
+            </PublicHeroStagger>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              <section
+              <PublicScrollReveal
+                as="section"
                 id="tentang-perumahan"
                 className="lg:col-span-8 rounded-2xl border border-[#E6DEC8] dark:border-white/12 bg-white dark:bg-[#1A1815] p-5 sm:p-6 shadow-[0_2px_10px_rgba(23,20,18,0.03)] flex flex-col gap-4"
               >
@@ -1087,14 +1145,15 @@ export function PublicProjectRenderer({
                   paymentNote={stats.paymentNote}
                   emptyLabel="Konsultasi skema pembayaran dengan sales"
                 />
-              </section>
+              </PublicScrollReveal>
 
               {/* Kartu Harga & Sales beraksen garis atas hijau 4px (Persis Ref F) */}
               <div className="min-w-0 lg:col-span-4 flex flex-col gap-3.5 lg:sticky lg:top-20">
-                <aside
-                  className="rounded-2xl border border-[#E6DEC8] dark:border-white/12 bg-white dark:bg-[#1A1815] p-5 sm:p-6 shadow-[0_6px_24px_rgba(23,20,18,0.05)] flex flex-col gap-4"
-                  style={{ borderTop: "4px solid #134E3A" }}
-                >
+                <PublicScrollReveal delay={0.06}>
+                  <aside
+                    className="rounded-2xl border border-[#E6DEC8] dark:border-white/12 bg-white dark:bg-[#1A1815] p-5 sm:p-6 shadow-[0_6px_24px_rgba(23,20,18,0.05)] flex flex-col gap-4"
+                    style={{ borderTop: "4px solid #134E3A" }}
+                  >
                   <div>
                     <span className="text-[11px] font-bold uppercase tracking-wider text-[#575049] dark:text-[#B5AEA3] block">
                       Mulai Dari
@@ -1141,9 +1200,9 @@ export function PublicProjectRenderer({
                         <span>Chat WhatsApp Sekarang</span>
                       </a>
                     ) : null}
-                    {project.brochureId ? (
+                    {brochureHref ? (
                       <Link
-                        href={`/brosur/${project.brochureId}`}
+                        href={brochureHref}
                         className="dp-pub-btn w-full justify-center"
                       >
                         <FileText size={15} aria-hidden="true" />
@@ -1152,14 +1211,19 @@ export function PublicProjectRenderer({
                     ) : null}
                   </div>
                 </aside>
+                </PublicScrollReveal>
 
-                <SiteplanMiniCard
-                  siteplanUrl={project.siteplanUrl}
-                  siteplanThumbnailUrl={project.siteplanThumbnailUrl}
-                  projectName={project.name}
-                  onOpen={onOpenSiteplan}
-                  compact
-                />
+                {project.siteplanUrl ? (
+                  <PublicScrollReveal delay={0.1}>
+                    <SiteplanMiniCard
+                      siteplanUrl={project.siteplanUrl}
+                      siteplanThumbnailUrl={project.siteplanThumbnailUrl}
+                      projectName={project.name}
+                      onOpen={onOpenSiteplan}
+                      compact
+                    />
+                  </PublicScrollReveal>
+                ) : null}
               </div>
             </div>
 
@@ -1175,8 +1239,9 @@ export function PublicProjectRenderer({
       default:
         return (
           <div className="flex flex-col gap-5">
-            {/* Judul & Alamat di atas Galeri dengan inline link Maps (Persis Ref A) */}
-            <header className="flex flex-col gap-1.5">
+            <PublicHeroStagger className="flex flex-col gap-5">
+              {/* Judul & Alamat di atas Galeri dengan inline link Maps (Persis Ref A) */}
+              <PublicHeroItem as="header" className="flex flex-col gap-1.5">
               <ProjectStatusBadges
                 layoutId="portal_modern"
                 housingType={project.housingType}
@@ -1218,24 +1283,27 @@ export function PublicProjectRenderer({
                   </button>
                 ) : null}
               </div>
-            </header>
+              </PublicHeroItem>
 
-            <PublicPhotoGallery
-              variant="mosaic_a"
-              projectName={project.name}
-              housingType={project.housingType}
-              status={project.status}
-              area={project.area}
-              address={project.address}
-              coverUrl={project.coverUrl}
-              photos={project.photos}
-              onOpenLightbox={onOpenLightbox}
-            />
+              <PublicHeroItem>
+                <PublicPhotoGallery
+                  variant="mosaic_a"
+                  projectName={project.name}
+                  housingType={project.housingType}
+                  status={project.status}
+                  area={project.area}
+                  address={project.address}
+                  coverUrl={project.coverUrl}
+                  photos={project.photos}
+                  onOpenLightbox={onOpenLightbox}
+                />
+              </PublicHeroItem>
+            </PublicHeroStagger>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
               <div className="min-w-0 lg:col-span-8 flex flex-col gap-5">
                 {/* 1 Strip 3 kolom dengan divider vertikal (Persis Ref A) */}
-                <div className="rounded-2xl border border-[#E6E3DC] dark:border-white/12 bg-white dark:bg-[#1A1815] shadow-[0_2px_10px_rgba(23,20,18,0.03)] grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#EAE7DF] dark:divide-white/10">
+                <PublicScrollReveal className="rounded-2xl border border-[#E6E3DC] dark:border-white/12 bg-white dark:bg-[#1A1815] shadow-[0_2px_10px_rgba(23,20,18,0.03)] grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#EAE7DF] dark:divide-white/10">
                   <div className="p-4">
                     <span className="text-[11.5px] font-medium text-[#575049] dark:text-[#B5AEA3] block">
                       Harga Mulai
@@ -1263,10 +1331,15 @@ export function PublicProjectRenderer({
                       className="mt-1.5"
                     />
                   </div>
-                </div>
+                </PublicScrollReveal>
 
                 {/* Tentang Perumahan flat langsung di kanvas tanpa kotak card (Persis Ref A) */}
-                <section id="tentang-perumahan" className="flex flex-col gap-2">
+                <PublicScrollReveal
+                  as="section"
+                  id="tentang-perumahan"
+                  delay={0.05}
+                  className="flex flex-col gap-2"
+                >
                   <h3 className="font-serif text-[19px] font-bold">
                     Tentang Perumahan
                   </h3>
@@ -1279,7 +1352,7 @@ export function PublicProjectRenderer({
                       Catatan pembayaran: {stats.paymentNote}
                     </p>
                   ) : null}
-                </section>
+                </PublicScrollReveal>
 
                 {project.units.length < 4
                   ? renderUnitSection({
@@ -1290,26 +1363,33 @@ export function PublicProjectRenderer({
               </div>
 
               <div className="min-w-0 lg:col-span-4 flex flex-col gap-3.5 lg:sticky lg:top-20">
-                <PublicSalesCard
-                  variant="white"
-                  minPrice={stats.minPrice}
-                  totalAvailable={stats.totalAvailable}
-                  totalUnits={stats.totalUnits}
-                  salesContact={project.salesContact}
-                  whatsappHref={stats.whatsappHref}
-                  brochureId={project.brochureId}
-                  mapsUrl={project.mapsUrl}
-                  mapsHidden={project.mapsHidden}
-                  onOpenHiddenMaps={onOpenHiddenMaps}
-                  siteplanUrl={null}
-                />
-                <SiteplanMiniCard
-                  siteplanUrl={project.siteplanUrl}
-                  siteplanThumbnailUrl={project.siteplanThumbnailUrl}
-                  projectName={project.name}
-                  onOpen={onOpenSiteplan}
-                  compact
-                />
+                <PublicScrollReveal delay={0.06}>
+                  <PublicSalesCard
+                    variant="white"
+                    minPrice={stats.minPrice}
+                    totalAvailable={stats.totalAvailable}
+                    totalUnits={stats.totalUnits}
+                    salesContact={project.salesContact}
+                    whatsappHref={stats.whatsappHref}
+                    brochureId={project.brochureId}
+                    brochureCatalogId={brochureCatalogId}
+                    mapsUrl={project.mapsUrl}
+                    mapsHidden={project.mapsHidden}
+                    onOpenHiddenMaps={onOpenHiddenMaps}
+                    siteplanUrl={null}
+                  />
+                </PublicScrollReveal>
+                {project.siteplanUrl ? (
+                  <PublicScrollReveal delay={0.1}>
+                    <SiteplanMiniCard
+                      siteplanUrl={project.siteplanUrl}
+                      siteplanThumbnailUrl={project.siteplanThumbnailUrl}
+                      projectName={project.name}
+                      onOpen={onOpenSiteplan}
+                      compact
+                    />
+                  </PublicScrollReveal>
+                ) : null}
               </div>
             </div>
 
@@ -1325,7 +1405,7 @@ export function PublicProjectRenderer({
   };
 
   return (
-    <>
+    <PublicMotionScope enabled={enableEntranceMotion}>
       {renderLayout()}
       {!hideMobileStickyBar ? (
         <MobileStickyBottomBar
@@ -1335,6 +1415,6 @@ export function PublicProjectRenderer({
           onOpenSiteplan={onOpenSiteplan}
         />
       ) : null}
-    </>
+    </PublicMotionScope>
   );
 }

@@ -41,9 +41,17 @@ describe("Konfigurasi & Helper Gaya Katalog Publik", () => {
     const ok = upsertCatalogShareSchema.safeParse({
       layoutId: "warm_resort",
       selectedProjectIds: [VALID_UUID_1],
+      label: "Klien Pak Andi - Subsidi",
       title: "Katalog Pilihan",
     });
     expect(ok.success).toBe(true);
+
+    const tooLongLabel = upsertCatalogShareSchema.safeParse({
+      layoutId: "signature_gallery",
+      selectedProjectIds: [VALID_UUID_1],
+      label: "a".repeat(101),
+    });
+    expect(tooLongLabel.success).toBe(false);
   });
 
   it("membangun URL WhatsApp dengan normalisasi kode negara 62", () => {

@@ -7,6 +7,7 @@ import {
   projectBrochures,
   projects,
   unitListings,
+  user,
 } from "@/db/schema";
 import { validateUuid } from "@/lib/api-utils";
 import {
@@ -243,7 +244,7 @@ export async function getUserProjectBrochure(
     return { status: "invalid_id" };
   }
 
-  const [base, savedRows] = await Promise.all([
+  const [base, savedRows, ownerRows] = await Promise.all([
     loadProjectBaseData(projectId),
     db
       .select({
@@ -260,11 +261,20 @@ export async function getUserProjectBrochure(
         )
       )
       .limit(1),
+    db
+      .select({ name: user.name, phone: user.phone })
+      .from(user)
+      .where(eq(user.id, ownerId))
+      .limit(1),
   ]);
 
   if (!base) {
     return { status: "not_found" };
   }
+
+  const profileName =
+    ownerRows[0]?.name?.trim() || options?.defaultSalesName?.trim() || null;
+  const profilePhone = ownerRows[0]?.phone?.trim() || null;
 
   const savedRow = savedRows[0] ?? null;
   if (savedRow) {
@@ -274,12 +284,25 @@ export async function getUserProjectBrochure(
       config: savedRow.config,
     });
     if (parsedSaved.success) {
+      const contact = parsedSaved.data.config.contact;
+      const hydratedBrochure: BrochureState = {
+        ...parsedSaved.data,
+        config: {
+          ...parsedSaved.data.config,
+          contact: {
+            ...contact,
+            salesName: contact.salesName?.trim() || profileName || "",
+            whatsappNumber:
+              contact.whatsappNumber?.trim() || profilePhone || "",
+          },
+        },
+      };
       return {
         status: "ok",
         project: buildPublicProjectPayload(
           base,
           savedRow.id,
-          parsedSaved.data,
+          hydratedBrochure,
           true
         ),
       };
@@ -310,10 +333,27 @@ export async function getUserProjectBrochure(
     }
   }
 
+  const effectiveOwnerDefaults: BrochureOwnerDefaults | null =
+    ownerDefaults || profileName || profilePhone
+      ? {
+          brandName: ownerDefaults?.brandName ?? "4Dimensi Properti",
+          brandTagline: ownerDefaults?.brandTagline ?? "",
+          logoUrl: ownerDefaults?.logoUrl ?? null,
+          logoScale: ownerDefaults?.logoScale ?? 100,
+          logoBadgeEnabled: ownerDefaults?.logoBadgeEnabled ?? false,
+          logoBadgeColor: ownerDefaults?.logoBadgeColor ?? "#0F5132",
+          salesName: profileName || ownerDefaults?.salesName || "",
+          whatsappNumber: profilePhone || ownerDefaults?.whatsappNumber || "",
+          secondaryPhone: ownerDefaults?.secondaryPhone ?? "",
+          email: ownerDefaults?.email ?? "",
+          website: ownerDefaults?.website ?? "",
+        }
+      : null;
+
   const defaultBrochure = buildDefaultBrochureState(
     { coverPhotoUrl: base.coverPhotoUrl, galleryUrls: base.fallbackGallery },
-    options?.defaultSalesName,
-    ownerDefaults
+    profileName,
+    effectiveOwnerDefaults
   );
 
   return {

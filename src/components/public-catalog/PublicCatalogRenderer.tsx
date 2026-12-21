@@ -9,6 +9,12 @@ import {
   RotateCcw,
   Search,
 } from "lucide-react";
+import {
+  getStaggerDelay,
+  PublicHeroItem,
+  PublicHeroStagger,
+  PublicScrollReveal,
+} from "@/components/motion";
 import { SalesAvatar } from "@/components/public-project/SalesAvatar";
 import {
   formatBuildingStatus,
@@ -35,7 +41,7 @@ const PAYMENT_LABELS: Record<"kpr" | "cash" | "tempo", string> = {
 };
 
 function getDetailHref(item: PublicCatalogProjectItem, catalogId: string) {
-  return `/publik/${item.publicDetailShareId ?? item.id}?fromCatalog=${catalogId}`;
+  return `/katalog/${catalogId}/perumahan/${item.id}`;
 }
 
 function getBrochureHref(item: PublicCatalogProjectItem, catalogId: string) {
@@ -193,7 +199,11 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
 
     return (
       <div className="flex flex-col gap-6">
-        <section className="flex flex-col gap-4 border-b border-[#E3DDD2] dark:border-white/10 pb-5 md:flex-row md:items-end md:justify-between">
+        <PublicHeroStagger className="flex flex-col gap-5">
+          <PublicHeroItem
+            as="section"
+            className="flex flex-col gap-4 border-b border-[#E3DDD2] dark:border-white/10 pb-5 md:flex-row md:items-end md:justify-between"
+          >
           <div className="max-w-2xl">
             <h2 className="font-serif text-[28px] sm:text-[34px] font-bold tracking-tight leading-[1.15] text-[#171412] dark:text-[#F5F2EC]">
               {catalog.title}
@@ -235,9 +245,9 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               ) : null}
             </div>
           ) : null}
-        </section>
+          </PublicHeroItem>
 
-        <div className="flex flex-wrap items-center gap-2">
+          <PublicHeroItem className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-[200px] flex-1 max-w-md">
             <Search
               size={16}
@@ -295,14 +305,13 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               ))}
             </select>
           ) : null}
-        </div>
+          </PublicHeroItem>
 
-        {filtered.length === 0 ? (
-          filterEmptyNode
-        ) : (
-          <div className="flex flex-col gap-5">
-            {featuredItem ? (
-              <article className="overflow-hidden rounded-2xl border border-[#E3DDD2] dark:border-white/12 bg-white dark:bg-[#1A1815] grid grid-cols-1 lg:grid-cols-12">
+          {featuredItem ? (
+            <PublicHeroItem
+              as="article"
+              className="overflow-hidden rounded-2xl border border-[#E3DDD2] dark:border-white/12 bg-white dark:bg-[#1A1815] grid grid-cols-1 lg:grid-cols-12"
+            >
                 <div className="lg:col-span-7">
                   <ProjectImage
                     item={featuredItem}
@@ -360,15 +369,22 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                     </Link>
                   </div>
                 </div>
-              </article>
-            ) : null}
+            </PublicHeroItem>
+          ) : null}
+        </PublicHeroStagger>
 
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-              {gridItems.map((item, idx) => (
-                <article
-                  key={item.id}
-                  className="overflow-hidden rounded-2xl border border-[#E3DDD2] dark:border-white/12 bg-white dark:bg-[#1A1815] flex flex-col"
-                >
+        {filtered.length === 0 ? (
+          <PublicScrollReveal>{filterEmptyNode}</PublicScrollReveal>
+        ) : (
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+            {gridItems.map((item, idx) => (
+              <PublicScrollReveal
+                key={item.id}
+                as="article"
+                delay={getStaggerDelay(idx, 2, 0.06)}
+                duration={0.48}
+                className="overflow-hidden rounded-2xl border border-[#E3DDD2] dark:border-white/12 bg-white dark:bg-[#1A1815] flex flex-col"
+              >
                   <ProjectImage
                     item={item}
                     aspectClass="aspect-[16/10]"
@@ -415,10 +431,9 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                       </Link>
                     </div>
                   </div>
-                </article>
+                </PublicScrollReveal>
               ))}
             </div>
-          </div>
         )}
       </div>
     );
@@ -428,7 +443,11 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
   if (catalog.layoutId === "obsidian_prestige") {
     return (
       <div className="flex flex-col gap-6 text-[#F5F2EC]">
-        <section className="rounded-2xl border border-[#2F2A22] bg-[#1A1814] p-5 sm:p-7 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <PublicHeroStagger className="flex flex-col gap-5">
+          <PublicHeroItem
+            as="section"
+            className="rounded-2xl border border-[#2F2A22] bg-[#1A1814] p-5 sm:p-7 flex flex-col gap-4 md:flex-row md:items-center md:justify-between"
+          >
           <div className="max-w-2xl">
             <p className="text-[12px] font-semibold tracking-wide text-[#D9A85B]">
               KOLEKSI PROPERTI TERPILIH
@@ -475,9 +494,9 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               </a>
             ) : null}
           </div>
-        </section>
+          </PublicHeroItem>
 
-        <div className="flex flex-wrap items-center gap-2">
+          <PublicHeroItem className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-[200px] flex-1 max-w-md">
             <Search
               size={16}
@@ -535,15 +554,19 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               ))}
             </select>
           ) : null}
-        </div>
+          </PublicHeroItem>
+        </PublicHeroStagger>
 
         {filtered.length === 0 ? (
-          filterEmptyNode
+          <PublicScrollReveal>{filterEmptyNode}</PublicScrollReveal>
         ) : (
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {filtered.map((item, idx) => (
-              <article
+              <PublicScrollReveal
                 key={item.id}
+                as="article"
+                delay={getStaggerDelay(idx, 3, 0.06)}
+                duration={0.48}
                 className="overflow-hidden rounded-2xl border border-[#2F2A22] bg-[#1A1814] flex flex-col"
               >
                 <ProjectImage
@@ -589,7 +612,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                     </Link>
                   </div>
                 </div>
-              </article>
+              </PublicScrollReveal>
             ))}
           </div>
         )}
@@ -601,7 +624,11 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
   if (catalog.layoutId === "compact_portal") {
     return (
       <div className="flex flex-col gap-5">
-        <section className="rounded-2xl border border-[#DDE1DE] dark:border-white/12 bg-white dark:bg-[#1A1815] p-4 sm:p-5 flex flex-col gap-3">
+        <PublicHeroStagger>
+          <PublicHeroItem
+            as="section"
+            className="rounded-2xl border border-[#DDE1DE] dark:border-white/12 bg-white dark:bg-[#1A1815] p-4 sm:p-5 flex flex-col gap-3"
+          >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-serif text-[22px] sm:text-[26px] font-bold text-[#171412] dark:text-[#F5F2EC]">
@@ -691,15 +718,19 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               <option value="750000000">Maks. Rp 750 Juta</option>
             </select>
           </div>
-        </section>
+          </PublicHeroItem>
+        </PublicHeroStagger>
 
         {filtered.length === 0 ? (
-          filterEmptyNode
+          <PublicScrollReveal>{filterEmptyNode}</PublicScrollReveal>
         ) : (
           <div className="flex flex-col gap-3">
             {filtered.map((item, idx) => (
-              <article
+              <PublicScrollReveal
                 key={item.id}
+                as="article"
+                delay={0}
+                duration={0.48}
                 className="overflow-hidden rounded-2xl border border-[#DDE1DE] dark:border-white/12 bg-white dark:bg-[#1A1815] grid grid-cols-1 md:grid-cols-12"
               >
                 <div className="md:col-span-4 lg:col-span-3">
@@ -773,7 +804,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                     </Link>
                   </div>
                 </div>
-              </article>
+              </PublicScrollReveal>
             ))}
           </div>
         )}
@@ -785,7 +816,11 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
   if (catalog.layoutId === "editorial_magazine") {
     return (
       <div className="flex flex-col gap-7">
-        <header className="border-y border-[#D8CFBE] dark:border-white/15 py-6 text-center flex flex-col items-center gap-2">
+        <PublicHeroStagger className="flex flex-col gap-6">
+          <PublicHeroItem
+            as="header"
+            className="border-y border-[#D8CFBE] dark:border-white/15 py-6 text-center flex flex-col items-center gap-2"
+          >
           <h2 className="font-serif text-[32px] sm:text-[40px] font-bold tracking-tight text-[#171412] dark:text-[#F5F2EC]">
             {catalog.title}
           </h2>
@@ -802,9 +837,9 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                 : ""}
             </p>
           ) : null}
-        </header>
+          </PublicHeroItem>
 
-        <div className="flex flex-wrap items-center justify-center gap-2">
+          <PublicHeroItem className="flex flex-wrap items-center justify-center gap-2">
           {(["", "subsidi", "komersil"] as const).map((t) => {
             const active = t === "" ? !hasFilter : typeFilter === t;
             return (
@@ -840,17 +875,21 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               <span>Hubungi Sales</span>
             </a>
           ) : null}
-        </div>
+          </PublicHeroItem>
+        </PublicHeroStagger>
 
         {filtered.length === 0 ? (
-          filterEmptyNode
+          <PublicScrollReveal>{filterEmptyNode}</PublicScrollReveal>
         ) : (
           <div className="flex flex-col gap-10">
             {filtered.map((item, idx) => {
               const reversed = idx % 2 === 1;
               return (
-                <article
+                <PublicScrollReveal
                   key={item.id}
+                  as="article"
+                  delay={0}
+                  duration={0.55}
                   className="grid grid-cols-1 gap-6 items-center border-b border-[#DDD4C4] dark:border-white/10 pb-10 lg:grid-cols-12"
                 >
                   <div
@@ -917,7 +956,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                       </Link>
                     </div>
                   </div>
-                </article>
+                </PublicScrollReveal>
               );
             })}
           </div>
@@ -930,8 +969,12 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
   if (catalog.layoutId === "emerald_bento") {
     return (
       <div className="flex flex-col gap-5">
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <section className="lg:col-span-8 rounded-2xl bg-[#0F5132] text-white p-5 sm:p-6 flex flex-col justify-between gap-4">
+        <PublicHeroStagger className="flex flex-col gap-5">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <PublicHeroItem
+              as="section"
+              className="lg:col-span-8 rounded-2xl bg-[#0F5132] text-white p-5 sm:p-6 flex flex-col justify-between gap-4"
+            >
             <div>
               <h2 className="font-serif text-[26px] sm:text-[32px] font-bold leading-tight text-white">
                 {catalog.title}
@@ -972,9 +1015,12 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                 </a>
               ) : null}
             </div>
-          </section>
+            </PublicHeroItem>
 
-          <section className="lg:col-span-4 rounded-2xl bg-[#171412] text-white p-5 sm:p-6 flex flex-col justify-between gap-4">
+            <PublicHeroItem
+              as="section"
+              className="lg:col-span-4 rounded-2xl bg-[#171412] text-white p-5 sm:p-6 flex flex-col justify-between gap-4"
+            >
             <span className="bento-badge bento-badge--ink self-start">
               Ringkasan Katalog
             </span>
@@ -996,10 +1042,10 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                 </p>
               </div>
             </div>
-          </section>
-        </div>
+            </PublicHeroItem>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+          <PublicHeroItem className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-[200px] flex-1 max-w-md">
             <Search
               size={16}
@@ -1057,15 +1103,19 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               ))}
             </select>
           ) : null}
-        </div>
+          </PublicHeroItem>
+        </PublicHeroStagger>
 
         {filtered.length === 0 ? (
-          filterEmptyNode
+          <PublicScrollReveal>{filterEmptyNode}</PublicScrollReveal>
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {filtered.map((item, idx) => (
-              <article
+              <PublicScrollReveal
                 key={item.id}
+                as="article"
+                delay={getStaggerDelay(idx, 3, 0.06)}
+                duration={0.48}
                 className="overflow-hidden rounded-2xl border border-[#E2DDD4] dark:border-white/12 bg-white dark:bg-[#1A1815] flex flex-col"
               >
                 <div className="relative">
@@ -1111,7 +1161,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                     </Link>
                   </div>
                 </div>
-              </article>
+              </PublicScrollReveal>
             ))}
           </div>
         )}
@@ -1122,7 +1172,8 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
   // ---------------- GAYA F: HUNIAN HANGAT (WARM LIVING) ----------------
   return (
     <div className="flex flex-col gap-5">
-      <section className="flex flex-col gap-2">
+      <PublicHeroStagger className="flex flex-col gap-5">
+        <PublicHeroItem as="section" className="flex flex-col gap-2">
         <h2 className="font-serif text-[28px] sm:text-[34px] font-bold text-[#171412] dark:text-[#F5F2EC]">
           {catalog.title}
         </h2>
@@ -1131,9 +1182,9 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
             {catalog.subtitle}
           </p>
         ) : null}
-      </section>
+        </PublicHeroItem>
 
-      <div className="flex flex-wrap items-center gap-2">
+        <PublicHeroItem className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-[200px] flex-1 max-w-md">
           <Search
             size={16}
@@ -1191,10 +1242,11 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
             ))}
           </select>
         ) : null}
-      </div>
+        </PublicHeroItem>
+      </PublicHeroStagger>
 
       {filtered.length === 0 ? (
-        filterEmptyNode
+        <PublicScrollReveal>{filterEmptyNode}</PublicScrollReveal>
       ) : (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           {filtered.map((item, idx) => {
@@ -1203,8 +1255,11 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               message: `Halo ${catalog.salesContact?.salesName ?? ""}, saya tertarik dengan ${item.name} di ${item.area}. Boleh info lengkapnya?`,
             });
             return (
-              <article
+              <PublicScrollReveal
                 key={item.id}
+                as="article"
+                delay={getStaggerDelay(idx, 2, 0.06)}
+                duration={0.48}
                 className="rounded-3xl border border-[#E6DCCB] dark:border-white/12 bg-white dark:bg-[#1A1815] p-3 flex flex-col gap-3"
               >
                 <div className="overflow-hidden rounded-2xl">
@@ -1271,7 +1326,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                     ) : null}
                   </div>
                 </div>
-              </article>
+              </PublicScrollReveal>
             );
           })}
         </div>

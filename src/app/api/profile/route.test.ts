@@ -1,12 +1,18 @@
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { publicProjectShares, user } from "@/db/schema";
+import {
+  projectBrochures,
+  publicCatalogShares,
+  publicProjectShares,
+  user,
+} from "@/db/schema";
 import { hashOwnerFolderSegment } from "@/lib/cloudinary";
 
 const mocks = vi.hoisted(() => ({
   requireApiSession: vi.fn(),
   selectLimit: vi.fn(),
+  selectBrochures: vi.fn(),
   updateReturning: vi.fn(),
   updateCalls: [] as Array<{ table: unknown; values: unknown; whereClause: unknown }>,
   deleteCloudinaryAsset: vi.fn(),
@@ -32,10 +38,15 @@ vi.mock("@/lib/cloudinary", async (importOriginal) => {
 vi.mock("@/db", () => ({
   db: {
     select: () => ({
-      from: () => ({
-        where: () => ({
-          limit: mocks.selectLimit,
-        }),
+      from: (table: unknown) => ({
+        where: () => {
+          if (table === projectBrochures) {
+            return mocks.selectBrochures();
+          }
+          return {
+            limit: mocks.selectLimit,
+          };
+        },
       }),
     }),
     update: (table: unknown) => ({
@@ -51,7 +62,7 @@ vi.mock("@/db", () => ({
   },
 }));
 
-import { PATCH } from "./route";
+import { GET, PATCH } from "./route";
 
 describe("PATCH /api/profile", () => {
   const ownerId = "sales-owner-1";
@@ -76,6 +87,25 @@ describe("PATCH /api/profile", () => {
     });
     mocks.deleteCloudinaryAsset.mockResolvedValue(true);
     mocks.logActivity.mockResolvedValue(undefined);
+    mocks.selectBrochures.mockResolvedValue([]);
+  });
+
+  it("GET returns authenticated user profile including phone", async () => {
+    mocks.selectLimit.mockResolvedValueOnce([
+      {
+        id: ownerId,
+        name: "Prazo",
+        email: "prazo@example.com",
+        image: null,
+        phone: "083110396009",
+      },
+    ]);
+
+    const res = await GET(new Request("http://localhost/api/profile"));
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.user.phone).toBe("083110396009");
+    expect(res.headers.get("Cache-Control")).toContain("no-store");
   });
 
   it("returns 401 when unauthenticated", async () => {
@@ -218,13 +248,14 @@ describe("PATCH /api/profile", () => {
     expect(mocks.deleteCloudinaryAsset).not.toHaveBeenCalled();
   });
 
-  it("syncs updated name to all publicProjectShares owned by the user without filtering by old name", async () => {
+  it("syncs updated name and phone to publicProjectShares, publicCatalogShares, and projectBrochures", async () => {
     mocks.selectLimit.mockResolvedValueOnce([
       {
         id: ownerId,
         name: "Prazo",
         email: "prazo@example.com",
         image: null,
+        phone: "081200001111",
       },
     ]);
     mocks.updateReturning.mockResolvedValueOnce([
@@ -233,6 +264,19 @@ describe("PATCH /api/profile", () => {
         name: "Prazo Pratama",
         email: "prazo@example.com",
         image: null,
+        phone: "083110396009",
+      },
+    ]);
+    mocks.selectBrochures.mockResolvedValueOnce([
+      {
+        id: "brochure-1",
+        config: {
+          brand: { brandName: "4Dimensi Properti" },
+          contact: {
+            salesName: "Prazo",
+            whatsappNumber: "081200001111",
+          },
+        },
       },
     ]);
 
@@ -240,7 +284,11 @@ describe("PATCH /api/profile", () => {
       new Request("http://localhost/api/profile", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name: "Prazo Pratama", image: null }),
+        body: JSON.stringify({
+          name: "Prazo Pratama",
+          phone: "083110396009",
+          image: null,
+        }),
       })
     );
     expect(res.status).toBe(200);
@@ -251,11 +299,37 @@ describe("PATCH /api/profile", () => {
     expect(shareUpdate).toBeDefined();
     expect(shareUpdate?.values).toEqual({
       salesName: "Prazo Pratama",
+      whatsappNumber: "083110396009",
       updatedAt: expect.any(Date),
     });
     expect(shareUpdate?.whereClause).toEqual(
       eq(publicProjectShares.ownerId, ownerId)
     );
+
+    const catalogUpdate = mocks.updateCalls.find(
+      (call) => call.table === publicCatalogShares
+    );
+    expect(catalogUpdate).toBeDefined();
+    expect(catalogUpdate?.values).toEqual({
+      salesName: "Prazo Pratama",
+      whatsappNumber: "083110396009",
+      updatedAt: expect.any(Date),
+    });
+
+    const brochureUpdate = mocks.updateCalls.find(
+      (call) => call.table === projectBrochures
+    );
+    expect(brochureUpdate).toBeDefined();
+    expect(brochureUpdate?.values).toEqual({
+      config: {
+        brand: { brandName: "4Dimensi Properti" },
+        contact: {
+          salesName: "Prazo Pratama",
+          whatsappNumber: "083110396009",
+        },
+      },
+      updatedAt: expect.any(Date),
+    });
 
     const userUpdate = mocks.updateCalls.find((call) => call.table === user);
     expect(userUpdate).toBeDefined();

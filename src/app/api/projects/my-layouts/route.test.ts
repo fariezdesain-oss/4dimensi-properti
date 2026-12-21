@@ -1,4 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  publicProjectShares,
+  userProjectLayoutPreferences,
+} from "@/db/schema";
 
 const { mockRequireApiSession, mockSelect } = vi.hoisted(() => ({
   mockRequireApiSession: vi.fn(),
@@ -19,8 +23,8 @@ import { GET } from "./route";
 
 const PROJ_1 = "11111111-1111-4111-8111-111111111111";
 const PROJ_2 = "22222222-2222-4222-8222-222222222222";
+const PREF_A2 = "cccccccc-2222-4222-8222-cccccccccccc";
 const SHARE_A1 = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa";
-const SHARE_A2 = "aaaaaaaa-2222-4222-8222-aaaaaaaaaaaa";
 const SHARE_B1 = "bbbbbbbb-1111-4111-8111-bbbbbbbbbbbb";
 
 describe("GET /api/projects/my-layouts", () => {
@@ -40,13 +44,21 @@ describe("GET /api/projects/my-layouts", () => {
     expect(res.status).toBe(401);
   });
 
-  it("mengembalikan peta gaya terisolasi per akun dengan header anti-cache lintas sesi", async () => {
-    const dbRowsByUser: Record<
+  it("memprioritaskan userProjectLayoutPreferences dan melengkapi dengan publicProjectShares per akun", async () => {
+    const prefsByUser: Record<
       string,
       Array<{ id: string; projectId: string; layoutId: string }>
     > = {
       "user-a": [
-        { id: SHARE_A2, projectId: PROJ_2, layoutId: "warm_tropical" },
+        { id: PREF_A2, projectId: PROJ_2, layoutId: "warm_tropical" },
+      ],
+      "user-b": [],
+    };
+    const sharesByUser: Record<
+      string,
+      Array<{ id: string; projectId: string; layoutId: string }>
+    > = {
+      "user-a": [
         { id: SHARE_A1, projectId: PROJ_1, layoutId: "portal_modern" },
       ],
       "user-b": [
@@ -56,9 +68,14 @@ describe("GET /api/projects/my-layouts", () => {
 
     let activeUser = "user-a";
     mockSelect.mockImplementation(() => ({
-      from: () => ({
+      from: (table: unknown) => ({
         where: () => ({
-          orderBy: async () => dbRowsByUser[activeUser] ?? [],
+          orderBy: async () =>
+            table === userProjectLayoutPreferences
+              ? (prefsByUser[activeUser] ?? [])
+              : table === publicProjectShares
+                ? (sharesByUser[activeUser] ?? [])
+                : [],
         }),
       }),
     }));
@@ -82,8 +99,8 @@ describe("GET /api/projects/my-layouts", () => {
     expect(jsonA.currentUserName).toBe("Akun A");
     expect(jsonA.latestLayoutId).toBe("warm_tropical");
     expect(jsonA.layoutsByProjectId).toEqual({
+      [PROJ_2]: { layoutId: "warm_tropical", shareId: PREF_A2 },
       [PROJ_1]: { layoutId: "portal_modern", shareId: SHARE_A1 },
-      [PROJ_2]: { layoutId: "warm_tropical", shareId: SHARE_A2 },
     });
 
     activeUser = "user-b";

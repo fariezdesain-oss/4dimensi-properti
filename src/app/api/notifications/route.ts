@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull, or } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { user } from "@/db/auth-schema";
@@ -11,6 +11,11 @@ import {
 import { requireApiSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
+
+const PRIVATE_NO_STORE_HEADERS = {
+  "Cache-Control": "private, no-store, must-revalidate",
+  Vary: "Cookie",
+} as const;
 
 export async function GET(request: Request) {
   const { session, errorResponse } = await requireApiSession(request.headers);
@@ -40,6 +45,12 @@ export async function GET(request: Request) {
       and(
         eq(notificationReads.notificationId, notifications.id),
         eq(notificationReads.userId, session.user.id)
+      )
+    )
+    .where(
+      or(
+        isNull(notifications.targetUserId),
+        eq(notifications.targetUserId, session.user.id)
       )
     )
     .orderBy(desc(notifications.createdAt))
@@ -100,11 +111,14 @@ export async function GET(request: Request) {
     return true;
   });
 
-  return NextResponse.json({
-    items,
-    unreadCount,
-    totalCount: allItems.length,
-    lowStockThreshold,
-  });
+  return NextResponse.json(
+    {
+      items,
+      unreadCount,
+      totalCount: allItems.length,
+      lowStockThreshold,
+    },
+    { headers: PRIVATE_NO_STORE_HEADERS }
+  );
 }
 

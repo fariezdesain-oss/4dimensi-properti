@@ -12,12 +12,11 @@ import {
 } from "react";
 import {
   Clock,
-  Copy,
   ExternalLink,
   Images,
   LayoutTemplate,
+  Link2,
   Map as MapIcon,
-  Share2,
   Trash2,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
@@ -25,18 +24,13 @@ import { ProjectUnitsPanel } from "@/components/perumahan/ProjectUnitsPanel";
 import type { UnitItem } from "@/components/perumahan/UnitFormModal";
 import { PublicLayoutPickerModal } from "@/components/public-project/PublicLayoutPickerModal";
 import { HiddenMapsSalesPopup } from "@/components/public-project/HiddenMapsSalesPopup";
-import { PublicLayoutWireframe } from "@/components/public-project/PublicLayoutWireframe";
 import { PublicPhotoLightboxModal } from "@/components/public-project/PublicPhotoLightboxModal";
 import { PublicProjectRenderer } from "@/components/public-project/PublicProjectRenderer";
+import { PublicProjectShareModal } from "@/components/public-project/PublicProjectShareModal";
 import { SiteplanLightboxModal } from "@/components/public-project/SiteplanCard";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
 import { authClient } from "@/lib/auth-client";
 import { getAvatarUrl } from "@/lib/cloudinary-urls";
-import {
-  isStandalonePwa,
-  openInExternalBrowser,
-  shouldPreopenBlankWindow,
-} from "@/lib/external-browser";
 import {
   hasHousingType,
   toggleHousingTypeSelection,
@@ -139,7 +133,6 @@ export default function DetailPerumahanPage() {
   const [shareSalesName, setShareSalesName] = useState("");
   const [shareWhatsapp, setShareWhatsapp] = useState("");
   const [shareHideMaps, setShareHideMaps] = useState<boolean | null>(null);
-  const [shareDirty, setShareDirty] = useState(false);
   const [shareError, setShareError] = useState<string | null>(null);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
   const [siteplanPreviewOpen, setSiteplanPreviewOpen] = useState(false);
@@ -256,7 +249,6 @@ export default function DetailPerumahanPage() {
               ? data.share.hideMaps
               : null
           );
-          setShareDirty(false);
         } else if (offlineFallbackLayout) {
           setShareLayoutId(offlineFallbackLayout);
         }
@@ -512,28 +504,20 @@ export default function DetailPerumahanPage() {
     }
   }
 
-  function getPublicDetailShareUrl(targetShareId: string) {
-    return `${window.location.origin}/publik/${targetShareId}`;
-  }
-
   async function openShareModal() {
     if (!detail) return;
     setShareOpen(true);
     setShareError(null);
     setShareFeedback(null);
-    if (!shareId && !shareDirty) {
-      await loadShareDraft();
-    }
   }
 
-  async function savePublicShareConfig(
-    overrideLayoutId?: PublicProjectLayoutId
-  ): Promise<string | null> {
-    if (!detail) return null;
-    const targetLayoutId = overrideLayoutId ?? shareLayoutId;
+  async function saveInternalLayoutPreference(
+    targetLayoutId: PublicProjectLayoutId
+  ): Promise<boolean> {
+    if (!detail) return false;
     if (!isOnline) {
       setShareError(OFFLINE_MUTATION_MESSAGE);
-      return null;
+      return false;
     }
     setShareSaving(true);
     setShareError(null);
@@ -541,142 +525,48 @@ export default function DetailPerumahanPage() {
       const res = await fetch(`/api/projects/${detail.id}/public-share`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          layoutId: targetLayoutId,
-          salesName: shareSalesName.trim() || null,
-          whatsappNumber: shareWhatsapp.trim() || null,
-          hideMaps: shareHideMaps,
-        }),
+        body: JSON.stringify({ layoutId: targetLayoutId }),
       });
-      const data = (await res.json()) as {
-        share?: {
-          shareId: string | null;
-          layoutId?: PublicProjectLayoutId;
-          salesName: string | null;
-          whatsappNumber: string | null;
-          hideMaps?: boolean | null;
-          projectHideMaps?: boolean;
-          brochureId?: string | null;
-        };
+      const data = (await res.json().catch(() => ({}))) as {
+        preference?: { layoutId: PublicProjectLayoutId };
         currentUserName?: string | null;
         error?: string;
       };
-      if (!res.ok || !data.share?.shareId) {
-        setShareError(data.error ?? "Gagal menyimpan tautan tampilan publik.");
-        return null;
+      if (!res.ok) {
+        setShareError(
+          data.error ?? "Gagal menyimpan preferensi gaya tampilan."
+        );
+        return false;
       }
-      setShareId(data.share.shareId);
-      if (data.share.brochureId !== undefined) {
-        setShareBrochureId(data.share.brochureId);
-      }
-      if (data.share.layoutId) {
-        setShareLayoutId(data.share.layoutId);
+      if (data.preference?.layoutId) {
+        setShareLayoutId(data.preference.layoutId);
       }
       if (data.currentUserName !== undefined) {
         setCurrentUserName(data.currentUserName);
       }
-      setShareSalesName(data.share.salesName ?? "");
-      setShareWhatsapp(data.share.whatsappNumber ?? "");
-      if (data.share.hideMaps !== undefined) {
-        setShareHideMaps(
-          typeof data.share.hideMaps === "boolean" ? data.share.hideMaps : null
-        );
-      }
-      setShareDirty(false);
-      return data.share.shareId;
+      return true;
     } catch {
       setShareError(
-        "Koneksi bermasalah saat menyiapkan tautan tampilan publik."
+        "Koneksi bermasalah saat menyimpan preferensi gaya tampilan."
       );
-      return null;
+      return false;
     } finally {
       setShareSaving(false);
     }
-  }
-
-  async function ensureSavedPublicShare(): Promise<string | null> {
-    if (!detail) return null;
-    if (shareId && !shareDirty) {
-      return shareId;
-    }
-    return savePublicShareConfig();
   }
 
   async function handleSelectLayout(layoutId: PublicProjectLayoutId) {
     setShareLayoutId(layoutId);
     setShareFeedback(null);
     setShareError(null);
-    const savedId = await savePublicShareConfig(layoutId);
-    if (savedId) {
+    const saved = await saveInternalLayoutPreference(layoutId);
+    if (saved) {
       const chosen = PUBLIC_PROJECT_LAYOUTS.find((l) => l.id === layoutId);
       setShareFeedback(
-        `Gaya ${chosen?.code ?? ""} (${chosen?.name ?? layoutId}) disimpan untuk akun ${currentUserName?.trim() || "Anda"}.`
+        `Gaya tampilan internal ${chosen?.code ?? ""} (${chosen?.name ?? layoutId}) disimpan untuk akun ${currentUserName?.trim() || "Anda"}. Link publik yang sudah dibuat tidak ikut berubah.`
       );
       setLayoutPickerOpen(false);
-    } else {
-      setShareDirty(true);
     }
-  }
-
-  async function handleOpenPublicDetail() {
-    if (!detail || shareSaving || shareLoading) return;
-    setShareFeedback(null);
-    const feedbackMsg = isStandalonePwa()
-      ? "Tampilan publik diarahkan ke browser default perangkat Anda."
-      : "Tampilan publik akun Anda dibuka di tab baru.";
-    if (shareId && !shareDirty) {
-      openInExternalBrowser(getPublicDetailShareUrl(shareId));
-      setShareFeedback(feedbackMsg);
-      return;
-    }
-    const popup = shouldPreopenBlankWindow()
-      ? window.open("about:blank", "_blank")
-      : null;
-    const savedId = await ensureSavedPublicShare();
-    if (savedId) {
-      openInExternalBrowser(getPublicDetailShareUrl(savedId), {
-        preopenedWindow: popup,
-      });
-      setShareFeedback(feedbackMsg);
-    } else if (popup) {
-      popup.close();
-    }
-  }
-
-  async function handleCopyPublicDetailLink() {
-    if (!detail || shareSaving || shareLoading) return;
-    setShareFeedback(null);
-    const savedId = await ensureSavedPublicShare();
-    if (!savedId) return;
-    const url = getPublicDetailShareUrl(savedId);
-    try {
-      await navigator.clipboard.writeText(url);
-      setShareFeedback("Tautan tampilan publik pribadi akun Anda berhasil disalin.");
-    } catch {
-      setShareFeedback(`Salin tautan secara manual: ${url}`);
-    }
-  }
-
-  async function handleSharePublicDetail() {
-    if (!detail || shareSaving || shareLoading) return;
-    setShareFeedback(null);
-    const savedId = await ensureSavedPublicShare();
-    if (!savedId) return;
-    const url = getPublicDetailShareUrl(savedId);
-    if (typeof navigator !== "undefined" && navigator.share) {
-      try {
-        await navigator.share({
-          title: `Detail Perumahan ${detail.name}`,
-          text: `Lihat informasi unit, foto, lokasi, dan harga ${detail.name} di ${detail.area}`,
-          url,
-        });
-        setShareFeedback("Tautan tampilan publik siap dibagikan.");
-        return;
-      } catch {
-        // Fallback ke salin tautan bila user membatalkan dialog share native
-      }
-    }
-    await handleCopyPublicDetailLink();
   }
 
   const units = detail?.units ?? [];
@@ -893,12 +783,11 @@ export default function DetailPerumahanPage() {
               </Link>
               <button
                 type="button"
-                disabled={shareLoading || shareSaving}
-                onClick={() => void handleCopyPublicDetailLink()}
+                onClick={() => void openShareModal()}
                 className="vk-btn !min-h-[32px] !px-2.5 !text-[12px]"
               >
-                <Copy aria-hidden="true" />
-                <span>Salin Tautan</span>
+                <Link2 aria-hidden="true" />
+                <span>Kelola Link</span>
               </button>
               <Link
                 href="/riwayat"
@@ -1306,197 +1195,16 @@ export default function DetailPerumahanPage() {
         </div>
       </AccessibleModal>
 
-      <AccessibleModal
+      <PublicProjectShareModal
         open={shareOpen}
-        onClose={() => !shareSaving && setShareOpen(false)}
-        title="Bagikan Tampilan Publik"
-        maxWidth="560px"
-        footer={
-          <>
-            <button
-              type="button"
-              disabled={shareLoading || shareSaving}
-              onClick={() => void handleCopyPublicDetailLink()}
-              className="vk-btn flex-1 sm:flex-none justify-center"
-            >
-              <Copy aria-hidden="true" />
-              <span>Salin Tautan</span>
-            </button>
-            <button
-              type="button"
-              disabled={shareLoading || shareSaving}
-              onClick={() => void handleSharePublicDetail()}
-              className="vk-btn flex-1 sm:flex-none justify-center"
-            >
-              <Share2 aria-hidden="true" />
-              <span>Bagikan</span>
-            </button>
-            <button
-              type="button"
-              disabled={shareLoading || shareSaving}
-              onClick={() => void handleOpenPublicDetail()}
-              className="vk-btn vk-btn--primary w-full sm:w-auto justify-center"
-            >
-              <ExternalLink aria-hidden="true" />
-              <span>
-                {shareSaving ? "Menyiapkan..." : "Buka Tampilan Publik"}
-              </span>
-            </button>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-3">
-          <p className="bento-muted !text-[12.5px] leading-snug">
-            Tautan publik khusus akun Anda untuk dibagikan ke klien tanpa login.
-          </p>
-
-          {shareLoading ? (
-            <p className="bento-hint">Menyiapkan konfigurasi kontak akun...</p>
-          ) : (
-            <>
-              <div className="bento-field">
-                <span className="bento-label">Gaya Tampilan Terpilih</span>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-                  {PUBLIC_PROJECT_LAYOUTS.map((layout) => {
-                    const active = shareLayoutId === layout.id;
-                    return (
-                      <button
-                        key={layout.id}
-                        type="button"
-                        onClick={() => {
-                          setShareLayoutId(layout.id);
-                          setShareDirty(true);
-                        }}
-                        className={`rounded-lg p-1.5 text-left border cursor-pointer flex flex-col gap-1 ${
-                          active
-                            ? "border-[#134E3A] bg-[#134E3A]/[0.06] ring-1 ring-[#134E3A]"
-                            : "border-black/10"
-                        }`}
-                        aria-pressed={active}
-                      >
-                        <PublicLayoutWireframe layoutId={layout.id} />
-                        <span className="text-[11px] font-semibold truncate">
-                          {layout.code} · {layout.name}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div className="bento-field">
-                  <label className="bento-label" htmlFor="share-sales-name">
-                    Nama Sales (Opsional)
-                  </label>
-                  <input
-                    id="share-sales-name"
-                    className="bento-input"
-                    value={shareSalesName}
-                    onChange={(e) => {
-                      setShareSalesName(e.target.value);
-                      setShareDirty(true);
-                    }}
-                    placeholder={
-                      currentUserName?.trim() ||
-                      session?.user?.name?.trim() ||
-                      "Otomatis dari nama akun Anda"
-                    }
-                  />
-                </div>
-
-                <div className="bento-field">
-                  <label className="bento-label" htmlFor="share-sales-wa">
-                    Nomor WhatsApp (Opsional)
-                  </label>
-                  <input
-                    id="share-sales-wa"
-                    className="bento-input"
-                    type="tel"
-                    inputMode="tel"
-                    value={shareWhatsapp}
-                    onChange={(e) => {
-                      setShareWhatsapp(e.target.value);
-                      setShareDirty(true);
-                    }}
-                    placeholder="Mis. 081234567890"
-                  />
-                </div>
-              </div>
-
-              {detail?.mapsUrl
-                ? (() => {
-                    const effectiveHideMaps =
-                      shareHideMaps ?? Boolean(detail.hideMaps);
-                    return (
-                      <div className="bento-field">
-                        <span className="bento-label">
-                          Tampilan Google Maps
-                        </span>
-                        <div
-                          className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2"
-                          role="group"
-                          aria-label="Pengaturan visibilitas Google Maps per akun"
-                        >
-                          <button
-                            type="button"
-                            className="bento-chip justify-center"
-                            aria-pressed={!effectiveHideMaps}
-                            onClick={() => {
-                              setShareHideMaps(false);
-                              setShareDirty(true);
-                            }}
-                          >
-                            Tampilkan Langsung
-                          </button>
-                          <button
-                            type="button"
-                            className="bento-chip justify-center"
-                            aria-pressed={effectiveHideMaps}
-                            onClick={() => {
-                              setShareHideMaps(true);
-                              setShareDirty(true);
-                            }}
-                          >
-                            Sembunyikan (Pop-up Sales)
-                          </button>
-                        </div>
-                        <span className="bento-hint">
-                          {effectiveHideMaps
-                            ? "Klik tombol Maps memunculkan pop-up kontak Anda (auto-hilang 3,5 detik)."
-                            : "Klien langsung diarahkan ke tautan Google Maps."}
-                        </span>
-                      </div>
-                    );
-                  })()
-                : null}
-
-              {shareId ? (
-                <div className="bento-field">
-                  <span className="bento-label">Tautan Publik Akun Anda</span>
-                  <code className="block rounded-lg border border-black/10 bg-black/[0.03] px-2.5 py-1.5 text-[11.5px] break-all">
-                    {typeof window !== "undefined"
-                      ? getPublicDetailShareUrl(shareId)
-                      : `/publik/${shareId}`}
-                  </code>
-                </div>
-              ) : null}
-            </>
-          )}
-
-          {shareError ? (
-            <p className="bento-err" role="alert">
-              {shareError}
-            </p>
-          ) : null}
-
-          {shareFeedback ? (
-            <div className="bento-banner bento-banner--ok" role="status">
-              <span>{shareFeedback}</span>
-            </div>
-          ) : null}
-        </div>
-      </AccessibleModal>
+        onClose={() => {
+          setShareOpen(false);
+          void loadShareDraft();
+        }}
+        projectId={projectId}
+        projectName={detail?.name ?? "Perumahan"}
+        hasMapsUrl={Boolean(detail?.mapsUrl)}
+      />
 
       <SiteplanLightboxModal
         open={siteplanPreviewOpen}

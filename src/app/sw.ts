@@ -33,12 +33,13 @@ const catalogRuntimeCaching: RuntimeCaching[] = [
       pathname.startsWith("/api/mcp") ||
       pathname.startsWith("/api/upload-sign") ||
       pathname.startsWith("/api/notifications") ||
+      pathname.startsWith("/api/profile") ||
       pathname.startsWith("/api/settings") ||
       pathname.startsWith("/api/export/") ||
       pathname.startsWith("/api/push/") ||
       pathname.startsWith("/api/public/") ||
       pathname === "/api/projects/my-layouts" ||
-      pathname === "/api/catalog/public-share" ||
+      pathname.startsWith("/api/catalog/public-share") ||
       /^\/api\/projects\/[^/]+\/(brochure|public-share|unit-assets|units\/batch)(?:\/|$)/.test(
         pathname
       ),

@@ -2,15 +2,21 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
+  ArrowLeft,
   Check,
   Copy,
   ExternalLink,
-  MessageCircle,
+  Info,
+  Link2,
+  Pencil,
+  Plus,
   Search,
+  Trash2,
 } from "lucide-react";
 import { PublicCatalogWireframe } from "@/components/public-catalog/PublicCatalogWireframe";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
 import { formatHousingType, type HousingType } from "@/lib/format";
+import type { UserCatalogShareItem } from "@/lib/public-catalog";
 import {
   buildWhatsappCatalogUrl,
   DEFAULT_PUBLIC_CATALOG_LAYOUT_ID,
@@ -41,18 +47,49 @@ interface PublicCatalogShareModalProps {
   projects: CatalogModalProjectOption[];
 }
 
-interface ShareApiPayload {
-  share?: {
-    catalogId: string | null;
-    layoutId: PublicCatalogLayoutId;
-    selectedProjectIds: string[];
-    title: string | null;
-    subtitle: string | null;
+interface ListSharesApiPayload {
+  shares?: UserCatalogShareItem[];
+  defaults?: {
     salesName: string | null;
     whatsappNumber: string | null;
   };
   currentUserName?: string | null;
   error?: string;
+}
+
+interface SingleShareApiPayload {
+  share?: UserCatalogShareItem;
+  currentUserName?: string | null;
+  error?: string;
+}
+
+const LAYOUT_META_BY_ID = new Map(
+  PUBLIC_CATALOG_LAYOUTS.map((layout) => [layout.id, layout])
+);
+
+function formatShortDate(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat("id-ID", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date(iso));
+  } catch {
+    return "";
+  }
+}
+
+function summarizeProjectNames(names: string[], count: number): string {
+  if (names.length === 0) {
+    return count > 0
+      ? `${count} perumahan terpilih`
+      : "Belum ada perumahan aktif";
+  }
+  const head = names.slice(0, 2).join(", ");
+  const extra = names.length - 2;
+  return extra > 0 ? `${head}, +${extra} lainnya` : head;
 }
 
 export function PublicCatalogShareModal({
@@ -62,20 +99,39 @@ export function PublicCatalogShareModal({
 }: PublicCatalogShareModalProps) {
   const isOnline = useOnlineStatus();
 
-  const [loadingDraft, setLoadingDraft] = useState(false);
+  const [viewMode, setViewMode] = useState<"list" | "form">("list");
+  const [editingCatalogId, setEditingCatalogId] = useState<string | null>(null);
+
+  const [loadingList, setLoadingList] = useState(false);
+  const [shares, setShares] = useState<UserCatalogShareItem[]>([]);
+  const [ownerName, setOwnerName] = useState<string | null>(null);
+  const [defaults, setDefaults] = useState<{
+    salesName: string | null;
+    whatsappNumber: string | null;
+  }>({ salesName: null, whatsappNumber: null });
+
   const [allProjects, setAllProjects] = useState<CatalogModalProjectOption[]>(
     []
   );
   const [loadingProjects, setLoadingProjects] = useState(false);
+
   const [saving, setSaving] = useState(false);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState("");
+  const [savingRenameId, setSavingRenameId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
-  const [catalogId, setCatalogId] = useState<string | null>(null);
+  // State form buat / ubah link
   const [layoutId, setLayoutId] = useState<PublicCatalogLayoutId>(
     DEFAULT_PUBLIC_CATALOG_LAYOUT_ID
   );
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [label, setLabel] = useState("");
   const [title, setTitle] = useState("");
   const [subtitle, setSubtitle] = useState("");
   const [salesName, setSalesName] = useState("");
@@ -83,18 +139,32 @@ export function PublicCatalogShareModal({
   const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      const resetTimer = window.setTimeout(() => {
+        setShares([]);
+        setOwnerName(null);
+      }, 0);
+      return () => {
+        window.clearTimeout(resetTimer);
+      };
+    }
     let cancelled = false;
 
     const timer = window.setTimeout(() => {
+      setViewMode("list");
+      setEditingCatalogId(null);
+      setRenamingId(null);
+      setRenameDraft("");
+      setConfirmDeleteId(null);
+      setCopiedId(null);
       setErrorMsg(null);
       setStatusMsg(null);
-      setLoadingDraft(true);
+      setLoadingList(true);
       setLoadingProjects(true);
 
       void (async () => {
         try {
-          const [draftRes, projectsRes] = await Promise.all([
+          const [listRes, projectsRes] = await Promise.all([
             fetch("/api/catalog/public-share", { cache: "no-store" }),
             fetch("/api/projects", { cache: "no-store" }),
           ]);
@@ -112,25 +182,21 @@ export function PublicCatalogShareModal({
             setAllProjects(projects);
           }
 
-          if (!cancelled && draftRes.ok) {
-            const data = (await draftRes.json()) as ShareApiPayload;
-            if (data.share) {
-              setCatalogId(data.share.catalogId);
-              setLayoutId(normalizePublicCatalogLayoutId(data.share.layoutId));
-              setSelectedIds(data.share.selectedProjectIds ?? []);
-              setTitle(data.share.title ?? "");
-              setSubtitle(data.share.subtitle ?? "");
-              setSalesName(
-                data.share.salesName ?? data.currentUserName ?? ""
-              );
-              setWhatsappNumber(data.share.whatsappNumber ?? "");
-            }
+          if (!cancelled && listRes.ok) {
+            const data = (await listRes.json()) as ListSharesApiPayload;
+            setShares(Array.isArray(data.shares) ? data.shares : []);
+            setOwnerName(data.currentUserName ?? data.defaults?.salesName ?? null);
+            setDefaults({
+              salesName:
+                data.defaults?.salesName ?? data.currentUserName ?? null,
+              whatsappNumber: data.defaults?.whatsappNumber ?? null,
+            });
           } else if (!cancelled) {
-            const errData = (await draftRes.json().catch(() => ({}))) as {
+            const errData = (await listRes.json().catch(() => ({}))) as {
               error?: string;
             };
             setErrorMsg(
-              errData.error ?? "Gagal memuat pengaturan katalog publik."
+              errData.error ?? "Gagal memuat daftar tautan katalog publik."
             );
           }
         } catch {
@@ -142,7 +208,7 @@ export function PublicCatalogShareModal({
           }
         } finally {
           if (!cancelled) {
-            setLoadingDraft(false);
+            setLoadingList(false);
             setLoadingProjects(false);
           }
         }
@@ -171,6 +237,47 @@ export function PublicCatalogShareModal({
     () => projectOptions.filter((p) => selectedSet.has(p.id)).length,
     [projectOptions, selectedSet]
   );
+
+  function openCreateForm() {
+    setErrorMsg(null);
+    setStatusMsg(null);
+    setRenamingId(null);
+    setConfirmDeleteId(null);
+    setEditingCatalogId(null);
+    setLayoutId(DEFAULT_PUBLIC_CATALOG_LAYOUT_ID);
+    setSelectedIds([]);
+    setLabel("");
+    setTitle("");
+    setSubtitle("");
+    setSalesName(defaults.salesName ?? "");
+    setWhatsappNumber(defaults.whatsappNumber ?? "");
+    setSearchQuery("");
+    setViewMode("form");
+  }
+
+  function openEditForm(item: UserCatalogShareItem) {
+    setErrorMsg(null);
+    setStatusMsg(null);
+    setRenamingId(null);
+    setConfirmDeleteId(null);
+    setEditingCatalogId(item.catalogId);
+    setLayoutId(normalizePublicCatalogLayoutId(item.layoutId));
+    setSelectedIds(item.selectedProjectIds ?? []);
+    setLabel(item.label ?? "");
+    setTitle(item.title ?? "");
+    setSubtitle(item.subtitle ?? "");
+    setSalesName(item.salesName ?? defaults.salesName ?? "");
+    setWhatsappNumber(item.whatsappNumber ?? defaults.whatsappNumber ?? "");
+    setSearchQuery("");
+    setViewMode("form");
+  }
+
+  function backToList() {
+    setErrorMsg(null);
+    setEditingCatalogId(null);
+    setSearchQuery("");
+    setViewMode("list");
+  }
 
   function toggleProject(id: string) {
     setErrorMsg(null);
@@ -206,7 +313,7 @@ export function PublicCatalogShareModal({
 
     if (validSelectedCount === 0) {
       setErrorMsg(
-        "Pilih minimal 1 perumahan terlebih dahulu sebelum menampilkan katalog ke publik."
+        "Pilih minimal 1 perumahan terlebih dahulu sebelum menyimpan tautan katalog."
       );
       return;
     }
@@ -215,37 +322,63 @@ export function PublicCatalogShareModal({
     try {
       const validIdSet = new Set(projectOptions.map((p) => p.id));
       const cleanIds = selectedIds.filter((id) => validIdSet.has(id));
+      const isEditing = editingCatalogId !== null;
+      const endpoint = isEditing
+        ? `/api/catalog/public-share/${editingCatalogId}`
+        : "/api/catalog/public-share";
 
-      const res = await fetch("/api/catalog/public-share", {
-        method: "PUT",
+      const res = await fetch(endpoint, {
+        method: isEditing ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           layoutId,
           selectedProjectIds: cleanIds,
+          label: label.trim() || null,
           title: title.trim() || null,
           subtitle: subtitle.trim() || null,
           salesName: salesName.trim() || null,
           whatsappNumber: whatsappNumber.trim() || null,
         }),
       });
-      const data = (await res.json().catch(() => ({}))) as ShareApiPayload;
+      const data = (await res.json().catch(() => ({}))) as SingleShareApiPayload;
       if (!res.ok || !data.share?.catalogId) {
         setErrorMsg(
-          data.error ?? "Gagal menyimpan pengaturan tampilan publik katalog."
+          data.error ?? "Gagal menyimpan tautan katalog publik. Coba lagi."
         );
         return;
       }
 
-      const savedId = data.share.catalogId;
-      setCatalogId(savedId);
-      setLayoutId(normalizePublicCatalogLayoutId(data.share.layoutId));
-      setSelectedIds(data.share.selectedProjectIds);
+      const saved = data.share;
+      setShares((prev) => {
+        if (isEditing) {
+          return [
+            saved,
+            ...prev.filter((item) => item.catalogId !== saved.catalogId),
+          ];
+        }
+        return [saved, ...prev];
+      });
+      setDefaults({
+        salesName: saved.salesName ?? defaults.salesName,
+        whatsappNumber: saved.whatsappNumber ?? defaults.whatsappNumber,
+      });
+
+      const displayName =
+        saved.label?.trim() || saved.title?.trim() || "Katalog Perumahan";
       setStatusMsg(
-        `Tampilan publik katalog disimpan (${data.share.selectedProjectIds.length} perumahan).`
+        isEditing
+          ? `Tautan "${displayName}" diperbarui tanpa memengaruhi link lain.`
+          : `Tautan baru "${displayName}" dibuat (${saved.selectedProjectIds.length} perumahan). Link lama Anda tetap aktif dan tidak berubah.`
       );
+      setEditingCatalogId(null);
+      setViewMode("list");
 
       if (openAfterSave) {
-        window.open(`/katalog/${savedId}`, "_blank", "noopener,noreferrer");
+        window.open(
+          `/katalog/${saved.catalogId}`,
+          "_blank",
+          "noopener,noreferrer"
+        );
       }
     } catch {
       setErrorMsg(
@@ -256,396 +389,221 @@ export function PublicCatalogShareModal({
     }
   }
 
-  async function handleCopyUrl() {
-    if (!catalogId) return;
-    const url = getPublicCatalogShareUrl(catalogId);
+  async function handleDeleteShare(item: UserCatalogShareItem) {
+    setErrorMsg(null);
+    setStatusMsg(null);
+
+    if (!isOnline) {
+      setErrorMsg(OFFLINE_MUTATION_MESSAGE);
+      return;
+    }
+
+    setDeletingId(item.catalogId);
     try {
-      await navigator.clipboard.writeText(url);
-      setStatusMsg("Tautan katalog publik disalin ke papan klip.");
+      const res = await fetch(`/api/catalog/public-share/${item.catalogId}`, {
+        method: "DELETE",
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setErrorMsg(
+          data.error ?? "Gagal menghapus tautan katalog publik. Coba lagi."
+        );
+        return;
+      }
+
+      setShares((prev) =>
+        prev.filter((row) => row.catalogId !== item.catalogId)
+      );
+      setConfirmDeleteId(null);
+      const displayName =
+        item.label?.trim() || item.title?.trim() || "Katalog Perumahan";
+      setStatusMsg(
+        `Tautan "${displayName}" telah dihapus dan tidak lagi dapat diakses klien.`
+      );
     } catch {
-      setStatusMsg("Salin tautan secara manual dari kotak tautan di atas.");
+      setErrorMsg(
+        "Koneksi terputus saat menghapus tautan. Coba lagi saat online."
+      );
+    } finally {
+      setDeletingId(null);
     }
   }
 
-  const shareUrl = catalogId ? getPublicCatalogShareUrl(catalogId) : "";
-  const waShareHref = catalogId
-    ? `https://wa.me/?text=${encodeURIComponent(
-        `Lihat ${title.trim() || "Katalog Perumahan"} terbaru kami:\n${shareUrl}`
-      )}`
-    : null;
+  function startRename(item: UserCatalogShareItem) {
+    setErrorMsg(null);
+    setStatusMsg(null);
+    setConfirmDeleteId(null);
+    setRenamingId(item.catalogId);
+    setRenameDraft(item.label ?? "");
+  }
+
+  function cancelRename() {
+    if (savingRenameId) return;
+    setRenamingId(null);
+    setRenameDraft("");
+  }
+
+  async function submitRename(item: UserCatalogShareItem) {
+    setErrorMsg(null);
+    setStatusMsg(null);
+
+    if (!isOnline) {
+      setErrorMsg(OFFLINE_MUTATION_MESSAGE);
+      return;
+    }
+
+    const cleanLabel = renameDraft.trim() || null;
+    setSavingRenameId(item.catalogId);
+    try {
+      const res = await fetch(`/api/catalog/public-share/${item.catalogId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ label: cleanLabel }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        label?: string | null;
+        updatedAt?: string;
+        error?: string;
+      };
+      if (!res.ok) {
+        setErrorMsg(
+          data.error ?? "Gagal menyimpan nama link katalog. Coba lagi."
+        );
+        return;
+      }
+
+      setShares((prev) =>
+        prev.map((row) =>
+          row.catalogId === item.catalogId
+            ? {
+                ...row,
+                label: data.label ?? cleanLabel,
+                updatedAt: data.updatedAt ?? row.updatedAt,
+              }
+            : row
+        )
+      );
+      setRenamingId(null);
+      setRenameDraft("");
+      setStatusMsg(
+        cleanLabel
+          ? `Nama link berhasil disimpan sebagai "${cleanLabel}".`
+          : "Nama link telah dikosongkan."
+      );
+    } catch {
+      setErrorMsg(
+        "Koneksi terputus saat menyimpan nama link. Coba lagi saat online."
+      );
+    } finally {
+      setSavingRenameId(null);
+    }
+  }
+
+  async function handleCopyUrl(catalogId: string) {
+    const url = getPublicCatalogShareUrl(catalogId);
+    setErrorMsg(null);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedId(catalogId);
+      setStatusMsg("Tautan katalog publik disalin ke papan klip.");
+      window.setTimeout(() => {
+        setCopiedId((prev) => (prev === catalogId ? null : prev));
+      }, 2200);
+    } catch {
+      setStatusMsg("Salin tautan secara manual dari kotak URL di kartu.");
+    }
+  }
 
   const ownerWaPreview = buildWhatsappCatalogUrl({
     whatsappNumber,
     message: "Halo, saya tertarik dengan katalog perumahan ini.",
   });
 
+  const isEditing = editingCatalogId !== null;
+  const modalTitle =
+    viewMode === "list"
+      ? "Manajemen Link Publik Katalog"
+      : isEditing
+        ? "Ubah Link Katalog Publik"
+        : "Buat Link Katalog Baru";
+
   return (
     <AccessibleModal
       open={open}
       onClose={() => {
-        if (!saving) onClose();
+        if (!saving && !deletingId) onClose();
       }}
-      title="Tampilan Publik Katalog Perumahan"
-      maxWidth="780px"
+      title={modalTitle}
+      maxWidth="820px"
       footer={
-        <div className="flex w-full flex-wrap items-center justify-end gap-2">
-          <button
-            type="button"
-            disabled={saving}
-            onClick={onClose}
-            className="vk-btn vk-btn--lg"
-          >
-            Tutup
-          </button>
-          <button
-            type="button"
-            disabled={saving || loadingDraft}
-            onClick={() => void saveCatalog(false)}
-            className="vk-btn vk-btn--lg"
-          >
-            {saving ? "Menyimpan..." : "Simpan Pengaturan"}
-          </button>
-          <button
-            type="button"
-            disabled={saving || loadingDraft}
-            onClick={() => void saveCatalog(true)}
-            className="vk-btn vk-btn--primary vk-btn--lg"
-          >
-            <ExternalLink size={16} aria-hidden="true" />
-            <span>{saving ? "Menyimpan..." : "Simpan & Buka Katalog"}</span>
-          </button>
-        </div>
-      }
-    >
-      <div className="flex flex-col gap-5">
-        {/* Langkah 1: Pemilihan Wajib Perumahan */}
-        <section className="flex flex-col gap-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3
-                className="font-semibold text-[14.5px]"
-                style={{ color: "var(--vk-color-text)", margin: 0 }}
-              >
-                1. Pilih Perumahan yang Ditampilkan (Wajib)
-              </h3>
-              <p className="bento-hint !text-[12px]" style={{ margin: 0 }}>
-                Tautan publik hanya menampilkan perumahan yang Anda centang.
-                Setiap kartu otomatis terhubung ke Detail dan Brosur akun Anda.
-              </p>
-            </div>
-            <span
-              className={`bento-badge shrink-0 ${
-                validSelectedCount > 0 ? "bento-badge--ok" : "bento-badge--warn"
-              }`}
-            >
-              {validSelectedCount} dari {projectOptions.length} dipilih
+        viewMode === "list" ? (
+          <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <span className="bento-hint !text-[12px]" style={{ margin: 0 }}>
+              {shares.length > 0
+                ? `${shares.length} link katalog privat${ownerName ? ` (akun ${ownerName})` : " milik akun Anda"}`
+                : `Belum ada link katalog${ownerName ? ` (akun ${ownerName})` : ""}`}
             </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[200px] flex-1">
-              <Search
-                size={16}
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
-                style={{ color: "var(--vk-color-muted)" }}
-                aria-hidden="true"
-              />
-              <label htmlFor="catalog-share-search" className="sr-only">
-                Cari perumahan
-              </label>
-              <input
-                id="catalog-share-search"
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari nama perumahan atau daerah..."
-                className="bento-input w-full !pl-9"
-              />
-            </div>
-            <button
-              type="button"
-              onClick={handleSelectAllActive}
-              className="vk-btn !min-h-[40px] !px-3 !text-[12.5px]"
-            >
-              Pilih Semua Aktif
-            </button>
-            <button
-              type="button"
-              onClick={handleClearSelection}
-              className="vk-btn !min-h-[40px] !px-3 !text-[12.5px]"
-            >
-              Bersihkan
-            </button>
-          </div>
-
-          <div
-            className="max-h-[240px] overflow-y-auto rounded-xl border p-1.5 flex flex-col gap-1"
-            style={{
-              borderColor: "var(--vk-color-border)",
-              backgroundColor: "var(--vk-color-surface-alt)",
-            }}
-          >
-            {loadingProjects && projectOptions.length === 0 ? (
-              <p
-                className="p-4 text-center bento-muted !text-[13px]"
-                role="status"
-              >
-                Memuat daftar perumahan...
-              </p>
-            ) : filteredProjects.length === 0 ? (
-              <p className="p-4 text-center bento-muted !text-[13px]">
-                Tidak ada perumahan yang cocok dengan kata kunci.
-              </p>
-            ) : (
-              filteredProjects.map((project) => {
-                const checked = selectedSet.has(project.id);
-                return (
-                  <label
-                    key={project.id}
-                    className="flex min-h-[52px] items-center gap-3 rounded-lg border px-2.5 py-1.5 cursor-pointer transition-colors"
-                    style={{
-                      borderColor: checked
-                        ? "var(--vk-color-primary)"
-                        : "transparent",
-                      backgroundColor: checked
-                        ? "var(--vk-color-primary-soft)"
-                        : "var(--vk-color-surface)",
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => toggleProject(project.id)}
-                      className="h-5 w-5 shrink-0 accent-[#0F5132] cursor-pointer"
-                    />
-                    <div
-                      className="h-10 w-14 shrink-0 overflow-hidden rounded-md border"
-                      style={{
-                        borderColor: "var(--vk-color-border)",
-                        backgroundColor: "var(--vk-color-surface-alt)",
-                      }}
-                    >
-                      {project.coverUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={project.coverUrl}
-                          alt=""
-                          width={56}
-                          height={40}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : null}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p
-                        className="truncate font-semibold text-[13.5px]"
-                        style={{ color: "var(--vk-color-text)", margin: 0 }}
-                      >
-                        {project.name}
-                      </p>
-                      <p
-                        className="truncate bento-hint !text-[11.5px]"
-                        style={{ margin: 0 }}
-                      >
-                        {project.area} · {formatHousingType(project.housingType)}
-                      </p>
-                    </div>
-                    <span
-                      className={`bento-badge shrink-0 !text-[11px] ${
-                        project.status === "sold_out"
-                          ? "bento-badge--danger"
-                          : "bento-badge--ok"
-                      }`}
-                    >
-                      {project.status === "sold_out"
-                        ? "Habis"
-                        : `${project.unitsAvailable} unit`}
-                    </span>
-                  </label>
-                );
-              })
-            )}
-          </div>
-        </section>
-
-        {/* Langkah 2: Pilih 6 Gaya Katalog */}
-        <section className="flex flex-col gap-2.5">
-          <div>
-            <h3
-              className="font-semibold text-[14.5px]"
-              style={{ color: "var(--vk-color-text)", margin: 0 }}
-            >
-              2. Pilih Gaya Katalog Publik (6 Pilihan Elegan)
-            </h3>
-            <p className="bento-hint !text-[12px]" style={{ margin: 0 }}>
-              Khusus akun Anda, tidak memengaruhi pengaturan akun sales lain.
-            </p>
-          </div>
-
-          <div
-            className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3"
-            role="radiogroup"
-            aria-label="Pilihan 6 gaya katalog publik"
-          >
-            {PUBLIC_CATALOG_LAYOUTS.map((layout) => {
-              const active = layoutId === layout.id;
-              return (
-                <button
-                  key={layout.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => setLayoutId(layout.id)}
-                  className="flex flex-col gap-2 rounded-xl border p-2.5 text-left transition cursor-pointer"
-                  style={{
-                    borderColor: active
-                      ? "var(--vk-color-primary)"
-                      : "var(--vk-color-border)",
-                    backgroundColor: active
-                      ? "var(--vk-color-primary-soft)"
-                      : "var(--vk-color-surface)",
-                    boxShadow: active
-                      ? "0 0 0 1px var(--vk-color-primary)"
-                      : "none",
-                  }}
-                >
-                  <PublicCatalogWireframe layoutId={layout.id} />
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="bento-badge !min-h-[20px] !px-1.5 !py-0 !text-[10.5px]">
-                      Gaya {layout.code}
-                    </span>
-                    {active ? (
-                      <span
-                        className="inline-flex items-center gap-0.5 text-[11px] font-semibold"
-                        style={{ color: "var(--vk-color-primary-text)" }}
-                      >
-                        <Check size={12} aria-hidden="true" />
-                        <span>Dipilih</span>
-                      </span>
-                    ) : null}
-                  </div>
-                  <div>
-                    <p
-                      className="font-semibold text-[12.5px] leading-tight"
-                      style={{ color: "var(--vk-color-text)", margin: 0 }}
-                    >
-                      {layout.name}
-                    </p>
-                    <p
-                      className="bento-hint !text-[11px] !leading-snug mt-0.5"
-                      style={{ margin: 0 }}
-                    >
-                      {layout.tagline}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Langkah 3: Identitas & Kontak Sales */}
-        <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="bento-field">
-            <label className="bento-label" htmlFor="catalog-title">
-              Judul Katalog (Opsional)
-            </label>
-            <input
-              id="catalog-title"
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Katalog Perumahan Pilihan"
-              maxLength={120}
-              className="bento-input"
-            />
-          </div>
-          <div className="bento-field">
-            <label className="bento-label" htmlFor="catalog-subtitle">
-              Sambutan Singkat (Opsional)
-            </label>
-            <input
-              id="catalog-subtitle"
-              type="text"
-              value={subtitle}
-              onChange={(e) => setSubtitle(e.target.value)}
-              placeholder="Daftar hunian aktif siap survei dan konsultasi KPR"
-              maxLength={240}
-              className="bento-input"
-            />
-          </div>
-          <div className="bento-field">
-            <label className="bento-label" htmlFor="catalog-sales-name">
-              Nama Sales
-            </label>
-            <input
-              id="catalog-sales-name"
-              type="text"
-              value={salesName}
-              onChange={(e) => setSalesName(e.target.value)}
-              placeholder="Nama Anda"
-              maxLength={120}
-              className="bento-input"
-            />
-          </div>
-          <div className="bento-field">
-            <label className="bento-label" htmlFor="catalog-wa">
-              Nomor WhatsApp Sales
-            </label>
-            <input
-              id="catalog-wa"
-              type="tel"
-              value={whatsappNumber}
-              onChange={(e) => setWhatsappNumber(e.target.value)}
-              placeholder="0812xxxxxxxx"
-              maxLength={40}
-              className="bento-input"
-            />
-            {ownerWaPreview ? (
-              <span className="bento-hint !text-[11px]" style={{ margin: 0 }}>
-                Tombol WhatsApp di halaman katalog langsung terhubung ke nomor
-                ini.
-              </span>
-            ) : null}
-          </div>
-        </section>
-
-        {catalogId ? (
-          <div
-            className="rounded-xl border p-3 flex flex-col gap-2"
-            style={{
-              borderColor: "var(--vk-color-border)",
-              backgroundColor: "var(--vk-color-surface-alt)",
-            }}
-          >
-            <span className="bento-label">Tautan Katalog Publik Anda</span>
-            <code className="block rounded-lg border border-black/10 bg-white/80 dark:bg-black/30 px-2.5 py-2 text-[12px] break-all">
-              {shareUrl}
-            </code>
-            <div className="flex flex-wrap gap-2">
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
               <button
                 type="button"
-                onClick={() => void handleCopyUrl()}
-                className="vk-btn !min-h-[38px] !px-3 !text-[13px]"
+                disabled={Boolean(deletingId)}
+                onClick={onClose}
+                className="vk-btn vk-btn--lg justify-center"
               >
-                <Copy size={14} aria-hidden="true" />
-                <span>Salin Tautan</span>
+                Tutup
               </button>
-              {waShareHref ? (
-                <a
-                  href={waShareHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="vk-btn !min-h-[38px] !px-3 !text-[13px]"
-                >
-                  <MessageCircle size={14} aria-hidden="true" />
-                  <span>Kirim via WhatsApp</span>
-                </a>
-              ) : null}
+              <button
+                type="button"
+                disabled={loadingList || Boolean(deletingId)}
+                onClick={openCreateForm}
+                className="vk-btn vk-btn--primary vk-btn--lg justify-center"
+              >
+                <Plus size={16} aria-hidden="true" />
+                <span>Buat Link</span>
+              </button>
             </div>
           </div>
-        ) : null}
-
+        ) : (
+          <div className="flex w-full flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={backToList}
+              className="vk-btn vk-btn--lg"
+            >
+              <ArrowLeft size={16} aria-hidden="true" />
+              <span>Daftar Link</span>
+            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => void saveCatalog(false)}
+                className="vk-btn vk-btn--lg"
+              >
+                {saving
+                  ? "Menyimpan..."
+                  : isEditing
+                    ? "Simpan Perubahan"
+                    : "Simpan Link"}
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => void saveCatalog(true)}
+                className="vk-btn vk-btn--primary vk-btn--lg"
+              >
+                <ExternalLink size={16} aria-hidden="true" />
+                <span>
+                  {saving ? "Menyimpan..." : "Simpan & Buka Katalog"}
+                </span>
+              </button>
+            </div>
+          </div>
+        )
+      }
+    >
+      <div className="flex flex-col gap-4">
         {errorMsg ? (
           <div className="bento-banner bento-banner--err" role="alert">
             <span>{errorMsg}</span>
@@ -657,6 +615,650 @@ export function PublicCatalogShareModal({
             <span>{statusMsg}</span>
           </div>
         ) : null}
+
+        {viewMode === "list" ? (
+          <>
+            <div className="rounded-xl border border-[#C6E3D5] bg-[#ECF6F1] px-3 py-2 sm:px-3.5 sm:py-2.5 text-[12px] sm:text-[12.5px] leading-snug sm:leading-relaxed text-[#134E3A] dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-200 flex items-start gap-2">
+              <Info
+                size={15}
+                className="mt-0.5 shrink-0"
+                aria-hidden="true"
+              />
+              <p className="m-0">
+                Setiap link bersifat mandiri: link baru tidak mengubah link
+                lama. Saat klien membuka detail dari katalog, tombol{" "}
+                <strong>Google Maps</strong> otomatis terkunci (muncul pop-up
+                hubungi Anda).
+              </p>
+            </div>
+
+            {loadingList ? (
+              <div
+                className="rounded-xl border p-6 text-center"
+                style={{
+                  borderColor: "var(--vk-color-border)",
+                  backgroundColor: "var(--vk-color-surface-alt)",
+                }}
+                role="status"
+                data-state="loading"
+              >
+                <p
+                  className="bento-muted !text-[13.5px]"
+                  style={{ margin: 0 }}
+                >
+                  Memuat daftar tautan katalog publik...
+                </p>
+              </div>
+            ) : shares.length === 0 ? (
+              <div
+                className="rounded-xl border border-dashed p-6 sm:p-8 flex flex-col items-center text-center gap-3"
+                style={{
+                  borderColor: "var(--vk-color-border)",
+                  backgroundColor: "var(--vk-color-surface-alt)",
+                }}
+                data-state="empty"
+              >
+                <div
+                  className="h-12 w-12 rounded-full flex items-center justify-center border"
+                  style={{
+                    borderColor: "var(--vk-color-border)",
+                    backgroundColor: "var(--vk-color-surface)",
+                    color: "var(--vk-color-primary-text)",
+                  }}
+                >
+                  <Link2 size={22} aria-hidden="true" />
+                </div>
+                <div className="max-w-[440px]">
+                  <h3
+                    className="font-semibold text-[15px]"
+                    style={{ color: "var(--vk-color-text)", margin: 0 }}
+                  >
+                    Belum Ada Link Katalog Publik
+                  </h3>
+                  <p
+                    className="bento-hint !text-[13px] mt-1"
+                    style={{ margin: 0 }}
+                  >
+                    Buat link pertama sesuai pilihan perumahan dan gaya katalog
+                    yang ingin dikirim ke klien.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={openCreateForm}
+                  className="vk-btn vk-btn--primary vk-btn--lg mt-1"
+                >
+                  <Plus size={16} aria-hidden="true" />
+                  <span>Buat Link Katalog Pertama</span>
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2.5 sm:gap-3">
+                {shares.map((item) => {
+                  const layoutMeta = LAYOUT_META_BY_ID.get(item.layoutId);
+                  const shareUrl = getPublicCatalogShareUrl(item.catalogId);
+                  const displayName =
+                    item.label?.trim() ||
+                    item.title?.trim() ||
+                    "Katalog Perumahan";
+                  const isConfirmingDelete = confirmDeleteId === item.catalogId;
+                  const isDeleting = deletingId === item.catalogId;
+                  const isRenaming = renamingId === item.catalogId;
+                  const isSavingRename = savingRenameId === item.catalogId;
+                  const isCopied = copiedId === item.catalogId;
+
+                  return (
+                    <article
+                      key={item.catalogId}
+                      className="rounded-xl border p-3 sm:p-4 flex flex-col gap-2.5 sm:gap-3"
+                      style={{
+                        borderColor: "var(--vk-color-border)",
+                        backgroundColor: "var(--vk-color-surface)",
+                      }}
+                    >
+                      <div className="flex flex-col gap-1.5 min-w-0">
+                        {isRenaming ? (
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              void submitRename(item);
+                            }}
+                            className="flex flex-col gap-2 sm:flex-row sm:items-center"
+                          >
+                            <label
+                              htmlFor={`rename-link-${item.catalogId}`}
+                              className="sr-only"
+                            >
+                              Nama link katalog
+                            </label>
+                            <input
+                              id={`rename-link-${item.catalogId}`}
+                              type="text"
+                              autoFocus
+                              maxLength={100}
+                              value={renameDraft}
+                              onChange={(e) => setRenameDraft(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Escape") {
+                                  e.preventDefault();
+                                  cancelRename();
+                                }
+                              }}
+                              placeholder="Beri nama link, misal: Pak Andi, Lead IG..."
+                              className="bento-input w-full sm:flex-1 !min-h-[38px]"
+                            />
+                            <div className="grid grid-cols-2 gap-1.5 sm:flex sm:shrink-0">
+                              <button
+                                type="submit"
+                                disabled={isSavingRename}
+                                className="vk-btn vk-btn--primary !min-h-[38px] !px-3 !text-[12.5px] justify-center"
+                              >
+                                {isSavingRename ? "Menyimpan..." : "Simpan"}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isSavingRename}
+                                onClick={cancelRename}
+                                className="vk-btn !min-h-[38px] !px-3 !text-[12.5px] justify-center"
+                              >
+                                Batal
+                              </button>
+                            </div>
+                          </form>
+                        ) : (
+                          <div className="flex items-center justify-between gap-2 min-w-0">
+                            <h3
+                              className="font-semibold text-[14.5px] sm:text-[15px] leading-snug truncate"
+                              style={{
+                                color: "var(--vk-color-text)",
+                                margin: 0,
+                              }}
+                            >
+                              {displayName}
+                            </h3>
+                            <button
+                              type="button"
+                              onClick={() => startRename(item)}
+                              className={
+                                item.label?.trim()
+                                  ? "inline-flex shrink-0 min-h-[28px] items-center gap-1 rounded-full border border-black/15 dark:border-white/20 bg-transparent px-2.5 text-[11.5px] font-medium text-[#4A4640] dark:text-[#D5CFC6] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                                  : "inline-flex shrink-0 min-h-[28px] items-center gap-1 rounded-full border border-[#D9B866] dark:border-amber-700/70 bg-[#FEF3C7] dark:bg-[#3B2A0C] px-2.5 text-[11.5px] font-semibold text-[#7C4A03] dark:text-[#FDE68A] hover:brightness-95 cursor-pointer"
+                              }
+                            >
+                              <Pencil size={11.5} aria-hidden="true" />
+                              <span>
+                                {item.label?.trim()
+                                  ? "Ganti Nama"
+                                  : "+ Beri Nama"}
+                              </span>
+                            </button>
+                          </div>
+                        )}
+
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="bento-badge !min-h-[20px] !px-2 !py-0 !text-[11px]">
+                            Gaya {layoutMeta?.code ?? "A"}
+                            {layoutMeta ? ` · ${layoutMeta.name}` : ""}
+                          </span>
+                          <span className="bento-badge bento-badge--ok !min-h-[20px] !px-2 !py-0 !text-[11px]">
+                            {item.selectedProjectIds.length} perumahan
+                          </span>
+                        </div>
+
+                        {item.label && item.title ? (
+                          <p
+                            className="bento-hint !text-[11.5px] truncate"
+                            style={{ margin: 0 }}
+                          >
+                            Judul publik: {item.title}
+                          </p>
+                        ) : null}
+
+                        <p
+                          className="bento-hint !text-[12px] leading-snug"
+                          style={{ margin: 0 }}
+                        >
+                          {summarizeProjectNames(
+                            item.selectedProjectNames,
+                            item.selectedProjectIds.length
+                          )}
+                          {item.updatedAt
+                            ? ` · ${formatShortDate(item.updatedAt)}`
+                            : ""}
+                        </p>
+                      </div>
+
+                      <code
+                        title={shareUrl}
+                        className="block truncate rounded-lg border border-black/10 dark:border-white/10 bg-[#F7F6F2] dark:bg-black/30 px-2.5 py-1.5 sm:py-2 text-[11.5px] sm:text-[12px]"
+                      >
+                        {shareUrl}
+                      </code>
+
+                      {isConfirmingDelete ? (
+                        <div className="rounded-lg border border-red-200 bg-[#FEF2F2] px-3 py-2.5 text-[#7F1D1D] dark:border-red-900/70 dark:bg-[#2A1414] dark:text-[#FECACA] flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                          <span className="text-[12px] sm:text-[12.5px] font-medium leading-snug">
+                            Hapus link ini? Klien tidak akan bisa membuka
+                            katalog maupun detail dari link ini lagi.
+                          </span>
+                          <div className="grid grid-cols-2 gap-1.5 sm:flex sm:items-center sm:gap-2 sm:shrink-0">
+                            <button
+                              type="button"
+                              disabled={isDeleting}
+                              onClick={() => setConfirmDeleteId(null)}
+                              className="vk-btn !min-h-[38px] !px-3 !text-[12.5px] justify-center"
+                            >
+                              Batal
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isDeleting}
+                              onClick={() => void handleDeleteShare(item)}
+                              className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg border border-[#991B1B] bg-[#B91C1C] px-3 text-[12.5px] font-semibold text-white hover:bg-[#991B1B] disabled:opacity-60 cursor-pointer"
+                            >
+                              <Trash2 size={14} aria-hidden="true" />
+                              <span>
+                                {isDeleting ? "Menghapus..." : "Ya, Hapus"}
+                              </span>
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+                          <a
+                            href={`/katalog/${item.catalogId}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="vk-btn vk-btn--primary !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] justify-center"
+                          >
+                            <ExternalLink size={14} aria-hidden="true" />
+                            <span>Buka</span>
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => void handleCopyUrl(item.catalogId)}
+                            className="vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] justify-center"
+                          >
+                            {isCopied ? (
+                              <Check size={14} aria-hidden="true" />
+                            ) : (
+                              <Copy size={14} aria-hidden="true" />
+                            )}
+                            <span>{isCopied ? "Tersalin" : "Salin"}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEditForm(item)}
+                            className="vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] justify-center"
+                          >
+                            <Pencil size={14} aria-hidden="true" />
+                            <span>Ubah</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setErrorMsg(null);
+                              setStatusMsg(null);
+                              setConfirmDeleteId(item.catalogId);
+                            }}
+                            className="vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] !text-[#991B1B] dark:!text-[#FCA5A5] justify-center sm:ml-auto"
+                          >
+                            <Trash2 size={14} aria-hidden="true" />
+                            <span>Hapus</span>
+                          </button>
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="flex flex-col gap-5">
+            <div className="rounded-xl border border-[#C6E3D5] bg-[#ECF6F1] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[#134E3A] dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-200 flex items-start gap-2.5">
+              <Info
+                size={16}
+                className="mt-0.5 shrink-0"
+                aria-hidden="true"
+              />
+              <p className="m-0">
+                {isEditing
+                  ? "Perubahan hanya berlaku untuk link katalog ini. Alamat URL tetap sama sehingga klien tidak kehilangan akses."
+                  : "Link ini akan disimpan sebagai tautan baru yang terpisah. Link katalog yang sudah Anda kirim ke klien lain tidak akan berubah."}
+              </p>
+            </div>
+
+            {/* Langkah 1: Nama Link (Biar Mudah Diingat) */}
+            <section className="bento-field">
+              <label className="bento-label" htmlFor="catalog-client-label">
+                1. Nama Link (Biar Mudah Diingat)
+              </label>
+              <input
+                id="catalog-client-label"
+                type="text"
+                value={label}
+                onChange={(e) => setLabel(e.target.value)}
+                placeholder="Misal: Pak Andi - Subsidi, Lead IG Bu Sari, Promo Mertoyudan..."
+                maxLength={100}
+                className="bento-input"
+              />
+              <span
+                className="bento-hint !text-[11.5px]"
+                style={{ margin: 0 }}
+              >
+                Terserah Anda mau kasih nama apa agar mudah diingat. Hanya
+                terlihat oleh Anda, tidak tampil di halaman klien.
+              </span>
+            </section>
+
+            {/* Langkah 2: Pemilihan Wajib Perumahan */}
+            <section className="flex flex-col gap-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3
+                    className="font-semibold text-[14.5px]"
+                    style={{ color: "var(--vk-color-text)", margin: 0 }}
+                  >
+                    2. Pilih Perumahan yang Ditampilkan (Wajib)
+                  </h3>
+                  <p className="bento-hint !text-[12px]" style={{ margin: 0 }}>
+                    Hanya perumahan yang dicentang yang muncul di link ini.
+                    Tombol Google Maps pada detailnya otomatis terkunci.
+                  </p>
+                </div>
+                <span
+                  className={`bento-badge shrink-0 ${
+                    validSelectedCount > 0
+                      ? "bento-badge--ok"
+                      : "bento-badge--warn"
+                  }`}
+                >
+                  {validSelectedCount} dari {projectOptions.length} dipilih
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative min-w-[200px] flex-1">
+                  <Search
+                    size={16}
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
+                    style={{ color: "var(--vk-color-muted)" }}
+                    aria-hidden="true"
+                  />
+                  <label htmlFor="catalog-share-search" className="sr-only">
+                    Cari perumahan
+                  </label>
+                  <input
+                    id="catalog-share-search"
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Cari nama perumahan atau daerah..."
+                    className="bento-input w-full !pl-9"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={handleSelectAllActive}
+                  className="vk-btn !min-h-[40px] !px-3 !text-[12.5px]"
+                >
+                  Pilih Semua Aktif
+                </button>
+                <button
+                  type="button"
+                  onClick={handleClearSelection}
+                  className="vk-btn !min-h-[40px] !px-3 !text-[12.5px]"
+                >
+                  Bersihkan
+                </button>
+              </div>
+
+              <div
+                className="max-h-[240px] overflow-y-auto rounded-xl border p-1.5 flex flex-col gap-1"
+                style={{
+                  borderColor: "var(--vk-color-border)",
+                  backgroundColor: "var(--vk-color-surface-alt)",
+                }}
+              >
+                {loadingProjects && projectOptions.length === 0 ? (
+                  <p
+                    className="p-4 text-center bento-muted !text-[13px]"
+                    role="status"
+                  >
+                    Memuat daftar perumahan...
+                  </p>
+                ) : filteredProjects.length === 0 ? (
+                  <p className="p-4 text-center bento-muted !text-[13px]">
+                    Tidak ada perumahan yang cocok dengan kata kunci.
+                  </p>
+                ) : (
+                  filteredProjects.map((project) => {
+                    const checked = selectedSet.has(project.id);
+                    return (
+                      <label
+                        key={project.id}
+                        className="flex min-h-[52px] items-center gap-3 rounded-lg border px-2.5 py-1.5 cursor-pointer transition-colors"
+                        style={{
+                          borderColor: checked
+                            ? "var(--vk-color-primary)"
+                            : "transparent",
+                          backgroundColor: checked
+                            ? "var(--vk-color-primary-soft)"
+                            : "var(--vk-color-surface)",
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleProject(project.id)}
+                          className="h-5 w-5 shrink-0 accent-[#0F5132] cursor-pointer"
+                        />
+                        <div
+                          className="h-10 w-14 shrink-0 overflow-hidden rounded-md border"
+                          style={{
+                            borderColor: "var(--vk-color-border)",
+                            backgroundColor: "var(--vk-color-surface-alt)",
+                          }}
+                        >
+                          {project.coverUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={project.coverUrl}
+                              alt=""
+                              width={56}
+                              height={40}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : null}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p
+                            className="truncate font-semibold text-[13.5px]"
+                            style={{ color: "var(--vk-color-text)", margin: 0 }}
+                          >
+                            {project.name}
+                          </p>
+                          <p
+                            className="truncate bento-hint !text-[11.5px]"
+                            style={{ margin: 0 }}
+                          >
+                            {project.area} ·{" "}
+                            {formatHousingType(project.housingType)}
+                          </p>
+                        </div>
+                        <span
+                          className={`bento-badge shrink-0 !text-[11px] ${
+                            project.status === "sold_out"
+                              ? "bento-badge--danger"
+                              : "bento-badge--ok"
+                          }`}
+                        >
+                          {project.status === "sold_out"
+                            ? "Habis"
+                            : `${project.unitsAvailable} unit`}
+                        </span>
+                      </label>
+                    );
+                  })
+                )}
+              </div>
+            </section>
+
+            {/* Langkah 3: Pilih 6 Gaya Katalog */}
+            <section className="flex flex-col gap-2.5">
+              <div>
+                <h3
+                  className="font-semibold text-[14.5px]"
+                  style={{ color: "var(--vk-color-text)", margin: 0 }}
+                >
+                  3. Pilih Gaya Katalog Publik (6 Pilihan Elegan)
+                </h3>
+                <p className="bento-hint !text-[12px]" style={{ margin: 0 }}>
+                  Berlaku khusus untuk link ini, tidak memengaruhi link lain.
+                </p>
+              </div>
+
+              <div
+                className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3"
+                role="radiogroup"
+                aria-label="Pilihan 6 gaya katalog publik"
+              >
+                {PUBLIC_CATALOG_LAYOUTS.map((layout) => {
+                  const active = layoutId === layout.id;
+                  return (
+                    <button
+                      key={layout.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setLayoutId(layout.id)}
+                      className="flex flex-col gap-2 rounded-xl border p-2.5 text-left transition cursor-pointer"
+                      style={{
+                        borderColor: active
+                          ? "var(--vk-color-primary)"
+                          : "var(--vk-color-border)",
+                        backgroundColor: active
+                          ? "var(--vk-color-primary-soft)"
+                          : "var(--vk-color-surface)",
+                        boxShadow: active
+                          ? "0 0 0 1px var(--vk-color-primary)"
+                          : "none",
+                      }}
+                    >
+                      <PublicCatalogWireframe layoutId={layout.id} />
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="bento-badge !min-h-[20px] !px-1.5 !py-0 !text-[10.5px]">
+                          Gaya {layout.code}
+                        </span>
+                        {active ? (
+                          <span
+                            className="inline-flex items-center gap-0.5 text-[11px] font-semibold"
+                            style={{ color: "var(--vk-color-primary-text)" }}
+                          >
+                            <Check size={12} aria-hidden="true" />
+                            <span>Dipilih</span>
+                          </span>
+                        ) : null}
+                      </div>
+                      <div>
+                        <p
+                          className="font-semibold text-[12.5px] leading-tight"
+                          style={{ color: "var(--vk-color-text)", margin: 0 }}
+                        >
+                          {layout.name}
+                        </p>
+                        <p
+                          className="bento-hint !text-[11px] !leading-snug mt-0.5"
+                          style={{ margin: 0 }}
+                        >
+                          {layout.tagline}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Langkah 4: Judul Publik & Kontak Sales */}
+            <section className="flex flex-col gap-2.5">
+              <h3
+                className="font-semibold text-[14.5px]"
+                style={{ color: "var(--vk-color-text)", margin: 0 }}
+              >
+                4. Judul Publik & Kontak Sales
+              </h3>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="bento-field">
+                  <label className="bento-label" htmlFor="catalog-title">
+                    Judul Katalog Publik (Opsional)
+                  </label>
+                  <input
+                    id="catalog-title"
+                    type="text"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="Katalog Perumahan Pilihan"
+                    maxLength={120}
+                    className="bento-input"
+                  />
+                </div>
+                <div className="bento-field">
+                  <label className="bento-label" htmlFor="catalog-subtitle">
+                    Sambutan Singkat (Opsional)
+                  </label>
+                  <input
+                    id="catalog-subtitle"
+                    type="text"
+                    value={subtitle}
+                    onChange={(e) => setSubtitle(e.target.value)}
+                    placeholder="Daftar hunian aktif siap survei dan konsultasi KPR"
+                    maxLength={240}
+                    className="bento-input"
+                  />
+                </div>
+                <div className="bento-field">
+                  <label className="bento-label" htmlFor="catalog-sales-name">
+                    Nama Sales
+                  </label>
+                  <input
+                    id="catalog-sales-name"
+                    type="text"
+                    value={salesName}
+                    onChange={(e) => setSalesName(e.target.value)}
+                    placeholder="Nama Anda"
+                    maxLength={120}
+                    className="bento-input"
+                  />
+                </div>
+                <div className="bento-field">
+                  <label className="bento-label" htmlFor="catalog-wa">
+                    Nomor WhatsApp Sales
+                  </label>
+                  <input
+                    id="catalog-wa"
+                    type="tel"
+                    value={whatsappNumber}
+                    onChange={(e) => setWhatsappNumber(e.target.value)}
+                    placeholder="0812xxxxxxxx"
+                    maxLength={40}
+                    className="bento-input"
+                  />
+                  {ownerWaPreview ? (
+                    <span
+                      className="bento-hint !text-[11px]"
+                      style={{ margin: 0 }}
+                    >
+                      Tombol WhatsApp di katalog dan pop-up lokasi langsung
+                      terhubung ke nomor ini.
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+            </section>
+          </div>
+        )}
       </div>
     </AccessibleModal>
   );

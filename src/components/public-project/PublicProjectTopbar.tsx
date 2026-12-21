@@ -10,6 +10,7 @@ interface PublicProjectTopbarProps {
   layoutId: PublicProjectLayoutId;
   projectName?: string;
   brochureId?: string | null;
+  brochureCatalogId?: string | null;
   backToCatalogHref?: string | null;
   siteplanUrl?: string | null;
   mapsUrl?: string | null;
@@ -26,6 +27,7 @@ export function PublicProjectTopbar({
   layoutId,
   projectName,
   brochureId,
+  brochureCatalogId,
   backToCatalogHref,
   siteplanUrl,
   mapsUrl,
@@ -41,6 +43,11 @@ export function PublicProjectTopbar({
     (layoutId === "architectural_bento" || layoutId === "warm_tropical") &&
     Boolean(brochureId);
   const brochureLabel = "Cek Brosur";
+  const brochureHref = brochureId
+    ? brochureCatalogId
+      ? `/brosur/${brochureId}?fromCatalog=${brochureCatalogId}`
+      : `/brosur/${brochureId}`
+    : null;
 
   const innerContent = (
     <>
@@ -123,9 +130,9 @@ export function PublicProjectTopbar({
 
       <div className="flex items-center gap-2 shrink-0">
         <ThemeToggle className="dp-pub-btn dp-pub-btn--sm !w-[40px] sm:!w-[36px] !min-h-[40px] sm:!min-h-[36px] !px-0 no-print" />
-        {showTopbarBrochure && brochureId ? (
+        {showTopbarBrochure && brochureHref ? (
           <Link
-            href={`/brosur/${brochureId}`}
+            href={brochureHref}
             className="dp-pub-btn dp-pub-btn--sm !min-h-[40px] sm:!min-h-[36px] hidden md:inline-flex"
           >
             <FileText size={15} aria-hidden="true" />

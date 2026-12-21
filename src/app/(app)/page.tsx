@@ -195,30 +195,36 @@ export default function BerandaPage() {
       title="Katalog Perumahan"
       subtitle="Katalog bersama tim sales, tersinkron ke seluruh jalur MCP"
       actions={
-        <>
+        <div className="grid w-full grid-cols-2 gap-2 lg:flex lg:w-auto lg:flex-wrap lg:items-center lg:gap-1.5">
           <button
             type="button"
             onClick={() => setPublicCatalogOpen(true)}
-            className="vk-btn"
+            className="vk-btn vk-btn--primary col-span-2 w-full justify-center !min-h-[40px] !text-[13px] lg:col-span-1 lg:w-auto"
           >
             <Globe size={16} aria-hidden="true" />
-            <span>Tampilan Publik</span>
+            <span>Tampilkan Publik</span>
           </button>
-          <Link href="/pengaturan/mcp" className="vk-btn">
+          <Link
+            href="/pengaturan/mcp"
+            className="vk-btn w-full justify-center !min-h-[40px] !text-[13px] lg:w-auto"
+          >
             Jalur MCP
           </Link>
-          <Link href="/unit/tambah" className="vk-btn">
+          <Link
+            href="/unit/tambah"
+            className="vk-btn w-full justify-center !min-h-[40px] !text-[13px] lg:w-auto"
+          >
             <Plus aria-hidden="true" />
             <span>Tambah Unit</span>
           </Link>
           <Link
             href="/perumahan/baru"
-            className="vk-btn vk-btn--primary hidden lg:inline-flex"
+            className="vk-btn hidden lg:inline-flex !border-[#633E15] !bg-[#7A4E1D] !text-white hover:!bg-[#633E15] dark:!border-[#A1682B] dark:!bg-[#8C5A23] dark:hover:!bg-[#754918]"
           >
             <Plus aria-hidden="true" />
             <span>Tambah Perumahan</span>
           </Link>
-        </>
+        </div>
       }
     >
       <StaggerGroup className="bento-grid">
@@ -622,7 +628,7 @@ export default function BerandaPage() {
 
       <Link
         href="/perumahan/baru"
-        className="vk-btn vk-btn--primary vk-btn--lg fixed bottom-[76px] right-4 z-25 shadow-lg lg:hidden"
+        className="vk-btn vk-btn--lg fixed bottom-[76px] right-4 z-25 shadow-lg lg:hidden !border-[#633E15] !bg-[#7A4E1D] !text-white hover:!bg-[#633E15] dark:!border-[#A1682B] dark:!bg-[#8C5A23] dark:hover:!bg-[#754918]"
         aria-label="Tambah Perumahan Baru"
       >
         <Plus aria-hidden="true" />

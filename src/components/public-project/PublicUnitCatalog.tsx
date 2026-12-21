@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { getStaggerDelay, PublicScrollReveal } from "@/components/motion";
 import {
   UnitCatalogCard,
   getUnitCatalogGridClass,
@@ -242,7 +243,7 @@ export function PublicUnitCatalog({
                 ) : null}
 
                 <div className={gridClassName}>
-                  {group.units.map((unit) => {
+                  {group.units.map((unit, uIdx) => {
                     const unitTitle = formatPublicUnitTitle(
                       unit.blockName,
                       unit.typeName,
@@ -315,13 +316,19 @@ export function PublicUnitCatalog({
                     ) : undefined;
 
                     return (
-                      <UnitCatalogCard
+                      <PublicScrollReveal
                         key={unit.id}
-                        unit={unit}
-                        projectName={projectName}
-                        onOpenPhoto={() => openUnitMedia(unit, "unit_photo")}
-                        actions={actions}
-                      />
+                        delay={getStaggerDelay(uIdx, mode === "wide" ? 2 : 1, 0.05)}
+                        duration={0.45}
+                        className="h-full"
+                      >
+                        <UnitCatalogCard
+                          unit={unit}
+                          projectName={projectName}
+                          onOpenPhoto={() => openUnitMedia(unit, "unit_photo")}
+                          actions={actions}
+                        />
+                      </PublicScrollReveal>
                     );
                   })}
                 </div>

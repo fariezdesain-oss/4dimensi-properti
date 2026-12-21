@@ -1,7 +1,12 @@
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { publicProjectShares, user } from "@/db/schema";
+import {
+  projectBrochures,
+  publicCatalogShares,
+  publicProjectShares,
+  user,
+} from "@/db/schema";
 import { logActivity } from "@/lib/activity";
 import { parseJsonBody, zodErrorResponse } from "@/lib/api-utils";
 import {
@@ -18,6 +23,35 @@ const PRIVATE_NO_STORE_HEADERS = {
   "Cache-Control": "private, no-store, must-revalidate",
   Vary: "Cookie",
 } as const;
+
+export async function GET(request: Request) {
+  const { session, errorResponse } = await requireApiSession(request.headers);
+  if (errorResponse || !session) return errorResponse;
+
+  const [row] = await db
+    .select({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      image: user.image,
+      phone: user.phone,
+    })
+    .from(user)
+    .where(eq(user.id, session.user.id))
+    .limit(1);
+
+  if (!row) {
+    return NextResponse.json(
+      { error: "Akun pengguna tidak ditemukan." },
+      { status: 404, headers: PRIVATE_NO_STORE_HEADERS }
+    );
+  }
+
+  return NextResponse.json(
+    { user: row },
+    { headers: PRIVATE_NO_STORE_HEADERS }
+  );
+}
 
 export async function PATCH(request: Request) {
   const { session, errorResponse } = await requireApiSession(request.headers);
@@ -37,6 +71,7 @@ export async function PATCH(request: Request) {
       name: user.name,
       email: user.email,
       image: user.image,
+      phone: user.phone,
     })
     .from(user)
     .where(eq(user.id, session.user.id))
@@ -51,12 +86,15 @@ export async function PATCH(request: Request) {
 
   const nextImage =
     parsed.data.image === undefined ? existing.image : parsed.data.image;
+  const nextPhone =
+    parsed.data.phone === undefined ? existing.phone : parsed.data.phone;
 
   const [updated] = await db
     .update(user)
     .set({
       name: parsed.data.name,
       image: nextImage,
+      phone: nextPhone,
       updatedAt: new Date(),
     })
     .where(eq(user.id, session.user.id))
@@ -65,13 +103,66 @@ export async function PATCH(request: Request) {
       name: user.name,
       email: user.email,
       image: user.image,
+      phone: user.phone,
     });
 
-  if (existing.name !== updated.name) {
-    await db
-      .update(publicProjectShares)
-      .set({ salesName: updated.name, updatedAt: new Date() })
-      .where(eq(publicProjectShares.ownerId, session.user.id));
+  const nameChanged = existing.name !== updated.name;
+  const phoneChanged = existing.phone !== updated.phone;
+
+  if (nameChanged || phoneChanged) {
+    const sharePatch = {
+      ...(nameChanged ? { salesName: updated.name } : {}),
+      ...(phoneChanged ? { whatsappNumber: updated.phone } : {}),
+      updatedAt: new Date(),
+    };
+
+    await Promise.all([
+      db
+        .update(publicProjectShares)
+        .set(sharePatch)
+        .where(eq(publicProjectShares.ownerId, session.user.id)),
+      db
+        .update(publicCatalogShares)
+        .set(sharePatch)
+        .where(eq(publicCatalogShares.ownerId, session.user.id)),
+    ]);
+
+    const brochureRows = await db
+      .select({
+        id: projectBrochures.id,
+        config: projectBrochures.config,
+      })
+      .from(projectBrochures)
+      .where(eq(projectBrochures.ownerId, session.user.id));
+
+    await Promise.all(
+      brochureRows.map(async (row) => {
+        if (!row.config || typeof row.config !== "object" || Array.isArray(row.config)) {
+          return;
+        }
+        const currentConfig = row.config as Record<string, unknown>;
+        const currentContact =
+          currentConfig.contact &&
+          typeof currentConfig.contact === "object" &&
+          !Array.isArray(currentConfig.contact)
+            ? (currentConfig.contact as Record<string, unknown>)
+            : {};
+
+        const nextConfig: Record<string, unknown> = {
+          ...currentConfig,
+          contact: {
+            ...currentContact,
+            ...(nameChanged ? { salesName: updated.name } : {}),
+            ...(phoneChanged ? { whatsappNumber: updated.phone ?? "" } : {}),
+          },
+        };
+
+        await db
+          .update(projectBrochures)
+          .set({ config: nextConfig, updatedAt: new Date() })
+          .where(eq(projectBrochures.id, row.id));
+      })
+    );
   }
 
   if (existing.image && existing.image !== nextImage) {
