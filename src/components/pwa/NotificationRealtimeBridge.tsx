@@ -8,6 +8,7 @@ import {
   primeNotificationAudio,
 } from "@/lib/notification-sound";
 import { syncActivePushSubscriptionToCurrentUser } from "@/lib/push-client";
+import { emitRealtimeDataUpdate } from "@/lib/use-realtime-sync";
 
 interface LiveToast {
   id: string;
@@ -26,6 +27,7 @@ interface UnreadApiItem {
 }
 
 function getToastTargetUrl(item: UnreadApiItem): string {
+  if (item.type === "account_pending") return "/pengaturan#kelola-tim-sales";
   if (!item.projectId) return "/notifikasi";
   if (
     item.type === "project_create" ||
@@ -50,6 +52,8 @@ function getToastTitle(item: UnreadApiItem): string {
       return `Unit Dibooking: ${item.projectName}`;
     case "maps_request":
       return `Minta Lokasi Maps: ${item.projectName}`;
+    case "account_pending":
+      return "Pendaftar Akun Baru";
     default:
       return item.projectName || "Notifikasi Baru";
   }
@@ -75,11 +79,37 @@ export function NotificationRealtimeBridge() {
       }, 6500);
     };
 
+    let intervalId: number | null = null;
+
+    const stopPolling = () => {
+      cancelled = true;
+      if (intervalId !== null) {
+        window.clearInterval(intervalId);
+        intervalId = null;
+      }
+    };
+
     const checkUnread = async () => {
+      if (cancelled) return;
       try {
         const res = await fetch("/api/notifications?filter=unread", {
           cache: "no-store",
         });
+        if (res.status === 401) {
+          stopPolling();
+          window.location.replace("/masuk");
+          return;
+        }
+        if (res.status === 403) {
+          const body = (await res.json().catch(() => null)) as {
+            code?: string;
+          } | null;
+          if (body?.code === "ACCOUNT_NOT_APPROVED") {
+            stopPolling();
+            window.location.replace("/menunggu-persetujuan");
+          }
+          return;
+        }
         if (!res.ok) return;
         const data = (await res.json()) as { items?: UnreadApiItem[] };
         const items = data.items ?? [];
@@ -100,7 +130,7 @@ export function NotificationRealtimeBridge() {
         const latest = fresh[0];
         const hasLowStock = fresh.some((item) => item.type === "low_stock");
         playNotificationChime(hasLowStock ? "low_stock" : "default");
-        window.dispatchEvent(new Event("vk:notifications-updated"));
+        emitRealtimeDataUpdate();
 
         showToast({
           id: latest.id,
@@ -120,11 +150,11 @@ export function NotificationRealtimeBridge() {
     void checkUnread();
     void syncActivePushSubscriptionToCurrentUser();
 
-    const intervalId = window.setInterval(() => {
+    intervalId = window.setInterval(() => {
       if (document.visibilityState === "visible") {
         void checkUnread();
       }
-    }, 25000);
+    }, 10_000);
 
     const handleVisibility = () => {
       if (document.visibilityState === "visible") {
@@ -146,7 +176,7 @@ export function NotificationRealtimeBridge() {
 
       const isLowStock = msg.payload?.notificationType === "low_stock";
       playNotificationChime(isLowStock ? "low_stock" : "default");
-      window.dispatchEvent(new Event("vk:notifications-updated"));
+      emitRealtimeDataUpdate();
 
       showToast({
         id: `push-${Date.now()}`,
@@ -174,8 +204,7 @@ export function NotificationRealtimeBridge() {
     }
 
     return () => {
-      cancelled = true;
-      window.clearInterval(intervalId);
+      stopPolling();
       window.removeEventListener("pointerdown", handleFirstGesture);
       window.removeEventListener("touchstart", handleFirstGesture);
       window.removeEventListener("keydown", handleFirstGesture);

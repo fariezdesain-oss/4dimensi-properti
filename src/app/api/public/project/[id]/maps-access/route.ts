@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { projects, publicProjectShares } from "@/db/schema";
 import { validateUuid } from "@/lib/api-utils";
 import { resolvePublicMapsState } from "@/lib/public-project";
+import { checkPublicRateLimit } from "@/lib/public-rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -15,11 +16,30 @@ const NO_STORE_HEADERS = {
  * Mengecek izin akses Google Maps secara langsung dari database setiap kali
  * tombol Maps diklik oleh klien, sehingga toggle Buka/Tutup Maps berlaku
  * seketika tanpa klien perlu me-refresh halaman.
+ * Wajib menggunakan shareId valid dari `public_project_shares` (tanpa fallback projectId).
  */
 export async function GET(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const rl = checkPublicRateLimit(request, {
+    bucket: "public_maps_access",
+    limit: 60,
+    windowMs: 60_000,
+  });
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Terlalu banyak permintaan. Silakan coba lagi sebentar." },
+      {
+        status: 429,
+        headers: {
+          ...NO_STORE_HEADERS,
+          "Retry-After": String(rl.retryAfterSec),
+        },
+      }
+    );
+  }
+
   const { id } = await context.params;
   const targetId = validateUuid(id);
   if (!targetId) {
@@ -45,14 +65,19 @@ export async function GET(
     .where(eq(publicProjectShares.id, targetId))
     .limit(1);
 
-  if (shareRow && shareRow.isActive === false) {
+  if (!shareRow) {
+    return NextResponse.json(
+      { error: "Tautan perumahan tidak ditemukan." },
+      { status: 404, headers: NO_STORE_HEADERS }
+    );
+  }
+
+  if (shareRow.isActive === false) {
     return NextResponse.json(
       { allowed: false, mapsUrl: null, mapsHidden: true, inactive: true },
       { headers: NO_STORE_HEADERS }
     );
   }
-
-  const projectId = shareRow?.projectId ?? targetId;
 
   const [projectRow] = await db
     .select({
@@ -61,7 +86,7 @@ export async function GET(
       hideMaps: projects.hideMaps,
     })
     .from(projects)
-    .where(eq(projects.id, projectId))
+    .where(eq(projects.id, shareRow.projectId))
     .limit(1);
 
   if (!projectRow) {
@@ -74,7 +99,7 @@ export async function GET(
   const mapsState = resolvePublicMapsState({
     rawMapsUrl: projectRow.mapsUrl,
     projectHideMaps: Boolean(projectRow.hideMaps),
-    shareHideMaps: shareRow?.hideMaps ?? null,
+    shareHideMaps: shareRow.hideMaps ?? null,
     forceHideMaps,
   });
 

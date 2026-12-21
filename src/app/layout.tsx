@@ -17,18 +17,21 @@ const fraunces = Fraunces({
   subsets: ["latin"],
   variable: "--font-display",
   weight: ["600", "700"],
+  preload: false,
 });
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
   variable: "--font-body",
   weight: ["400", "500", "600", "700"],
+  preload: false,
 });
 
 const ibmPlexMono = IBM_Plex_Mono({
   subsets: ["latin"],
   variable: "--font-mono",
   weight: ["400", "500", "600"],
+  preload: false,
 });
 
 const montserrat = Montserrat({
@@ -36,6 +39,7 @@ const montserrat = Montserrat({
   variable: "--font-montserrat",
   weight: ["300", "400", "500", "600", "700", "800", "900"],
   style: ["normal", "italic"],
+  preload: false,
 });
 
 const poppins = Poppins({
@@ -43,18 +47,21 @@ const poppins = Poppins({
   variable: "--font-poppins",
   weight: ["300", "400", "500", "600", "700", "800", "900"],
   style: ["normal", "italic"],
+  preload: false,
 });
 
 const sourceSans3 = Source_Sans_3({
   subsets: ["latin"],
   variable: "--font-source-sans",
   weight: ["300", "400", "500", "600", "700", "800", "900"],
+  preload: false,
 });
 
 const ptSerif = PT_Serif({
   subsets: ["latin"],
   variable: "--font-pt-serif",
   weight: ["400", "700"],
+  preload: false,
 });
 
 function resolveMetadataBase(): URL {
@@ -83,16 +90,9 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: resolveMetadataBase(),
-  title: "4Dimensi Properti | Katalog Perumahan Tim Sales",
-  description:
-    "Aplikasi PWA database perumahan untuk tim sales properti dengan jalur MCP read-only untuk agent AI.",
-  manifest: "/manifest.json",
+  title: "4Dimensi Properti",
+  description: "Informasi dan katalog properti 4Dimensi Properti.",
   applicationName: "4Dimensi Properti",
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: "default",
-    title: "4Dimensi Properti",
-  },
   icons: {
     icon: [
       { url: "/icons/favicon-32.png", sizes: "32x32", type: "image/png" },
@@ -105,9 +105,8 @@ export const metadata: Metadata = {
     ],
   },
   openGraph: {
-    title: "4Dimensi Properti | Katalog Perumahan Tim Sales",
-    description:
-      "Aplikasi PWA database perumahan untuk tim sales properti dengan jalur MCP read-only untuk agent AI.",
+    title: "4Dimensi Properti",
+    description: "Informasi dan katalog properti 4Dimensi Properti.",
     siteName: "4Dimensi Properti",
     locale: "id_ID",
     type: "website",

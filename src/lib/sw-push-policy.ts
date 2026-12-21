@@ -1,6 +1,28 @@
+import { isPublicOrAuthPath } from "@/lib/public-paths";
+
 export interface PushClientVisibility {
   visibilityState?: DocumentVisibilityState;
   focused?: boolean;
+}
+
+/**
+ * Menentukan apakah URL client Service Worker termasuk aplikasi internal tim sales
+ * (bukan halaman publik `/katalog`, `/publik`, `/brosur`, maupun halaman auth/offline).
+ */
+export function isInternalAppClientUrl(rawUrl: string | undefined): boolean {
+  if (!rawUrl) return false;
+  try {
+    const parsed = new URL(rawUrl, "http://localhost");
+    return !isPublicOrAuthPath(parsed.pathname);
+  } catch {
+    return false;
+  }
+}
+
+export function filterInternalAppClients<T extends { url?: string }>(
+  clients: readonly T[]
+): T[] {
+  return clients.filter((client) => isInternalAppClientUrl(client.url));
 }
 
 /**

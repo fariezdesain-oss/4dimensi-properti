@@ -17,6 +17,7 @@ import {
 import { AppShell } from "@/components/layout/AppShell";
 import { RevealCard, RevealSection } from "@/components/motion";
 import { NotificationPreferencesCard } from "@/components/pwa/NotificationPreferencesCard";
+import { AdminUsersPanel } from "@/components/settings/AdminUsersPanel";
 import { ProfileEditModal } from "@/components/settings/ProfileEditModal";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
 import { authClient } from "@/lib/auth-client";
@@ -88,6 +89,12 @@ export default function PengaturanPage() {
     typeof (session?.user as { phone?: string | null } | undefined)?.phone ===
     "string"
       ? (session?.user as { phone?: string | null }).phone ?? null
+      : null;
+
+  const sessionRole =
+    typeof (session?.user as { role?: string | null } | undefined)?.role ===
+    "string"
+      ? (session?.user as { role?: string | null }).role ?? null
       : null;
 
   const userName =
@@ -322,6 +329,13 @@ export default function PengaturanPage() {
     setLoggingOut(true);
     try {
       await detachCurrentDevicePushSubscription();
+      if (typeof window !== "undefined" && "caches" in window) {
+        try {
+          await window.caches.delete("catalog-read-apis");
+        } catch {
+          // Abaikan bila Cache Storage tidak tersedia
+        }
+      }
       await authClient.signOut();
       router.replace("/masuk");
       router.refresh();
@@ -434,6 +448,11 @@ export default function PengaturanPage() {
             </Link>
           </div>
         </RevealCard>
+
+        <AdminUsersPanel
+          userEmail={session?.user?.email ?? null}
+          userRole={sessionRole}
+        />
 
         <RevealCard className="bento-tile bento-span-12" spotlight>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

@@ -15,6 +15,7 @@ interface PublicSalesCardProps {
   whatsappHref: string | null;
   brochureId: string | null;
   brochureCatalogId?: string | null;
+  brochureShareId?: string | null;
   mapsUrl: string | null;
   mapsHidden?: boolean;
   onOpenHiddenMaps?: () => void;
@@ -32,6 +33,7 @@ export function PublicSalesCard({
   whatsappHref,
   brochureId,
   brochureCatalogId,
+  brochureShareId,
   mapsUrl,
   mapsHidden = false,
   onOpenHiddenMaps,
@@ -160,7 +162,9 @@ export function PublicSalesCard({
                 href={
                   brochureCatalogId
                     ? `/brosur/${brochureId}?fromCatalog=${brochureCatalogId}`
-                    : `/brosur/${brochureId}`
+                    : brochureShareId
+                      ? `/brosur/${brochureId}?fromShare=${brochureShareId}`
+                      : `/brosur/${brochureId}`
                 }
                 className={`dp-pub-btn dp-pub-btn--sm justify-center ${
                   isDark ? "dp-pub-btn--ghost-light" : ""

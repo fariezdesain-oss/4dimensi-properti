@@ -17,6 +17,7 @@ import {
 import { PublicLayoutWireframe } from "@/components/public-project/PublicLayoutWireframe";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
 import {
+  isStandalonePwa,
   openInExternalBrowser,
   shouldPreopenBlankWindow,
 } from "@/lib/external-browser";
@@ -808,6 +809,14 @@ export function PublicProjectShareModal({
                             href={`/publik/${item.shareId}`}
                             target="_blank"
                             rel="noopener noreferrer"
+                            onClick={(e) => {
+                              if (isStandalonePwa()) {
+                                e.preventDefault();
+                                openInExternalBrowser(
+                                  getPublicDetailShareUrl(item.shareId)
+                                );
+                              }
+                            }}
                             className="vk-btn vk-btn--primary !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] justify-center"
                           >
                             <ExternalLink size={14} aria-hidden="true" />

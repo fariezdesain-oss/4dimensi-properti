@@ -11,6 +11,7 @@ interface PublicProjectTopbarProps {
   projectName?: string;
   brochureId?: string | null;
   brochureCatalogId?: string | null;
+  brochureShareId?: string | null;
   backToCatalogHref?: string | null;
   siteplanUrl?: string | null;
   mapsUrl?: string | null;
@@ -28,6 +29,7 @@ export function PublicProjectTopbar({
   projectName,
   brochureId,
   brochureCatalogId,
+  brochureShareId,
   backToCatalogHref,
   siteplanUrl,
   mapsUrl,
@@ -46,7 +48,9 @@ export function PublicProjectTopbar({
   const brochureHref = brochureId
     ? brochureCatalogId
       ? `/brosur/${brochureId}?fromCatalog=${brochureCatalogId}`
-      : `/brosur/${brochureId}`
+      : brochureShareId
+        ? `/brosur/${brochureId}?fromShare=${brochureShareId}`
+        : `/brosur/${brochureId}`
     : null;
 
   const innerContent = (

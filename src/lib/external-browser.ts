@@ -85,9 +85,18 @@ export function openInExternalBrowser(
     return "blocked";
   }
 
+  let resolvedUrl = url;
+  if (!/^https?:\/\//i.test(url)) {
+    try {
+      resolvedUrl = new URL(url, window.location.origin).href;
+    } catch {
+      resolvedUrl = url;
+    }
+  }
+
   const ua = window.navigator?.userAgent ?? "";
   if (isStandalonePwa(window) && isAndroidUserAgent(ua)) {
-    const intentUrl = buildAndroidExternalBrowserIntentUrl(url);
+    const intentUrl = buildAndroidExternalBrowserIntentUrl(resolvedUrl);
     if (intentUrl) {
       if (preopened) {
         try {
@@ -104,16 +113,16 @@ export function openInExternalBrowser(
 
   if (preopened) {
     preopened.opener = null;
-    preopened.location.href = url;
+    preopened.location.href = resolvedUrl;
     return "window";
   }
 
-  const opened = window.open(url, "_blank", "noopener,noreferrer");
+  const opened = window.open(resolvedUrl, "_blank", "noopener,noreferrer");
   if (opened) {
     return "window";
   }
 
-  if (clickTemporaryAnchor(url, true)) {
+  if (clickTemporaryAnchor(resolvedUrl, true)) {
     return "anchor";
   }
 

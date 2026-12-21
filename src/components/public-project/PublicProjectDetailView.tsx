@@ -17,6 +17,7 @@ import {
   getPublicCanvasBgClass,
   type PublicProjectLayoutId,
 } from "@/lib/public-project-layouts";
+import { sanitizeExternalHttpUrl } from "@/lib/url-safety";
 
 interface PublicProjectDetailViewProps {
   isValidId: boolean;
@@ -65,6 +66,8 @@ export function PublicProjectDetailView({
     try {
       const res = await fetch(fetchUrl, {
         cache: "no-store",
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
       });
       const data = (await res.json()) as {
         project?: PublicProjectDetailData;
@@ -140,6 +143,8 @@ export function PublicProjectDetailView({
     if (isValidId) {
       void fetch(mapsRequestUrl, {
         method: "POST",
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
       }).catch(() => {
         // Biarkan senyap bila gagal mengirim notif
       });
@@ -154,13 +159,18 @@ export function PublicProjectDetailView({
     if (mapsCheckingRef.current) return;
     mapsCheckingRef.current = true;
     try {
-      const res = await fetch(mapsAccessUrl, { cache: "no-store" });
+      const res = await fetch(mapsAccessUrl, {
+        cache: "no-store",
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
+      });
       const data = (await res.json().catch(() => ({}))) as {
         allowed?: boolean;
         mapsUrl?: string | null;
       };
-      if (res.ok && data.allowed && data.mapsUrl) {
-        const targetUrl = data.mapsUrl;
+      const safeMapsUrl = sanitizeExternalHttpUrl(data.mapsUrl);
+      if (res.ok && data.allowed && safeMapsUrl) {
+        const targetUrl = safeMapsUrl;
         setProject((prev) =>
           prev ? { ...prev, mapsUrl: targetUrl, mapsHidden: false } : prev
         );
@@ -217,6 +227,7 @@ export function PublicProjectDetailView({
             projectName={displayedProject.name}
             brochureId={displayedProject.brochureId}
             brochureCatalogId={brochureCatalogId}
+            brochureShareId={brochureCatalogId ? null : displayedProject.shareId}
             backToCatalogHref={backToCatalogHref}
             siteplanUrl={displayedProject.siteplanUrl}
             mapsUrl={displayedProject.mapsUrl}

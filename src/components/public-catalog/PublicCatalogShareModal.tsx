@@ -15,6 +15,11 @@ import {
 } from "lucide-react";
 import { PublicCatalogWireframe } from "@/components/public-catalog/PublicCatalogWireframe";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
+import {
+  isStandalonePwa,
+  openInExternalBrowser,
+  shouldPreopenBlankWindow,
+} from "@/lib/external-browser";
 import { formatHousingType, type HousingType } from "@/lib/format";
 import type { UserCatalogShareItem } from "@/lib/public-catalog";
 import {
@@ -319,6 +324,10 @@ export function PublicCatalogShareModal({
     }
 
     setSaving(true);
+    const popup =
+      openAfterSave && shouldPreopenBlankWindow()
+        ? window.open("about:blank", "_blank")
+        : null;
     try {
       const validIdSet = new Set(projectOptions.map((p) => p.id));
       const cleanIds = selectedIds.filter((id) => validIdSet.has(id));
@@ -342,6 +351,9 @@ export function PublicCatalogShareModal({
       });
       const data = (await res.json().catch(() => ({}))) as SingleShareApiPayload;
       if (!res.ok || !data.share?.catalogId) {
+        if (popup) {
+          popup.close();
+        }
         setErrorMsg(
           data.error ?? "Gagal menyimpan tautan katalog publik. Coba lagi."
         );
@@ -374,13 +386,16 @@ export function PublicCatalogShareModal({
       setViewMode("list");
 
       if (openAfterSave) {
-        window.open(
-          `/katalog/${saved.catalogId}`,
-          "_blank",
-          "noopener,noreferrer"
-        );
+        openInExternalBrowser(getPublicCatalogShareUrl(saved.catalogId), {
+          preopenedWindow: popup,
+        });
+      } else if (popup) {
+        popup.close();
       }
     } catch {
+      if (popup) {
+        popup.close();
+      }
       setErrorMsg(
         "Koneksi terputus saat menyimpan katalog publik. Coba lagi saat online."
       );
@@ -870,6 +885,14 @@ export function PublicCatalogShareModal({
                             href={`/katalog/${item.catalogId}`}
                             target="_blank"
                             rel="noopener noreferrer"
+                            onClick={(e) => {
+                              if (isStandalonePwa()) {
+                                e.preventDefault();
+                                openInExternalBrowser(
+                                  getPublicCatalogShareUrl(item.catalogId)
+                                );
+                              }
+                            }}
                             className="vk-btn vk-btn--primary !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] justify-center"
                           >
                             <ExternalLink size={14} aria-hidden="true" />

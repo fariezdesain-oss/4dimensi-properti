@@ -10,8 +10,6 @@ import type { PublicCatalogData } from "@/lib/public-catalog";
 import {
   DEFAULT_PUBLIC_CATALOG_LAYOUT_ID,
   getPublicCatalogCanvasBgClass,
-  PUBLIC_CATALOG_LAYOUT_IDS,
-  type PublicCatalogLayoutId,
 } from "@/lib/public-catalog-layouts";
 
 const UUID_RE =
@@ -28,22 +26,6 @@ export default function PublicCatalogPage() {
     isValidId ? null : "Tautan katalog publik tidak valid."
   );
   const [shareMsg, setShareMsg] = useState<string | null>(null);
-  const [previewLayout, setPreviewLayout] =
-    useState<PublicCatalogLayoutId | null>(null);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const raw = new URLSearchParams(window.location.search).get("previewLayout");
-    if (
-      raw &&
-      (PUBLIC_CATALOG_LAYOUT_IDS as readonly string[]).includes(raw)
-    ) {
-      const timer = window.setTimeout(() => {
-        setPreviewLayout(raw as PublicCatalogLayoutId);
-      }, 0);
-      return () => window.clearTimeout(timer);
-    }
-  }, []);
 
   const loadCatalog = useCallback(async () => {
     if (!UUID_RE.test(catalogId)) {
@@ -57,6 +39,8 @@ export default function PublicCatalogPage() {
     try {
       const res = await fetch(`/api/public/catalog/${catalogId}`, {
         cache: "no-store",
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
       });
       const data = (await res.json()) as {
         catalog?: PublicCatalogData;
@@ -115,7 +99,7 @@ export default function PublicCatalogPage() {
   }
 
   const activeLayoutId =
-    previewLayout ?? catalog?.layoutId ?? DEFAULT_PUBLIC_CATALOG_LAYOUT_ID;
+    catalog?.layoutId ?? DEFAULT_PUBLIC_CATALOG_LAYOUT_ID;
   const displayedCatalog = catalog
     ? { ...catalog, layoutId: activeLayoutId }
     : null;

@@ -20,6 +20,13 @@ export function SignOutButton({
     setLoading(true);
     try {
       await detachCurrentDevicePushSubscription();
+      if (typeof window !== "undefined" && "caches" in window) {
+        try {
+          await window.caches.delete("catalog-read-apis");
+        } catch {
+          // Abaikan bila Cache Storage tidak tersedia
+        }
+      }
       await authClient.signOut();
       router.replace("/masuk");
       router.refresh();

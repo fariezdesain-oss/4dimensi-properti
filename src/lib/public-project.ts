@@ -14,6 +14,7 @@ import {
 } from "@/db/schema";
 import { validateUuid } from "@/lib/api-utils";
 import { brochurePayloadSchema } from "@/lib/brochure/schema";
+import { sanitizeExternalHttpUrl } from "@/lib/url-safety";
 import type { HousingType } from "@/lib/format";
 import {
   getAvatarUrl,
@@ -102,7 +103,7 @@ export function resolvePublicMapsState(params: {
   shareHideMaps: boolean | null | undefined;
   forceHideMaps?: boolean;
 }): { mapsUrl: string | null; mapsHidden: boolean } {
-  const cleanUrl = params.rawMapsUrl?.trim() || null;
+  const cleanUrl = sanitizeExternalHttpUrl(params.rawMapsUrl);
   if (!cleanUrl) {
     return { mapsUrl: null, mapsHidden: false };
   }
@@ -718,32 +719,7 @@ export async function getPublicProjectById(
     };
   }
 
-  const base = await loadProjectPublicBase(id);
-  if (!base) {
-    return { status: "not_found" };
-  }
-
-  const { hideMaps: projectHideMaps, mapsUrl: rawMapsUrl, ...publicBase } =
-    base;
-  const mapsState = resolvePublicMapsState({
-    rawMapsUrl,
-    projectHideMaps,
-    shareHideMaps: null,
-    forceHideMaps: Boolean(options?.forceHideMaps),
-  });
-
-  return {
-    status: "ok",
-    project: {
-      ...publicBase,
-      mapsUrl: mapsState.mapsUrl,
-      mapsHidden: mapsState.mapsHidden,
-      shareId: null,
-      layoutId: DEFAULT_PUBLIC_LAYOUT_ID,
-      brochureId: null,
-      salesContact: null,
-    },
-  };
+  return { status: "not_found" };
 }
 
 /**
@@ -866,7 +842,7 @@ export async function getPublicCatalogProjectDetail(
       ...publicBase,
       mapsUrl: mapsState.mapsUrl,
       mapsHidden: mapsState.mapsHidden,
-      shareId: shareRow?.id ?? null,
+      shareId: null,
       layoutId: resolvedLayoutId,
       brochureId: brochureRows[0]?.id ?? null,
       salesContact:

@@ -8,7 +8,10 @@ import {
   StaleWhileRevalidate,
 } from "serwist";
 import { defaultCache } from "@serwist/turbopack/worker";
-import { shouldSilenceSystemPush } from "@/lib/sw-push-policy";
+import {
+  filterInternalAppClients,
+  shouldSilenceSystemPush,
+} from "@/lib/sw-push-policy";
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -203,7 +206,8 @@ swScope.addEventListener("push", (rawEvent) => {
         type: "window",
         includeUncontrolled: true,
       });
-      const silenceOsSound = shouldSilenceSystemPush(clients);
+      const internalClients = filterInternalAppClients(clients);
+      const silenceOsSound = shouldSilenceSystemPush(internalClients);
 
       await swScope.registration.showNotification(title, {
         body,
@@ -226,7 +230,7 @@ swScope.addEventListener("push", (rawEvent) => {
         },
       });
 
-      for (const client of clients) {
+      for (const client of internalClients) {
         client.postMessage({
           type: "DP_PUSH_RECEIVED",
           payload: {
@@ -254,7 +258,8 @@ swScope.addEventListener("notificationclick", (rawEvent) => {
         type: "window",
         includeUncontrolled: true,
       });
-      for (const client of clients) {
+      const internalClients = filterInternalAppClients(clients);
+      for (const client of internalClients) {
         if (typeof client.focus === "function") {
           await client.focus();
           if (typeof client.navigate === "function") {

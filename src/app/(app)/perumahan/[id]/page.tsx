@@ -31,6 +31,7 @@ import { SiteplanLightboxModal } from "@/components/public-project/SiteplanCard"
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
 import { authClient } from "@/lib/auth-client";
 import { getAvatarUrl } from "@/lib/cloudinary-urls";
+import { useRealtimeSync } from "@/lib/use-realtime-sync";
 import {
   hasHousingType,
   toggleHousingTypeSelection,
@@ -196,15 +197,28 @@ export default function DetailPerumahanPage() {
     }
   }, [projectId]);
 
-  const loadDetail = useCallback(async () => {
-    if (!projectId) return;
-    setLoading(true);
-    try {
-      await fetchDetailRecord();
-    } finally {
-      setLoading(false);
-    }
-  }, [projectId, fetchDetailRecord]);
+  const loadDetail = useCallback(
+    async (options?: { silent?: boolean }) => {
+      if (!projectId) return;
+      const silent = options?.silent ?? false;
+      if (!silent) {
+        setLoading(true);
+      }
+      try {
+        await fetchDetailRecord();
+      } finally {
+        if (!silent) {
+          setLoading(false);
+        }
+      }
+    },
+    [projectId, fetchDetailRecord]
+  );
+
+  useRealtimeSync(
+    () => loadDetail({ silent: true }),
+    { enabled: Boolean(projectId), intervalMs: 20_000 }
+  );
 
   const loadDevelopers = useCallback(async () => {
     try {

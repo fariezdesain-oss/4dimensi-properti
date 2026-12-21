@@ -87,6 +87,19 @@ describe("Multi-Link Publik Detail Perumahan (isActive, Maps, Rename, Delete)", 
     expect(result).toEqual({ status: "inactive" });
   });
 
+  it("getPublicProjectById menolak raw projectId (tanpa shareRow) dengan status not_found", async () => {
+    mockSelect.mockImplementationOnce(() => ({
+      from: () => ({
+        where: () => ({
+          limit: async () => [],
+        }),
+      }),
+    }));
+
+    const result = await getPublicProjectById(PROJ_ID);
+    expect(result).toEqual({ status: "not_found" });
+  });
+
   it("PATCH menonaktifkan sementara 1 link (isActive: false) dan mencatat activity log", async () => {
     const now = new Date("2026-12-21T04:15:00.000Z");
     let capturedSet: Record<string, unknown> | null = null;
@@ -286,5 +299,21 @@ describe("GET /api/public/project/[id]/maps-access (live check tanpa refresh)", 
       mapsUrl: null,
       mapsHidden: true,
     });
+  });
+
+  it("menolak raw projectId (tanpa shareRow) dengan HTTP 404", async () => {
+    mockSelect.mockImplementationOnce(() => ({
+      from: () => ({
+        where: () => ({
+          limit: async () => [],
+        }),
+      }),
+    }));
+
+    const res = await getMapsAccess(
+      new Request(`http://localhost/api/public/project/${PROJ_ID}/maps-access`),
+      { params: Promise.resolve({ id: PROJ_ID }) }
+    );
+    expect(res.status).toBe(404);
   });
 });

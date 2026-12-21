@@ -27,14 +27,32 @@ export function mapAuthErrorToIndonesian(
   }
 
   if (
+    code.includes("INVALID_INVITE_CODE") ||
+    msg.includes("kode undangan")
+  ) {
+    return "Kode undangan tim sales tidak valid. Hubungi admin tim Anda.";
+  }
+
+  if (
     code.includes("PASSWORD_TOO_SHORT") ||
     msg.includes("password") && msg.includes("short")
   ) {
     return "Password minimal 8 karakter.";
   }
 
+  if (
+    code.includes("INVALID_ORIGIN") ||
+    msg.includes("invalid origin")
+  ) {
+    return "Alamat akses (origin) tidak dikenali server autentikasi. Buka aplikasi lewat alamat utama atau muat ulang halaman.";
+  }
+
   if (error?.status === 429) {
     return "Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.";
+  }
+
+  if (typeof error?.status === "number" && error.status >= 500) {
+    return "Terjadi kendala pada server autentikasi. Coba lagi sebentar atau periksa log server.";
   }
 
   return context === "login"

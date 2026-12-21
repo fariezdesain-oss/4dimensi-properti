@@ -8,6 +8,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { RevealCard, RevealSection } from "@/components/motion";
 import { ProjectUnitsPanel } from "@/components/perumahan/ProjectUnitsPanel";
 import type { UnitItem } from "@/components/perumahan/UnitFormModal";
+import { useRealtimeSync } from "@/lib/use-realtime-sync";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -21,45 +22,57 @@ export default function KelolaUnitPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const loadUnits = useCallback(async () => {
-    setLoading(true);
-    setLoadError(null);
+  const loadUnits = useCallback(
+    async (options?: { silent?: boolean }) => {
+      const silent = options?.silent ?? false;
+      if (!silent) {
+        setLoading(true);
+        setLoadError(null);
+      }
 
-    if (!UUID_RE.test(projectId)) {
-      setUnits([]);
-      setLoadError("ID perumahan tidak valid.");
-      setLoading(false);
-      return;
-    }
-
-    try {
-      const res = await fetch(`/api/projects/${projectId}`, {
-        cache: "no-store",
-      });
-      const data = (await res.json()) as {
-        project?: {
-          name?: string;
-          units?: UnitItem[];
-        };
-        error?: string;
-      };
-      if (!res.ok || !data.project) {
-        setLoadError(
-          data.error ??
-            "Gagal memuat daftar unit perumahan. Periksa koneksi lalu coba lagi."
-        );
+      if (!UUID_RE.test(projectId)) {
+        setUnits([]);
+        setLoadError("ID perumahan tidak valid.");
+        if (!silent) setLoading(false);
         return;
       }
-      setProjectName(data.project.name ?? "Perumahan");
-      setUnits(data.project.units ?? []);
-    } catch {
-      setLoadError(
-        "Koneksi terputus saat memuat unit perumahan. Periksa jaringan lalu ketuk Coba Lagi."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [projectId]);
+
+      try {
+        const res = await fetch(`/api/projects/${projectId}`, {
+          cache: "no-store",
+        });
+        const data = (await res.json()) as {
+          project?: {
+            name?: string;
+            units?: UnitItem[];
+          };
+          error?: string;
+        };
+        if (!res.ok || !data.project) {
+          if (!silent) {
+            setLoadError(
+              data.error ??
+                "Gagal memuat daftar unit perumahan. Periksa koneksi lalu coba lagi."
+            );
+          }
+          return;
+        }
+        setProjectName(data.project.name ?? "Perumahan");
+        setUnits(data.project.units ?? []);
+      } catch {
+        if (!silent) {
+          setLoadError(
+            "Koneksi terputus saat memuat unit perumahan. Periksa jaringan lalu ketuk Coba Lagi."
+          );
+        }
+      } finally {
+        if (!silent) {
+          setLoading(false);
+        }
+      }
+    },
+    [projectId]
+  );
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -67,6 +80,11 @@ export default function KelolaUnitPage() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [loadUnits]);
+
+  useRealtimeSync(
+    () => loadUnits({ silent: true }),
+    { enabled: UUID_RE.test(projectId), intervalMs: 15_000 }
+  );
 
   const totalUnits = units.reduce((sum, u) => sum + u.unitsTotal, 0);
   const totalAvailable = units.reduce((sum, u) => sum + u.unitsAvailable, 0);

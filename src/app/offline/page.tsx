@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { RefreshCw, WifiOff } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { RevealCard, SplitWordsHeading } from "@/components/motion";
@@ -39,9 +38,13 @@ export default function OfflinePage() {
               <RefreshCw size={18} aria-hidden="true" />
               <span>Muat Ulang</span>
             </button>
-            <Link href="/" className="vk-btn vk-btn--lg flex-1">
-              <span>Kembali ke Katalog</span>
-            </Link>
+            <button
+              type="button"
+              onClick={() => window.history.back()}
+              className="vk-btn vk-btn--lg flex-1"
+            >
+              <span>Kembali</span>
+            </button>
           </div>
         </RevealCard>
       </div>

@@ -54,6 +54,7 @@ export const notificationTypeEnum = pgEnum("notification_type", [
   "unit_update",
   "unit_delete",
   "maps_request",
+  "account_pending",
 ]);
 export type NotificationType = (typeof notificationTypeEnum.enumValues)[number];
 export const unitAssetKindEnum = pgEnum("unit_asset_kind", [
@@ -252,9 +253,9 @@ export const unitSaleEvents = pgTable(
       .notNull()
       .references(() => unitListings.id, { onDelete: "cascade" }),
     action: unitSaleActionEnum("action").notNull(),
-    actorId: text("actor_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "restrict" }),
+    actorId: text("actor_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
     occurredAt: timestamp("occurred_at").defaultNow().notNull(),
   },
   (table) => [index("unit_sale_events_unit_id_idx").on(table.unitListingId)]
@@ -267,9 +268,9 @@ export const activityLog = pgTable(
     entityType: text("entity_type").notNull(),
     entityId: text("entity_id").notNull(),
     action: text("action").notNull(),
-    actorId: text("actor_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "restrict" }),
+    actorId: text("actor_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
     summary: text("summary").notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },

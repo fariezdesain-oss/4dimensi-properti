@@ -1,4 +1,4 @@
-import { Home, Mail, Phone } from "lucide-react";
+import { Globe, Home, Mail, Phone } from "lucide-react";
 import {
   BrochureHeroSlot,
   BrochureImg,
@@ -155,6 +155,10 @@ export function Template({
   const hasQr = Boolean(
     config.visibility.showMapsQr && qrDataUrl && project.mapsUrl
   );
+  const visibleCols =
+    1 +
+    (data.email || data.website ? 1 : 0) +
+    (config.visibility.showAddress && data.addressText ? 1 : 0);
   const secondarySplit = splitTwoLineHeading(data.secondaryHeading);
   const heroLockup = splitHeroThreeLines(data.tagline, data.displayTitle);
 
@@ -717,8 +721,10 @@ export function Template({
             style={{
               gap: "8px",
               gridTemplateColumns: hasQr
-                ? "minmax(0, 1fr) minmax(0, 1fr)"
-                : "minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr)",
+                ? `repeat(${Math.min(visibleCols, 2)}, minmax(0, 1fr))`
+                : visibleCols === 3
+                  ? "minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr)"
+                  : `repeat(${visibleCols}, minmax(0, 1fr))`,
             }}
           >
             {/* Col 1: Phone */}
@@ -759,7 +765,11 @@ export function Template({
                     color: palette.accent,
                   }}
                 >
-                  <Mail size={11} strokeWidth={2.2} aria-hidden="true" />
+                  {data.email ? (
+                    <Mail size={11} strokeWidth={2.2} aria-hidden="true" />
+                  ) : (
+                    <Globe size={11} strokeWidth={2.2} aria-hidden="true" />
+                  )}
                 </span>
                 <div
                   className="min-w-0"

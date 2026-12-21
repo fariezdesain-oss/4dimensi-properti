@@ -1,4 +1,4 @@
-import { Check, Globe, Home, MapPin, Phone } from "lucide-react";
+import { Check, Globe, Home, Mail, MapPin, Phone } from "lucide-react";
 import {
   BrochureHeroSlot,
   BrochureImg,
@@ -658,7 +658,11 @@ export function Template(props: BrochureTemplateProps) {
                 color: palette.primary,
               }}
             >
-              <Globe size={15} strokeWidth={2.3} aria-hidden="true" />
+              {data.website ? (
+                <Globe size={15} strokeWidth={2.3} aria-hidden="true" />
+              ) : (
+                <Mail size={15} strokeWidth={2.3} aria-hidden="true" />
+              )}
             </span>
             <div
               className="min-w-0"

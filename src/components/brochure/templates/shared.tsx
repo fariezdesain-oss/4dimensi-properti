@@ -23,6 +23,7 @@ import {
   formatRupiah,
 } from "@/lib/format";
 import type { PublicBrochureProject } from "@/lib/public-brochure";
+import { sanitizeExternalHttpUrl } from "@/lib/url-safety";
 
 export interface BrochureTemplateProps {
   project: PublicBrochureProject;
@@ -193,8 +194,8 @@ export function resolveBrochureData(
     phonePrimary,
     phoneSecondary: config.contact.secondaryPhone,
     waHref,
-    email: config.contact.email,
-    website: config.contact.website,
+    email: config.contact.email?.trim() || null,
+    website: config.contact.website?.trim() || null,
     addressText,
     visibleUnits,
     uniqueMethods: Array.from(new Set(project.payments.map((p) => p.method))),
@@ -489,10 +490,11 @@ export function BrochureQrBadge({
   projectName: string;
   size?: number;
 }) {
-  if (!qrDataUrl || !mapsUrl) return null;
+  const safeMapsUrl = sanitizeExternalHttpUrl(mapsUrl);
+  if (!qrDataUrl || !safeMapsUrl) return null;
   return (
     <a
-      href={mapsUrl}
+      href={safeMapsUrl}
       target="_blank"
       rel="noopener noreferrer"
       className="flex flex-col items-center gap-0.5 rounded-lg bg-white p-1 shrink-0 no-underline shadow-sm"

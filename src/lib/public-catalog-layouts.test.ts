@@ -3,9 +3,11 @@ import {
   buildWhatsappCatalogUrl,
   DEFAULT_PUBLIC_CATALOG_LAYOUT_ID,
   formatIndonesianPhoneDisplay,
+  matchesCatalogHousingTypes,
   normalizePublicCatalogLayoutId,
   PUBLIC_CATALOG_LAYOUTS,
   PUBLIC_CATALOG_LAYOUT_IDS,
+  toggleCatalogHousingType,
   upsertCatalogShareSchema,
 } from "./public-catalog-layouts";
 
@@ -70,5 +72,36 @@ describe("Konfigurasi & Helper Gaya Katalog Publik", () => {
     expect(formatIndonesianPhoneDisplay("6283110396009")).toBe("0831-1039-6009");
     expect(formatIndonesianPhoneDisplay("+62 831-1039-6009")).toBe("0831-1039-6009");
     expect(formatIndonesianPhoneDisplay("")).toBeNull();
+  });
+
+  it("mendukung filter multi-pilih Subsidi, Komersil, atau keduanya sekaligus termasuk campuran", () => {
+    let selected = toggleCatalogHousingType([], "subsidi");
+    expect(selected).toEqual(["subsidi"]);
+    selected = toggleCatalogHousingType(selected, "komersil");
+    expect(selected).toEqual(["subsidi", "komersil"]);
+    selected = toggleCatalogHousingType(selected, "subsidi");
+    expect(selected).toEqual(["komersil"]);
+    selected = toggleCatalogHousingType(selected, "komersil");
+    expect(selected).toEqual([]);
+
+    // Tidak ada filter -> semua lolos
+    expect(matchesCatalogHousingTypes("subsidi", [])).toBe(true);
+    expect(matchesCatalogHousingTypes("komersil", [])).toBe(true);
+    expect(matchesCatalogHousingTypes("campuran", [])).toBe(true);
+
+    // Hanya subsidi -> subsidi & campuran lolos
+    expect(matchesCatalogHousingTypes("subsidi", ["subsidi"])).toBe(true);
+    expect(matchesCatalogHousingTypes("campuran", ["subsidi"])).toBe(true);
+    expect(matchesCatalogHousingTypes("komersil", ["subsidi"])).toBe(false);
+
+    // Hanya komersil -> komersil & campuran lolos
+    expect(matchesCatalogHousingTypes("komersil", ["komersil"])).toBe(true);
+    expect(matchesCatalogHousingTypes("campuran", ["komersil"])).toBe(true);
+    expect(matchesCatalogHousingTypes("subsidi", ["komersil"])).toBe(false);
+
+    // Keduanya aktif -> semua lolos
+    expect(matchesCatalogHousingTypes("subsidi", ["subsidi", "komersil"])).toBe(true);
+    expect(matchesCatalogHousingTypes("komersil", ["subsidi", "komersil"])).toBe(true);
+    expect(matchesCatalogHousingTypes("campuran", ["subsidi", "komersil"])).toBe(true);
   });
 });

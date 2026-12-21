@@ -1,4 +1,4 @@
-import { Globe, MapPin } from "lucide-react";
+import { Globe, Mail, MapPin } from "lucide-react";
 import {
   BrochureHeroSlot,
   BrochureImg,
@@ -454,6 +454,9 @@ export function Template(props: BrochureTemplateProps) {
   const hasQr = Boolean(
     config.visibility.showMapsQr && qrDataUrl && project.mapsUrl
   );
+  const hasContactChannel = Boolean(data.website || data.email);
+  const hasAddress = Boolean(config.visibility.showAddress && data.addressText);
+  const footerColCount = 1 + (hasContactChannel ? 1 : 0) + (hasAddress ? 1 : 0);
   const galleryUrl = data.galleryItems[0]?.url;
   const secondaryPhotoSrc = galleryUrl || data.heroSrc;
 
@@ -905,8 +908,11 @@ export function Template(props: BrochureTemplateProps) {
         }}
       >
         <div
-          className="grid flex-1 grid-cols-3 items-center"
-          style={{ gap: "16px" }}
+          className="grid flex-1 items-center"
+          style={{
+            gap: "16px",
+            gridTemplateColumns: `repeat(${footerColCount}, minmax(0, 1fr))`,
+          }}
         >
           {/* Col 1: Phone (Solid Filled Handset) */}
           <div className="flex min-w-0 items-center" style={{ gap: "10px" }}>
@@ -952,54 +958,65 @@ export function Template(props: BrochureTemplateProps) {
             </div>
           </div>
 
-          {/* Col 2: Website & Email (Thin Stroke Globe) */}
-          <div className="flex min-w-0 items-center" style={{ gap: "10px" }}>
-            <Globe
-              size={25}
-              strokeWidth={1.45}
-              style={{ color: palette.accent, flexShrink: 0 }}
-              aria-hidden="true"
-            />
-            <div className="min-w-0">
-              <div
-                style={{
-                  fontSize: "10px",
-                  fontWeight: 400,
-                  lineHeight: 1.22,
-                  color: palette.accent,
-                }}
-              >
-                Info Lengkap:
-              </div>
-              <div
-                className="truncate"
-                style={{
-                  fontSize: "11.5px",
-                  fontWeight: 700,
-                  lineHeight: 1.25,
-                  color: palette.secondary,
-                }}
-              >
-                {data.website || data.email || data.brandName}
-              </div>
-              {data.website && data.email ? (
+          {/* Col 2: Website & Email (Thin Stroke Globe/Mail) */}
+          {hasContactChannel ? (
+            <div className="flex min-w-0 items-center" style={{ gap: "10px" }}>
+              {data.website ? (
+                <Globe
+                  size={25}
+                  strokeWidth={1.45}
+                  style={{ color: palette.accent, flexShrink: 0 }}
+                  aria-hidden="true"
+                />
+              ) : (
+                <Mail
+                  size={25}
+                  strokeWidth={1.45}
+                  style={{ color: palette.accent, flexShrink: 0 }}
+                  aria-hidden="true"
+                />
+              )}
+              <div className="min-w-0">
+                <div
+                  style={{
+                    fontSize: "10px",
+                    fontWeight: 400,
+                    lineHeight: 1.22,
+                    color: palette.accent,
+                  }}
+                >
+                  Info Lengkap:
+                </div>
                 <div
                   className="truncate"
                   style={{
-                    fontSize: "10px",
-                    fontWeight: 500,
-                    lineHeight: 1.22,
+                    fontSize: "11.5px",
+                    fontWeight: 700,
+                    lineHeight: 1.25,
                     color: palette.secondary,
                   }}
                 >
-                  {data.email}
+                  {data.website || data.email}
                 </div>
-              ) : null}
+                {data.website && data.email ? (
+                  <div
+                    className="truncate"
+                    style={{
+                      fontSize: "10px",
+                      fontWeight: 500,
+                      lineHeight: 1.22,
+                      color: palette.secondary,
+                    }}
+                  >
+                    {data.email}
+                  </div>
+                ) : null}
+              </div>
             </div>
-          </div>
+          ) : null}
 
           {/* Col 3: Address (Thin Stroke MapPin) */}
-          {config.visibility.showAddress ? (
+          {hasAddress ? (
             <div className="flex min-w-0 items-center" style={{ gap: "10px" }}>
               <MapPin
                 size={25}
@@ -1021,9 +1038,7 @@ export function Template(props: BrochureTemplateProps) {
                 </div>
               </div>
             </div>
-          ) : (
-            <div />
-          )}
+          ) : null}
         </div>
 
         {hasQr ? (

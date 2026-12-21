@@ -1,4 +1,36 @@
 import { z } from "zod";
+import { hasHousingType, type HousingType } from "@/lib/format";
+
+export type CatalogHousingTypeFilter = "subsidi" | "komersil";
+
+/**
+ * Mengaktifkan / menonaktifkan pilihan filter Subsidi atau Komersil secara independen
+ * sehingga pengguna dapat memilih salah satu maupun keduanya sekaligus.
+ */
+export function toggleCatalogHousingType(
+  current: readonly CatalogHousingTypeFilter[],
+  clicked: CatalogHousingTypeFilter
+): CatalogHousingTypeFilter[] {
+  if (current.includes(clicked)) {
+    return current.filter((item) => item !== clicked);
+  }
+  return [...current, clicked];
+}
+
+/**
+ * Menentukan apakah jenis perumahan cocok dengan pilihan filter aktif.
+ * - Tidak ada filter terpilih → cocok semua.
+ * - Subsidi dipilih → cocok `subsidi` & `campuran`.
+ * - Komersil dipilih → cocok `komersil` & `campuran`.
+ * - Keduanya dipilih → cocok `subsidi`, `komersil`, & `campuran`.
+ */
+export function matchesCatalogHousingTypes(
+  housingType: HousingType,
+  selectedTypes: readonly CatalogHousingTypeFilter[]
+): boolean {
+  if (selectedTypes.length === 0) return true;
+  return selectedTypes.some((target) => hasHousingType(housingType, target));
+}
 
 export const PUBLIC_CATALOG_LAYOUT_IDS = [
   "signature_gallery",

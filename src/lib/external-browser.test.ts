@@ -238,5 +238,24 @@ describe("external-browser", () => {
       expect(createdAnchors[0].click).toHaveBeenCalledTimes(1);
       expect(createdAnchors[0].remove).toHaveBeenCalledTimes(1);
     });
+
+    it("resolves relative public paths against window.location.origin for Android intent URLs", () => {
+      const { createdAnchors } = setupFakeDom({
+        standaloneMedia: true,
+        userAgent:
+          "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36",
+      });
+      (globalThis.window as unknown as { location: { origin: string } }).location = {
+        origin: "https://4dimensi.id",
+      };
+
+      const result = openInExternalBrowser("/katalog/abc-123");
+
+      expect(result).toBe("intent");
+      expect(createdAnchors).toHaveLength(1);
+      expect(createdAnchors[0].href).toBe(
+        buildAndroidExternalBrowserIntentUrl("https://4dimensi.id/katalog/abc-123")
+      );
+    });
   });
 });

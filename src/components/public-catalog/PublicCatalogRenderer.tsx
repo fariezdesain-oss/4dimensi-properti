@@ -28,6 +28,9 @@ import type {
 import {
   buildWhatsappCatalogUrl,
   formatIndonesianPhoneDisplay,
+  matchesCatalogHousingTypes,
+  toggleCatalogHousingType,
+  type CatalogHousingTypeFilter,
 } from "@/lib/public-catalog-layouts";
 
 interface PublicCatalogRendererProps {
@@ -44,8 +47,12 @@ function getDetailHref(item: PublicCatalogProjectItem, catalogId: string) {
   return `/katalog/${catalogId}/perumahan/${item.id}`;
 }
 
-function getBrochureHref(item: PublicCatalogProjectItem, catalogId: string) {
-  return `/brosur/${item.publicBrochureId ?? item.id}?fromCatalog=${catalogId}`;
+function getBrochureHref(
+  item: PublicCatalogProjectItem,
+  catalogId: string
+): string | null {
+  if (!item.publicBrochureId) return null;
+  return `/brosur/${item.publicBrochureId}?fromCatalog=${catalogId}`;
 }
 
 function getStockLabel(item: PublicCatalogProjectItem) {
@@ -104,7 +111,7 @@ function ProjectImage({
 export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
   const [query, setQuery] = useState("");
   const [areaFilter, setAreaFilter] = useState("");
-  const [typeFilter, setTypeFilter] = useState<"" | "subsidi" | "komersil" | "campuran">("");
+  const [selectedTypes, setSelectedTypes] = useState<CatalogHousingTypeFilter[]>([]);
   const [priceMax, setPriceMax] = useState<"" | "250000000" | "400000000" | "750000000">("");
 
   const isObsidian = catalog.layoutId === "obsidian_prestige";
@@ -126,13 +133,15 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
         if (!hay.includes(q)) return false;
       }
       if (areaFilter && p.area !== areaFilter) return false;
-      if (typeFilter && p.housingType !== typeFilter) return false;
+      if (!matchesCatalogHousingTypes(p.housingType, selectedTypes)) return false;
       if (maxNum && p.minPrice !== null && p.minPrice > maxNum) return false;
       return true;
     });
-  }, [catalog.projects, query, areaFilter, typeFilter, priceMax]);
+  }, [catalog.projects, query, areaFilter, selectedTypes, priceMax]);
 
-  const hasFilter = Boolean(query.trim() || areaFilter || typeFilter || priceMax);
+  const hasFilter = Boolean(
+    query.trim() || areaFilter || selectedTypes.length > 0 || priceMax
+  );
   const totalAvailable = useMemo(
     () => catalog.projects.reduce((sum, p) => sum + p.unitsAvailable, 0),
     [catalog.projects]
@@ -146,7 +155,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
   function resetFilters() {
     setQuery("");
     setAreaFilter("");
-    setTypeFilter("");
+    setSelectedTypes([]);
     setPriceMax("");
   }
 
@@ -267,7 +276,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
             />
           </div>
           {(["", "subsidi", "komersil"] as const).map((t) => {
-            const active = t === "" ? !hasFilter : typeFilter === t;
+            const active = t === "" ? !hasFilter : selectedTypes.includes(t);
             return (
               <button
                 key={t || "all"}
@@ -277,7 +286,9 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                   if (t === "") {
                     resetFilters();
                   } else {
-                    setTypeFilter((prev) => (prev === t ? "" : t));
+                    setSelectedTypes((prev) =>
+                      toggleCatalogHousingType(prev, t)
+                    );
                   }
                 }}
                 className={`min-h-[40px] rounded-xl border px-3.5 text-[13px] font-semibold transition cursor-pointer ${
@@ -360,13 +371,15 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                     >
                       Lihat Detail
                     </Link>
-                    <Link
-                      href={getBrochureHref(featuredItem, catalog.catalogId)}
-                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#DDD6C9] dark:border-white/15 px-4 text-[14px] font-semibold text-[#171412] dark:text-[#F5F2EC] hover:bg-[#F5F1EA] dark:hover:bg-white/5"
-                    >
-                      <FileText size={15} aria-hidden="true" />
-                      <span>Brosur</span>
-                    </Link>
+                    {getBrochureHref(featuredItem, catalog.catalogId) ? (
+                      <Link
+                        href={getBrochureHref(featuredItem, catalog.catalogId)!}
+                        className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#DDD6C9] dark:border-white/15 px-4 text-[14px] font-semibold text-[#171412] dark:text-[#F5F2EC] hover:bg-[#F5F1EA] dark:hover:bg-white/5"
+                      >
+                        <FileText size={15} aria-hidden="true" />
+                        <span>Brosur</span>
+                      </Link>
+                    ) : null}
                   </div>
                 </div>
             </PublicHeroItem>
@@ -422,13 +435,15 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                       >
                         Detail
                       </Link>
-                      <Link
-                        href={getBrochureHref(item, catalog.catalogId)}
-                        className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#DDD6C9] dark:border-white/15 px-3.5 text-[13.5px] font-semibold text-[#171412] dark:text-[#F5F2EC] hover:bg-[#F5F1EA] dark:hover:bg-white/5"
-                      >
-                        <FileText size={14} aria-hidden="true" />
-                        <span>Brosur</span>
-                      </Link>
+                      {getBrochureHref(item, catalog.catalogId) ? (
+                        <Link
+                          href={getBrochureHref(item, catalog.catalogId)!}
+                          className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#DDD6C9] dark:border-white/15 px-3.5 text-[13.5px] font-semibold text-[#171412] dark:text-[#F5F2EC] hover:bg-[#F5F1EA] dark:hover:bg-white/5"
+                        >
+                          <FileText size={14} aria-hidden="true" />
+                          <span>Brosur</span>
+                        </Link>
+                      ) : null}
                     </div>
                   </div>
                 </PublicScrollReveal>
@@ -516,7 +531,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
             />
           </div>
           {(["", "subsidi", "komersil"] as const).map((t) => {
-            const active = t === "" ? !hasFilter : typeFilter === t;
+            const active = t === "" ? !hasFilter : selectedTypes.includes(t);
             return (
               <button
                 key={t || "all"}
@@ -526,7 +541,9 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                   if (t === "") {
                     resetFilters();
                   } else {
-                    setTypeFilter((prev) => (prev === t ? "" : t));
+                    setSelectedTypes((prev) =>
+                      toggleCatalogHousingType(prev, t)
+                    );
                   }
                 }}
                 className={`min-h-[42px] rounded-xl border px-3.5 text-[13px] font-semibold cursor-pointer transition ${
@@ -603,13 +620,15 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                     >
                       Detail
                     </Link>
-                    <Link
-                      href={getBrochureHref(item, catalog.catalogId)}
-                      className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#3E372D] px-3 text-[13.5px] font-semibold text-[#F5F2EC] hover:border-[#D9A85B]/70"
-                    >
-                      <FileText size={14} aria-hidden="true" />
-                      <span>Brosur</span>
-                    </Link>
+                    {getBrochureHref(item, catalog.catalogId) ? (
+                      <Link
+                        href={getBrochureHref(item, catalog.catalogId)!}
+                        className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#3E372D] px-3 text-[13.5px] font-semibold text-[#F5F2EC] hover:border-[#D9A85B]/70"
+                      >
+                        <FileText size={14} aria-hidden="true" />
+                        <span>Brosur</span>
+                      </Link>
+                    ) : null}
                   </div>
                 </div>
               </PublicScrollReveal>
@@ -684,20 +703,34 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                 </option>
               ))}
             </select>
-            <select
+            <div
+              className="flex items-center gap-1.5"
+              role="group"
               aria-label="Filter jenis perumahan"
-              value={typeFilter}
-              onChange={(e) =>
-                setTypeFilter(
-                  e.target.value as "" | "subsidi" | "komersil" | "campuran"
-                )
-              }
-              className="bento-input !min-h-[40px] cursor-pointer"
             >
-              <option value="">Semua Jenis</option>
-              <option value="subsidi">Subsidi</option>
-              <option value="komersil">Komersil</option>
-            </select>
+              {(["subsidi", "komersil"] as const).map((t) => {
+                const active = selectedTypes.includes(t);
+                return (
+                  <button
+                    key={t}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() =>
+                      setSelectedTypes((prev) =>
+                        toggleCatalogHousingType(prev, t)
+                      )
+                    }
+                    className={`min-h-[40px] flex-1 rounded-xl border px-3 text-[13px] font-semibold transition cursor-pointer ${
+                      active
+                        ? "border-[#0F5132] bg-[#0F5132] text-white"
+                        : "border-[#DDD6C9] dark:border-white/15 bg-white dark:bg-[#1A1815] text-[#171412] dark:text-[#F5F2EC]"
+                    }`}
+                  >
+                    {formatHousingType(t)}
+                  </button>
+                );
+              })}
+            </div>
             <select
               aria-label="Filter harga maksimal"
               value={priceMax}
@@ -795,13 +828,15 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                     >
                       Detail
                     </Link>
-                    <Link
-                      href={getBrochureHref(item, catalog.catalogId)}
-                      className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border border-[#D4DAD6] dark:border-white/15 px-3 text-[13px] font-semibold text-[#171412] dark:text-[#F5F2EC]"
-                    >
-                      <FileText size={14} aria-hidden="true" />
-                      <span>Brosur</span>
-                    </Link>
+                    {getBrochureHref(item, catalog.catalogId) ? (
+                      <Link
+                        href={getBrochureHref(item, catalog.catalogId)!}
+                        className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border border-[#D4DAD6] dark:border-white/15 px-3 text-[13px] font-semibold text-[#171412] dark:text-[#F5F2EC]"
+                      >
+                        <FileText size={14} aria-hidden="true" />
+                        <span>Brosur</span>
+                      </Link>
+                    ) : null}
                   </div>
                 </div>
               </PublicScrollReveal>
@@ -841,7 +876,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
 
           <PublicHeroItem className="flex flex-wrap items-center justify-center gap-2">
           {(["", "subsidi", "komersil"] as const).map((t) => {
-            const active = t === "" ? !hasFilter : typeFilter === t;
+            const active = t === "" ? !hasFilter : selectedTypes.includes(t);
             return (
               <button
                 key={t || "all"}
@@ -851,7 +886,9 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                   if (t === "") {
                     resetFilters();
                   } else {
-                    setTypeFilter((prev) => (prev === t ? "" : t));
+                    setSelectedTypes((prev) =>
+                      toggleCatalogHousingType(prev, t)
+                    );
                   }
                 }}
                 className={`min-h-[38px] rounded-full border px-4 text-[13px] font-semibold cursor-pointer ${
@@ -947,13 +984,15 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                       >
                         Baca Detail
                       </Link>
-                      <Link
-                        href={getBrochureHref(item, catalog.catalogId)}
-                        className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#C9BFA9] dark:border-white/20 px-4 text-[13.5px] font-semibold text-[#171412] dark:text-[#F5F2EC]"
-                      >
-                        <FileText size={14} aria-hidden="true" />
-                        <span>Brosur</span>
-                      </Link>
+                      {getBrochureHref(item, catalog.catalogId) ? (
+                        <Link
+                          href={getBrochureHref(item, catalog.catalogId)!}
+                          className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#C9BFA9] dark:border-white/20 px-4 text-[13.5px] font-semibold text-[#171412] dark:text-[#F5F2EC]"
+                        >
+                          <FileText size={14} aria-hidden="true" />
+                          <span>Brosur</span>
+                        </Link>
+                      ) : null}
                     </div>
                   </div>
                 </PublicScrollReveal>
@@ -1065,7 +1104,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
             />
           </div>
           {(["", "subsidi", "komersil"] as const).map((t) => {
-            const active = t === "" ? !hasFilter : typeFilter === t;
+            const active = t === "" ? !hasFilter : selectedTypes.includes(t);
             return (
               <button
                 key={t || "all"}
@@ -1075,7 +1114,9 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                   if (t === "") {
                     resetFilters();
                   } else {
-                    setTypeFilter((prev) => (prev === t ? "" : t));
+                    setSelectedTypes((prev) =>
+                      toggleCatalogHousingType(prev, t)
+                    );
                   }
                 }}
                 className={`min-h-[40px] rounded-xl border px-3.5 text-[13px] font-semibold transition cursor-pointer ${
@@ -1152,13 +1193,15 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                     >
                       Detail
                     </Link>
-                    <Link
-                      href={getBrochureHref(item, catalog.catalogId)}
-                      className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border border-[#DED8CE] dark:border-white/15 px-3 text-[13px] font-semibold text-[#171412] dark:text-[#F5F2EC]"
-                    >
-                      <FileText size={14} aria-hidden="true" />
-                      <span>Brosur</span>
-                    </Link>
+                    {getBrochureHref(item, catalog.catalogId) ? (
+                      <Link
+                        href={getBrochureHref(item, catalog.catalogId)!}
+                        className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border border-[#DED8CE] dark:border-white/15 px-3 text-[13px] font-semibold text-[#171412] dark:text-[#F5F2EC]"
+                      >
+                        <FileText size={14} aria-hidden="true" />
+                        <span>Brosur</span>
+                      </Link>
+                    ) : null}
                   </div>
                 </div>
               </PublicScrollReveal>
@@ -1204,7 +1247,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
           />
         </div>
         {(["", "subsidi", "komersil"] as const).map((t) => {
-          const active = t === "" ? !hasFilter : typeFilter === t;
+          const active = t === "" ? !hasFilter : selectedTypes.includes(t);
           return (
             <button
               key={t || "all"}
@@ -1214,7 +1257,9 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                 if (t === "") {
                   resetFilters();
                 } else {
-                  setTypeFilter((prev) => (prev === t ? "" : t));
+                  setSelectedTypes((prev) =>
+                    toggleCatalogHousingType(prev, t)
+                  );
                 }
               }}
               className={`min-h-[42px] rounded-full border px-4 text-[13px] font-semibold transition cursor-pointer ${
@@ -1306,13 +1351,15 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                     >
                       Detail
                     </Link>
-                    <Link
-                      href={getBrochureHref(item, catalog.catalogId)}
-                      className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#DFD3BF] dark:border-white/15 px-3.5 text-[13.5px] font-semibold text-[#171412] dark:text-[#F5F2EC]"
-                    >
-                      <FileText size={14} aria-hidden="true" />
-                      <span>Brosur</span>
-                    </Link>
+                    {getBrochureHref(item, catalog.catalogId) ? (
+                      <Link
+                        href={getBrochureHref(item, catalog.catalogId)!}
+                        className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#DFD3BF] dark:border-white/15 px-3.5 text-[13.5px] font-semibold text-[#171412] dark:text-[#F5F2EC]"
+                      >
+                        <FileText size={14} aria-hidden="true" />
+                        <span>Brosur</span>
+                      </Link>
+                    ) : null}
                     {perProjectWa ? (
                       <a
                         href={perProjectWa}

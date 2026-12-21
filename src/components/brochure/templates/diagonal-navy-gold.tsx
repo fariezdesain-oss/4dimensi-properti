@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { CheckCheck, Globe, ImageIcon, MapPin, Phone } from "lucide-react";
+import { CheckCheck, Globe, ImageIcon, Mail, MapPin, Phone } from "lucide-react";
 import {
   BrochureHeroSlot,
   BrochureImg,
@@ -164,6 +164,9 @@ export function Template({
   const showQr = Boolean(
     config.visibility.showMapsQr && qrDataUrl && project.mapsUrl
   );
+  const hasAddress = Boolean(config.visibility.showAddress && data.addressText);
+  const hasContactChannel = Boolean(data.website || data.email);
+  const footerColCount = 1 + (hasAddress ? 1 : 0) + (hasContactChannel ? 1 : 0);
 
   const [hl1, hl2, hl3] = splitGoldHeadlineLines(
     data.tagline,
@@ -625,10 +628,13 @@ export function Template({
           }}
         >
           <div
-            className="grid min-w-0 flex-1 grid-cols-3 items-center"
-            style={{ gap: "12px" }}
+            className="grid min-w-0 flex-1 items-center"
+            style={{
+              gap: "12px",
+              gridTemplateColumns: `repeat(${footerColCount}, minmax(0, 1fr))`,
+            }}
           >
-            {config.visibility.showAddress ? (
+            {hasAddress ? (
               <div className="flex min-w-0 items-center" style={{ gap: "8px" }}>
                 <span
                   className="flex shrink-0 items-center justify-center rounded-full"
@@ -653,9 +659,7 @@ export function Template({
                   {data.addressText}
                 </span>
               </div>
-            ) : (
-              <div />
-            )}
+            ) : null}
 
             <div className="flex min-w-0 items-center" style={{ gap: "8px" }}>
               <span
@@ -692,35 +696,41 @@ export function Template({
               </div>
             </div>
 
-            <div className="flex min-w-0 items-center" style={{ gap: "8px" }}>
-              <span
-                className="flex shrink-0 items-center justify-center rounded-full"
-                style={{
-                  height: "30px",
-                  width: "30px",
-                  background: palette.primary,
-                  color: palette.accent,
-                }}
-                aria-hidden="true"
-              >
-                <Globe size={13} strokeWidth={2.2} />
-              </span>
-              <div
-                className="flex min-w-0 flex-col"
-                style={{
-                  fontSize: "10.5px",
-                  fontWeight: 400,
-                  lineHeight: 1.35,
-                }}
-              >
-                <span className="truncate">
-                  {data.website || data.email || data.brandName}
+            {hasContactChannel ? (
+              <div className="flex min-w-0 items-center" style={{ gap: "8px" }}>
+                <span
+                  className="flex shrink-0 items-center justify-center rounded-full"
+                  style={{
+                    height: "30px",
+                    width: "30px",
+                    background: palette.primary,
+                    color: palette.accent,
+                  }}
+                  aria-hidden="true"
+                >
+                  {data.website ? (
+                    <Globe size={13} strokeWidth={2.2} />
+                  ) : (
+                    <Mail size={13} strokeWidth={2.2} />
+                  )}
                 </span>
-                {data.website && data.email ? (
-                  <span className="truncate">{data.email}</span>
-                ) : null}
+                <div
+                  className="flex min-w-0 flex-col"
+                  style={{
+                    fontSize: "10.5px",
+                    fontWeight: 400,
+                    lineHeight: 1.35,
+                  }}
+                >
+                  {data.website ? (
+                    <span className="truncate">{data.website}</span>
+                  ) : null}
+                  {data.email ? (
+                    <span className="truncate">{data.email}</span>
+                  ) : null}
+                </div>
               </div>
-            </div>
+            ) : null}
           </div>
 
           {showQr ? (

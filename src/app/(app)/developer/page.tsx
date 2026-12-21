@@ -6,6 +6,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { RevealCard, RevealSection } from "@/components/motion";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
 import { OFFLINE_MUTATION_MESSAGE, useOnlineStatus } from "@/lib/use-online-status";
+import { useRealtimeSync } from "@/lib/use-realtime-sync";
 import { developerSchema } from "@/lib/validators";
 
 export interface DeveloperItem {
@@ -36,9 +37,12 @@ export default function DeveloperPage() {
   const [formNotes, setFormNotes] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
 
-  const loadDevelopers = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg(null);
+  const loadDevelopers = useCallback(async (options?: { silent?: boolean }) => {
+    const silent = options?.silent ?? false;
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg(null);
+    }
     try {
       const res = await fetch("/api/developers", { cache: "no-store" });
       const data = (await res.json()) as {
@@ -46,18 +50,24 @@ export default function DeveloperPage() {
         error?: string;
       };
       if (!res.ok) {
-        setErrorMsg(
-          data.error ?? "Gagal memuat daftar developer dari server."
-        );
+        if (!silent) {
+          setErrorMsg(
+            data.error ?? "Gagal memuat daftar developer dari server."
+          );
+        }
         return;
       }
       setDevelopers(data.developers ?? []);
     } catch {
-      setErrorMsg(
-        "Tidak dapat terhubung ke server. Periksa koneksi internet Anda lalu coba muat ulang."
-      );
+      if (!silent) {
+        setErrorMsg(
+          "Tidak dapat terhubung ke server. Periksa koneksi internet Anda lalu coba muat ulang."
+        );
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -67,6 +77,11 @@ export default function DeveloperPage() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [loadDevelopers]);
+
+  useRealtimeSync(
+    () => loadDevelopers({ silent: true }),
+    { intervalMs: 20_000 }
+  );
 
   const filteredDevelopers = useMemo(() => {
     const q = query.trim().toLowerCase();

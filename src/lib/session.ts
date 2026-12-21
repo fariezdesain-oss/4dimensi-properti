@@ -1,6 +1,10 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
+import {
+  isAdminUser,
+  resolveEffectiveApprovalStatus,
+} from "@/lib/admin-auth";
 import { auth } from "@/lib/auth";
 
 export type AuthSession = Awaited<ReturnType<typeof auth.api.getSession>>;
@@ -20,6 +24,10 @@ export async function requireSession() {
   if (!session) {
     redirect("/masuk");
   }
+  const approvalStatus = resolveEffectiveApprovalStatus(session.user);
+  if (approvalStatus !== "approved") {
+    redirect("/menunggu-persetujuan");
+  }
   return session;
 }
 
@@ -38,6 +46,21 @@ export async function requireApiSession(requestHeaders?: Headers) {
         ),
       };
     }
+    const approvalStatus = resolveEffectiveApprovalStatus(session.user);
+    if (approvalStatus !== "approved") {
+      return {
+        session: null,
+        errorResponse: NextResponse.json(
+          {
+            error:
+              "Akun Anda belum disetujui atau sedang dinonaktifkan oleh Admin.",
+            code: "ACCOUNT_NOT_APPROVED",
+            approvalStatus,
+          },
+          { status: 403 }
+        ),
+      };
+    }
     return { session, errorResponse: null };
   } catch {
     return {
@@ -50,3 +73,19 @@ export async function requireApiSession(requestHeaders?: Headers) {
   }
 }
 
+export async function requireAdminApiSession(requestHeaders?: Headers) {
+  const result = await requireApiSession(requestHeaders);
+  if (!result.session) {
+    return result;
+  }
+  if (!isAdminUser(result.session.user)) {
+    return {
+      session: null,
+      errorResponse: NextResponse.json(
+        { error: "Akses ditolak. Hanya Admin yang dapat melakukan tindakan ini." },
+        { status: 403 }
+      ),
+    };
+  }
+  return result;
+}

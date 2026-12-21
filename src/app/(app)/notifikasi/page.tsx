@@ -8,6 +8,10 @@ import { RevealCard, RevealSection } from "@/components/motion";
 import { NotificationPreferencesCard } from "@/components/pwa/NotificationPreferencesCard";
 import { formatDateTimeId } from "@/lib/format";
 import { OFFLINE_MUTATION_MESSAGE, useOnlineStatus } from "@/lib/use-online-status";
+import {
+  emitRealtimeDataUpdate,
+  useRealtimeSync,
+} from "@/lib/use-realtime-sync";
 
 type NotificationType =
   | "low_stock"
@@ -21,7 +25,8 @@ type NotificationType =
   | "unit_create"
   | "unit_update"
   | "unit_delete"
-  | "maps_request";
+  | "maps_request"
+  | "account_pending";
 
 type NotificationFilter = "all" | "unread" | "low_stock" | "sales" | "crud";
 
@@ -115,6 +120,15 @@ function getNotificationMeta(type: NotificationType): {
         isCrud: false,
         toUnits: false,
       };
+    case "account_pending":
+      return {
+        label: "Persetujuan Akun",
+        badgeClass: "bento-badge--warn",
+        ctaLabel: "Kelola Akun Sales",
+        isSales: false,
+        isCrud: false,
+        toUnits: false,
+      };
     case "unit_create":
       return {
         label: "Unit Baru",
@@ -165,6 +179,18 @@ interface NotificationItem {
   isRead: boolean;
 }
 
+function resolveNotificationHref(item: NotificationItem): string {
+  if (item.type === "account_pending") return "/pengaturan#kelola-tim-sales";
+  if (item.type === "project_delete") return "/";
+  const meta = getNotificationMeta(item.type);
+  if (item.projectId) {
+    return meta.toUnits
+      ? `/perumahan/${item.projectId}/unit`
+      : `/perumahan/${item.projectId}`;
+  }
+  return "/riwayat";
+}
+
 export default function NotifikasiPage() {
   const isOnline = useOnlineStatus();
   const [items, setItems] = useState<NotificationItem[]>([]);
@@ -175,9 +201,12 @@ export default function NotifikasiPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
 
-  const loadNotifications = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg(null);
+  const loadNotifications = useCallback(async (options?: { silent?: boolean }) => {
+    const silent = options?.silent ?? false;
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg(null);
+    }
     try {
       const res = await fetch("/api/notifications", { cache: "no-store" });
       const data = (await res.json()) as {
@@ -186,9 +215,11 @@ export default function NotifikasiPage() {
         error?: string;
       };
       if (!res.ok) {
-        setErrorMsg(
-          data.error ?? "Gagal memuat notifikasi dari server. Coba muat ulang."
-        );
+        if (!silent) {
+          setErrorMsg(
+            data.error ?? "Gagal memuat notifikasi dari server. Coba muat ulang."
+          );
+        }
         return;
       }
       setItems(data.items ?? []);
@@ -196,11 +227,15 @@ export default function NotifikasiPage() {
         setThreshold(data.lowStockThreshold);
       }
     } catch {
-      setErrorMsg(
-        "Koneksi terputus saat memuat notifikasi. Tekan Muat Ulang saat sinyal kembali."
-      );
+      if (!silent) {
+        setErrorMsg(
+          "Koneksi terputus saat memuat notifikasi. Tekan Muat Ulang saat sinyal kembali."
+        );
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -210,6 +245,11 @@ export default function NotifikasiPage() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [loadNotifications]);
+
+  useRealtimeSync(
+    () => loadNotifications({ silent: true }),
+    { intervalMs: 15_000 }
+  );
 
   const unreadCount = useMemo(
     () => items.filter((item) => !item.isRead).length,
@@ -257,7 +297,7 @@ export default function NotifikasiPage() {
       }
       setItems((prev) => prev.map((item) => ({ ...item, isRead: true })));
       setActionMsg("Semua notifikasi ditandai sudah dibaca.");
-      window.dispatchEvent(new Event("vk:notifications-updated"));
+      emitRealtimeDataUpdate();
     } catch {
       setErrorMsg(
         "Koneksi terputus saat memperbarui status notifikasi. Coba lagi."
@@ -290,7 +330,7 @@ export default function NotifikasiPage() {
         prev.map((item) => (item.id === id ? { ...item, isRead: true } : item))
       );
       setActionMsg("Notifikasi ditandai sudah dibaca.");
-      window.dispatchEvent(new Event("vk:notifications-updated"));
+      emitRealtimeDataUpdate();
     } catch {
       setErrorMsg("Koneksi terputus saat menandai notifikasi dibaca.");
     } finally {
@@ -455,14 +495,11 @@ export default function NotifikasiPage() {
               {unreadCards.map((item) => {
                 const isLowStock = item.type === "low_stock";
                 const meta = getNotificationMeta(item.type);
-                const targetHref =
-                  item.type === "project_delete"
-                    ? "/"
-                    : item.projectId
-                      ? meta.toUnits
-                        ? `/perumahan/${item.projectId}/unit`
-                        : `/perumahan/${item.projectId}`
-                      : "/";
+                const targetHref = resolveNotificationHref(item);
+                const headingTitle =
+                  item.type === "account_pending"
+                    ? "Persetujuan Akun Tim Sales"
+                    : `${item.projectName} · ${meta.label}`;
 
                 return (
                   <RevealCard
@@ -481,9 +518,7 @@ export default function NotifikasiPage() {
                       </span>
                     </div>
 
-                    <h2 className="bento-tile-title">
-                      {item.projectName} · {meta.label}
-                    </h2>
+                    <h2 className="bento-tile-title">{headingTitle}</h2>
 
                     <p className="bento-muted">{item.message}</p>
 
@@ -524,14 +559,11 @@ export default function NotifikasiPage() {
                 <div>
                   {readRows.map((item) => {
                     const meta = getNotificationMeta(item.type);
-                    const href =
-                      item.type === "project_delete"
-                        ? "/"
-                        : item.projectId
-                          ? meta.toUnits
-                            ? `/perumahan/${item.projectId}/unit`
-                            : `/perumahan/${item.projectId}`
-                          : "/riwayat";
+                    const href = resolveNotificationHref(item);
+                    const rowTitle =
+                      item.type === "account_pending"
+                        ? "Persetujuan Akun Tim Sales"
+                        : item.projectName;
                     return (
                       <div key={item.id} className="bento-row">
                         <div className="min-w-0">
@@ -544,13 +576,13 @@ export default function NotifikasiPage() {
                             </span>
                           </div>
                           <strong>
-                            {item.projectName}
+                            {rowTitle}
                             {item.actorName ? ` · Pelaku: ${item.actorName}` : ""}
                           </strong>
                           <p className="bento-muted mt-1">{item.message}</p>
                         </div>
                         <Link href={href} className="vk-btn shrink-0">
-                          Lihat Detail
+                          {meta.ctaLabel}
                         </Link>
                       </div>
                     );

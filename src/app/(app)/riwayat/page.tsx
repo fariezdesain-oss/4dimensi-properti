@@ -19,6 +19,7 @@ import {
   getDefaultLast7DaysRange,
   getLastNDaysRange,
 } from "@/lib/history-range";
+import { useRealtimeSync } from "@/lib/use-realtime-sync";
 
 type HistoryFilter =
   | "all"
@@ -198,23 +199,10 @@ export default function RiwayatPage() {
     return () => window.clearTimeout(timer);
   }, [filter, dateFrom, dateTo, loadHistory]);
 
-  useEffect(() => {
-    const refreshSilently = () => {
-      if (document.visibilityState === "visible") {
-        void loadHistory(filter, dateFrom, dateTo, { silent: true });
-      }
-    };
-
-    window.addEventListener("focus", refreshSilently);
-    document.addEventListener("visibilitychange", refreshSilently);
-    const interval = window.setInterval(refreshSilently, 15_000);
-
-    return () => {
-      window.removeEventListener("focus", refreshSilently);
-      document.removeEventListener("visibilitychange", refreshSilently);
-      window.clearInterval(interval);
-    };
-  }, [filter, dateFrom, dateTo, loadHistory]);
+  useRealtimeSync(
+    () => loadHistory(filter, dateFrom, dateTo, { silent: true }),
+    { intervalMs: 15_000 }
+  );
 
   function applyDatePreset(preset: Exclude<DateRangePreset, "custom">) {
     setDatePreset(preset);

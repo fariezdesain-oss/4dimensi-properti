@@ -182,4 +182,35 @@ describe("Isolasi Pemilik pada Endpoint maps-request Publik", () => {
       }),
     ]);
   });
+
+  it("menolak raw projectId tanpa shareRow dengan HTTP 404 dan tidak mengirim notifikasi", async () => {
+    mockSelect.mockImplementationOnce(() => ({
+      from: () => ({
+        where: () => ({
+          limit: async () => [],
+        }),
+      }),
+    }));
+
+    const res = await postProjectMapsRequest(
+      new Request(`http://localhost/api/public/project/${PROJECT_ID}/maps-request`, {
+        method: "POST",
+      }),
+      { params: Promise.resolve({ id: PROJECT_ID }) }
+    );
+    expect(res.status).toBe(404);
+    expect(mockCreateAndPushNotifications).not.toHaveBeenCalled();
+  });
+
+  it("menolak POST lintas situs (sec-fetch-site: cross-site) dengan HTTP 403", async () => {
+    const res = await postProjectMapsRequest(
+      new Request(`http://localhost/api/public/project/${SHARE_A_ID}/maps-request`, {
+        method: "POST",
+        headers: { "sec-fetch-site": "cross-site" },
+      }),
+      { params: Promise.resolve({ id: SHARE_A_ID }) }
+    );
+    expect(res.status).toBe(403);
+    expect(mockCreateAndPushNotifications).not.toHaveBeenCalled();
+  });
 });

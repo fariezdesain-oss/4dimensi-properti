@@ -28,6 +28,7 @@ interface PublicPhotoGalleryProps {
   onOpenLightbox: (index: number) => void;
   brochureId?: string | null;
   brochureCatalogId?: string | null;
+  brochureShareId?: string | null;
   sectionId?: string;
 }
 
@@ -43,6 +44,7 @@ export function PublicPhotoGallery({
   onOpenLightbox,
   brochureId,
   brochureCatalogId,
+  brochureShareId,
   sectionId = "galeri-foto",
 }: PublicPhotoGalleryProps) {
   const [slideIdx, setSlideIdx] = useState(0);
@@ -530,7 +532,9 @@ export function PublicPhotoGallery({
             href={
               brochureCatalogId
                 ? `/brosur/${brochureId}?fromCatalog=${brochureCatalogId}`
-                : `/brosur/${brochureId}`
+                : brochureShareId
+                  ? `/brosur/${brochureId}?fromShare=${brochureShareId}`
+                  : `/brosur/${brochureId}`
             }
             className="dp-pub-btn dp-pub-btn--sm !bg-white/95 !text-[#18342A] !border-white/90 shadow-md"
           >

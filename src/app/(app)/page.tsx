@@ -14,6 +14,7 @@ import {
   formatRupiah,
   type HousingType,
 } from "@/lib/format";
+import { useRealtimeSync } from "@/lib/use-realtime-sync";
 
 export interface CatalogProjectCard {
   id: string;
@@ -128,31 +129,43 @@ export default function BerandaPage() {
     return () => clearTimeout(timer);
   }, [searchInput, hydratedFilters]);
 
-  const loadProjects = useCallback(async (active: FilterState) => {
-    setLoading(true);
-    setErrorMsg(null);
-    try {
-      const qs = buildFilterSearchParams(active).toString();
-      const res = await fetch(`/api/projects${qs ? `?${qs}` : ""}`, {
-        cache: "no-store",
-      });
-      const data = (await res.json()) as {
-        projects?: CatalogProjectCard[];
-        error?: string;
-      };
-      if (!res.ok) {
-        setErrorMsg(data.error ?? "Gagal memuat katalog perumahan.");
-        return;
+  const loadProjects = useCallback(
+    async (active: FilterState, options?: { silent?: boolean }) => {
+      const silent = options?.silent ?? false;
+      if (!silent) {
+        setLoading(true);
+        setErrorMsg(null);
       }
-      setProjects(data.projects ?? []);
-    } catch {
-      setErrorMsg(
-        "Tidak dapat terhubung ke server. Periksa koneksi internet Anda lalu muat ulang."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+      try {
+        const qs = buildFilterSearchParams(active).toString();
+        const res = await fetch(`/api/projects${qs ? `?${qs}` : ""}`, {
+          cache: "no-store",
+        });
+        const data = (await res.json()) as {
+          projects?: CatalogProjectCard[];
+          error?: string;
+        };
+        if (!res.ok) {
+          if (!silent) {
+            setErrorMsg(data.error ?? "Gagal memuat katalog perumahan.");
+          }
+          return;
+        }
+        setProjects(data.projects ?? []);
+      } catch {
+        if (!silent) {
+          setErrorMsg(
+            "Tidak dapat terhubung ke server. Periksa koneksi internet Anda lalu muat ulang."
+          );
+        }
+      } finally {
+        if (!silent) {
+          setLoading(false);
+        }
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     if (!hydratedFilters) return;
@@ -166,6 +179,11 @@ export default function BerandaPage() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [filters, hydratedFilters, loadProjects]);
+
+  useRealtimeSync(
+    () => loadProjects(filters, { silent: true }),
+    { enabled: hydratedFilters, intervalMs: 20_000 }
+  );
 
   const filtered = projects;
   const hasActiveFilter = Boolean(

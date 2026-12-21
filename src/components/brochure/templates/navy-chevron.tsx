@@ -106,6 +106,12 @@ export function Template({
   const { config } = brochure;
   const benefitIcons = [MapPin, Wallet, ShieldCheck];
   const hasQr = Boolean(qrDataUrl && project.mapsUrl);
+  const hasAddress = Boolean(config.visibility.showAddress && data.addressText);
+  const hasContactChannel = Boolean(data.website || data.email);
+  const hasBothChannels = Boolean(data.website && data.email);
+  const channelBadgeSize = hasBothChannels ? "h-[18px] w-[18px]" : "h-[22px] w-[22px]";
+  const channelIconSize = hasBothChannels ? 10.5 : 12;
+  const channelTextSize = hasBothChannels ? "text-[10px]" : "text-[11px]";
   const dwicolorTitle = splitDwicolorTitle(data.displayTitle);
 
   const yellowBright = mixHex(palette.accent, "#FFF033", 0.55);
@@ -410,50 +416,64 @@ export function Template({
       </div>
 
       {/* Footer Strip Bawah (~5.4% / 61px) */}
-      <footer className="absolute bottom-0 left-0 right-0 z-20 flex h-[61px] items-center justify-between px-[54px]">
-        <div
-          className="flex max-w-[438px] items-center gap-4 overflow-hidden"
-          style={{ color: palette.text }}
-        >
-          {data.website ? (
-            <span className="inline-flex shrink-0 items-center gap-2 text-[11px] font-bold">
-              <span
-                className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full"
-                style={{ background: palette.text, color: palette.bg }}
-              >
-                <Globe size={12} aria-hidden="true" />
-              </span>
-              {data.website}
+      <footer className="absolute bottom-0 left-0 right-0 z-20 flex h-[61px] items-center justify-between gap-4 px-[54px]">
+        {hasAddress ? (
+          <div
+            className={`flex min-w-0 flex-1 items-center gap-2 ${
+              hasContactChannel ? "max-w-[240px]" : "max-w-[440px]"
+            }`}
+            style={{ color: palette.text }}
+          >
+            <span
+              className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full"
+              style={{ background: palette.text, color: palette.bg }}
+            >
+              <MapPin size={12} aria-hidden="true" />
             </span>
-          ) : null}
+            <span className="line-clamp-2 text-[10.5px] font-semibold leading-[1.25]">
+              {data.addressText}
+            </span>
+          </div>
+        ) : null}
 
-          {data.email ? (
-            <span className="inline-flex min-w-0 items-center gap-2 text-[11px] font-semibold">
-              <span
-                className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full"
-                style={{ background: palette.text, color: palette.bg }}
-              >
-                <Mail size={12} aria-hidden="true" />
-              </span>
-              <span className="truncate">{data.email}</span>
-            </span>
-          ) : null}
+        {hasContactChannel ? (
+          <div
+            className={`flex min-w-0 flex-1 items-center overflow-hidden ${
+              hasAddress ? "justify-center" : "justify-start"
+            }`}
+            style={{ color: palette.text }}
+          >
+            <div className="flex min-w-0 flex-col justify-center gap-1">
+              {data.website ? (
+                <span
+                  className={`inline-flex min-w-0 items-center gap-2 ${channelTextSize} font-bold`}
+                >
+                  <span
+                    className={`flex ${channelBadgeSize} shrink-0 items-center justify-center rounded-full`}
+                    style={{ background: palette.text, color: palette.bg }}
+                  >
+                    <Globe size={channelIconSize} aria-hidden="true" />
+                  </span>
+                  <span className="truncate">{data.website}</span>
+                </span>
+              ) : null}
 
-          {!data.website &&
-          !data.email &&
-          config.visibility.showAddress &&
-          data.addressText ? (
-            <span className="inline-flex min-w-0 items-center gap-2 text-[10.5px] font-semibold">
-              <span
-                className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full"
-                style={{ background: palette.text, color: palette.bg }}
-              >
-                <MapPin size={12} aria-hidden="true" />
-              </span>
-              <span className="truncate">{data.addressText}</span>
-            </span>
-          ) : null}
-        </div>
+              {data.email ? (
+                <span
+                  className={`inline-flex min-w-0 items-center gap-2 ${channelTextSize} font-semibold`}
+                >
+                  <span
+                    className={`flex ${channelBadgeSize} shrink-0 items-center justify-center rounded-full`}
+                    style={{ background: palette.text, color: palette.bg }}
+                  >
+                    <Mail size={channelIconSize} aria-hidden="true" />
+                  </span>
+                  <span className="truncate">{data.email}</span>
+                </span>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
 
         <div
           className="flex shrink-0 items-center gap-2.5 pr-1"

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getPublicCatalogById } from "@/lib/public-catalog";
+import { checkPublicRateLimit } from "@/lib/public-rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -8,9 +9,27 @@ const NO_STORE_HEADERS = {
 } as const;
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const rl = checkPublicRateLimit(request, {
+    bucket: "public_catalog_get",
+    limit: 60,
+    windowMs: 60_000,
+  });
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Terlalu banyak permintaan. Silakan coba lagi sebentar." },
+      {
+        status: 429,
+        headers: {
+          ...NO_STORE_HEADERS,
+          "Retry-After": String(rl.retryAfterSec),
+        },
+      }
+    );
+  }
+
   const { id } = await context.params;
   const result = await getPublicCatalogById(id);
 

@@ -45,7 +45,6 @@ export interface PublicCatalogProjectItem {
   unitsTotal: number;
   buildingStatuses: Array<"siap_huni" | "indent" | "siap_bangun">;
   paymentMethods: Array<"kpr" | "cash" | "tempo">;
-  publicDetailShareId: string | null;
   publicBrochureId: string | null;
 }
 
@@ -491,8 +490,8 @@ export async function getPublicCatalogById(
     };
   }
 
-  // Proyeksi kolom publik ketat: tanpa nomor HP/catatan internal developer maupun data sensitif akun.
-  const [projectRows, photoRows, unitRows, paymentRows, shareRows, brochureRows] =
+  // Proyeksi kolom publik ketat: tanpa nomor HP/catatan internal developer, ID link detail mandiri, maupun data sensitif akun.
+  const [projectRows, photoRows, unitRows, paymentRows, brochureRows] =
     await Promise.all([
       db
         .select({
@@ -536,18 +535,6 @@ export async function getPublicCatalogById(
         })
         .from(paymentOptions)
         .where(inArray(paymentOptions.projectId, orderedIds)),
-      db
-        .select({
-          id: publicProjectShares.id,
-          projectId: publicProjectShares.projectId,
-        })
-        .from(publicProjectShares)
-        .where(
-          and(
-            eq(publicProjectShares.ownerId, catalogRow.ownerId),
-            inArray(publicProjectShares.projectId, orderedIds)
-          )
-        ),
       db
         .select({
           id: projectBrochures.id,
@@ -622,7 +609,6 @@ export async function getPublicCatalogById(
     set.add(p.method);
   }
 
-  const shareByProject = new Map(shareRows.map((s) => [s.projectId, s.id]));
   const brochureByProject = new Map(
     brochureRows.map((b) => [b.projectId, b.id])
   );
@@ -650,7 +636,6 @@ export async function getPublicCatalogById(
       unitsTotal: agg?.unitsTotal ?? 0,
       buildingStatuses: agg ? Array.from(agg.buildingStatuses) : [],
       paymentMethods: payments ? Array.from(payments) : [],
-      publicDetailShareId: shareByProject.get(row.id) ?? null,
       publicBrochureId: brochureByProject.get(row.id) ?? null,
     });
   }

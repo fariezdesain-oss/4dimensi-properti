@@ -165,10 +165,13 @@ export function PublicProjectRenderer({
   enableEntranceMotion = false,
 }: PublicProjectRendererProps) {
   const stats = getProjectStats(project);
+  const brochureShareId = brochureCatalogId ? null : project.shareId;
   const brochureHref = project.brochureId
     ? brochureCatalogId
       ? `/brosur/${project.brochureId}?fromCatalog=${brochureCatalogId}`
-      : `/brosur/${project.brochureId}`
+      : brochureShareId
+        ? `/brosur/${project.brochureId}?fromShare=${brochureShareId}`
+        : `/brosur/${project.brochureId}`
     : null;
 
   const renderUnitSection = (options: PublicUnitSlotOptions) => {
@@ -1008,6 +1011,7 @@ export function PublicProjectRenderer({
                     whatsappHref={stats.whatsappHref}
                     brochureId={project.brochureId}
                     brochureCatalogId={brochureCatalogId}
+                    brochureShareId={brochureShareId}
                     mapsUrl={project.mapsUrl}
                     mapsHidden={project.mapsHidden}
                     onOpenHiddenMaps={onOpenHiddenMaps}
@@ -1373,6 +1377,7 @@ export function PublicProjectRenderer({
                     whatsappHref={stats.whatsappHref}
                     brochureId={project.brochureId}
                     brochureCatalogId={brochureCatalogId}
+                    brochureShareId={brochureShareId}
                     mapsUrl={project.mapsUrl}
                     mapsHidden={project.mapsHidden}
                     onOpenHiddenMaps={onOpenHiddenMaps}

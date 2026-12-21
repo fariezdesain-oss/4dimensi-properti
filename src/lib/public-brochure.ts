@@ -6,10 +6,12 @@ import {
   photos,
   projectBrochures,
   projects,
+  publicProjectShares,
   unitListings,
   user,
 } from "@/db/schema";
 import { validateUuid } from "@/lib/api-utils";
+import { sanitizeExternalHttpUrl } from "@/lib/url-safety";
 import {
   type BrochureOwnerDefaults,
   brochurePayloadSchema,
@@ -67,6 +69,7 @@ interface ProjectBaseData {
   area: string;
   address: string | null;
   mapsUrl: string | null;
+  hideMaps: boolean;
   housingType: HousingType;
   status: "active" | "sold_out";
   description: string | null;
@@ -106,6 +109,7 @@ async function loadProjectBaseData(
       area: projects.area,
       address: projects.address,
       mapsUrl: projects.mapsUrl,
+      hideMaps: projects.hideMaps,
       housingType: projects.housingType,
       status: projects.status,
       description: projects.description,
@@ -180,6 +184,7 @@ async function loadProjectBaseData(
     area: row.area,
     address: row.address,
     mapsUrl: row.mapsUrl,
+    hideMaps: Boolean(row.hideMaps),
     housingType: row.housingType,
     status: row.status,
     description: row.description,
@@ -207,8 +212,15 @@ function buildPublicProjectPayload(
   base: ProjectBaseData,
   brochureId: string | null,
   brochure: BrochureState,
-  hasSavedBrochure: boolean
+  hasSavedBrochure: boolean,
+  options?: { forceHideMaps?: boolean; isPublicView?: boolean }
 ): PublicBrochureProject {
+  const shouldHideMaps = Boolean(
+    options?.isPublicView &&
+      (base.hideMaps ||
+        options.forceHideMaps ||
+        !brochure.config.visibility.showMapsQr)
+  );
   return {
     id: base.id,
     brochureId,
@@ -216,7 +228,7 @@ function buildPublicProjectPayload(
     developerName: base.developerName,
     area: base.area,
     address: base.address,
-    mapsUrl: base.mapsUrl,
+    mapsUrl: shouldHideMaps ? null : sanitizeExternalHttpUrl(base.mapsUrl),
     housingType: base.housingType,
     status: base.status,
     description: base.description,
@@ -364,11 +376,13 @@ export async function getUserProjectBrochure(
 
 /**
  * Mengambil data brosur perumahan yang aman ditampilkan secara publik.
- * Prioritas 1: mencari berdasarkan ID baris brosur unik per akun (`project_brochures.id`).
- * Prioritas 2: fallback ke ID perumahan (`projects.id`) untuk tautan lama sebagai brosur bawaan bersih.
+ * Wajib memakai ID baris brosur tersimpan (`project_brochures.id`), tanpa
+ * fallback ke `projects.id` mentah. URL Google Maps disaring di server saat
+ * `projects.hideMaps`, `forceHideMaps` (`?fromCatalog`), atau `showMapsQr: false`.
  */
 export async function getPublicBrochureById(
-  rawId: string
+  rawId: string,
+  options?: { forceHideMaps?: boolean; fromShareId?: string | null }
 ): Promise<PublicBrochureResult> {
   const id = validateUuid(rawId);
   if (!id) {
@@ -387,60 +401,68 @@ export async function getPublicBrochureById(
     .where(eq(projectBrochures.id, id))
     .limit(1);
 
-  if (savedRow) {
-    const base = await loadProjectBaseData(savedRow.projectId);
-    if (!base) {
-      return { status: "not_found" };
+  if (!savedRow) {
+    return { status: "not_found" };
+  }
+
+  let effectiveForceHideMaps = Boolean(options?.forceHideMaps);
+  const validShareId = options?.fromShareId
+    ? validateUuid(options.fromShareId)
+    : null;
+  if (!effectiveForceHideMaps && validShareId) {
+    const [shareRow] = await db
+      .select({
+        projectId: publicProjectShares.projectId,
+        hideMaps: publicProjectShares.hideMaps,
+        isActive: publicProjectShares.isActive,
+      })
+      .from(publicProjectShares)
+      .where(eq(publicProjectShares.id, validShareId))
+      .limit(1);
+    if (
+      shareRow &&
+      shareRow.projectId === savedRow.projectId &&
+      (shareRow.hideMaps === true || shareRow.isActive === false)
+    ) {
+      effectiveForceHideMaps = true;
     }
+  }
 
-    const parsedSaved = brochurePayloadSchema.safeParse({
-      templateId: savedRow.templateId,
-      themeId: savedRow.themeId,
-      config: savedRow.config,
-    });
+  const base = await loadProjectBaseData(savedRow.projectId);
+  if (!base) {
+    return { status: "not_found" };
+  }
 
-    if (parsedSaved.success) {
-      return {
-        status: "ok",
-        project: buildPublicProjectPayload(
-          base,
-          savedRow.id,
-          parsedSaved.data,
-          true
-        ),
-      };
-    }
+  const parsedSaved = brochurePayloadSchema.safeParse({
+    templateId: savedRow.templateId,
+    themeId: savedRow.themeId,
+    config: savedRow.config,
+  });
 
+  if (parsedSaved.success) {
     return {
       status: "ok",
       project: buildPublicProjectPayload(
         base,
         savedRow.id,
-        buildDefaultBrochureState({
-          coverPhotoUrl: base.coverPhotoUrl,
-          galleryUrls: base.fallbackGallery,
-        }),
-        false
+        parsedSaved.data,
+        true,
+        { forceHideMaps: effectiveForceHideMaps, isPublicView: true }
       ),
     };
-  }
-
-  // Fallback kompatibilitas untuk tautan lama (/brosur/[projectId]) tanpa kontak pribadi akun tertentu
-  const base = await loadProjectBaseData(id);
-  if (!base) {
-    return { status: "not_found" };
   }
 
   return {
     status: "ok",
     project: buildPublicProjectPayload(
       base,
-      null,
+      savedRow.id,
       buildDefaultBrochureState({
         coverPhotoUrl: base.coverPhotoUrl,
         galleryUrls: base.fallbackGallery,
       }),
-      false
+      false,
+      { forceHideMaps: effectiveForceHideMaps, isPublicView: true }
     ),
   };
 }

@@ -84,6 +84,8 @@ export function getNotificationTitle(
       return name
         ? `Permintaan Lokasi Maps: ${name}`
         : "Permintaan Lokasi Maps";
+    case "account_pending":
+      return "Pendaftar Akun Baru";
     default:
       return "Pembaruan 4Dimensi Properti";
   }
@@ -93,6 +95,7 @@ export function getNotificationTargetUrl(
   type: NotificationType,
   projectId: string | null
 ): string {
+  if (type === "account_pending") return "/pengaturan#kelola-tim-sales";
   if (!projectId) return "/notifikasi";
   switch (type) {
     case "low_stock":

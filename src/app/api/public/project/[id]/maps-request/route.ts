@@ -8,19 +8,52 @@ import {
   shouldNotifyMapsRequest,
 } from "@/lib/notifications";
 import { resolvePublicMapsState } from "@/lib/public-project";
+import {
+  checkPublicRateLimit,
+  isCrossSitePostBlocked,
+} from "@/lib/public-rate-limit";
 
 export const dynamic = "force-dynamic";
+
+const NO_STORE_HEADERS = {
+  "Cache-Control": "no-store, must-revalidate",
+} as const;
 
 export async function POST(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  if (isCrossSitePostBlocked(request)) {
+    return NextResponse.json(
+      { error: "Permintaan lintas situs ditolak." },
+      { status: 403, headers: NO_STORE_HEADERS }
+    );
+  }
+
+  const rl = checkPublicRateLimit(request, {
+    bucket: "public_maps_request",
+    limit: 10,
+    windowMs: 60_000,
+  });
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Terlalu banyak permintaan lokasi. Silakan coba lagi sebentar." },
+      {
+        status: 429,
+        headers: {
+          ...NO_STORE_HEADERS,
+          "Retry-After": String(rl.retryAfterSec),
+        },
+      }
+    );
+  }
+
   const { id } = await context.params;
   const targetId = validateUuid(id);
   if (!targetId) {
     return NextResponse.json(
       { error: "Tautan perumahan tidak valid." },
-      { status: 400 }
+      { status: 400, headers: NO_STORE_HEADERS }
     );
   }
   const { searchParams } = new URL(request.url);
@@ -41,17 +74,22 @@ export async function POST(
     .where(eq(publicProjectShares.id, targetId))
     .limit(1);
 
-  if (shareRow && shareRow.isActive === false) {
+  if (!shareRow) {
+    return NextResponse.json(
+      { error: "Tautan detail perumahan tidak ditemukan." },
+      { status: 404, headers: NO_STORE_HEADERS }
+    );
+  }
+
+  if (shareRow.isActive === false) {
     return NextResponse.json(
       {
         error:
           "Tautan detail perumahan ini sedang dinonaktifkan oleh sales.",
       },
-      { status: 404 }
+      { status: 404, headers: NO_STORE_HEADERS }
     );
   }
-
-  const projectId = shareRow?.projectId ?? targetId;
 
   const [projectRow] = await db
     .select({
@@ -59,38 +97,39 @@ export async function POST(
       name: projects.name,
       mapsUrl: projects.mapsUrl,
       hideMaps: projects.hideMaps,
-      createdBy: projects.createdBy,
     })
     .from(projects)
-    .where(eq(projects.id, projectId))
+    .where(eq(projects.id, shareRow.projectId))
     .limit(1);
 
   if (!projectRow) {
     return NextResponse.json(
       { error: "Perumahan tidak ditemukan." },
-      { status: 404 }
+      { status: 404, headers: NO_STORE_HEADERS }
     );
   }
 
   const mapsState = resolvePublicMapsState({
     rawMapsUrl: projectRow.mapsUrl,
     projectHideMaps: Boolean(projectRow.hideMaps),
-    shareHideMaps: shareRow?.hideMaps ?? null,
+    shareHideMaps: shareRow.hideMaps ?? null,
     forceHideMaps,
   });
 
   if (!mapsState.mapsHidden) {
-    return NextResponse.json({ ok: true, notified: false });
+    return NextResponse.json(
+      { ok: true, notified: false },
+      { headers: NO_STORE_HEADERS }
+    );
   }
 
-  const throttleKey = shareRow
-    ? `share:${shareRow.id}`
-    : `public:${projectRow.id}`;
+  const throttleKey = `share:${shareRow.id}`;
   if (!shouldNotifyMapsRequest(throttleKey)) {
-    return NextResponse.json({ ok: true, notified: false, throttled: true });
+    return NextResponse.json(
+      { ok: true, notified: false, throttled: true },
+      { headers: NO_STORE_HEADERS }
+    );
   }
-
-  const targetUserId = shareRow?.ownerId ?? projectRow.createdBy ?? null;
 
   await createAndPushNotifications([
     {
@@ -98,12 +137,14 @@ export async function POST(
       projectId: projectRow.id,
       unitListingId: null,
       actorId: null,
-      targetUserId,
+      targetUserId: shareRow.ownerId,
       projectName: projectRow.name,
       message: `Klien membuka tombol lokasi Google Maps pada tampilan publik ${projectRow.name}. Segera hubungi/kirimkan lokasi ke klien.`,
     },
   ]);
 
-  return NextResponse.json({ ok: true, notified: true });
+  return NextResponse.json(
+    { ok: true, notified: true },
+    { headers: NO_STORE_HEADERS }
+  );
 }
-

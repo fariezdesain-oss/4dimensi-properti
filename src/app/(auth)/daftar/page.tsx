@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2 } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { mapAuthErrorToIndonesian } from "@/lib/auth-errors";
@@ -38,12 +38,31 @@ export default function DaftarPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [inviteCode, setInviteCode] = useState("");
+  const [inviteRequired, setInviteRequired] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void fetch("/api/auth/invite-status", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { required?: boolean } | null) => {
+        if (active && data?.required === true) {
+          setInviteRequired(true);
+        }
+      })
+      .catch(() => {
+        // Bila gagal memeriksa status kode undangan, server tetap memvalidasi saat submit
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const strength = getPasswordStrength(password);
 
@@ -72,12 +91,26 @@ export default function DaftarPage() {
       return;
     }
 
+    if (inviteRequired && !inviteCode.trim()) {
+      setErrorMsg("Kode undangan tim sales wajib diisi.");
+      return;
+    }
+
     setLoading(true);
     try {
       const { error } = await authClient.signUp.email({
         name: parsed.data.name,
         email: parsed.data.email,
         password: parsed.data.password,
+        ...(inviteCode.trim()
+          ? {
+              fetchOptions: {
+                headers: {
+                  "x-sales-invite-code": inviteCode.trim(),
+                },
+              },
+            }
+          : {}),
       });
 
       if (error) {
@@ -86,9 +119,9 @@ export default function DaftarPage() {
       }
 
       setSuccessMsg(
-        "Akun berhasil dibuat. Mengarahkan ke Katalog Perumahan..."
+        "Akun berhasil dibuat. Mengarahkan ke halaman status persetujuan Admin..."
       );
-      router.replace("/");
+      router.replace("/menunggu-persetujuan");
       router.refresh();
     } catch {
       setErrorMsg(
@@ -255,6 +288,25 @@ export default function DaftarPage() {
             </span>
           ) : null}
         </div>
+
+        {inviteRequired ? (
+          <div className="bento-field">
+            <label className="bento-label" htmlFor="reg-invite">
+              Kode Undangan Tim Sales
+            </label>
+            <input
+              className="bento-input"
+              id="reg-invite"
+              name="invite_code"
+              type="text"
+              autoComplete="one-time-code"
+              placeholder="Masukkan kode undangan dari admin"
+              value={inviteCode}
+              onChange={(e) => setInviteCode(e.target.value)}
+              required
+            />
+          </div>
+        ) : null}
 
         {errorMsg ? (
           <div

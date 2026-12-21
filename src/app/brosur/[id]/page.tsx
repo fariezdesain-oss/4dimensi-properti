@@ -26,19 +26,33 @@ export default function PublicBrosurPage() {
     isValidId ? null : "Tautan brosur perumahan tidak valid."
   );
   const [shareMsg, setShareMsg] = useState<string | null>(null);
-  const [fromCatalogId, setFromCatalogId] = useState<string | null>(null);
+  const [queryState, setQueryState] = useState<{
+    ready: boolean;
+    fromCatalogId: string | null;
+    fromShareId: string | null;
+  }>({ ready: false, fromCatalogId: null, fromShareId: null });
   const canvasRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const raw = new URLSearchParams(window.location.search).get("fromCatalog");
-    if (raw && UUID_RE.test(raw)) {
-      const timer = window.setTimeout(() => {
-        setFromCatalogId(raw);
-      }, 0);
-      return () => window.clearTimeout(timer);
-    }
+    const sp = new URLSearchParams(window.location.search);
+    const rawCatalog = sp.get("fromCatalog");
+    const rawShare = sp.get("fromShare");
+    const validCatalogId =
+      rawCatalog && UUID_RE.test(rawCatalog) ? rawCatalog : null;
+    const validShareId = rawShare && UUID_RE.test(rawShare) ? rawShare : null;
+    const timer = window.setTimeout(() => {
+      setQueryState({
+        ready: true,
+        fromCatalogId: validCatalogId,
+        fromShareId: validShareId,
+      });
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
+
+  const fromCatalogId = queryState.fromCatalogId;
+  const fromShareId = queryState.fromShareId;
 
   const loadBrochure = useCallback(async () => {
     if (!UUID_RE.test(projectId)) {
@@ -46,12 +60,21 @@ export default function PublicBrosurPage() {
       setLoading(false);
       return;
     }
+    if (!queryState.ready) {
+      return;
+    }
 
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await fetch(`/api/public/brochure/${projectId}`, {
+      const sp = new URLSearchParams();
+      if (fromCatalogId) sp.set("fromCatalog", fromCatalogId);
+      if (fromShareId) sp.set("fromShare", fromShareId);
+      const qs = sp.toString() ? `?${sp.toString()}` : "";
+      const res = await fetch(`/api/public/brochure/${projectId}${qs}`, {
         cache: "no-store",
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
       });
       const data = (await res.json()) as {
         project?: PublicBrochureProject;
@@ -73,7 +96,7 @@ export default function PublicBrosurPage() {
     } finally {
       setLoading(false);
     }
-  }, [projectId]);
+  }, [fromCatalogId, fromShareId, projectId, queryState.ready]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -274,9 +297,6 @@ export default function PublicBrosurPage() {
                   <span>Muat Ulang</span>
                 </button>
               ) : null}
-              <Link href="/masuk" className="vk-btn vk-btn--primary">
-                Masuk Tim Sales
-              </Link>
             </div>
           </section>
         ) : (
