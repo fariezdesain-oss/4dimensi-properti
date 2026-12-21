@@ -6,21 +6,30 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ChangeEvent,
   type FormEvent,
 } from "react";
 import {
   Clock,
+  Download,
   ExternalLink,
+  FileText,
   Images,
   LayoutTemplate,
   Link2,
+  Loader2,
   Map as MapIcon,
   Trash2,
+  X,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { ProjectUnitsPanel } from "@/components/perumahan/ProjectUnitsPanel";
+import {
+  ProjectImageDownloadModal,
+  type ReadyDownloadImage,
+} from "@/components/perumahan/ProjectImageDownloadModal";
 import type { UnitItem } from "@/components/perumahan/UnitFormModal";
 import { PublicLayoutPickerModal } from "@/components/public-project/PublicLayoutPickerModal";
 import { HiddenMapsSalesPopup } from "@/components/public-project/HiddenMapsSalesPopup";
@@ -43,6 +52,15 @@ import {
 } from "@/lib/draft-uploads";
 import { compressAndUploadPhoto } from "@/lib/image-upload";
 import { mergeProjectGalleryPhotos } from "@/lib/unit-assets";
+import {
+  buildFlatImageFilename,
+  canNativeShareFiles,
+  hashImageBytes,
+  isMobileOrPwaDownloadContext,
+  resolveImageExtension,
+  triggerBrowserFileDownload,
+  type ProjectImageCategory,
+} from "@/lib/project-image-bundle";
 import {
   resolvePublicMapsState,
   type PublicProjectDetailData,
@@ -117,6 +135,40 @@ export default function DetailPerumahanPage() {
   const [developers, setDevelopers] = useState<DevOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [downloadingImages, setDownloadingImages] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState<{
+    phase: "fetch" | "save";
+    current: number;
+    total: number;
+  } | null>(null);
+  const [downloadModalOpen, setDownloadModalOpen] = useState(false);
+  const [readyDownloadFiles, setReadyDownloadFiles] = useState<
+    ReadyDownloadImage[]
+  >([]);
+  const [savedDownloadFileIds, setSavedDownloadFileIds] = useState<Set<string>>(
+    () => new Set()
+  );
+  const [downloadSummaryMeta, setDownloadSummaryMeta] = useState<{
+    skippedDuplicates: number;
+    failedCount: number;
+  }>({ skippedDuplicates: 0, failedCount: 0 });
+  const [downloadModalFeedback, setDownloadModalFeedback] = useState<
+    string | null
+  >(null);
+  const [downloadModalError, setDownloadModalError] = useState<string | null>(
+    null
+  );
+  const [savingBatchFiles, setSavingBatchFiles] = useState(false);
+  const downloadPreviewUrlsRef = useRef<string[]>([]);
+
+  const revokeDownloadPreviews = useCallback(() => {
+    for (const url of downloadPreviewUrlsRef.current) {
+      URL.revokeObjectURL(url);
+    }
+    downloadPreviewUrlsRef.current = [];
+  }, []);
+
+  useEffect(() => revokeDownloadPreviews, [revokeDownloadPreviews]);
   const [deleting, setDeleting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -598,6 +650,327 @@ export default function DetailPerumahanPage() {
     [detail]
   );
 
+  const hasDownloadableImages = useMemo(() => {
+    if (!detail) return false;
+    if (detail.siteplanUrl?.trim()) return true;
+    if (photos.length > 0) return true;
+    return (detail.units ?? []).some(
+      (u) =>
+        Boolean(u.photoUrl) ||
+        Boolean(u.photoFullUrl) ||
+        (u.unitPhotos?.length ?? 0) > 0 ||
+        (u.floorPlans?.length ?? 0) > 0
+    );
+  }, [detail, photos]);
+
+  const saveFilesSequentially = useCallback(
+    async (files: ReadyDownloadImage[]) => {
+      if (files.length === 0) return;
+      setSavingBatchFiles(true);
+      setDownloadModalError(null);
+      setDownloadModalFeedback(null);
+
+      try {
+        for (let idx = 0; idx < files.length; idx += 1) {
+          const file = files[idx];
+          setDownloadProgress({
+            phase: "save",
+            current: idx + 1,
+            total: files.length,
+          });
+
+          triggerBrowserFileDownload(file.blob, file.filename);
+          setSavedDownloadFileIds((prev) => {
+            const next = new Set(prev);
+            next.add(file.id);
+            return next;
+          });
+
+          if (idx < files.length - 1) {
+            await new Promise<void>((resolve) => {
+              window.setTimeout(resolve, 650);
+            });
+          }
+        }
+      } finally {
+        setDownloadProgress(null);
+        setSavingBatchFiles(false);
+      }
+    },
+    []
+  );
+
+  const canShareAllReadyFiles = useMemo(
+    () => canNativeShareFiles(readyDownloadFiles.map((f) => f.file)),
+    [readyDownloadFiles]
+  );
+
+  const detailName = detail?.name;
+  const handleNativeShareAll = useCallback(async () => {
+    if (readyDownloadFiles.length === 0) return;
+    setDownloadModalError(null);
+    setDownloadModalFeedback(null);
+
+    try {
+      const shareFiles = readyDownloadFiles.map((f) => f.file);
+      if (!canNativeShareFiles(shareFiles)) {
+        setDownloadModalError(
+          "Perangkat ini belum mendukung berbagi banyak gambar sekaligus. Gunakan tombol Unduh Semua atau tombol Unduh per file di bawah."
+        );
+        return;
+      }
+
+      await navigator.share({
+        files: shareFiles,
+        title: detailName ? `Gambar ${detailName}` : "Gambar Perumahan",
+      });
+      setSavedDownloadFileIds(new Set(readyDownloadFiles.map((f) => f.id)));
+      setDownloadModalFeedback(
+        `${readyDownloadFiles.length} gambar berhasil dikirim ke menu simpan / bagikan perangkat.`
+      );
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
+      setDownloadModalError(
+        "Gagal membuka menu simpan / bagikan. Silakan gunakan tombol Unduh Semua atau tombol Unduh per file."
+      );
+    }
+  }, [detailName, readyDownloadFiles]);
+
+  const handleSaveSingleFile = useCallback((item: ReadyDownloadImage) => {
+    triggerBrowserFileDownload(item.blob, item.filename);
+    setSavedDownloadFileIds((prev) => {
+      const next = new Set(prev);
+      next.add(item.id);
+      return next;
+    });
+    setDownloadModalError(null);
+    setDownloadModalFeedback(`File "${item.filename}" dikirim ke Unduhan.`);
+  }, []);
+
+  const handleSaveAllFromModal = useCallback(async () => {
+    await saveFilesSequentially(readyDownloadFiles);
+    setDownloadModalFeedback(
+      `${readyDownloadFiles.length} file gambar dikirim ke Unduhan. Jika masih ada yang terlewat, tekan tombol Unduh di masing-masing file.`
+    );
+  }, [readyDownloadFiles, saveFilesSequentially]);
+
+  const handleDownloadAllImages = useCallback(async () => {
+    if (!projectId || downloadingImages || savingBatchFiles) return;
+    if (!isOnline) {
+      setErrorMsg(OFFLINE_MUTATION_MESSAGE);
+      return;
+    }
+
+    setDownloadingImages(true);
+    setDownloadProgress(null);
+    setDownloadModalFeedback(null);
+    setDownloadModalError(null);
+    setErrorMsg(null);
+    setStatusMsg(null);
+
+    try {
+      const manifestUrl = `/api/projects/${encodeURIComponent(projectId)}/download-images`;
+      const res = await fetch(manifestUrl, { cache: "no-store" });
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        setErrorMsg(
+          errData?.error ?? "Gagal memuat daftar gambar perumahan."
+        );
+        return;
+      }
+
+      const manifest = (await res.json()) as {
+        projectSlug?: string;
+        items?: Array<{
+          category: ProjectImageCategory;
+          url: string;
+          label?: string | null;
+          isCover?: boolean;
+        }>;
+        skippedUrlDuplicates?: number;
+      };
+
+      const items = manifest.items ?? [];
+      if (items.length === 0) {
+        setErrorMsg(
+          "Belum ada gambar perumahan, unit, siteplan, atau denah untuk diunduh."
+        );
+        return;
+      }
+
+      const projectSlug = manifest.projectSlug || "perumahan";
+      const seenHashes = new Set<string>();
+      const usedNames = new Set<string>();
+      const sequenceByCategory: Record<ProjectImageCategory, number> = {
+        siteplan: 0,
+        project_photo: 0,
+        unit_photo: 0,
+        floor_plan: 0,
+      };
+
+      const readyFiles: ReadyDownloadImage[] = [];
+      const newPreviewUrls: string[] = [];
+      const batchToken = Date.now();
+      let skippedContentDuplicates = 0;
+      let failedCount = 0;
+
+      // Phase 1: Fetch all assets and deduplicate by binary content hash before saving
+      for (let i = 0; i < items.length; i += 1) {
+        const item = items[i];
+        setDownloadProgress({
+          phase: "fetch",
+          current: i + 1,
+          total: items.length,
+        });
+
+        let imgRes: Response | null = null;
+        try {
+          const directRes = await fetch(item.url, {
+            mode: "cors",
+            cache: "no-store",
+          });
+          if (directRes.ok) {
+            imgRes = directRes;
+          }
+        } catch {
+          imgRes = null;
+        }
+
+        if (!imgRes) {
+          try {
+            const proxyRes = await fetch(
+              `${manifestUrl}?url=${encodeURIComponent(item.url)}`,
+              { cache: "no-store" }
+            );
+            if (proxyRes.ok) {
+              imgRes = proxyRes;
+            }
+          } catch {
+            imgRes = null;
+          }
+        }
+
+        if (!imgRes) {
+          failedCount += 1;
+          continue;
+        }
+
+        const contentType = imgRes.headers.get("content-type");
+        if (contentType && !contentType.toLowerCase().startsWith("image/")) {
+          failedCount += 1;
+          continue;
+        }
+
+        const arrayBuffer = await imgRes.arrayBuffer();
+        if (arrayBuffer.byteLength === 0) {
+          failedCount += 1;
+          continue;
+        }
+
+        const bytes = new Uint8Array(arrayBuffer);
+        const contentHash = await hashImageBytes(bytes);
+        if (seenHashes.has(contentHash)) {
+          skippedContentDuplicates += 1;
+          continue;
+        }
+        seenHashes.add(contentHash);
+
+        sequenceByCategory[item.category] += 1;
+        const ext = resolveImageExtension(contentType, item.url);
+        const filename = buildFlatImageFilename({
+          projectSlug,
+          category: item.category,
+          sequence: sequenceByCategory[item.category],
+          label: item.label,
+          isCover: item.isCover,
+          ext,
+          usedNames,
+        });
+
+        const mimeType = contentType?.split(";", 1)[0].trim() || "image/jpeg";
+        const blob = new Blob([arrayBuffer], { type: mimeType });
+        const file = new File([arrayBuffer], filename, { type: mimeType });
+        const previewUrl = URL.createObjectURL(blob);
+        newPreviewUrls.push(previewUrl);
+
+        readyFiles.push({
+          id: `${batchToken}-${readyFiles.length}-${filename}`,
+          category: item.category,
+          filename,
+          blob,
+          file,
+          previewUrl,
+          sizeBytes: arrayBuffer.byteLength,
+        });
+      }
+
+      const totalSkipped =
+        (manifest.skippedUrlDuplicates ?? 0) + skippedContentDuplicates;
+
+      if (readyFiles.length === 0) {
+        for (const url of newPreviewUrls) {
+          URL.revokeObjectURL(url);
+        }
+        setErrorMsg(
+          "Gagal mengunduh file gambar. Periksa koneksi internet lalu coba lagi."
+        );
+        return;
+      }
+
+      revokeDownloadPreviews();
+      downloadPreviewUrlsRef.current = newPreviewUrls;
+      setReadyDownloadFiles(readyFiles);
+      setSavedDownloadFileIds(new Set());
+      setDownloadSummaryMeta({
+        skippedDuplicates: totalSkipped,
+        failedCount,
+      });
+
+      const isMobileOrPwa = isMobileOrPwaDownloadContext(window);
+      if (isMobileOrPwa) {
+        setDownloadProgress(null);
+        setDownloadModalOpen(true);
+        const parts = [`${readyFiles.length} gambar unik siap disimpan`];
+        if (totalSkipped > 0) {
+          parts.push(`${totalSkipped} duplikat dilewati`);
+        }
+        setStatusMsg(parts.join(" · "));
+        return;
+      }
+
+      // Desktop web: start sequential download right away and keep modal ready as fallback
+      await saveFilesSequentially(readyFiles);
+
+      const downloadedCount = readyFiles.length;
+      const parts = [`${downloadedCount} gambar unik dikirim ke Unduhan`];
+      if (totalSkipped > 0) {
+        parts.push(`${totalSkipped} duplikat dilewati`);
+      }
+      if (failedCount > 0) {
+        parts.push(`${failedCount} gagal`);
+      }
+      setStatusMsg(parts.join(" · "));
+    } catch {
+      setErrorMsg(
+        "Tidak dapat terhubung ke server saat mengunduh gambar. Coba lagi."
+      );
+    } finally {
+      setDownloadProgress(null);
+      setDownloadingImages(false);
+    }
+  }, [
+    downloadingImages,
+    isOnline,
+    projectId,
+    revokeDownloadPreviews,
+    saveFilesSequentially,
+    savingBatchFiles,
+  ]);
+
   function openLightboxByUrl(targetUrl: string | null) {
     if (!targetUrl) return;
     if (photos.length === 0) return;
@@ -695,30 +1068,35 @@ export default function DetailPerumahanPage() {
       backLabel="Kembali ke Katalog Perumahan"
       actions={
         detail ? (
-          <>
+          <div className="grid w-full grid-cols-3 gap-1.5 lg:flex lg:w-auto lg:items-center lg:gap-1.5">
             <button
               type="button"
               onClick={() => {
                 setShareError(null);
                 setLayoutPickerOpen(true);
               }}
-              className="vk-btn"
+              className="vk-btn !min-h-[38px] !px-2 !text-[12px] lg:!min-h-[40px] lg:!px-3 lg:!text-[13px] justify-center whitespace-nowrap"
             >
-              <LayoutTemplate aria-hidden="true" />
+              <LayoutTemplate size={14} className="shrink-0" aria-hidden="true" />
               <span>Ganti Gaya</span>
             </button>
             <button
               type="button"
               onClick={() => void openShareModal()}
-              className="vk-btn vk-btn--primary"
+              className="vk-btn vk-btn--primary !min-h-[38px] !px-2 !text-[12px] lg:!min-h-[40px] lg:!px-3 lg:!text-[13px] justify-center whitespace-nowrap"
             >
-              <ExternalLink aria-hidden="true" />
-              <span>Tampilkan Publik</span>
+              <ExternalLink size={14} className="shrink-0" aria-hidden="true" />
+              <span className="sm:hidden">Publik</span>
+              <span className="hidden sm:inline">Tampilkan Publik</span>
             </button>
-            <button type="button" onClick={openEditModal} className="vk-btn">
-              Ubah Data
+            <button
+              type="button"
+              onClick={openEditModal}
+              className="vk-btn !min-h-[38px] !px-2 !text-[12px] lg:!min-h-[40px] lg:!px-3 lg:!text-[13px] justify-center whitespace-nowrap !bg-[#7C4A1D] !border-[#7C4A1D] !text-white hover:!bg-[#643A15]"
+            >
+              <span>Ubah Data</span>
             </button>
-          </>
+          </div>
         ) : null
       }
     >
@@ -760,62 +1138,115 @@ export default function DetailPerumahanPage() {
 
       {statusMsg ? (
         <div
-          className="bento-banner bento-banner--ok mb-4"
+          className="bento-banner bento-banner--ok mb-3 !py-2 !px-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
           data-state="success"
           role="status"
         >
-          <span>{statusMsg}</span>
+          <span className="min-w-0 flex-1 text-[12.5px] leading-snug">
+            {statusMsg}
+          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {readyDownloadFiles.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setDownloadModalError(null);
+                  setDownloadModalFeedback(null);
+                  setDownloadModalOpen(true);
+                }}
+                className="vk-btn shrink-0 !min-h-[30px] !px-2.5 !text-[12px] whitespace-nowrap"
+              >
+                <Download size={14} aria-hidden="true" />
+                <span>Lihat File ({readyDownloadFiles.length})</span>
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => setStatusMsg(null)}
+              aria-label="Tutup notifikasi"
+              className="vk-btn vk-btn--ghost shrink-0 !min-h-[30px] !w-[30px] !p-0"
+            >
+              <X size={14} aria-hidden="true" />
+            </button>
+          </div>
         </div>
       ) : null}
 
       {shareFeedback ? (
-        <div className="bento-banner bento-banner--ok mb-4" role="status">
+        <div className="bento-banner bento-banner--ok mb-3 !py-2 !px-3 text-[12.5px]" role="status">
           <span>{shareFeedback}</span>
         </div>
       ) : null}
 
       {detail && renderProjectPayload ? (
-        <div className="flex flex-col gap-3.5 pb-14 lg:pb-6 min-w-0">
-          <div className="bento-tile !py-2.5 !px-3.5 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
-            <div className="flex flex-wrap items-center gap-2 text-[12.5px] min-w-0">
-              <span className="bento-badge bento-badge--ok">
+        <div className="flex flex-col gap-3 pb-14 lg:pb-6 min-w-0">
+          <div className="bento-tile !py-2 !px-3 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+              <span className="bento-badge bento-badge--ok !text-[11.5px] !py-0.5 !px-2 whitespace-nowrap">
                 Gaya {activeLayoutMeta.code} · {activeLayoutMeta.name}
               </span>
-              <span className="bento-muted !text-[12.5px]">
+              <span className="bento-muted !text-[11.5px] truncate">
                 {currentUserName?.trim()
-                  ? `Khusus akun ${currentUserName.trim()}`
-                  : "Khusus akun Anda"}
-                {" · Diperbarui oleh "}
+                  ? `Akun ${currentUserName.trim()}`
+                  : "Akun Anda"}
+                {" · Diperbarui "}
                 {detail.updatedByName ?? "Tim Sales"}
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center lg:flex-nowrap lg:shrink-0">
               <Link
                 href={`/perumahan/${projectId}/foto`}
-                className="vk-btn !min-h-[32px] !px-2.5 !text-[12px]"
+                className="vk-btn !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center"
               >
-                <Images aria-hidden="true" />
-                <span>Kelola Foto ({photos.length})</span>
+                <Images size={14} aria-hidden="true" />
+                <span>Foto ({photos.length})</span>
               </Link>
+              <button
+                type="button"
+                onClick={() => void handleDownloadAllImages()}
+                disabled={downloadingImages || !hasDownloadableImages}
+                className="vk-btn !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center"
+                title={
+                  hasDownloadableImages
+                    ? "Unduh langsung semua file gambar perumahan, unit, siteplan, dan denah tanpa duplikat"
+                    : "Belum ada gambar untuk diunduh"
+                }
+              >
+                {downloadingImages ? (
+                  <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <Download size={14} aria-hidden="true" />
+                )}
+                <span>
+                  {downloadingImages
+                    ? downloadProgress
+                      ? downloadProgress.phase === "fetch"
+                        ? `Siap ${downloadProgress.current}/${downloadProgress.total}...`
+                        : `Simpan ${downloadProgress.current}/${downloadProgress.total}...`
+                      : "Memeriksa..."
+                    : "Unduh Gambar"}
+                </span>
+              </button>
               <Link
                 href={`/perumahan/${projectId}/brosur`}
-                className="vk-btn !min-h-[32px] !px-2.5 !text-[12px]"
+                className="vk-btn !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center"
               >
+                <FileText size={14} aria-hidden="true" />
                 <span>Brosur</span>
               </Link>
               <button
                 type="button"
                 onClick={() => void openShareModal()}
-                className="vk-btn !min-h-[32px] !px-2.5 !text-[12px]"
+                className="vk-btn !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center"
               >
-                <Link2 aria-hidden="true" />
-                <span>Kelola Link</span>
+                <Link2 size={14} aria-hidden="true" />
+                <span>Link</span>
               </button>
               <Link
                 href="/riwayat"
-                className="vk-btn !min-h-[32px] !px-2.5 !text-[12px]"
+                className="vk-btn !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center"
               >
-                <Clock aria-hidden="true" />
+                <Clock size={14} aria-hidden="true" />
                 <span>Riwayat</span>
               </Link>
               <button
@@ -824,10 +1255,10 @@ export default function DetailPerumahanPage() {
                   setDeleteError(null);
                   setDeleteOpen(true);
                 }}
-                className="vk-btn vk-btn--ghost !min-h-[32px] !px-2.5 !text-[12px]"
+                className="vk-btn vk-btn--ghost !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center"
                 style={{ color: "var(--vk-color-danger)" }}
               >
-                <Trash2 aria-hidden="true" />
+                <Trash2 size={14} aria-hidden="true" />
                 <span>Hapus</span>
               </button>
             </div>
@@ -1248,6 +1679,31 @@ export default function DetailPerumahanPage() {
         projectId={projectId}
         projectName={detail?.name ?? "Perumahan"}
         hasMapsUrl={Boolean(detail?.mapsUrl)}
+      />
+
+      <ProjectImageDownloadModal
+        open={downloadModalOpen}
+        onClose={() => setDownloadModalOpen(false)}
+        projectName={detail?.name ?? "Perumahan"}
+        files={readyDownloadFiles}
+        savedFileIds={savedDownloadFileIds}
+        skippedDuplicates={downloadSummaryMeta.skippedDuplicates}
+        failedCount={downloadSummaryMeta.failedCount}
+        canShareAll={canShareAllReadyFiles}
+        savingBatch={savingBatchFiles}
+        saveProgress={
+          downloadProgress?.phase === "save"
+            ? {
+                current: downloadProgress.current,
+                total: downloadProgress.total,
+              }
+            : null
+        }
+        feedback={downloadModalFeedback}
+        error={downloadModalError}
+        onShareNativeAll={() => void handleNativeShareAll()}
+        onSaveAllSequential={() => void handleSaveAllFromModal()}
+        onSaveSingle={handleSaveSingleFile}
       />
 
       <SiteplanLightboxModal

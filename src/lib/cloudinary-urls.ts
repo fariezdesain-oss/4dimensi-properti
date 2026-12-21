@@ -84,6 +84,31 @@ export function getOriginalCrispUrl(
 }
 
 /**
+ * URL unduhan foto resolusi tinggi tanpa f_auto (menghindari AVIF agar kompatibel
+ * dengan Windows Photos, Galeri Android, iOS Photos, dan WhatsApp).
+ */
+export function getDownloadPhotoUrl(
+  publicIdOrUrl: string,
+  cloudName?: string
+): string {
+  return buildTransformedUrl(
+    publicIdOrUrl,
+    "w_2048,c_limit,q_auto:best",
+    cloudName
+  );
+}
+
+/**
+ * URL unduhan siteplan & denah resolusi penuh tanpa f_auto (tanpa downscale & tanpa AVIF).
+ */
+export function getDownloadCrispUrl(
+  publicIdOrUrl: string,
+  cloudName?: string
+): string {
+  return buildTransformedUrl(publicIdOrUrl, "q_auto:best", cloudName);
+}
+
+/**
  * URL logo transparan (lebar maksimal 1024 px tanpa konversi ke JPEG) agar kanal alfa PNG/WebP tetap utuh.
  */
 export function getLogoAssetUrl(

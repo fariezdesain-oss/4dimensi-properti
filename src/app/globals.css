@@ -627,6 +627,28 @@ html[data-theme="dark"] {
   -webkit-overflow-scrolling: touch;
   padding: 2px 0;
   scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.bento-chips::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+@media (hover: hover) and (pointer: fine) and (not (display-mode: standalone)) {
+  .bento-chips {
+    cursor: grab;
+  }
+
+  .bento-chips[data-dragging="true"] {
+    cursor: grabbing;
+    user-select: none;
+  }
+
+  .bento-chips[data-dragging="true"] .bento-chip {
+    cursor: grabbing;
+  }
 }
 
 .bento-chip {

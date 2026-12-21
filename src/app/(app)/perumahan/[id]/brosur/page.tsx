@@ -263,55 +263,60 @@ export default function BrosurPerumahanPage() {
       backLabel={
         isValidId ? "Kembali ke Detail Perumahan" : "Kembali ke Katalog"
       }
-      hideMobileNav
       actions={
-        <>
+        <div className="grid w-full grid-cols-6 gap-1.5 lg:flex lg:w-auto lg:flex-wrap lg:items-center lg:gap-1.5">
           <button
             type="button"
             onClick={() => void handleOpenPublic()}
             disabled={!project || saving}
-            className="vk-btn vk-btn--primary"
+            className="vk-btn vk-btn--primary col-span-3 !min-h-[38px] !px-2.5 !text-[12px] lg:!min-h-[40px] lg:!px-3 lg:!text-[13px] justify-center whitespace-nowrap"
           >
-            <ExternalLink aria-hidden="true" />
+            <ExternalLink size={14} className="shrink-0" aria-hidden="true" />
             <span>Tampilan Publik</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            disabled={!project}
+            className="vk-btn vk-btn--primary col-span-3 !min-h-[38px] !px-2.5 !text-[12px] lg:!min-h-[40px] lg:!px-3 lg:!text-[13px] justify-center whitespace-nowrap"
+          >
+            <Printer size={14} className="shrink-0" aria-hidden="true" />
+            <span>Cetak / PDF A4</span>
           </button>
           <button
             type="button"
             onClick={handleCopyLink}
             disabled={!project}
-            className="vk-btn"
+            className="vk-btn col-span-2 !min-h-[36px] !px-2 !text-[12px] lg:!min-h-[40px] lg:!px-3 lg:!text-[13px] justify-center whitespace-nowrap"
           >
-            <Copy aria-hidden="true" />
-            <span>Salin Tautan</span>
+            <Copy size={14} className="shrink-0" aria-hidden="true" />
+            <span className="sm:hidden">Salin</span>
+            <span className="hidden sm:inline">Salin Tautan</span>
           </button>
           <button
             type="button"
             onClick={handleShare}
             disabled={!project}
-            className="vk-btn"
+            className="vk-btn col-span-2 !min-h-[36px] !px-2 !text-[12px] lg:!min-h-[40px] lg:!px-3 lg:!text-[13px] justify-center whitespace-nowrap"
           >
-            <Share2 aria-hidden="true" />
+            <Share2 size={14} className="shrink-0" aria-hidden="true" />
             <span>Bagikan</span>
           </button>
           <button
             type="button"
             onClick={() => void handleDownloadPng()}
             disabled={!project || exportingPng}
-            className="vk-btn"
+            className="vk-btn col-span-2 !min-h-[36px] !px-2 !text-[12px] lg:!min-h-[40px] lg:!px-3 lg:!text-[13px] justify-center whitespace-nowrap"
           >
-            <Download aria-hidden="true" />
-            <span>{exportingPng ? "Mengekspor..." : "Unduh PNG"}</span>
+            <Download size={14} className="shrink-0" aria-hidden="true" />
+            <span className="sm:hidden">
+              {exportingPng ? "Ekspor..." : "PNG"}
+            </span>
+            <span className="hidden sm:inline">
+              {exportingPng ? "Mengekspor..." : "Unduh PNG"}
+            </span>
           </button>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            disabled={!project}
-            className="vk-btn vk-btn--primary vk-btn--lg"
-          >
-            <Printer aria-hidden="true" />
-            <span>Cetak / PDF A4</span>
-          </button>
-        </>
+        </div>
       }
     >
       {shareMsg ? (

@@ -17,6 +17,7 @@ import { SplitWordsHeading } from "@/components/motion";
 import { NotificationRealtimeBridge } from "@/components/pwa/NotificationRealtimeBridge";
 import { OfflineBanner } from "@/components/pwa/OfflineBanner";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { DesktopHorizontalScrollBridge } from "@/components/ui/DesktopHorizontalScrollBridge";
 
 interface AppShellProps {
   title: string;
@@ -215,6 +216,7 @@ export function AppShell({
         {children}
       </main>
       <NotificationRealtimeBridge />
+      <DesktopHorizontalScrollBridge />
     </div>
   );
 }
