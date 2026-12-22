@@ -1205,7 +1205,7 @@ export default function DetailPerumahanPage() {
             <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center lg:flex-nowrap lg:shrink-0">
               <Link
                 href={`/perumahan/${projectId}/foto`}
-                className="vk-btn !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center"
+                className="order-1 sm:order-none vk-btn !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center"
               >
                 <Images size={14} aria-hidden="true" />
                 <span>Foto ({photos.length})</span>
@@ -1214,7 +1214,7 @@ export default function DetailPerumahanPage() {
                 type="button"
                 onClick={() => void handleDownloadAllImages()}
                 disabled={downloadingImages || !hasDownloadableImages}
-                className="vk-btn !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center"
+                className="order-3 sm:order-none vk-btn !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center"
                 title={
                   hasDownloadableImages
                     ? "Unduh langsung semua file gambar perumahan, unit, siteplan, dan denah tanpa duplikat"
@@ -1238,7 +1238,7 @@ export default function DetailPerumahanPage() {
               </button>
               <Link
                 href={`/perumahan/${projectId}/brosur`}
-                className="vk-btn !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center"
+                className="order-2 sm:order-none vk-btn !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center"
               >
                 <FileText size={14} aria-hidden="true" />
                 <span>Brosur</span>
@@ -1246,14 +1246,14 @@ export default function DetailPerumahanPage() {
               <button
                 type="button"
                 onClick={() => void openShareModal()}
-                className="vk-btn !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center"
+                className="order-6 sm:order-none vk-btn !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center"
               >
                 <Link2 size={14} aria-hidden="true" />
                 <span>Link</span>
               </button>
               <Link
                 href="/riwayat"
-                className="vk-btn !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center"
+                className="order-5 sm:order-none vk-btn !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center"
               >
                 <Clock size={14} aria-hidden="true" />
                 <span>Riwayat</span>
@@ -1264,7 +1264,7 @@ export default function DetailPerumahanPage() {
                   setDeleteError(null);
                   setDeleteOpen(true);
                 }}
-                className="vk-btn vk-btn--ghost !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center"
+                className="order-4 sm:order-none vk-btn vk-btn--ghost !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center"
                 style={{ color: "var(--vk-color-danger)" }}
               >
                 <Trash2 size={14} aria-hidden="true" />
