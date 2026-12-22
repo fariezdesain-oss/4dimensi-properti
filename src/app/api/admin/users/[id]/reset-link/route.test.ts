@@ -185,6 +185,8 @@ describe("API POST /api/admin/users/[id]/reset-link", () => {
     };
 
     expect(json.resetUrl).toMatch(/\/reset-password\?token=/);
+    const parsedToken = new URL(json.resetUrl).searchParams.get("token") ?? "";
+    expect(parsedToken).toMatch(/^[0-9a-f]{48}$/);
     expect(json.user.id).toBe("sales-1");
     expect(new Date(json.expiresAt).getTime()).toBeGreaterThan(Date.now());
     expect(capturedRows).toHaveLength(1);

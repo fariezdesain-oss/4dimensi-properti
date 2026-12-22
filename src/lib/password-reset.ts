@@ -23,7 +23,7 @@ export async function createAdminPasswordResetLink(params: {
   userId: string;
   origin: string;
 }): Promise<{ resetUrl: string; expiresAt: Date }> {
-  const token = randomBytes(24).toString("base64url");
+  const token = randomBytes(24).toString("hex");
   const expiresAt = new Date(
     Date.now() + PASSWORD_RESET_TOKEN_TTL_SECONDS * 1000
   );
