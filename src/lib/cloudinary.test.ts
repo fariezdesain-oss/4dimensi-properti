@@ -18,11 +18,14 @@ vi.mock("@/db", () => ({
 }));
 
 import {
+  ALLOWED_UPLOAD_FORMATS,
   extractOwnedCloudinaryPublicId,
   getFullUrl,
   getHighResUrl,
   getThumbnailUrl,
   hashOwnerFolderSegment,
+  isOwnedCloudinaryUrl,
+  isSafeProjectAssetPublicId,
   signCloudinaryParams,
 } from "./cloudinary";
 import { POST as postUploadSign } from "../app/api/upload-sign/route";
@@ -238,6 +241,70 @@ describe("Cloudinary Helpers, Signed Upload & API Foto (T-022)", () => {
     expect(json.folder).toBe(
       `data-properti/profil/${hashOwnerFolderSegment("sales-1")}`
     );
+  });
+
+  it("POST /api/upload-sign menerapkan allowlist folder dan allowedFormats", async () => {
+    mockRequireApiSession.mockResolvedValue({
+      session: { user: { id: "sales-1", name: "Prazo" } },
+      errorResponse: null,
+    });
+
+    const allowedRes = await postUploadSign(
+      new Request("http://localhost/api/upload-sign", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ folder: `data-properti/${PROJ_ID}` }),
+      })
+    );
+    expect(allowedRes.status).toBe(200);
+    const allowedJson = (await allowedRes.json()) as {
+      folder: string;
+      allowedFormats: string;
+    };
+    expect(allowedJson.folder).toBe(`data-properti/${PROJ_ID}`);
+    expect(allowedJson.allowedFormats).toBe(ALLOWED_UPLOAD_FORMATS);
+
+    const rejectedRes = await postUploadSign(
+      new Request("http://localhost/api/upload-sign", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ folder: "data-properti/profil/akun-lain" }),
+      })
+    );
+    expect(rejectedRes.status).toBe(400);
+
+    const arbitraryRes = await postUploadSign(
+      new Request("http://localhost/api/upload-sign", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ folder: "folder-asing/bebas" }),
+      })
+    );
+    expect(arbitraryRes.status).toBe(400);
+  });
+
+  it("memvalidasi kepemilikan cloudName dan menolak public_id folder privat untuk aset proyek", () => {
+    expect(
+      isOwnedCloudinaryUrl(
+        "https://res.cloudinary.com/demo-cloud/image/upload/v1/data-properti/a.webp"
+      )
+    ).toBe(true);
+    expect(
+      isOwnedCloudinaryUrl(
+        "https://res.cloudinary.com/other-cloud/image/upload/v1/data-properti/a.webp"
+      )
+    ).toBe(false);
+    expect(
+      isOwnedCloudinaryUrl(
+        "http://res.cloudinary.com/demo-cloud/image/upload/v1/data-properti/a.webp"
+      )
+    ).toBe(false);
+
+    expect(isSafeProjectAssetPublicId("data-properti/covers/a")).toBe(true);
+    expect(isSafeProjectAssetPublicId("data-properti/profil/abc/a")).toBe(false);
+    expect(isSafeProjectAssetPublicId("data-properti/brosur/abc/a")).toBe(false);
+    expect(isSafeProjectAssetPublicId("data-properti/watermark/a")).toBe(false);
+    expect(isSafeProjectAssetPublicId("data-properti/../etc/passwd")).toBe(false);
   });
 });
 

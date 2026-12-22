@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { projectUnitAssets, projects, unitListings } from "@/db/schema";
 import { parseJsonBody, validateUuid, zodErrorResponse } from "@/lib/api-utils";
+import { isSafeProjectAssetPublicId } from "@/lib/cloudinary";
 import { getHighResUrl, getThumbnailUrl } from "@/lib/cloudinary-urls";
 import { requireApiSession } from "@/lib/session";
 import {
@@ -133,6 +134,13 @@ export async function POST(
   const parsed = projectUnitAssetCreateSchema.safeParse(body.data);
   if (!parsed.success) {
     return zodErrorResponse(parsed.error);
+  }
+
+  if (!isSafeProjectAssetPublicId(parsed.data.cloudinaryPublicId)) {
+    return NextResponse.json(
+      { error: "ID aset foto tidak diizinkan untuk pustaka unit." },
+      { status: 400 }
+    );
   }
 
   const [project] = await db

@@ -221,19 +221,22 @@ describe("API Unit, Pembayaran & Wizard 3 Langkah (T-018)", () => {
         select: () => ({
           from: () => ({
             where: () => ({
-              limit: async () => [
-                {
-                  id: UNIT_ID,
-                  projectId: PROJ_ID,
-                  blockName: "Blok A",
-                  typeName: "36/72",
-                  buildingStatus: "siap_huni",
-                  unitsTotal: 5,
-                  unitsAvailable: 3,
-                  price: "185000000",
-                  notes: null,
-                },
-              ],
+              limit: () => ({
+                for: async () => [
+                  {
+                    id: UNIT_ID,
+                    projectId: PROJ_ID,
+                    blockName: "Blok A",
+                    typeName: "36/72",
+                    buildingStatus: "siap_huni",
+                    unitsTotal: 5,
+                    unitsAvailable: 3,
+                    unitsBooked: 0,
+                    price: "185000000",
+                    notes: null,
+                  },
+                ],
+              }),
             }),
           }),
         }),

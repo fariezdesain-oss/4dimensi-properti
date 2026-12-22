@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { NotificationRealtimeProvider } from "@/components/pwa/NotificationRealtimeBridge";
+import { DesktopHorizontalScrollBridge } from "@/components/ui/DesktopHorizontalScrollBridge";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -22,5 +24,10 @@ export default async function ProtectedAppLayout({
   children: ReactNode;
 }) {
   await requireSession();
-  return <>{children}</>;
+  return (
+    <NotificationRealtimeProvider>
+      {children}
+      <DesktopHorizontalScrollBridge />
+    </NotificationRealtimeProvider>
+  );
 }

@@ -5,7 +5,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   Building2,
+  Check,
   Clock,
+  Copy,
+  ExternalLink,
   FileSpreadsheet,
   KeyRound,
   LogOut,
@@ -22,6 +25,7 @@ import { ProfileEditModal } from "@/components/settings/ProfileEditModal";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
 import { authClient } from "@/lib/auth-client";
 import { detachCurrentDevicePushSubscription } from "@/lib/push-client";
+import { clearAppRuntimeCaches } from "@/lib/pwa-cache";
 import { getAvatarUrl } from "@/lib/cloudinary-urls";
 import { formatDateTimeId } from "@/lib/format";
 import { formatIndonesianPhoneDisplay } from "@/lib/public-catalog-layouts";
@@ -37,6 +41,9 @@ interface SettingsApiResponse {
   lowStockThreshold: number;
   lastGoogleSheetExport: string | null;
   pushConfigured: boolean;
+  googleSheetId: string | null;
+  googleSheetServiceAccountEmail: string | null;
+  googleSheetServiceAccountReady: boolean;
   googleSheetConfigured: boolean;
   watermark?: {
     enabled: boolean;
@@ -117,6 +124,12 @@ export default function PengaturanPage() {
 
   const [exporting, setExporting] = useState(false);
   const [googleSheetConfigured, setGoogleSheetConfigured] = useState(false);
+  const [googleSheetId, setGoogleSheetId] = useState<string | null>(null);
+  const [sheetInput, setSheetInput] = useState("");
+  const [savingSheet, setSavingSheet] = useState(false);
+  const [sheetServiceEmail, setSheetServiceEmail] = useState<string | null>(null);
+  const [sheetServiceReady, setSheetServiceReady] = useState(false);
+  const [copiedBotEmail, setCopiedBotEmail] = useState(false);
   const [lastExportText, setLastExportText] = useState(
     "Memuat status ekspor terakhir..."
   );
@@ -170,6 +183,14 @@ export default function PengaturanPage() {
           setSavedThreshold(data.lowStockThreshold);
           setThresholdInput(String(data.lowStockThreshold));
           setGoogleSheetConfigured(Boolean(data.googleSheetConfigured));
+          setGoogleSheetId(data.googleSheetId ?? null);
+          setSheetInput(
+            data.googleSheetId
+              ? `https://docs.google.com/spreadsheets/d/${data.googleSheetId}/edit`
+              : ""
+          );
+          setSheetServiceEmail(data.googleSheetServiceAccountEmail ?? null);
+          setSheetServiceReady(Boolean(data.googleSheetServiceAccountReady));
           setLastExportText(formatLastExportLabel(data.lastGoogleSheetExport));
           if (data.watermark) {
             setWatermarkSummary(data.watermark);
@@ -310,6 +331,65 @@ export default function PengaturanPage() {
     }
   }
 
+  async function handleSaveSheet(event: FormEvent) {
+    event.preventDefault();
+    setExportMsg(null);
+    setExportErr(null);
+
+    if (!isOnline) {
+      setExportErr(OFFLINE_MUTATION_MESSAGE);
+      return;
+    }
+
+    setSavingSheet(true);
+    try {
+      const res = await fetch("/api/settings/google-sheet", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sheetUrlOrId: sheetInput.trim() || null }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        googleSheetId?: string | null;
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        setExportErr(
+          data.error ?? "Gagal menyimpan tautan Google Sheet akun ini."
+        );
+        return;
+      }
+      const nextId = data.googleSheetId ?? null;
+      setGoogleSheetId(nextId);
+      setSheetInput(
+        nextId ? `https://docs.google.com/spreadsheets/d/${nextId}/edit` : ""
+      );
+      setGoogleSheetConfigured(Boolean(sheetServiceReady && nextId));
+      setExportMsg(
+        nextId
+          ? "Tautan Google Sheet akun berhasil disimpan. Sekarang Anda bisa mengekspor langsung ke Sheet tersebut."
+          : "Tautan Google Sheet pribadi dihapus dari akun."
+      );
+    } catch {
+      setExportErr(
+        "Koneksi terputus saat menyimpan tautan Google Sheet."
+      );
+    } finally {
+      setSavingSheet(false);
+    }
+  }
+
+  async function handleCopyBotEmail() {
+    if (!sheetServiceEmail) return;
+    try {
+      await navigator.clipboard.writeText(sheetServiceEmail);
+      setCopiedBotEmail(true);
+      window.setTimeout(() => setCopiedBotEmail(false), 2000);
+    } catch {
+      setExportErr("Gagal menyalin email bot. Silakan salin manual.");
+    }
+  }
+
   async function handleInstallPwa() {
     if (!installPrompt) {
       setInstallNote(
@@ -329,13 +409,7 @@ export default function PengaturanPage() {
     setLoggingOut(true);
     try {
       await detachCurrentDevicePushSubscription();
-      if (typeof window !== "undefined" && "caches" in window) {
-        try {
-          await window.caches.delete("catalog-read-apis");
-        } catch {
-          // Abaikan bila Cache Storage tidak tersedia
-        }
-      }
+      await clearAppRuntimeCaches();
       await authClient.signOut();
       router.replace("/masuk");
       router.refresh();
@@ -586,29 +660,105 @@ export default function PengaturanPage() {
                 <h2 className="bento-tile-title">Ekspor Google Sheet (Satu Arah)</h2>
                 <span
                   className={`bento-badge shrink-0 ${
-                    googleSheetConfigured ? "bento-badge--ok" : "bento-badge--warn"
+                    !sheetServiceReady
+                      ? "bento-badge--warn"
+                      : googleSheetId
+                        ? "bento-badge--ok"
+                        : googleSheetConfigured
+                          ? "bento-badge--ok"
+                          : "bento-badge--warn"
                   }`}
                 >
-                  {googleSheetConfigured ? "Siap Ekspor" : "Env Belum Diisi"}
+                  {!sheetServiceReady
+                    ? "Env Server Belum Diisi"
+                    : googleSheetId
+                      ? "Sheet Akun Aktif"
+                      : googleSheetConfigured
+                        ? "Siap Ekspor (Default)"
+                        : "Sheet Belum Diatur"}
                 </span>
               </div>
               <p className="bento-muted">
-                Kirim salinan data perumahan, unit, harga, keterangan pembayaran, dan
-                stok terbaru dari aplikasi ke Google Sheet tim tanpa kontak developer
-                pribadi.
+                Setiap akun sales maupun admin dapat menautkan Google Sheet
+                masing-masing untuk menerima salinan katalog terbaru tanpa kontak
+                developer pribadi.
               </p>
+
+              {sheetServiceEmail ? (
+                <div className="rounded-xl border border-black/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03] p-3 flex flex-col gap-2">
+                  <p className="text-[12px] text-[#575049] dark:text-[#C5BFB6]">
+                    <strong>Langkah 1:</strong> Bagikan Google Sheet Anda ke email
+                    bot ini sebagai <strong>Editor</strong>.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <code className="text-[11.5px] px-2 py-1 rounded-lg bg-black/5 dark:bg-white/10 break-all flex-1 min-w-0">
+                      {sheetServiceEmail}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyBotEmail()}
+                      className="vk-btn vk-btn--sm shrink-0"
+                    >
+                      {copiedBotEmail ? (
+                        <Check aria-hidden="true" />
+                      ) : (
+                        <Copy aria-hidden="true" />
+                      )}
+                      <span>{copiedBotEmail ? "Disalin" : "Salin"}</span>
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+
+              <form onSubmit={(e) => void handleSaveSheet(e)} className="flex flex-col gap-2">
+                <label
+                  htmlFor="user-google-sheet"
+                  className="text-[12.5px] font-semibold"
+                >
+                  Tautan atau ID Google Sheet Akun Anda
+                </label>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    id="user-google-sheet"
+                    type="text"
+                    value={sheetInput}
+                    onChange={(e) => setSheetInput(e.target.value)}
+                    placeholder="https://docs.google.com/spreadsheets/d/..."
+                    className="vk-input flex-1 min-w-0"
+                  />
+                  <button
+                    type="submit"
+                    disabled={savingSheet}
+                    className="vk-btn vk-btn--lg shrink-0"
+                  >
+                    <Save aria-hidden="true" />
+                    <span>{savingSheet ? "Menyimpan..." : "Simpan Sheet"}</span>
+                  </button>
+                </div>
+              </form>
 
               <div className="bento-meta-item">
                 <span className="bento-meta-label">Status Ekspor Terakhir</span>
                 <span className="bento-meta-val">{lastExportText}</span>
               </div>
 
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap justify-end sm:justify-start gap-2">
+                {googleSheetId ? (
+                  <a
+                    href={`https://docs.google.com/spreadsheets/d/${encodeURIComponent(googleSheetId)}/edit`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="vk-btn vk-btn--lg"
+                  >
+                    <ExternalLink aria-hidden="true" />
+                    <span>Buka Sheet</span>
+                  </a>
+                ) : null}
                 <button
                   type="button"
                   disabled={exporting}
                   onClick={() => void handleExportSheet()}
-                  className="vk-btn vk-btn--ink vk-btn--lg w-full sm:w-auto"
+                  className="vk-btn vk-btn--ink vk-btn--lg flex-1 sm:flex-none"
                 >
                   <FileSpreadsheet aria-hidden="true" />
                   <span>

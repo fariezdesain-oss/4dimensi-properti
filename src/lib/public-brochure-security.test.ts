@@ -251,4 +251,21 @@ describe("getPublicBrochureById keamanan & penguncian Maps", () => {
       expect(result.project.mapsUrl).toBeNull();
     }
   });
+
+  it("menghapus mapsUrl saat fromShareId tidak ditemukan di database (fail-closed)", async () => {
+    setupBrochureMocks({
+      hasSavedBrochure: true,
+      hideMaps: false,
+      showMapsQr: true,
+      mapsUrl: "https://maps.app.goo.gl/real",
+      share: null,
+    });
+    const result = await getPublicBrochureById(BROCHURE_ID, {
+      fromShareId: SHARE_ID,
+    });
+    expect(result.status).toBe("ok");
+    if (result.status === "ok") {
+      expect(result.project.mapsUrl).toBeNull();
+    }
+  });
 });

@@ -49,18 +49,83 @@ export class GoogleSheetConfigError extends Error {
   }
 }
 
-export function isGoogleSheetConfigured(): boolean {
+export function getUserGoogleSheetKey(userId: string): string {
+  return `google_sheet_id:${userId}`;
+}
+
+export function getUserLastExportKey(userId: string): string {
+  return `last_google_sheet_export:${userId}`;
+}
+
+const RAW_SHEET_ID_RE = /^[a-zA-Z0-9_-]{20,120}$/;
+const SHEET_URL_ID_RE = /\/spreadsheets\/d\/([a-zA-Z0-9_-]{20,120})(?:[/?#]|$)/;
+
+/**
+ * Mengekstrak Google Sheet ID dari URL Google Sheets lengkap atau ID mentah.
+ */
+export function parseGoogleSheetId(rawInput: string | null | undefined): string | null {
+  const trimmed = (rawInput ?? "").trim();
+  if (!trimmed) return null;
+
+  if (RAW_SHEET_ID_RE.test(trimmed)) {
+    return trimmed;
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    if (
+      parsed.protocol !== "https:" ||
+      parsed.hostname !== "docs.google.com"
+    ) {
+      return null;
+    }
+    const match = parsed.pathname.match(SHEET_URL_ID_RE);
+    return match?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function parseServiceAccountEnv(): { clientEmail: string; privateKey: string } | null {
+  const rawJson = process.env.GOOGLE_SERVICE_ACCOUNT_JSON?.trim();
+  if (!rawJson) return null;
+  try {
+    const parsed = JSON.parse(rawJson) as {
+      client_email?: unknown;
+      private_key?: unknown;
+    };
+    const clientEmail =
+      typeof parsed.client_email === "string" ? parsed.client_email.trim() : "";
+    const rawKey =
+      typeof parsed.private_key === "string" ? parsed.private_key.trim() : "";
+    if (!clientEmail || !rawKey) return null;
+    return { clientEmail, privateKey: rawKey.replace(/\\n/g, "\n") };
+  } catch {
+    return null;
+  }
+}
+
+export function isGoogleServiceAccountConfigured(): boolean {
+  return Boolean(parseServiceAccountEnv());
+}
+
+export function getGoogleServiceAccountEmail(): string | null {
+  return parseServiceAccountEnv()?.clientEmail ?? null;
+}
+
+export function isGoogleSheetConfigured(overrideSheetId?: string | null): boolean {
   return Boolean(
-    process.env.GOOGLE_SERVICE_ACCOUNT_JSON?.trim() &&
-      process.env.GOOGLE_SHEET_ID?.trim()
+    isGoogleServiceAccountConfigured() &&
+      (overrideSheetId?.trim() || process.env.GOOGLE_SHEET_ID?.trim())
   );
 }
 
-export function getGoogleSheetCredentials(): GoogleServiceAccountCredentials {
+export function getGoogleSheetCredentials(
+  overrideSheetId?: string | null
+): GoogleServiceAccountCredentials {
   const rawJson = process.env.GOOGLE_SERVICE_ACCOUNT_JSON?.trim();
-  const sheetId = process.env.GOOGLE_SHEET_ID?.trim();
 
-  if (!rawJson || !sheetId) {
+  if (!rawJson) {
     throw new GoogleSheetConfigError(
       "Ekspor Google Sheet belum dikonfigurasi. Lengkapi variabel GOOGLE_SERVICE_ACCOUNT_JSON dan GOOGLE_SHEET_ID di .env server.",
       503
@@ -88,6 +153,15 @@ export function getGoogleSheetCredentials(): GoogleServiceAccountCredentials {
   if (!clientEmail || !rawKey) {
     throw new GoogleSheetConfigError(
       "GOOGLE_SERVICE_ACCOUNT_JSON harus memiliki field client_email dan private_key.",
+      400
+    );
+  }
+
+  const sheetId =
+    overrideSheetId?.trim() || process.env.GOOGLE_SHEET_ID?.trim() || "";
+  if (!sheetId) {
+    throw new GoogleSheetConfigError(
+      "Tautan atau ID Google Sheet untuk akun ini belum diatur. Tempel tautan Google Sheet Anda di Pengaturan terlebih dahulu.",
       400
     );
   }
@@ -145,6 +219,15 @@ export const GOOGLE_SHEET_HEADERS = [
   "Skema Pembayaran",
 ] as const;
 
+const GOOGLE_FETCH_TIMEOUT_MS = 8_000;
+
+export function sanitizeSheetCell(value: string): string {
+  if (/^[=+\-@\t\r]/.test(value)) {
+    return `'${value}`;
+  }
+  return value;
+}
+
 /**
  * Menyusun baris katalog publik untuk ekspor satu arah ke Google Sheet.
  * Sengaja TIDAK menyertakan kontak developer pribadi atau catatan internal.
@@ -174,29 +257,31 @@ export function buildGoogleSheetRows(
     const projPayments = paymentsByProject.get(project.id) ?? [];
     const paymentSummary =
       projPayments.length > 0
-        ? projPayments
-            .map((p) => {
-              const parts: string[] = [formatPaymentMethod(p.method)];
-              if (p.downPayment !== null) {
-                parts.push(`DP ${formatRupiah(p.downPayment)}`);
-              }
-              if (p.tenorMonths !== null) {
-                parts.push(`${p.tenorMonths} bln`);
-              }
-              return parts.join(" ");
-            })
-            .join("; ")
+        ? sanitizeSheetCell(
+            projPayments
+              .map((p) => {
+                const parts: string[] = [formatPaymentMethod(p.method)];
+                if (p.downPayment !== null) {
+                  parts.push(`DP ${formatRupiah(p.downPayment)}`);
+                }
+                if (p.tenorMonths !== null) {
+                  parts.push(`${p.tenorMonths} bln`);
+                }
+                return parts.join(" ");
+              })
+              .join("; ")
+          )
         : "-";
 
     const baseCols: (string | number)[] = [
-      project.id,
-      project.name,
-      project.developerName,
-      project.area,
-      project.address ?? "-",
+      sanitizeSheetCell(project.id),
+      sanitizeSheetCell(project.name),
+      sanitizeSheetCell(project.developerName),
+      sanitizeSheetCell(project.area),
+      sanitizeSheetCell(project.address ?? "-"),
       formatHousingType(project.housingType),
       project.status === "sold_out" ? "Habis Terjual" : "Aktif",
-      project.mapsUrl ?? "-",
+      sanitizeSheetCell(project.mapsUrl ?? "-"),
     ];
 
     const projUnits = unitsByProject.get(project.id) ?? [];
@@ -217,8 +302,8 @@ export function buildGoogleSheetRows(
     for (const unit of projUnits) {
       rows.push([
         ...baseCols,
-        unit.blockName ?? "-",
-        unit.typeName,
+        sanitizeSheetCell(unit.blockName ?? "-"),
+        sanitizeSheetCell(unit.typeName),
         formatBuildingStatus(unit.buildingStatus),
         unit.unitsTotal,
         unit.unitsAvailable,
@@ -248,6 +333,7 @@ export async function pushRowsToGoogleSheet(
       grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
       assertion,
     }),
+    signal: AbortSignal.timeout(GOOGLE_FETCH_TIMEOUT_MS),
   });
 
   if (!tokenRes.ok) {
@@ -271,39 +357,43 @@ export async function pushRowsToGoogleSheet(
   };
 
   const sheetEncoded = encodeURIComponent(credentials.sheetId);
-
-  const clearRes = await fetchImpl(
-    `https://sheets.googleapis.com/v4/spreadsheets/${sheetEncoded}/values/A1:O2000:clear`,
-    {
-      method: "POST",
-      headers: authHeader,
-      body: "{}",
-    }
-  );
-
-  if (!clearRes.ok) {
-    throw new GoogleSheetConfigError(
-      "Gagal membersihkan rentang Sheet sebelum ekspor. Pastikan GOOGLE_SHEET_ID benar dan Sheet sudah dibagikan ke email service account.",
-      502
-    );
-  }
+  const writeRange = `A1:O${Math.max(1, rows.length)}`;
 
   const updateRes = await fetchImpl(
-    `https://sheets.googleapis.com/v4/spreadsheets/${sheetEncoded}/values/A1?valueInputOption=USER_ENTERED`,
+    `https://sheets.googleapis.com/v4/spreadsheets/${sheetEncoded}/values/${writeRange}?valueInputOption=RAW`,
     {
       method: "PUT",
       headers: authHeader,
       body: JSON.stringify({
-        range: "A1",
+        range: writeRange,
         majorDimension: "ROWS",
         values: rows,
       }),
+      signal: AbortSignal.timeout(GOOGLE_FETCH_TIMEOUT_MS),
     }
   );
 
   if (!updateRes.ok) {
     throw new GoogleSheetConfigError(
       "Gagal menulis data ke Google Sheet. Pastikan service account memiliki akses Editor pada spreadsheet.",
+      502
+    );
+  }
+
+  const clearStartRow = rows.length + 1;
+  const clearRes = await fetchImpl(
+    `https://sheets.googleapis.com/v4/spreadsheets/${sheetEncoded}/values/A${clearStartRow}:O:clear`,
+    {
+      method: "POST",
+      headers: authHeader,
+      body: "{}",
+      signal: AbortSignal.timeout(GOOGLE_FETCH_TIMEOUT_MS),
+    }
+  );
+
+  if (!clearRes.ok) {
+    throw new GoogleSheetConfigError(
+      "Data baru sudah ditulis, tetapi gagal membersihkan baris sisa di Google Sheet.",
       502
     );
   }

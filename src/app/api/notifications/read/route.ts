@@ -1,4 +1,4 @@
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, eq, isNull, or, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db";
@@ -75,28 +75,25 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, markedCount: 1 });
   }
 
-  const allNotifs = await db
-    .select({ id: notifications.id })
-    .from(notifications)
-    .where(visibleToUser);
+  const inserted = await db.execute(
+    sql`INSERT INTO notification_reads (notification_id, user_id)
+        SELECT n.id, ${session.user.id}
+        FROM notifications n
+        LEFT JOIN notification_reads r
+          ON r.notification_id = n.id AND r.user_id = ${session.user.id}
+        WHERE (n.target_user_id IS NULL OR n.target_user_id = ${session.user.id})
+          AND r.id IS NULL
+        ON CONFLICT (notification_id, user_id) DO NOTHING
+        RETURNING notification_id`
+  );
 
-  if (allNotifs.length > 0) {
-    await db
-      .insert(notificationReads)
-      .values(
-        allNotifs.map((n) => ({
-          notificationId: n.id,
-          userId: session.user.id,
-        }))
-      )
-      .onConflictDoNothing({
-        target: [notificationReads.notificationId, notificationReads.userId],
-      });
-  }
+  const markedCount = Array.isArray((inserted as { rows?: unknown[] })?.rows)
+    ? (inserted as { rows: unknown[] }).rows.length
+    : Number((inserted as { rowCount?: number | null })?.rowCount ?? 0);
 
   return NextResponse.json({
     ok: true,
-    markedCount: allNotifs.length,
+    markedCount,
   });
 }
 

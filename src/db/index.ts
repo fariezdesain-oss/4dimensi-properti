@@ -15,7 +15,12 @@ const connectionString =
 
 export const isDatabaseConfigured = Boolean(process.env.DATABASE_URL?.trim());
 
-const pool = new Pool({ connectionString });
+const pool = new Pool({
+  connectionString,
+  max: 10,
+  idleTimeoutMillis: 20_000,
+  connectionTimeoutMillis: 10_000,
+});
 
 export const db = drizzle({ client: pool, schema });
 

@@ -131,13 +131,22 @@ export function UnitBatchBuilder({
   const photoFileInputRef = useRef<HTMLInputElement | null>(null);
   const floorPlanFileInputRef = useRef<HTMLInputElement | null>(null);
 
+  const assetsAbortRef = useRef<AbortController | null>(null);
+  const assetsSeqRef = useRef(0);
+
   const loadProjectAssets = useCallback(async (projectId: string) => {
     if (!projectId) return;
+    assetsAbortRef.current?.abort();
+    const controller = new AbortController();
+    assetsAbortRef.current = controller;
+    const seq = ++assetsSeqRef.current;
+
     setLoadingAssets(true);
     setAssetsError(null);
     try {
       const res = await fetch(`/api/projects/${projectId}/unit-assets`, {
         cache: "no-store",
+        signal: controller.signal,
       });
       const data = (await res.json()) as {
         existingBlocks?: string[];
@@ -146,6 +155,7 @@ export function UnitBatchBuilder({
         floorPlans?: ProjectUnitAssetItem[];
         error?: string;
       };
+      if (seq !== assetsSeqRef.current) return;
       if (!res.ok) {
         setAssetsError(
           data.error ?? "Gagal memuat pustaka foto & denah perumahan ini."
@@ -156,13 +166,25 @@ export function UnitBatchBuilder({
       setExistingUnitCodesByBlock(data.existingUnitCodesByBlock ?? {});
       setUnitPhotos(data.unitPhotos ?? []);
       setFloorPlans(data.floorPlans ?? []);
-    } catch {
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
+      if (seq !== assetsSeqRef.current) return;
       setAssetsError(
         "Tidak dapat terhubung ke server untuk memuat pustaka aset perumahan."
       );
     } finally {
-      setLoadingAssets(false);
+      if (seq === assetsSeqRef.current) {
+        setLoadingAssets(false);
+      }
     }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      assetsAbortRef.current?.abort();
+    };
   }, []);
 
   useEffect(() => {

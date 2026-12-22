@@ -5,7 +5,10 @@ import { db } from "@/db";
 import { photos, projectUnitAssets, projects } from "@/db/schema";
 import { logActivity } from "@/lib/activity";
 import { parseJsonBody, validateUuid, zodErrorResponse } from "@/lib/api-utils";
-import { deleteCloudinaryAsset } from "@/lib/cloudinary";
+import {
+  deleteCloudinaryAsset,
+  isSafeProjectAssetPublicId,
+} from "@/lib/cloudinary";
 import { getFullUrl, getThumbnailUrl } from "@/lib/cloudinary-urls";
 import { requireApiSession } from "@/lib/session";
 
@@ -197,7 +200,7 @@ export async function DELETE(
     );
   }
 
-  const [stillInPhotos, stillInUnitAssets] = await Promise.all([
+  const [stillInPhotos, stillInUnitAssets, stillInSiteplan] = await Promise.all([
     db
       .select({ id: photos.id })
       .from(photos)
@@ -208,9 +211,19 @@ export async function DELETE(
       .from(projectUnitAssets)
       .where(eq(projectUnitAssets.cloudinaryPublicId, deleted.cloudinaryPublicId))
       .limit(1),
+    db
+      .select({ id: projects.id })
+      .from(projects)
+      .where(eq(projects.siteplanPublicId, deleted.cloudinaryPublicId))
+      .limit(1),
   ]);
 
-  if (!stillInPhotos[0] && !stillInUnitAssets[0]) {
+  if (
+    !stillInPhotos[0] &&
+    !stillInUnitAssets[0] &&
+    !stillInSiteplan[0] &&
+    isSafeProjectAssetPublicId(deleted.cloudinaryPublicId)
+  ) {
     await deleteCloudinaryAsset(deleted.cloudinaryPublicId);
   }
 

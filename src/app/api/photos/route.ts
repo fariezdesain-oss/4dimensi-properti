@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { photos, projects, unitListings } from "@/db/schema";
 import { logActivity } from "@/lib/activity";
 import { parseJsonBody, validateUuid, zodErrorResponse } from "@/lib/api-utils";
+import { isSafeProjectAssetPublicId } from "@/lib/cloudinary";
 import { getFullUrl, getThumbnailUrl } from "@/lib/cloudinary-urls";
 import { requireApiSession } from "@/lib/session";
 import { photoInputSchema } from "@/lib/validators";
@@ -69,6 +70,12 @@ export async function POST(request: Request) {
   }
 
   const data = parsed.data;
+  if (!isSafeProjectAssetPublicId(data.cloudinaryPublicId)) {
+    return NextResponse.json(
+      { error: "ID aset foto tidak diizinkan untuk galeri perumahan." },
+      { status: 400 }
+    );
+  }
 
   const txResult = await db.transaction(async (tx) => {
     let resolvedProjectId = data.projectId ?? null;

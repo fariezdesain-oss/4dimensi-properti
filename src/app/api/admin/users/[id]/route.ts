@@ -1,8 +1,8 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db";
-import { session as sessionTable, user } from "@/db/schema";
+import { mcpConnections, session as sessionTable, user } from "@/db/schema";
 import {
   isAdminEmail,
   resolveEffectiveApprovalStatus,
@@ -96,20 +96,17 @@ export async function PATCH(
     );
   }
 
-  if (
-    targetUser.role === "admin" &&
-    (nextStatus === "disabled" || nextStatus === "rejected")
-  ) {
+  if (targetUser.role === "admin" && nextStatus !== undefined && nextStatus !== "approved") {
     if (!callerIsPrimaryAdmin) {
       return NextResponse.json(
         {
           error:
-            "Hanya Admin Utama yang dapat menonaktifkan atau menolak akun Admin lain.",
+            "Hanya Admin Utama yang dapat menonaktifkan, menolak, atau mengubah status akun Admin lain.",
         },
         { status: 403, headers: NO_STORE_HEADERS }
       );
     }
-    // Menurunkan co-admin otomatis saat dinonaktifkan/ditolak
+    // Menurunkan co-admin otomatis saat dinonaktifkan/ditolak/dipending
     nextRole = "sales";
   }
 
@@ -139,10 +136,23 @@ export async function PATCH(
       approvalStatus: user.approvalStatus,
     });
 
-  if (nextStatus === "disabled" || nextStatus === "rejected") {
+  if (
+    nextStatus === "disabled" ||
+    nextStatus === "rejected" ||
+    nextStatus === "pending"
+  ) {
     await db
       .delete(sessionTable)
       .where(eq(sessionTable.userId, targetUser.id));
+    await db
+      .update(mcpConnections)
+      .set({ revokedAt: new Date() })
+      .where(
+        and(
+          eq(mcpConnections.userId, targetUser.id),
+          isNull(mcpConnections.revokedAt)
+        )
+      );
   }
 
   return NextResponse.json(

@@ -60,7 +60,19 @@ export default function FotoPerumahanPage() {
 
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
+  const nextOrderRef = useRef(0);
+  const localBlobUrlsRef = useRef<Set<string>>(new Set());
   const [cameraOpen, setCameraOpen] = useState(false);
+
+  useEffect(() => {
+    const activeUrls = localBlobUrlsRef.current;
+    return () => {
+      for (const url of activeUrls) {
+        URL.revokeObjectURL(url);
+      }
+      activeUrls.clear();
+    };
+  }, []);
 
   const [projectName, setProjectName] = useState("Perumahan");
   const [unitTargets, setUnitTargets] = useState<UnitTargetOption[]>([]);
@@ -169,6 +181,7 @@ export default function FotoPerumahanPage() {
 
     if (!UUID_RE.test(projectId)) {
       const localUrl = URL.createObjectURL(entry.file);
+      localBlobUrlsRef.current.add(localUrl);
       const localItem: PhotoItem = {
         id: `local-photo-${entry.localId}`,
         source: "photo",
@@ -393,7 +406,11 @@ export default function FotoPerumahanPage() {
     ]);
 
     let successCount = 0;
-    const baseOrder = photos.filter((p) => p.source === "photo").length;
+    const baseOrder = Math.max(
+      nextOrderRef.current,
+      photos.filter((p) => p.source === "photo").length
+    );
+    nextOrderRef.current = baseOrder + newQueueItems.length;
     for (let i = 0; i < newQueueItems.length; i++) {
       const ok = await processQueueItem(
         newQueueItems[i],

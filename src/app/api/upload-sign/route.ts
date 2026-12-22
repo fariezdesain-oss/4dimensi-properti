@@ -22,6 +22,45 @@ const signRequestSchema = z
   .optional()
   .default({ folder: "data-properti" });
 
+const ALLOWED_STATIC_FOLDERS = new Set([
+  "data-properti",
+  "data-properti/covers",
+  "data-properti/siteplans",
+  "data-properti/siteplan",
+  "data-properti/units",
+  "data-properti/unit",
+  "data-properti/watermark",
+]);
+
+const USER_SCOPED_FOLDERS = new Set([
+  "data-properti/brosur",
+  "data-properti/profil",
+]);
+
+const PROJECT_FOLDER_RE =
+  /^data-properti\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PROJECT_UNIT_ASSETS_FOLDER_RE =
+  /^data-properti\/projects\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/unit-assets$/i;
+
+function resolveAllowedUploadFolder(
+  requestedFolder: string,
+  userId: string
+): string | null {
+  if (USER_SCOPED_FOLDERS.has(requestedFolder)) {
+    return `${requestedFolder}/${hashOwnerFolderSegment(userId)}`;
+  }
+
+  if (
+    ALLOWED_STATIC_FOLDERS.has(requestedFolder) ||
+    PROJECT_FOLDER_RE.test(requestedFolder) ||
+    PROJECT_UNIT_ASSETS_FOLDER_RE.test(requestedFolder)
+  ) {
+    return requestedFolder;
+  }
+
+  return null;
+}
+
 export async function POST(request: Request) {
   const { session, errorResponse } = await requireApiSession(request.headers);
   if (errorResponse || !session) return errorResponse;
@@ -45,15 +84,15 @@ export async function POST(request: Request) {
     folder = parsed.data.folder;
   }
 
-  // Isolasi aset unggahan brosur & profil per akun di Cloudinary
-  if (
-    folder === "data-properti/brosur" ||
-    folder === "data-properti/profil"
-  ) {
-    folder = `${folder}/${hashOwnerFolderSegment(session.user.id)}`;
+  const resolvedFolder = resolveAllowedUploadFolder(folder, session.user.id);
+  if (!resolvedFolder) {
+    return NextResponse.json(
+      { error: "Folder unggahan Cloudinary tidak diizinkan." },
+      { status: 400 }
+    );
   }
 
-  const payload = createSignedUploadPayload(folder);
+  const payload = createSignedUploadPayload(resolvedFolder);
   if (!payload) {
     return NextResponse.json(
       {

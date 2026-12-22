@@ -100,16 +100,20 @@ describe("Keamanan Key MCP & Endpoint Manajemen Jalur Sales (T-026)", () => {
 
     mockSelect.mockImplementation(() => ({
       from: () => ({
-        where: () => ({
-          limit: async () => [
-            {
-              id: "conn-a",
-              userId: "user-a",
-              slug: "budi-112233",
-              keyHash: salesA.keyHash,
-              lastUsedAt: null,
-            },
-          ],
+        innerJoin: () => ({
+          where: () => ({
+            limit: async () => [
+              {
+                id: "conn-a",
+                userId: "user-a",
+                slug: "budi-112233",
+                keyHash: salesA.keyHash,
+                lastUsedAt: null,
+                userEmail: "budi@sales.id",
+                userApprovalStatus: "approved",
+              },
+            ],
+          }),
         }),
       }),
     }));

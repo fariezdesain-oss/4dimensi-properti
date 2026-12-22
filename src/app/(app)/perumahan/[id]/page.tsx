@@ -432,10 +432,14 @@ export default function DetailPerumahanPage() {
     }
 
     const prevPublicId = editSiteplan?.cloudinaryPublicId;
+    const prevPreviewUrl = editSiteplan?.previewUrl;
     setEditError(null);
     setUploadingSiteplan(true);
     setSiteplanUploadMsg("Mengompres gambar siteplan (HD hingga 2560 px)...");
     const previewUrl = URL.createObjectURL(file);
+    if (prevPreviewUrl?.startsWith("blob:") && prevPreviewUrl !== previewUrl) {
+      URL.revokeObjectURL(prevPreviewUrl);
+    }
     setEditSiteplan({
       cloudinaryPublicId: `draft-sp-${Date.now()}`,
       url: previewUrl,
@@ -448,8 +452,12 @@ export default function DetailPerumahanPage() {
         file,
         folder: "data-properti/siteplans",
         assetCategory: "siteplan",
+        createPreviewUrl: true,
         onProgress: (info) => setSiteplanUploadMsg(info.message),
       });
+      if (uploaded.previewBlobUrl && uploaded.previewBlobUrl !== previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+      }
       editDraftUploads.replace(prevPublicId, uploaded.cloudinaryPublicId);
       setEditSiteplan({
         cloudinaryPublicId: uploaded.cloudinaryPublicId,
@@ -462,6 +470,7 @@ export default function DetailPerumahanPage() {
           : `Siteplan resolusi asli (${uploaded.compressedSizeKb} KB) siap disimpan.`
       );
     } catch (err) {
+      URL.revokeObjectURL(previewUrl);
       setEditSiteplan(null);
       setSiteplanUploadMsg(null);
       setEditError(

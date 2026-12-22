@@ -1,7 +1,8 @@
 import crypto from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
-import { mcpConnections } from "@/db/schema";
+import { mcpConnections, user } from "@/db/schema";
+import { resolveEffectiveApprovalStatus } from "@/lib/admin-auth";
 
 export const MCP_RATE_LIMIT_MAX_REQUESTS = 60;
 export const MCP_RATE_LIMIT_WINDOW_MS = 60_000;
@@ -146,7 +147,7 @@ export type McpAuthResult =
     }
   | {
       ok: false;
-      status: 401 | 429;
+      status: 401 | 403 | 429;
       error: string;
     };
 
@@ -193,8 +194,11 @@ export async function authenticateMcpRequest(params: {
       slug: mcpConnections.slug,
       keyHash: mcpConnections.keyHash,
       lastUsedAt: mcpConnections.lastUsedAt,
+      userEmail: user.email,
+      userApprovalStatus: user.approvalStatus,
     })
     .from(mcpConnections)
+    .innerJoin(user, eq(mcpConnections.userId, user.id))
     .where(
       and(eq(mcpConnections.slug, slug), isNull(mcpConnections.revokedAt))
     )
@@ -205,6 +209,18 @@ export async function authenticateMcpRequest(params: {
       ok: false,
       status: 401,
       error: "Jalur MCP tidak ditemukan atau sudah dicabut.",
+    };
+  }
+
+  const effectiveApproval = resolveEffectiveApprovalStatus({
+    email: connection.userEmail,
+    approvalStatus: connection.userApprovalStatus,
+  });
+  if (effectiveApproval !== "approved") {
+    return {
+      ok: false,
+      status: 403,
+      error: "Akun pemilik jalur MCP sedang tidak aktif atau menunggu persetujuan.",
     };
   }
 

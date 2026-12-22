@@ -3,7 +3,8 @@ import { db } from "@/db";
 import { projects, unitListings } from "@/db/schema";
 import { clearMcpReadCache } from "@/lib/mcp-cache";
 
-type DbExecutor = Pick<typeof db, "select" | "update">;
+type DbExecutor = Pick<typeof db, "select" | "update"> &
+  Partial<Pick<typeof db, "execute">>;
 
 export function computeProjectStatus(
   totalAvailable: number,
@@ -60,6 +61,12 @@ export async function syncProjectStatus(
   projectId: string,
   actorId: string
 ): Promise<{ totalAvailable: number; totalUnits: number; status: "active" | "sold_out" }> {
+  if (typeof executor.execute === "function") {
+    await executor.execute(
+      sql`SELECT id FROM projects WHERE id = ${projectId} FOR UPDATE`
+    );
+  }
+
   const [agg] = await executor
     .select({
       totalAvailable: sql<number>`coalesce(sum(${unitListings.unitsAvailable}), 0)::int`,

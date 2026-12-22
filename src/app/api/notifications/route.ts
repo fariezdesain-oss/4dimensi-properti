@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { user } from "@/db/auth-schema";
@@ -24,51 +24,96 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const filter = url.searchParams.get("filter") ?? "all";
 
-  const rows = await db
-    .select({
-      id: notifications.id,
-      type: notifications.type,
-      projectId: notifications.projectId,
-      projectName: projects.name,
-      unitListingId: notifications.unitListingId,
-      actorId: notifications.actorId,
-      actorName: user.name,
-      message: notifications.message,
-      createdAt: notifications.createdAt,
-      readAt: notificationReads.readAt,
-    })
-    .from(notifications)
-    .leftJoin(projects, eq(notifications.projectId, projects.id))
-    .leftJoin(user, eq(notifications.actorId, user.id))
-    .leftJoin(
-      notificationReads,
-      and(
-        eq(notificationReads.notificationId, notifications.id),
-        eq(notificationReads.userId, session.user.id)
-      )
-    )
-    .where(
-      or(
-        isNull(notifications.targetUserId),
-        eq(notifications.targetUserId, session.user.id)
-      )
-    )
-    .orderBy(desc(notifications.createdAt))
-    .limit(100);
+  const baseVisibilityCondition = or(
+    isNull(notifications.targetUserId),
+    eq(notifications.targetUserId, session.user.id)
+  );
 
-  const [thresholdRow] = await db
-    .select({ value: appSettings.value })
-    .from(appSettings)
-    .where(eq(appSettings.key, "low_stock_threshold"))
-    .limit(1);
+  const filterCondition =
+    filter === "unread"
+      ? isNull(notificationReads.readAt)
+      : filter === "low_stock"
+        ? eq(notifications.type, "low_stock")
+        : filter === "unit_sold"
+          ? eq(notifications.type, "unit_sold")
+          : filter === "sales"
+            ? inArray(notifications.type, [
+                "unit_sold",
+                "unit_undo_sold",
+                "unit_booked",
+                "unit_undo_booked",
+              ])
+            : filter === "crud"
+              ? inArray(notifications.type, [
+                  "project_create",
+                  "project_update",
+                  "project_delete",
+                  "unit_create",
+                  "unit_update",
+                  "unit_delete",
+                ])
+              : undefined;
 
+  const listWhere = filterCondition
+    ? and(baseVisibilityCondition, filterCondition)
+    : baseVisibilityCondition;
+
+  const [rows, countRows, thresholdRows] = await Promise.all([
+    db
+      .select({
+        id: notifications.id,
+        type: notifications.type,
+        projectId: notifications.projectId,
+        projectName: projects.name,
+        unitListingId: notifications.unitListingId,
+        actorId: notifications.actorId,
+        actorName: user.name,
+        message: notifications.message,
+        createdAt: notifications.createdAt,
+        readAt: notificationReads.readAt,
+      })
+      .from(notifications)
+      .leftJoin(projects, eq(notifications.projectId, projects.id))
+      .leftJoin(user, eq(notifications.actorId, user.id))
+      .leftJoin(
+        notificationReads,
+        and(
+          eq(notificationReads.notificationId, notifications.id),
+          eq(notificationReads.userId, session.user.id)
+        )
+      )
+      .where(listWhere)
+      .orderBy(desc(notifications.createdAt))
+      .limit(100),
+    db
+      .select({
+        totalCount: sql<number>`count(*)::int`,
+        unreadCount: sql<number>`count(*) filter (where ${notificationReads.readAt} is null)::int`,
+      })
+      .from(notifications)
+      .leftJoin(
+        notificationReads,
+        and(
+          eq(notificationReads.notificationId, notifications.id),
+          eq(notificationReads.userId, session.user.id)
+        )
+      )
+      .where(baseVisibilityCondition),
+    db
+      .select({ value: appSettings.value })
+      .from(appSettings)
+      .where(eq(appSettings.key, "low_stock_threshold"))
+      .limit(1),
+  ]);
+
+  const thresholdRow = thresholdRows[0];
   const parsedThreshold = Number(thresholdRow?.value ?? 3);
   const lowStockThreshold =
     Number.isInteger(parsedThreshold) && parsedThreshold >= 1
       ? parsedThreshold
       : 3;
 
-  const allItems = rows.map((row) => ({
+  const items = rows.map((row) => ({
     id: row.id,
     type: row.type,
     projectId: row.projectId,
@@ -81,41 +126,21 @@ export async function GET(request: Request) {
     isRead: row.readAt !== null,
   }));
 
-  const unreadCount = allItems.reduce(
-    (count, item) => count + (item.isRead ? 0 : 1),
-    0
-  );
-
-  const items = allItems.filter((item) => {
-    if (filter === "unread") return !item.isRead;
-    if (filter === "low_stock") return item.type === "low_stock";
-    if (filter === "unit_sold") return item.type === "unit_sold";
-    if (filter === "sales") {
-      return (
-        item.type === "unit_sold" ||
-        item.type === "unit_undo_sold" ||
-        item.type === "unit_booked" ||
-        item.type === "unit_undo_booked"
-      );
-    }
-    if (filter === "crud") {
-      return (
-        item.type === "project_create" ||
-        item.type === "project_update" ||
-        item.type === "project_delete" ||
-        item.type === "unit_create" ||
-        item.type === "unit_update" ||
-        item.type === "unit_delete"
-      );
-    }
-    return true;
-  });
+  const aggregateCounts = countRows[0];
+  const unreadCount =
+    typeof aggregateCounts?.unreadCount === "number"
+      ? aggregateCounts.unreadCount
+      : items.reduce((count, item) => count + (item.isRead ? 0 : 1), 0);
+  const totalCount =
+    typeof aggregateCounts?.totalCount === "number"
+      ? aggregateCounts.totalCount
+      : items.length;
 
   return NextResponse.json(
     {
       items,
       unreadCount,
-      totalCount: allItems.length,
+      totalCount,
       lowStockThreshold,
     },
     { headers: PRIVATE_NO_STORE_HEADERS }

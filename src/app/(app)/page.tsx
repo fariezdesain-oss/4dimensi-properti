@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Globe, Plus, RotateCcw, Search } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { RevealCard, RevealSection, StaggerGroup } from "@/components/motion";
@@ -131,9 +131,17 @@ export default function BerandaPage() {
     return () => clearTimeout(timer);
   }, [searchInput, hydratedFilters]);
 
+  const projectsAbortRef = useRef<AbortController | null>(null);
+  const projectsSeqRef = useRef(0);
+
   const loadProjects = useCallback(
     async (active: FilterState, options?: { silent?: boolean }) => {
       const silent = options?.silent ?? false;
+      projectsAbortRef.current?.abort();
+      const controller = new AbortController();
+      projectsAbortRef.current = controller;
+      const seq = ++projectsSeqRef.current;
+
       if (!silent) {
         setLoading(true);
         setErrorMsg(null);
@@ -142,11 +150,13 @@ export default function BerandaPage() {
         const qs = buildFilterSearchParams(active).toString();
         const res = await fetch(`/api/projects${qs ? `?${qs}` : ""}`, {
           cache: "no-store",
+          signal: controller.signal,
         });
         const data = (await res.json()) as {
           projects?: CatalogProjectCard[];
           error?: string;
         };
+        if (seq !== projectsSeqRef.current) return;
         if (!res.ok) {
           if (!silent) {
             setErrorMsg(data.error ?? "Gagal memuat katalog perumahan.");
@@ -154,20 +164,30 @@ export default function BerandaPage() {
           return;
         }
         setProjects(data.projects ?? []);
-      } catch {
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
+        if (seq !== projectsSeqRef.current) return;
         if (!silent) {
           setErrorMsg(
             "Tidak dapat terhubung ke server. Periksa koneksi internet Anda lalu muat ulang."
           );
         }
       } finally {
-        if (!silent) {
+        if (!silent && seq === projectsSeqRef.current) {
           setLoading(false);
         }
       }
     },
     []
   );
+
+  useEffect(() => {
+    return () => {
+      projectsAbortRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     if (!hydratedFilters) return;
@@ -184,7 +204,7 @@ export default function BerandaPage() {
 
   useRealtimeSync(
     () => loadProjects(filters, { silent: true }),
-    { enabled: hydratedFilters, intervalMs: 20_000 }
+    { enabled: hydratedFilters, intervalMs: 45_000 }
   );
 
   const filtered = projects;

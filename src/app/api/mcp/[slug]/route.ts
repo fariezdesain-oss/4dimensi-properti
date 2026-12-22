@@ -2,6 +2,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { NextResponse } from "next/server";
 import { authenticateMcpRequest } from "@/lib/mcp-keys";
 import { createPropertiMcpServer } from "@/lib/mcp-tools";
+import { checkPublicRateLimit } from "@/lib/public-rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +10,28 @@ async function handleMcpHttp(
   request: Request,
   context: { params: Promise<{ slug: string }> }
 ) {
+  const ipLimit = checkPublicRateLimit(request, {
+    bucket: "mcp_ip_preauth",
+    limit: 120,
+    windowMs: 60_000,
+  });
+  if (!ipLimit.allowed) {
+    return NextResponse.json(
+      {
+        jsonrpc: "2.0",
+        error: {
+          code: -32029,
+          message: "Terlalu banyak permintaan MCP. Silakan coba lagi sebentar.",
+        },
+        id: null,
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(ipLimit.retryAfterSec) },
+      }
+    );
+  }
+
   const { slug } = await context.params;
   const authResult = await authenticateMcpRequest({
     slug,
@@ -29,7 +52,7 @@ async function handleMcpHttp(
     );
   }
 
-  const server = createPropertiMcpServer();
+  const server = createPropertiMcpServer({ ownerId: authResult.userId });
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,

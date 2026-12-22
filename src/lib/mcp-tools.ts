@@ -1,5 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, or } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import {
@@ -105,6 +105,31 @@ export async function executeCariPerumahan(
   const cacheKey = `cari:${JSON.stringify(input)}`;
 
   return getOrSetMcpCache(cacheKey, async () => {
+    const projectConditions = [];
+    if (input.status !== "semua") {
+      projectConditions.push(eq(projects.status, input.status));
+    }
+    if (input.jenis) {
+      if (input.jenis === "campuran") {
+        projectConditions.push(eq(projects.housingType, "campuran"));
+      } else {
+        projectConditions.push(
+          inArray(projects.housingType, [input.jenis, "campuran"])
+        );
+      }
+    }
+    const areaFilter = input.daerah?.toLowerCase();
+    if (areaFilter) {
+      const pattern = `%${areaFilter}%`;
+      projectConditions.push(
+        or(
+          ilike(projects.name, pattern),
+          ilike(projects.area, pattern),
+          ilike(projects.address, pattern)
+        )
+      );
+    }
+
     const projectRows = await db
       .select({
         id: projects.id,
@@ -121,11 +146,10 @@ export async function executeCariPerumahan(
       .from(projects)
       .leftJoin(developers, eq(projects.developerId, developers.id))
       .where(
-        input.status === "semua" ? undefined : eq(projects.status, input.status)
+        projectConditions.length > 0 ? and(...projectConditions) : undefined
       )
       .orderBy(desc(projects.updatedAt));
 
-    const areaFilter = input.daerah?.toLowerCase();
     const filteredProjects = projectRows.filter((proj) => {
       if (input.jenis) {
         if (input.jenis === "campuran") {
@@ -186,18 +210,41 @@ export async function executeCariPerumahan(
         .orderBy(asc(photos.sortOrder)),
     ]);
 
+    const unitsByProject = new Map<string, typeof unitRows>();
+    for (const unit of unitRows) {
+      const bucket = unitsByProject.get(unit.projectId) ?? [];
+      bucket.push(unit);
+      unitsByProject.set(unit.projectId, bucket);
+    }
+
+    const paymentsByProject = new Map<string, Set<string>>();
+    for (const payment of paymentRows) {
+      const bucket = paymentsByProject.get(payment.projectId) ?? new Set<string>();
+      bucket.add(payment.method);
+      paymentsByProject.set(payment.projectId, bucket);
+    }
+
+    const photoById = new Map<string, (typeof photoRows)[number]>();
+    const coverByProject = new Map<string, (typeof photoRows)[number]>();
+    const firstPhotoByProject = new Map<string, (typeof photoRows)[number]>();
+    for (const photo of photoRows) {
+      photoById.set(photo.id, photo);
+      if (photo.projectId) {
+        if (!firstPhotoByProject.has(photo.projectId)) {
+          firstPhotoByProject.set(photo.projectId, photo);
+        }
+        if (photo.isCover && !coverByProject.has(photo.projectId)) {
+          coverByProject.set(photo.projectId, photo);
+        }
+      }
+    }
+
     const tipeQuery = input.tipe?.toLowerCase();
     const results = [];
 
     for (const proj of filteredProjects) {
-      const projUnits = unitRows.filter((u) => u.projectId === proj.id);
-      const projPayments = Array.from(
-        new Set(
-          paymentRows
-            .filter((p) => p.projectId === proj.id)
-            .map((p) => p.method)
-        )
-      );
+      const projUnits = unitsByProject.get(proj.id) ?? [];
+      const projPayments = Array.from(paymentsByProject.get(proj.id) ?? []);
 
       if (
         input.metode_pembayaran &&
@@ -241,11 +288,9 @@ export async function executeCariPerumahan(
       );
 
       const coverRow =
-        (proj.coverPhotoId
-          ? photoRows.find((ph) => ph.id === proj.coverPhotoId)
-          : undefined) ??
-        photoRows.find((ph) => ph.projectId === proj.id && ph.isCover) ??
-        photoRows.find((ph) => ph.projectId === proj.id);
+        (proj.coverPhotoId ? photoById.get(proj.coverPhotoId) : undefined) ??
+        coverByProject.get(proj.id) ??
+        firstPhotoByProject.get(proj.id);
 
       const mapsHidden = Boolean(proj.hideMaps && proj.mapsUrl?.trim());
       results.push({
@@ -285,7 +330,8 @@ export async function executeCariPerumahan(
 }
 
 export async function executeDetailPerumahan(
-  rawInput: z.infer<typeof detailInputSchema>
+  rawInput: z.infer<typeof detailInputSchema>,
+  options?: { ownerId?: string }
 ) {
   const input = detailInputSchema.parse(rawInput);
   if (!input.project_id && !input.nama) {
@@ -418,14 +464,17 @@ export async function executeDetailPerumahan(
     "perumahan" in result &&
     result.perumahan &&
     result.perumahan.mapsDisembunyikan &&
-    shouldNotifyMapsRequest(`mcp:${result.perumahan.id}`)
+    shouldNotifyMapsRequest(
+      `mcp:${options?.ownerId ?? "anon"}:${result.perumahan.id}`
+    )
   ) {
-    void createAndPushNotifications([
+    await createAndPushNotifications([
       {
         type: "maps_request",
         projectId: result.perumahan.id,
         unitListingId: null,
         actorId: null,
+        targetUserId: options?.ownerId ?? null,
         projectName: result.perumahan.nama,
         message: `Ada klien menanyakan lokasi Google Maps untuk ${result.perumahan.nama} melalui Agent AI. Segera kirimkan lokasinya.`,
       },
@@ -491,6 +540,7 @@ export async function executeDaftarUnit(
         buildingStatus: unitListings.buildingStatus,
         unitsTotal: unitListings.unitsTotal,
         unitsAvailable: unitListings.unitsAvailable,
+        unitsBooked: unitListings.unitsBooked,
         price: unitListings.price,
       })
       .from(unitListings)
@@ -529,7 +579,12 @@ export async function executeDaftarUnit(
         jenisBangunan: u.buildingStatus,
         stokTersedia: u.unitsAvailable,
         totalUnit: u.unitsTotal,
-        status: u.unitsAvailable > 0 ? "tersedia" : "terjual",
+        status:
+          u.unitsAvailable > 0
+            ? "tersedia"
+            : (u.unitsBooked ?? 0) > 0
+              ? "dibooking"
+              : "terjual",
         harga: u.price !== null ? Number(u.price) : null,
       })),
     };
@@ -550,6 +605,7 @@ export async function executeCekStok(
       buildingStatus: unitListings.buildingStatus,
       unitsTotal: unitListings.unitsTotal,
       unitsAvailable: unitListings.unitsAvailable,
+      unitsBooked: unitListings.unitsBooked,
       price: unitListings.price,
       projectId: projects.id,
       projectName: projects.name,
@@ -579,7 +635,12 @@ export async function executeCekStok(
       jenisBangunan: row.buildingStatus,
       sisaUnit: row.unitsAvailable,
       totalUnit: row.unitsTotal,
-      status: row.unitsAvailable > 0 ? "tersedia" : "terjual",
+      status:
+        row.unitsAvailable > 0
+          ? "tersedia"
+          : (row.unitsBooked ?? 0) > 0
+            ? "dibooking"
+            : "terjual",
       harga: row.price !== null ? Number(row.price) : null,
     },
   };
@@ -779,7 +840,9 @@ export const REGISTERED_MCP_TOOL_NAMES = [
   "foto_perumahan",
 ] as const;
 
-export function createPropertiMcpServer(): McpServer {
+export function createPropertiMcpServer(options?: {
+  ownerId?: string;
+}): McpServer {
   const server = new McpServer({
     name: "data-properti-mcp",
     version: "1.0.0",
@@ -816,7 +879,8 @@ export function createPropertiMcpServer(): McpServer {
         openWorldHint: false,
       },
     },
-    async (args) => asJsonTextResult(await executeDetailPerumahan(args))
+    async (args) =>
+      asJsonTextResult(await executeDetailPerumahan(args, options))
   );
 
   server.registerTool(

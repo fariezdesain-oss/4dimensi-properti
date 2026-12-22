@@ -8,8 +8,51 @@ import { requireApiSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
+const EXACT_PUSH_HOSTS = new Set([
+  "fcm.googleapis.com",
+  "android.googleapis.com",
+  "updates.push.services.mozilla.com",
+  "web.push.apple.com",
+]);
+
+const SUFFIX_PUSH_HOSTS = [
+  ".push.services.mozilla.com",
+  ".push.apple.com",
+  ".notify.windows.com",
+  ".push.opera.com",
+] as const;
+
+export function isAllowedPushEndpoint(rawEndpoint: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawEndpoint);
+  } catch {
+    return false;
+  }
+
+  if (parsed.protocol !== "https:") return false;
+  if (parsed.username || parsed.password) return false;
+
+  const host = parsed.hostname.toLowerCase();
+  if (!host || host === "localhost" || /^[0-9.]+$/.test(host) || host.includes(":")) {
+    return false;
+  }
+
+  return (
+    EXACT_PUSH_HOSTS.has(host) ||
+    SUFFIX_PUSH_HOSTS.some((suffix) => host.endsWith(suffix))
+  );
+}
+
 const pushSubscriptionSchema = z.object({
-  endpoint: z.string().trim().url("Endpoint langganan push harus URL valid."),
+  endpoint: z
+    .string()
+    .trim()
+    .url("Endpoint langganan push harus URL valid.")
+    .refine(
+      isAllowedPushEndpoint,
+      "Endpoint langganan push harus berasal dari layanan Web Push resmi (HTTPS)."
+    ),
   keys: z.object({
     p256dh: z.string().trim().min(1, "Kunci p256dh wajib diisi."),
     auth: z.string().trim().min(1, "Kunci auth wajib diisi."),

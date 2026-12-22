@@ -340,13 +340,14 @@ export default function NotifikasiPage() {
       backHref="/"
       backLabel="Kembali ke Perumahan"
       unreadNotifications={unreadCount}
+      hideMobileActions
       actions={
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2">
           <button
             type="button"
             onClick={handleMarkAllRead}
             disabled={unreadCount === 0 || mutating}
-            className="vk-btn w-full justify-center max-lg:!min-h-[42px] max-lg:!px-3 max-lg:!text-[12.5px] sm:w-auto"
+            className="vk-btn order-2 w-full justify-center max-lg:!min-h-[42px] max-lg:!px-3 max-lg:!text-[12.5px] sm:w-auto lg:order-1"
           >
             <CheckCheck size={15} aria-hidden="true" />
             <span className="sm:hidden">Tandai Dibaca</span>
@@ -354,7 +355,7 @@ export default function NotifikasiPage() {
           </button>
           <Link
             href="/pengaturan"
-            className="vk-btn w-full justify-center max-lg:!min-h-[42px] max-lg:!px-3 max-lg:!text-[12.5px] sm:w-auto"
+            className="vk-btn order-1 w-full justify-center max-lg:!min-h-[42px] max-lg:!px-3 max-lg:!text-[12.5px] sm:w-auto lg:order-2"
           >
             <SlidersHorizontal size={15} aria-hidden="true" />
             <span className="sm:hidden">Atur Ambang</span>
@@ -370,6 +371,25 @@ export default function NotifikasiPage() {
         >
           <NotificationPreferencesCard collapsible />
         </RevealCard>
+
+        <div className="bento-span-12 grid w-full grid-cols-2 gap-2 lg:hidden">
+          <Link
+            href="/pengaturan"
+            className="vk-btn w-full justify-center max-lg:!min-h-[42px] max-lg:!px-3 max-lg:!text-[12.5px]"
+          >
+            <SlidersHorizontal size={15} aria-hidden="true" />
+            <span>Atur Ambang</span>
+          </Link>
+          <button
+            type="button"
+            onClick={handleMarkAllRead}
+            disabled={unreadCount === 0 || mutating}
+            className="vk-btn w-full justify-center max-lg:!min-h-[42px] max-lg:!px-3 max-lg:!text-[12.5px]"
+          >
+            <CheckCheck size={15} aria-hidden="true" />
+            <span>Tandai Dibaca</span>
+          </button>
+        </div>
 
         <RevealCard className="bento-tile bento-span-12 !p-3 sm:!p-3.5" spotlight>
           <div className="bento-chips" role="group" aria-label="Filter notifikasi">
@@ -437,7 +457,7 @@ export default function NotifikasiPage() {
         >
           <h2 className="bento-tile-title">Gagal Memproses Notifikasi</h2>
           <p className="bento-muted">{errorMsg}</p>
-          <div>
+          <div className="max-lg:flex max-lg:justify-end">
             <button
               type="button"
               onClick={() => void loadNotifications()}
@@ -459,7 +479,7 @@ export default function NotifikasiPage() {
               ? "Belum ada peringatan stok menipis atau konfirmasi unit terjual yang tercatat."
               : "Semua notifikasi pada kategori filter ini sudah dibaca atau belum tersedia."}
           </p>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 max-lg:justify-end">
             {filter !== "all" ? (
               <button
                 type="button"
@@ -510,10 +530,10 @@ export default function NotifikasiPage() {
 
                     <p className="bento-muted !text-[13px]">{item.message}</p>
 
-                    <div className="mt-auto flex flex-wrap gap-2">
+                    <div className="mt-auto grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
                       <Link
                         href={targetHref}
-                        className={`vk-btn !min-h-[36px] !px-3 !text-[12.5px] ${
+                        className={`vk-btn w-full justify-center !min-h-[36px] !px-3 !text-[12.5px] sm:w-auto ${
                           isLowStock ? "vk-btn--accent" : "vk-btn--primary"
                         }`}
                       >
@@ -523,7 +543,7 @@ export default function NotifikasiPage() {
                         type="button"
                         disabled={mutating}
                         onClick={() => void handleMarkOneRead(item.id)}
-                        className="vk-btn !min-h-[36px] !px-3 !text-[12.5px]"
+                        className="vk-btn w-full justify-center !min-h-[36px] !px-3 !text-[12.5px] sm:w-auto"
                       >
                         Tandai Dibaca
                       </button>
@@ -578,7 +598,7 @@ export default function NotifikasiPage() {
                         </div>
                         <Link
                           href={href}
-                          className="vk-btn shrink-0 max-lg:!min-h-[38px] max-lg:!px-3 max-lg:!text-[12px]"
+                          className="vk-btn shrink-0 max-sm:self-end max-lg:!min-h-[38px] max-lg:!px-3 max-lg:!text-[12px]"
                         >
                           {meta.ctaLabel}
                         </Link>

@@ -35,9 +35,10 @@ export async function GET(
   const { searchParams } = new URL(request.url);
   const rawFromCatalog = searchParams.get("fromCatalog");
   const rawFromShare = searchParams.get("fromShare");
-  const forceHideMaps = Boolean(
-    rawFromCatalog && validateUuid(rawFromCatalog)
-  );
+  const hasInvalidShareParam = Boolean(rawFromShare && !validateUuid(rawFromShare));
+  const forceHideMaps =
+    Boolean(rawFromCatalog && validateUuid(rawFromCatalog)) ||
+    hasInvalidShareParam;
   const fromShareId =
     rawFromShare && validateUuid(rawFromShare) ? rawFromShare : null;
   const result = await getPublicBrochureById(id, {

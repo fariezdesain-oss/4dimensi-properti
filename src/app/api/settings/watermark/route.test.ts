@@ -170,4 +170,67 @@ describe("API Pengaturan Watermark", () => {
     );
     expect(mockLogActivity).toHaveBeenCalledTimes(1);
   });
+
+  it("mengabaikan logoPublicId palsu dari klien dan menolak logoUrl di luar folder watermark", async () => {
+    mockRequireApiSession.mockResolvedValue({
+      session: { user: { id: "sales-1", name: "Budi" } },
+      errorResponse: null,
+    });
+
+    mockSelect.mockReturnValueOnce({
+      from: () => ({
+        where: () => ({
+          limit: async () => [],
+        }),
+      }),
+    });
+
+    mockInsert.mockReturnValueOnce({
+      values: () => ({
+        onConflictDoUpdate: () => ({
+          returning: async () => [{ id: "setting-wm-safe" }],
+        }),
+      }),
+    });
+
+    const spoofRes = await PATCH(
+      new Request("http://localhost/api/settings/watermark", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          enabled: true,
+          logoUrl: NEW_LOGO_URL,
+          logoPublicId: "data-properti/profil/korban/avatar",
+          mode: "single",
+        }),
+      })
+    );
+    expect(spoofRes.status).toBe(200);
+    const spoofData = await spoofRes.json();
+    expect(spoofData.watermark.logoPublicId).toBe(
+      "data-properti/watermark/new-logo"
+    );
+
+    mockSelect.mockReturnValueOnce({
+      from: () => ({
+        where: () => ({
+          limit: async () => [],
+        }),
+      }),
+    });
+
+    const badUrlRes = await PATCH(
+      new Request("http://localhost/api/settings/watermark", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          enabled: true,
+          logoUrl:
+            "https://res.cloudinary.com/demo/image/upload/v1/data-properti/covers/not-watermark.png",
+          mode: "single",
+        }),
+      })
+    );
+    expect(badUrlRes.status).toBe(400);
+  });
 });

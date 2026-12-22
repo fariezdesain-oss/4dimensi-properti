@@ -183,5 +183,33 @@ describe("validators (Bahasa Indonesia)", () => {
       }).success
     ).toBe(false);
   });
+
+  it("menolak angka harga atau integer yang melampaui batas kolom PostgreSQL", () => {
+    expect(
+      unitListingSchema.safeParse({
+        typeName: "36/72",
+        buildingStatus: "siap_huni",
+        unitsTotal: 5,
+        unitsAvailable: 5,
+        price: 1_000_000_000_000_000,
+      }).success
+    ).toBe(false);
+
+    expect(
+      unitListingSchema.safeParse({
+        typeName: "36/72",
+        buildingStatus: "siap_huni",
+        unitsTotal: 3_000_000_000,
+        unitsAvailable: 1,
+      }).success
+    ).toBe(false);
+
+    expect(
+      paymentOptionSchema.safeParse({
+        method: "kpr",
+        tenorMonths: 3_000_000_000,
+      }).success
+    ).toBe(false);
+  });
 });
 

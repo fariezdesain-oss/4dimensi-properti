@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import {
   ArrowLeft,
@@ -14,10 +14,9 @@ import {
 } from "lucide-react";
 import { BrandLogo, BrandLogoMark } from "@/components/brand/BrandLogo";
 import { SplitWordsHeading } from "@/components/motion";
-import { NotificationRealtimeBridge } from "@/components/pwa/NotificationRealtimeBridge";
+import { useNotificationUnreadCount } from "@/components/pwa/NotificationRealtimeBridge";
 import { OfflineBanner } from "@/components/pwa/OfflineBanner";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
-import { DesktopHorizontalScrollBridge } from "@/components/ui/DesktopHorizontalScrollBridge";
 
 interface AppShellProps {
   title: string;
@@ -27,6 +26,7 @@ interface AppShellProps {
   backLabel?: string;
   unreadNotifications?: number;
   hideMobileNav?: boolean;
+  hideMobileActions?: boolean;
   hasMobileFab?: boolean;
   children: ReactNode;
 }
@@ -39,41 +39,14 @@ export function AppShell({
   backLabel = "Kembali",
   unreadNotifications,
   hideMobileNav = false,
+  hideMobileActions = false,
   hasMobileFab = false,
   children,
 }: AppShellProps) {
   const pathname = usePathname();
   const reduced = useReducedMotion();
-  const [fetchedUnread, setFetchedUnread] = useState(0);
-
-  useEffect(() => {
-    if (unreadNotifications !== undefined) return;
-    let cancelled = false;
-
-    async function loadUnread() {
-      try {
-        const res = await fetch("/api/notifications?filter=unread", {
-          cache: "no-store",
-        });
-        if (!res.ok) return;
-        const data = (await res.json()) as { unreadCount?: number };
-        if (!cancelled && typeof data.unreadCount === "number") {
-          setFetchedUnread(data.unreadCount);
-        }
-      } catch {
-        // Biarkan silent saat offline agar badge tetap aman
-      }
-    }
-
-    void loadUnread();
-    window.addEventListener("vk:notifications-updated", loadUnread);
-    return () => {
-      cancelled = true;
-      window.removeEventListener("vk:notifications-updated", loadUnread);
-    };
-  }, [pathname, unreadNotifications]);
-
-  const effectiveUnread = unreadNotifications ?? fetchedUnread;
+  const contextUnread = useNotificationUnreadCount();
+  const effectiveUnread = unreadNotifications ?? contextUnread;
 
   const isCatalogActive =
     pathname === "/" || pathname.startsWith("/perumahan");
@@ -209,16 +182,16 @@ export function AppShell({
       <OfflineBanner />
 
       <main className={`bento-main${hasMobileFab ? " bento-main--with-fab" : ""}`}>
-        {subtitle || actions ? (
+        {subtitle || (actions && !hideMobileActions) ? (
           <div className="no-print lg:hidden">
             {subtitle ? <p className="bento-mobile-sub">{subtitle}</p> : null}
-            {actions ? <div className="bento-page-actions">{actions}</div> : null}
+            {actions && !hideMobileActions ? (
+              <div className="bento-page-actions">{actions}</div>
+            ) : null}
           </div>
         ) : null}
         {children}
       </main>
-      <NotificationRealtimeBridge />
-      <DesktopHorizontalScrollBridge />
     </div>
   );
 }

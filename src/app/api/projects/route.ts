@@ -11,6 +11,7 @@ import {
 } from "@/db/schema";
 import { logActivity } from "@/lib/activity";
 import { parseJsonBody, zodErrorResponse } from "@/lib/api-utils";
+import { isSafeProjectAssetPublicId } from "@/lib/cloudinary";
 import { getThumbnailUrl } from "@/lib/cloudinary-urls";
 import { clearMcpReadCache } from "@/lib/mcp-cache";
 import { createAndPushNotifications } from "@/lib/notifications";
@@ -330,6 +331,25 @@ export async function POST(request: Request) {
   const parsed = createProjectSchema.safeParse(body.data);
   if (!parsed.success) {
     return zodErrorResponse(parsed.error);
+  }
+
+  if (
+    parsed.data.siteplan?.cloudinaryPublicId &&
+    !isSafeProjectAssetPublicId(parsed.data.siteplan.cloudinaryPublicId)
+  ) {
+    return NextResponse.json(
+      { error: "ID aset siteplan tidak diizinkan untuk perumahan." },
+      { status: 400 }
+    );
+  }
+  if (
+    parsed.data.coverPhoto?.cloudinaryPublicId &&
+    !isSafeProjectAssetPublicId(parsed.data.coverPhoto.cloudinaryPublicId)
+  ) {
+    return NextResponse.json(
+      { error: "ID aset foto sampul tidak diizinkan untuk perumahan." },
+      { status: 400 }
+    );
   }
 
   if (parsed.data.developerId) {

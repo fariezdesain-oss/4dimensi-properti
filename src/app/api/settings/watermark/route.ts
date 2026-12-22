@@ -54,13 +54,22 @@ export async function PATCH(request: Request) {
 
   const previous = await readCurrentWatermarkConfig();
 
-  const normalizedPublicId = parsed.data.logoUrl
-    ? parsed.data.logoPublicId ||
-      extractOwnedCloudinaryPublicId(
-        parsed.data.logoUrl,
-        WATERMARK_CLOUDINARY_FOLDER
-      )
-    : null;
+  let normalizedPublicId: string | null = null;
+  if (parsed.data.logoUrl) {
+    normalizedPublicId = extractOwnedCloudinaryPublicId(
+      parsed.data.logoUrl,
+      WATERMARK_CLOUDINARY_FOLDER
+    );
+    if (!normalizedPublicId) {
+      return NextResponse.json(
+        {
+          error:
+            "URL logo watermark harus berasal dari folder unggahan watermark resmi.",
+        },
+        { status: 400, headers: PRIVATE_NO_STORE_HEADERS }
+      );
+    }
+  }
 
   const nextConfig: WatermarkConfig = {
     ...parsed.data,
@@ -86,11 +95,13 @@ export async function PATCH(request: Request) {
 
   // Hapus aset logo lama di Cloudinary jika diganti atau dihapus.
   const oldPublicId =
-    previous.logoPublicId ||
     extractOwnedCloudinaryPublicId(
       previous.logoUrl,
       WATERMARK_CLOUDINARY_FOLDER
-    );
+    ) ??
+    (previous.logoPublicId?.startsWith(`${WATERMARK_CLOUDINARY_FOLDER}/`)
+      ? previous.logoPublicId
+      : null);
   if (
     oldPublicId &&
     oldPublicId !== nextConfig.logoPublicId &&

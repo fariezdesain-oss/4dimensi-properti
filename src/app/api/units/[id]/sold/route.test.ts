@@ -303,9 +303,17 @@ describe("API Atomik Sold, Undo-Sold & Riwayat (T-019)", () => {
       if (callNum === 2) {
         return {
           from: () => ({
-            where: async () => [
-              { action: "sold", occurredAt: new Date() },
-            ],
+            innerJoin: () => ({
+              where: async () => [
+                {
+                  unitId: UNIT_ID,
+                  action: "sold",
+                  occurredAt: new Date(),
+                  summary: "Menandai 1 unit terjual pada Griya Asri",
+                  currentUnitsBooked: 0,
+                },
+              ],
+            }),
           }),
         };
       }

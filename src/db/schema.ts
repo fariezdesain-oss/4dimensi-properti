@@ -115,6 +115,8 @@ export const projects = pgTable(
     index("projects_area_idx").on(table.area),
     index("projects_housing_type_idx").on(table.housingType),
     index("projects_status_idx").on(table.status),
+    index("projects_developer_id_idx").on(table.developerId),
+    index("projects_updated_at_idx").on(table.updatedAt),
   ]
 );
 
@@ -150,6 +152,13 @@ export const unitListings = pgTable(
     index("unit_listings_project_id_idx").on(table.projectId),
     index("unit_listings_building_status_idx").on(table.buildingStatus),
     index("unit_listings_price_idx").on(table.price),
+    uniqueIndex("unit_listings_project_block_code_uidx")
+      .on(
+        table.projectId,
+        sql`coalesce(lower(trim(${table.blockName})), '')`,
+        sql`lower(trim(${table.unitCode}))`
+      )
+      .where(sql`${table.unitCode} IS NOT NULL`),
     check(
       "unit_listings_stock_check",
       sql`${table.unitsTotal} >= 0 AND ${table.unitsAvailable} >= 0 AND ${table.unitsBooked} >= 0 AND (${table.unitsAvailable} + ${table.unitsBooked}) <= ${table.unitsTotal}`
@@ -181,7 +190,10 @@ export const paymentOptions = pgTable(
       .$onUpdate(() => new Date())
       .notNull(),
   },
-  (table) => [index("payment_options_project_id_idx").on(table.projectId)]
+  (table) => [
+    index("payment_options_project_id_idx").on(table.projectId),
+    index("payment_options_unit_listing_id_idx").on(table.unitListingId),
+  ]
 );
 
 export const photos = pgTable(
@@ -212,6 +224,7 @@ export const photos = pgTable(
   (table) => [
     index("photos_project_id_idx").on(table.projectId),
     index("photos_unit_listing_id_idx").on(table.unitListingId),
+    index("photos_cloudinary_public_id_idx").on(table.cloudinaryPublicId),
     check(
       "photos_target_check",
       sql`${table.projectId} IS NOT NULL OR ${table.unitListingId} IS NOT NULL`
@@ -274,7 +287,14 @@ export const activityLog = pgTable(
     summary: text("summary").notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
-  (table) => [index("activity_log_created_at_idx").on(table.createdAt)]
+  (table) => [
+    index("activity_log_created_at_idx").on(table.createdAt),
+    index("activity_log_entity_action_created_idx").on(
+      table.entityType,
+      table.action,
+      table.createdAt
+    ),
+  ]
 );
 
 export const notifications = pgTable(
@@ -300,6 +320,10 @@ export const notifications = pgTable(
   (table) => [
     index("notifications_created_at_idx").on(table.createdAt),
     index("notifications_target_user_idx").on(table.targetUserId),
+    index("notifications_target_user_created_idx").on(
+      table.targetUserId,
+      table.createdAt
+    ),
   ]
 );
 
@@ -335,19 +359,23 @@ export const appSettings = pgTable("app_settings", {
     .notNull(),
 });
 
-export const pushSubscriptions = pgTable("push_subscriptions", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  userId: text("user_id")
-    .notNull()
-    .references(() => user.id, { onDelete: "cascade" }),
-  endpoint: text("endpoint").notNull().unique(),
-  keys: jsonb("keys").$type<{ p256dh: string; auth: string }>().notNull(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at")
-    .defaultNow()
-    .$onUpdate(() => new Date())
-    .notNull(),
-});
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull().unique(),
+    keys: jsonb("keys").$type<{ p256dh: string; auth: string }>().notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [index("push_subscriptions_user_id_idx").on(table.userId)]
+);
 
 export const projectBrochures = pgTable(
   "project_brochures",
@@ -462,6 +490,7 @@ export const projectUnitAssets = pgTable(
   (table) => [
     index("project_unit_assets_project_id_idx").on(table.projectId),
     index("project_unit_assets_project_kind_idx").on(table.projectId, table.kind),
+    index("project_unit_assets_public_id_idx").on(table.cloudinaryPublicId),
   ]
 );
 

@@ -173,17 +173,21 @@ export const unitListingSchema = z
       .number()
       .int("Jumlah total unit harus bilangan bulat.")
       .min(0, "Jumlah total unit tidak boleh negatif.")
+      .max(2_147_483_647, "Jumlah total unit melebihi batas maksimum.")
       .default(1),
     unitsAvailable: z.coerce
       .number()
       .int("Stok tersedia harus bilangan bulat.")
       .min(0, "Stok tersedia tidak boleh negatif.")
+      .max(2_147_483_647, "Stok tersedia melebihi batas maksimum.")
       .default(1),
     price: z.preprocess(
       preprocessMoney,
       z.coerce
         .number()
+        .int("Harga harus berupa bilangan bulat.")
         .nonnegative("Harga tidak boleh negatif.")
+        .max(999_999_999_999_999, "Harga melebihi batas maksimum.")
         .nullable()
         .optional()
     ),
@@ -254,7 +258,9 @@ export const batchUnitItemSchema = z.object({
     preprocessMoney,
     z.coerce
       .number()
+      .int("Harga harus berupa bilangan bulat.")
       .nonnegative("Harga tidak boleh negatif.")
+      .max(999_999_999_999_999, "Harga melebihi batas maksimum.")
       .nullable()
       .optional()
   ),
@@ -293,7 +299,13 @@ export const paymentOptionSchema = z.object({
   }),
   downPayment: z.preprocess(
     preprocessMoney,
-    z.coerce.number().nonnegative("DP tidak boleh negatif.").nullable().optional()
+    z.coerce
+      .number()
+      .int("DP harus berupa bilangan bulat.")
+      .nonnegative("DP tidak boleh negatif.")
+      .max(999_999_999_999_999, "DP melebihi batas maksimum.")
+      .nullable()
+      .optional()
   ),
   tenorMonths: z.preprocess(
     (val) => (val === "" || val === null || val === undefined ? null : val),
@@ -301,6 +313,7 @@ export const paymentOptionSchema = z.object({
       .number()
       .int("Tenor harus bilangan bulat (bulan).")
       .positive("Tenor minimal 1 bulan.")
+      .max(2_147_483_647, "Tenor melebihi batas maksimum.")
       .nullable()
       .optional()
   ),
@@ -308,7 +321,9 @@ export const paymentOptionSchema = z.object({
     preprocessMoney,
     z.coerce
       .number()
+      .int("Estimasi cicilan harus berupa bilangan bulat.")
       .nonnegative("Estimasi cicilan tidak boleh negatif.")
+      .max(999_999_999_999_999, "Estimasi cicilan melebihi batas maksimum.")
       .nullable()
       .optional()
   ),

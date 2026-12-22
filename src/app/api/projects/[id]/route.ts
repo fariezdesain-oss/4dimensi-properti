@@ -18,7 +18,10 @@ import {
   extractOwnedBrochureCloudinaryPublicIds,
   findUnusedBrochureCloudinaryPublicIds,
 } from "@/lib/brochure/cloudinary-assets";
-import { deleteCloudinaryAsset } from "@/lib/cloudinary";
+import {
+  deleteCloudinaryAsset,
+  isSafeProjectAssetPublicId,
+} from "@/lib/cloudinary";
 import {
   getHighResUrl,
   getOriginalCrispUrl,
@@ -185,16 +188,13 @@ export async function PATCH(
     return zodErrorResponse(parsed.error);
   }
 
-  const [existing] = await db
-    .select()
-    .from(projects)
-    .where(eq(projects.id, projectId))
-    .limit(1);
-
-  if (!existing) {
+  if (
+    parsed.data.siteplan?.cloudinaryPublicId &&
+    !isSafeProjectAssetPublicId(parsed.data.siteplan.cloudinaryPublicId)
+  ) {
     return NextResponse.json(
-      { error: "Perumahan tidak ditemukan." },
-      { status: 404 }
+      { error: "ID aset siteplan tidak diizinkan untuk perumahan." },
+      { status: 400 }
     );
   }
 
@@ -214,59 +214,82 @@ export async function PATCH(
 
   const incomingSiteplan = parsed.data.siteplan;
   const shouldRemoveSiteplan = Boolean(parsed.data.removeSiteplan);
-  let nextSiteplanUrl = existing.siteplanUrl;
-  let nextSiteplanPublicId = existing.siteplanPublicId;
-  let oldSiteplanToDelete: string | null = null;
 
-  if (incomingSiteplan) {
-    nextSiteplanUrl = incomingSiteplan.url;
-    nextSiteplanPublicId = incomingSiteplan.cloudinaryPublicId;
+  const txResult = await db.transaction(async (tx) => {
+    if (typeof tx.execute === "function") {
+      await tx.execute(
+        sql`SELECT id FROM projects WHERE id = ${projectId} FOR UPDATE`
+      );
+    }
+
+    const [existing] = await tx
+      .select()
+      .from(projects)
+      .where(eq(projects.id, projectId))
+      .limit(1);
+
+    if (!existing) {
+      return null;
+    }
+
+    let nextSiteplanUrl = existing.siteplanUrl;
+    let nextSiteplanPublicId = existing.siteplanPublicId;
+    let oldSiteplanToDelete: string | null = null;
+
+    if (incomingSiteplan) {
+      nextSiteplanUrl = incomingSiteplan.url;
+      nextSiteplanPublicId = incomingSiteplan.cloudinaryPublicId;
+      if (
+        existing.siteplanPublicId &&
+        existing.siteplanPublicId !== incomingSiteplan.cloudinaryPublicId
+      ) {
+        oldSiteplanToDelete = existing.siteplanPublicId;
+      }
+    } else if (shouldRemoveSiteplan || incomingSiteplan === null) {
+      if (existing.siteplanPublicId) {
+        oldSiteplanToDelete = existing.siteplanPublicId;
+      }
+      nextSiteplanUrl = null;
+      nextSiteplanPublicId = null;
+    }
+
+    const updateSet: Partial<typeof projects.$inferInsert> = {
+      updatedBy: session.user.id,
+      updatedAt: new Date(),
+    };
+    if (parsed.data.name !== undefined) updateSet.name = parsed.data.name;
+    if (parsed.data.developerId !== undefined) {
+      updateSet.developerId = parsed.data.developerId;
+    }
+    if (parsed.data.area !== undefined) updateSet.area = parsed.data.area;
+    if (parsed.data.address !== undefined) {
+      updateSet.address = parsed.data.address;
+    }
+    if (parsed.data.mapsUrl !== undefined) {
+      updateSet.mapsUrl = parsed.data.mapsUrl;
+    }
+    if (parsed.data.hideMaps !== undefined) {
+      updateSet.hideMaps = parsed.data.hideMaps;
+    }
+    if (parsed.data.housingType !== undefined) {
+      updateSet.housingType = parsed.data.housingType;
+    }
+    if (parsed.data.status !== undefined) updateSet.status = parsed.data.status;
+    if (parsed.data.description !== undefined) {
+      updateSet.description = parsed.data.description;
+    }
     if (
-      existing.siteplanPublicId &&
-      existing.siteplanPublicId !== incomingSiteplan.cloudinaryPublicId
+      incomingSiteplan !== undefined ||
+      shouldRemoveSiteplan ||
+      incomingSiteplan === null
     ) {
-      oldSiteplanToDelete = existing.siteplanPublicId;
+      updateSet.siteplanUrl = nextSiteplanUrl;
+      updateSet.siteplanPublicId = nextSiteplanPublicId;
     }
-  } else if (shouldRemoveSiteplan || incomingSiteplan === null) {
-    if (existing.siteplanPublicId) {
-      oldSiteplanToDelete = existing.siteplanPublicId;
-    }
-    nextSiteplanUrl = null;
-    nextSiteplanPublicId = null;
-  }
 
-  const updated = await db.transaction(async (tx) => {
     const [row] = await tx
       .update(projects)
-      .set({
-        name: parsed.data.name ?? existing.name,
-        developerId:
-          parsed.data.developerId !== undefined
-            ? parsed.data.developerId
-            : existing.developerId,
-        area: parsed.data.area ?? existing.area,
-        address:
-          parsed.data.address !== undefined
-            ? parsed.data.address
-            : existing.address,
-        mapsUrl:
-          parsed.data.mapsUrl !== undefined
-            ? parsed.data.mapsUrl
-            : existing.mapsUrl,
-        hideMaps:
-          parsed.data.hideMaps !== undefined
-            ? parsed.data.hideMaps
-            : existing.hideMaps,
-        housingType: parsed.data.housingType ?? existing.housingType,
-        status: parsed.data.status ?? existing.status,
-        description:
-          parsed.data.description !== undefined
-            ? parsed.data.description
-            : existing.description,
-        siteplanUrl: nextSiteplanUrl,
-        siteplanPublicId: nextSiteplanPublicId,
-        updatedBy: session.user.id,
-      })
+      .set(updateSet)
       .where(eq(projects.id, projectId))
       .returning();
 
@@ -283,6 +306,17 @@ export async function PATCH(
             isNull(paymentOptions.unitListingId)
           )
         );
+
+      const prevByMethod = new Map(
+        existingPayments.map((p) => [
+          p.method,
+          {
+            downPayment: p.downPayment,
+            tenorMonths: p.tenorMonths,
+            installmentEstimate: p.installmentEstimate,
+          },
+        ])
+      );
 
       const methodsToSave =
         parsed.data.paymentMethods !== undefined
@@ -304,15 +338,18 @@ export async function PATCH(
 
       if (methodsToSave.length > 0) {
         await tx.insert(paymentOptions).values(
-          methodsToSave.map((method, idx) => ({
-            projectId,
-            unitListingId: null,
-            method,
-            downPayment: null,
-            tenorMonths: null,
-            installmentEstimate: null,
-            notes: idx === 0 ? notesToSave : null,
-          }))
+          methodsToSave.map((method, idx) => {
+            const preserved = prevByMethod.get(method);
+            return {
+              projectId,
+              unitListingId: null,
+              method,
+              downPayment: preserved?.downPayment ?? null,
+              tenorMonths: preserved?.tenorMonths ?? null,
+              installmentEstimate: preserved?.installmentEstimate ?? null,
+              notes: idx === 0 ? notesToSave : null,
+            };
+          })
         );
       }
     }
@@ -328,8 +365,17 @@ export async function PATCH(
       tx
     );
 
-    return row;
+    return { row, oldSiteplanToDelete };
   });
+
+  if (!txResult) {
+    return NextResponse.json(
+      { error: "Perumahan tidak ditemukan." },
+      { status: 404 }
+    );
+  }
+
+  const { row: updated, oldSiteplanToDelete } = txResult;
 
   if (oldSiteplanToDelete) {
     await deleteCloudinaryAsset(oldSiteplanToDelete);
@@ -407,7 +453,13 @@ export async function DELETE(
         .where(eq(projectBrochures.projectId, projectId)),
     ]);
 
-    await tx.delete(projects).where(eq(projects.id, projectId));
+    const deletedRows = await tx
+      .delete(projects)
+      .where(eq(projects.id, projectId))
+      .returning({ id: projects.id });
+    if (Array.isArray(deletedRows) && deletedRows.length === 0) {
+      return null;
+    }
     await tx
       .update(publicCatalogShares)
       .set({
@@ -444,6 +496,13 @@ export async function DELETE(
       brochureRows,
     };
   });
+
+  if (!deleted) {
+    return NextResponse.json(
+      { error: "Perumahan tidak ditemukan." },
+      { status: 404 }
+    );
+  }
 
   const idsToDelete = new Set<string>();
 

@@ -2,7 +2,10 @@ import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { appSettings } from "@/db/schema";
-import { extractOwnedCloudinaryPublicId } from "@/lib/cloudinary";
+import {
+  extractOwnedCloudinaryPublicId,
+  isOwnedCloudinaryUrl,
+} from "@/lib/cloudinary";
 import { requireApiSession } from "@/lib/session";
 import {
   isValidWatermarkLogoUrl,
@@ -12,6 +15,14 @@ import {
 } from "@/lib/watermark-config";
 
 export const dynamic = "force-dynamic";
+
+const ALLOWED_WATERMARK_MIMES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/avif",
+  "image/gif",
+]);
 
 export async function GET(request: Request) {
   const { session, errorResponse } = await requireApiSession(request.headers);
@@ -32,6 +43,13 @@ export async function GET(request: Request) {
     );
   }
 
+  if (!isOwnedCloudinaryUrl(logoUrl)) {
+    return NextResponse.json(
+      { error: "Sumber logo watermark bukan dari Cloudinary resmi." },
+      { status: 403 }
+    );
+  }
+
   const ownedId = extractOwnedCloudinaryPublicId(
     logoUrl,
     WATERMARK_CLOUDINARY_FOLDER
@@ -44,7 +62,11 @@ export async function GET(request: Request) {
   }
 
   try {
-    const upstream = await fetch(logoUrl, { cache: "no-store" });
+    const upstream = await fetch(logoUrl, {
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(8_000),
+    });
     if (!upstream.ok) {
       return NextResponse.json(
         { error: "Gagal mengambil file logo watermark dari penyimpanan." },
@@ -52,12 +74,12 @@ export async function GET(request: Request) {
       );
     }
 
-    const contentType =
-      upstream.headers.get("content-type")?.trim() || "image/png";
-    if (!contentType.startsWith("image/")) {
+    const rawContentType = upstream.headers.get("content-type") ?? "";
+    const mimeType = rawContentType.split(";")[0]?.trim().toLowerCase() ?? "";
+    if (!ALLOWED_WATERMARK_MIMES.has(mimeType)) {
       return NextResponse.json(
-        { error: "File logo watermark bukan gambar valid." },
-        { status: 502 }
+        { error: "File logo watermark harus berupa gambar raster yang valid." },
+        { status: 415 }
       );
     }
 
@@ -65,7 +87,8 @@ export async function GET(request: Request) {
     return new NextResponse(arrayBuffer, {
       status: 200,
       headers: {
-        "Content-Type": contentType,
+        "Content-Type": mimeType,
+        "X-Content-Type-Options": "nosniff",
         "Cache-Control": "private, max-age=300",
         Vary: "Cookie",
       },

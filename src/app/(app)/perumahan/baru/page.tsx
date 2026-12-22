@@ -79,7 +79,31 @@ export default function PerumahanBaruPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const cameraFallbackInputRef = useRef<HTMLInputElement | null>(null);
+  const blobUrlsRef = useRef<Set<string>>(new Set());
   const [cameraOpen, setCameraOpen] = useState(false);
+
+  const trackBlobUrl = useCallback((url: string) => {
+    if (url.startsWith("blob:")) {
+      blobUrlsRef.current.add(url);
+    }
+    return url;
+  }, []);
+
+  const revokeBlobUrl = useCallback((url: string | null | undefined) => {
+    if (!url || !url.startsWith("blob:")) return;
+    blobUrlsRef.current.delete(url);
+    URL.revokeObjectURL(url);
+  }, []);
+
+  useEffect(() => {
+    const activeUrls = blobUrlsRef.current;
+    return () => {
+      for (const url of activeUrls) {
+        URL.revokeObjectURL(url);
+      }
+      activeUrls.clear();
+    };
+  }, []);
 
   const [devModalOpen, setDevModalOpen] = useState(false);
   const [savingDev, setSavingDev] = useState(false);
@@ -119,10 +143,14 @@ export default function PerumahanBaruPage() {
     }
 
     const prevPublicId = coverPhoto?.cloudinaryPublicId;
+    const prevPreviewUrl = coverPhoto?.previewUrl;
     setErrorMsg(null);
     setUploadingPhoto(true);
     setPhotoStatusMsg("Mengompres foto sampul (kualitas HD hingga 2560 px)...");
-    const previewUrl = URL.createObjectURL(file);
+    const previewUrl = trackBlobUrl(URL.createObjectURL(file));
+    if (prevPreviewUrl && prevPreviewUrl !== previewUrl) {
+      revokeBlobUrl(prevPreviewUrl);
+    }
 
     setCoverPhoto({
       cloudinaryPublicId: `draft-${Date.now()}`,
@@ -135,8 +163,13 @@ export default function PerumahanBaruPage() {
         file,
         folder: "data-properti/covers",
         assetCategory: "property_photo",
+        createPreviewUrl: true,
         onProgress: (info) => setPhotoStatusMsg(info.message),
       });
+      if (uploaded.previewBlobUrl && uploaded.previewBlobUrl !== previewUrl) {
+        trackBlobUrl(uploaded.previewBlobUrl);
+        revokeBlobUrl(previewUrl);
+      }
       draftUploads.replace(prevPublicId, uploaded.cloudinaryPublicId);
       setCoverPhoto({
         cloudinaryPublicId: uploaded.cloudinaryPublicId,
@@ -151,6 +184,7 @@ export default function PerumahanBaruPage() {
           : `Foto sampul terkompres (${uploaded.compressedSizeKb} KB) siap disimpan.`
       );
     } catch (err) {
+      revokeBlobUrl(previewUrl);
       setCoverPhoto(null);
       setPhotoStatusMsg(null);
       setErrorMsg(
@@ -181,10 +215,14 @@ export default function PerumahanBaruPage() {
     }
 
     const prevPublicId = siteplanDraft?.cloudinaryPublicId;
+    const prevPreviewUrl = siteplanDraft?.previewUrl;
     setErrorMsg(null);
     setUploadingSiteplan(true);
     setSiteplanStatusMsg("Mengompres gambar siteplan (HD hingga 2560 px)...");
-    const previewUrl = URL.createObjectURL(file);
+    const previewUrl = trackBlobUrl(URL.createObjectURL(file));
+    if (prevPreviewUrl && prevPreviewUrl !== previewUrl) {
+      revokeBlobUrl(prevPreviewUrl);
+    }
     setSiteplanDraft({
       cloudinaryPublicId: `draft-sp-${Date.now()}`,
       url: previewUrl,
@@ -196,8 +234,13 @@ export default function PerumahanBaruPage() {
         file,
         folder: "data-properti/siteplans",
         assetCategory: "siteplan",
+        createPreviewUrl: true,
         onProgress: (info) => setSiteplanStatusMsg(info.message),
       });
+      if (uploaded.previewBlobUrl && uploaded.previewBlobUrl !== previewUrl) {
+        trackBlobUrl(uploaded.previewBlobUrl);
+        revokeBlobUrl(previewUrl);
+      }
       draftUploads.replace(prevPublicId, uploaded.cloudinaryPublicId);
       setSiteplanDraft({
         cloudinaryPublicId: uploaded.cloudinaryPublicId,
@@ -212,6 +255,7 @@ export default function PerumahanBaruPage() {
           : `Siteplan resolusi asli (${uploaded.compressedSizeKb} KB) siap disimpan.`
       );
     } catch (err) {
+      revokeBlobUrl(previewUrl);
       setSiteplanDraft(null);
       setSiteplanStatusMsg(null);
       setErrorMsg(
@@ -817,14 +861,16 @@ export default function PerumahanBaruPage() {
           </Link>
           <button
             type="submit"
-            disabled={saving || uploadingPhoto}
+            disabled={saving || uploadingPhoto || uploadingSiteplan}
             className="vk-btn vk-btn--primary vk-btn--lg flex-1 sm:flex-none sm:min-w-[184px] sm:px-6"
           >
             {uploadingPhoto
               ? "Mengunggah Foto..."
-              : saving
-                ? "Menyimpan..."
-                : "Simpan Perumahan"}
+              : uploadingSiteplan
+                ? "Mengunggah Siteplan..."
+                : saving
+                  ? "Menyimpan..."
+                  : "Simpan Perumahan"}
           </button>
         </div>
       </form>

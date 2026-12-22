@@ -4,8 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   buildGoogleSheetRows,
   createGoogleServiceAccountJwt,
+  getGoogleServiceAccountEmail,
   getGoogleSheetCredentials,
+  parseGoogleSheetId,
   pushRowsToGoogleSheet,
+  sanitizeSheetCell,
 } from "./google-sheets";
 
 const { mockRequireApiSession } = vi.hoisted(() => ({
@@ -116,7 +119,7 @@ describe("Google Sheets One-Way Export (T-039)", () => {
     expect(rows[1][14]).toContain("KPR");
   });
 
-  it("menandatangani JWT RS256 dan menulis satu arah ke Sheets API (clear lalu PUT)", async () => {
+  it("menandatangani JWT RS256 dan menulis satu arah ke Sheets API (PUT RAW dulu lalu clear sisa baris)", async () => {
     const { privateKey } = crypto.generateKeyPairSync("rsa", {
       modulusLength: 2048,
       publicKeyEncoding: { type: "spki", format: "pem" },
@@ -151,8 +154,55 @@ describe("Google Sheets One-Way Export (T-039)", () => {
 
     expect(result.updatedRows).toBe(2);
     expect(mockFetch).toHaveBeenCalledTimes(3);
-    expect(String(mockFetch.mock.calls[1][0])).toContain(":clear");
-    expect((mockFetch.mock.calls[2][1] as RequestInit).method).toBe("PUT");
+    expect(String(mockFetch.mock.calls[1][0])).toContain(
+      "valueInputOption=RAW"
+    );
+    expect((mockFetch.mock.calls[1][1] as RequestInit).method).toBe("PUT");
+    expect((mockFetch.mock.calls[1][1] as RequestInit).signal).toBeDefined();
+    expect(String(mockFetch.mock.calls[2][0])).toContain("/values/A3:O:clear");
+    expect((mockFetch.mock.calls[2][1] as RequestInit).method).toBe("POST");
+    expect((mockFetch.mock.calls[2][1] as RequestInit).signal).toBeDefined();
+  });
+
+  it("menetralkan prefix formula spreadsheet untuk mencegah formula injection", () => {
+    expect(sanitizeSheetCell("=CMD|' /C calc'!A0")).toBe(
+      "'=CMD|' /C calc'!A0"
+    );
+    expect(sanitizeSheetCell("+SUM(A1:A2)")).toBe("'+SUM(A1:A2)");
+    expect(sanitizeSheetCell("-10")).toBe("'-10");
+    expect(sanitizeSheetCell("@import")).toBe("'@import");
+    expect(sanitizeSheetCell("Griya Asri")).toBe("Griya Asri");
+  });
+
+  it("mem-parsing URL atau ID Google Sheet dan mendukung override per-akun", () => {
+    const validId = "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms";
+    expect(
+      parseGoogleSheetId(
+        `https://docs.google.com/spreadsheets/d/${validId}/edit#gid=0`
+      )
+    ).toBe(validId);
+    expect(parseGoogleSheetId(validId)).toBe(validId);
+    expect(parseGoogleSheetId("https://evil.com/spreadsheets/d/" + validId)).toBeNull();
+    expect(parseGoogleSheetId("terlalu-pendek")).toBeNull();
+
+    const { privateKey } = crypto.generateKeyPairSync("rsa", {
+      modulusLength: 2048,
+      publicKeyEncoding: { type: "spki", format: "pem" },
+      privateKeyEncoding: { type: "pkcs8", format: "pem" },
+    });
+    process.env.GOOGLE_SERVICE_ACCOUNT_JSON = JSON.stringify({
+      client_email: "bot@4dimensi.iam.gserviceaccount.com",
+      private_key: privateKey,
+    });
+    process.env.GOOGLE_SHEET_ID = "default-env-sheet-id-123456";
+
+    expect(getGoogleServiceAccountEmail()).toBe(
+      "bot@4dimensi.iam.gserviceaccount.com"
+    );
+    expect(getGoogleSheetCredentials(validId).sheetId).toBe(validId);
+    expect(getGoogleSheetCredentials(null).sheetId).toBe(
+      "default-env-sheet-id-123456"
+    );
   });
 });
 

@@ -1,4 +1,5 @@
 import { eq, sql } from "drizzle-orm";
+import { after } from "next/server";
 import { db, type Database } from "@/db";
 import {
   appSettings,
@@ -117,10 +118,20 @@ export function getNotificationTargetUrl(
   }
 }
 
-export function dispatchWebPushNotifications(
+async function runInBackground(task: () => Promise<void>): Promise<void> {
+  try {
+    after(task);
+  } catch {
+    // Fallback aman saat dipanggil di luar konteks request Next.js (mis. unit test)
+    await task();
+  }
+}
+
+export async function dispatchWebPushNotifications(
   rows: CreateNotificationInput[]
-): void {
-  for (const row of rows) {
+): Promise<void> {
+  if (rows.length === 0) return;
+  const tasks = rows.map((row) => {
     const payload = {
       title: getNotificationTitle(row.type, row.projectName),
       body: row.message,
@@ -129,12 +140,18 @@ export function dispatchWebPushNotifications(
       type: row.type,
     };
     const targetUserId = row.targetUserId?.trim();
-    if (targetUserId) {
-      void sendWebPushToUser(targetUserId, payload);
-    } else {
-      void sendWebPushToAllSubscribers(payload);
-    }
-  }
+    return targetUserId
+      ? sendWebPushToUser(targetUserId, payload)
+      : sendWebPushToAllSubscribers(payload);
+  });
+  await Promise.allSettled(tasks);
+}
+
+export async function scheduleWebPushNotifications(
+  rows: CreateNotificationInput[]
+): Promise<void> {
+  if (rows.length === 0) return;
+  await runInBackground(() => dispatchWebPushNotifications(rows));
 }
 
 export async function createAndPushNotifications(
@@ -153,12 +170,12 @@ export async function createAndPushNotifications(
         message: row.message,
       }))
     );
-  } catch {
-    // Jangan gagalkan respons API utama bila pencatatan notifikasi / mock DB tidak tersedia
+  } catch (err) {
+    console.error("[notifications] gagal menyimpan notifikasi:", err);
     return;
   }
 
-  dispatchWebPushNotifications(rows);
+  await scheduleWebPushNotifications(rows);
 }
 
 export async function checkAndPushProjectLowStock(params: {

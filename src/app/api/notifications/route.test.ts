@@ -5,10 +5,12 @@ const {
   mockRequireApiSession,
   mockSelect,
   mockInsert,
+  mockExecute,
 } = vi.hoisted(() => ({
   mockRequireApiSession: vi.fn(),
   mockSelect: vi.fn(),
   mockInsert: vi.fn(),
+  mockExecute: vi.fn(),
 }));
 
 vi.mock("@/lib/session", () => ({
@@ -19,6 +21,7 @@ vi.mock("@/db", () => ({
   db: {
     select: mockSelect,
     insert: mockInsert,
+    execute: mockExecute,
   },
 }));
 
@@ -105,6 +108,13 @@ describe("API Notifikasi & Status Baca per Sales (T-039)", () => {
       })
       .mockReturnValueOnce({
         from: () => ({
+          leftJoin: () => ({
+            where: async () => [{ totalCount: 2, unreadCount: 1 }],
+          }),
+        }),
+      })
+      .mockReturnValueOnce({
+        from: () => ({
           where: () => ({
             limit: async () => [{ value: "4" }],
           }),
@@ -157,15 +167,8 @@ describe("API Notifikasi & Status Baca per Sales (T-039)", () => {
     expect(singleRes.status).toBe(200);
     expect(onConflictSpy).toHaveBeenCalledTimes(1);
 
-    mockSelect.mockReturnValueOnce({
-      from: () => ({
-        where: async () => [{ id: NOTIF_ID }],
-      }),
-    });
-    mockInsert.mockReturnValueOnce({
-      values: () => ({
-        onConflictDoNothing: onConflictSpy,
-      }),
+    mockExecute.mockResolvedValueOnce({
+      rows: [{ notification_id: NOTIF_ID }],
     });
 
     const allRes = await postReadNotifications(
@@ -175,7 +178,9 @@ describe("API Notifikasi & Status Baca per Sales (T-039)", () => {
       })
     );
     expect(allRes.status).toBe(200);
-    expect(onConflictSpy).toHaveBeenCalledTimes(2);
+    const allJson = (await allRes.json()) as { markedCount: number };
+    expect(allJson.markedCount).toBe(1);
+    expect(mockExecute).toHaveBeenCalledTimes(1);
   });
 
   it("mengembalikan HTTP 404 saat mencoba menandai baca notifikasi privat milik akun lain", async () => {

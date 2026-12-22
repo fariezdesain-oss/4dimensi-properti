@@ -1,5 +1,6 @@
 import type { PrecacheEntry, RuntimeCaching, SerwistGlobalConfig } from "serwist";
 import {
+  CacheableResponsePlugin,
   CacheFirst,
   ExpirationPlugin,
   NetworkFirst,
@@ -33,6 +34,8 @@ const catalogRuntimeCaching: RuntimeCaching[] = [
   {
     matcher: ({ url: { pathname } }) =>
       pathname.startsWith("/api/auth/") ||
+      pathname.startsWith("/api/admin/") ||
+      pathname.startsWith("/api/account/") ||
       pathname.startsWith("/api/mcp") ||
       pathname.startsWith("/api/upload-sign") ||
       pathname.startsWith("/api/notifications") ||
@@ -41,17 +44,24 @@ const catalogRuntimeCaching: RuntimeCaching[] = [
       pathname.startsWith("/api/export/") ||
       pathname.startsWith("/api/push/") ||
       pathname.startsWith("/api/public/") ||
+      pathname.startsWith("/api/photos") ||
+      pathname.startsWith("/api/units") ||
+      pathname.startsWith("/api/payments") ||
       pathname === "/api/projects/my-layouts" ||
       pathname.startsWith("/api/catalog/public-share") ||
-      /^\/api\/projects\/[^/]+\/(brochure|public-share|unit-assets|units\/batch)(?:\/|$)/.test(
+      /^\/api\/projects\/[^/]+\/(brochure|public-share|unit-assets|units\/batch|download-images)(?:\/|$)/.test(
         pathname
       ),
     handler: new NetworkOnly(),
   },
   {
     matcher: ({ url: { pathname } }) =>
-      pathname.startsWith("/pengaturan/mcp") ||
-      pathname.startsWith("/pengaturan/watermark") ||
+      pathname === "/pengaturan" ||
+      pathname.startsWith("/pengaturan/") ||
+      pathname === "/notifikasi" ||
+      pathname.startsWith("/notifikasi/") ||
+      pathname === "/menunggu-persetujuan" ||
+      pathname.startsWith("/menunggu-persetujuan/") ||
       pathname.startsWith("/masuk") ||
       pathname.startsWith("/daftar") ||
       pathname.startsWith("/brosur/") ||
@@ -69,8 +79,11 @@ const catalogRuntimeCaching: RuntimeCaching[] = [
         pathname.startsWith("/api/history")),
     handler: new NetworkFirst({
       cacheName: "catalog-read-apis",
-      networkTimeoutSeconds: 4,
+      networkTimeoutSeconds: 10,
       plugins: [
+        new CacheableResponsePlugin({
+          statuses: [200],
+        }),
         new ExpirationPlugin({
           maxEntries: 64,
           maxAgeSeconds: 86400,
@@ -78,6 +91,11 @@ const catalogRuntimeCaching: RuntimeCaching[] = [
         }),
       ],
     }),
+  },
+  {
+    matcher: ({ sameOrigin, url: { pathname } }) =>
+      sameOrigin && pathname.startsWith("/api/"),
+    handler: new NetworkOnly(),
   },
   {
     matcher: ({ sameOrigin, url: { pathname } }) =>
@@ -273,6 +291,48 @@ swScope.addEventListener("notificationclick", (rawEvent) => {
         }
       }
       await swScope.clients.openWindow(targetUrl);
+    })()
+  );
+});
+
+interface PushSubscriptionChangeEventLike extends Event {
+  oldSubscription?: PushSubscription;
+  newSubscription?: PushSubscription;
+  waitUntil: (promise: Promise<unknown>) => void;
+}
+
+swScope.addEventListener("pushsubscriptionchange", (rawEvent) => {
+  const event = rawEvent as PushSubscriptionChangeEventLike;
+  event.waitUntil(
+    (async () => {
+      try {
+        let nextSubscription = event.newSubscription ?? null;
+        if (!nextSubscription && swScope.registration.pushManager) {
+          const oldOptions = event.oldSubscription?.options;
+          if (oldOptions?.applicationServerKey) {
+            nextSubscription = await swScope.registration.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: oldOptions.applicationServerKey,
+            });
+          }
+        }
+        if (!nextSubscription) return;
+        const json = nextSubscription.toJSON();
+        if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) return;
+        await fetch("/api/push/subscribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            endpoint: json.endpoint,
+            keys: {
+              p256dh: json.keys.p256dh,
+              auth: json.keys.auth,
+            },
+          }),
+        });
+      } catch {
+        // Biarkan senyap; client akan menyinkronkan ulang saat aplikasi dibuka
+      }
     })()
   );
 });

@@ -17,6 +17,11 @@ interface AccessibleModalProps {
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+const openModalStack: string[] = [];
+let bodyScrollLockCount = 0;
+let savedHtmlOverflow = "";
+let savedBodyOverflow = "";
+
 export function AccessibleModal({
   open,
   onClose,
@@ -39,10 +44,14 @@ export function AccessibleModal({
     if (!open) return;
 
     previousFocusRef.current = document.activeElement as HTMLElement | null;
-    const prevHtmlOverflow = document.documentElement.style.overflow;
-    const prevBodyOverflow = document.body.style.overflow;
-    document.documentElement.style.overflow = "hidden";
-    document.body.style.overflow = "hidden";
+    openModalStack.push(titleId);
+    if (bodyScrollLockCount === 0) {
+      savedHtmlOverflow = document.documentElement.style.overflow;
+      savedBodyOverflow = document.body.style.overflow;
+      document.documentElement.style.overflow = "hidden";
+      document.body.style.overflow = "hidden";
+    }
+    bodyScrollLockCount += 1;
     window.dispatchEvent(new CustomEvent("vk:modal-lock", { detail: { delta: 1 } }));
 
     const focusTimer = window.setTimeout(() => {
@@ -65,6 +74,7 @@ export function AccessibleModal({
     }, 0);
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (openModalStack[openModalStack.length - 1] !== titleId) return;
       if (event.key === "Escape") {
         event.preventDefault();
         onCloseRef.current();
@@ -95,12 +105,19 @@ export function AccessibleModal({
     return () => {
       window.clearTimeout(focusTimer);
       document.removeEventListener("keydown", handleKeyDown);
-      document.documentElement.style.overflow = prevHtmlOverflow;
-      document.body.style.overflow = prevBodyOverflow;
+      const stackIdx = openModalStack.lastIndexOf(titleId);
+      if (stackIdx !== -1) {
+        openModalStack.splice(stackIdx, 1);
+      }
+      bodyScrollLockCount = Math.max(0, bodyScrollLockCount - 1);
+      if (bodyScrollLockCount === 0) {
+        document.documentElement.style.overflow = savedHtmlOverflow;
+        document.body.style.overflow = savedBodyOverflow;
+      }
       window.dispatchEvent(new CustomEvent("vk:modal-lock", { detail: { delta: -1 } }));
       previousFocusRef.current?.focus();
     };
-  }, [open]);
+  }, [open, titleId]);
 
   if (!open || typeof document === "undefined") return null;
 

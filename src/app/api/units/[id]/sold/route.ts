@@ -11,8 +11,8 @@ import { logActivity } from "@/lib/activity";
 import { validateUuid } from "@/lib/api-utils";
 import {
   buildProjectLowStockMessage,
-  dispatchWebPushNotifications,
   getLowStockThreshold,
+  scheduleWebPushNotifications,
   type CreateNotificationInput,
 } from "@/lib/notifications";
 import { serializeUnitListing, syncProjectStatus } from "@/lib/project-status";
@@ -321,7 +321,7 @@ export async function POST(
     );
   }
 
-  dispatchWebPushNotifications(txResult.notifRows);
+  await scheduleWebPushNotifications(txResult.notifRows);
 
   return NextResponse.json({
     unit: txResult.unit,

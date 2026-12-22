@@ -11,6 +11,9 @@ export interface WebPushPayload {
   type: string;
 }
 
+const WEB_PUSH_TIMEOUT_MS = 5_000;
+const WEB_PUSH_CHUNK_SIZE = 30;
+
 let vapidConfiguredFor: string | null = null;
 
 export function isWebPushConfigured(): boolean {
@@ -28,7 +31,7 @@ function ensureVapidConfigured(): boolean {
   const signature = `${publicKey}:${privateKey}`;
   if (vapidConfiguredFor !== signature) {
     setVapidDetails(
-      process.env.VAPID_SUBJECT?.trim() || "mailto:notifikasi@dataproperti.local",
+      process.env.VAPID_SUBJECT?.trim() || "mailto:notifikasi@4dimensiproperti.com",
       publicKey,
       privateKey
     );
@@ -60,45 +63,59 @@ async function deliverToSubscriptions(
   let sent = 0;
   let failed = 0;
 
-  const results = await Promise.allSettled(
-    subs.map((sub) =>
-      sendNotification(
-        {
-          endpoint: sub.endpoint,
-          keys: {
-            p256dh: sub.keys.p256dh,
-            auth: sub.keys.auth,
+  for (let start = 0; start < subs.length; start += WEB_PUSH_CHUNK_SIZE) {
+    const chunk = subs.slice(start, start + WEB_PUSH_CHUNK_SIZE);
+    const results = await Promise.allSettled(
+      chunk.map((sub) =>
+        sendNotification(
+          {
+            endpoint: sub.endpoint,
+            keys: {
+              p256dh: sub.keys.p256dh,
+              auth: sub.keys.auth,
+            },
           },
-        },
-        serialized,
-        {
-          TTL: 60 * 60 * 12,
-          urgency: payload.type === "low_stock" ? "high" : "normal",
-        }
+          serialized,
+          {
+            TTL: 60 * 60 * 12,
+            urgency: payload.type === "low_stock" ? "high" : "normal",
+            timeout: WEB_PUSH_TIMEOUT_MS,
+          }
+        )
       )
-    )
-  );
+    );
 
-  results.forEach((result, idx) => {
-    if (result.status === "fulfilled") {
-      sent += 1;
-      return;
-    }
-    failed += 1;
-    const statusCode =
-      (result.reason as { statusCode?: number } | null | undefined)?.statusCode;
-    if (statusCode === 404 || statusCode === 410) {
-      expiredIds.push(subs[idx].id);
-    }
-  });
+    results.forEach((result, idx) => {
+      if (result.status === "fulfilled") {
+        sent += 1;
+        return;
+      }
+      failed += 1;
+      const statusCode =
+        (result.reason as { statusCode?: number } | null | undefined)
+          ?.statusCode;
+      if (statusCode === 404 || statusCode === 410) {
+        expiredIds.push(chunk[idx].id);
+      } else {
+        console.error("[web-push] gagal mengirim notifikasi:", {
+          subscriptionId: chunk[idx].id,
+          statusCode: statusCode ?? null,
+          error:
+            result.reason instanceof Error
+              ? result.reason.message
+              : String(result.reason),
+        });
+      }
+    });
+  }
 
   if (expiredIds.length > 0) {
     try {
       await db
         .delete(pushSubscriptions)
         .where(inArray(pushSubscriptions.id, expiredIds));
-    } catch {
-      // Pembersihan subscription mati bersifat best-effort
+    } catch (err) {
+      console.error("[web-push] gagal membersihkan subscription kedaluwarsa:", err);
     }
   }
 
@@ -122,7 +139,8 @@ export async function sendWebPushToAllSubscribers(
       .from(pushSubscriptions);
 
     return await deliverToSubscriptions(subs, payload);
-  } catch {
+  } catch (err) {
+    console.error("[web-push] gagal mengambil daftar subscriber:", err);
     return { sent: 0, failed: 0, cleaned: 0 };
   }
 }
@@ -146,7 +164,11 @@ export async function sendWebPushToUser(
       .where(eq(pushSubscriptions.userId, userId));
 
     return await deliverToSubscriptions(subs, payload);
-  } catch {
+  } catch (err) {
+    console.error("[web-push] gagal mengambil subscriber user:", {
+      userId,
+      error: err instanceof Error ? err.message : String(err),
+    });
     return { sent: 0, failed: 0, cleaned: 0 };
   }
 }

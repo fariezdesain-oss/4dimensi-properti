@@ -3,7 +3,13 @@ import { db } from "@/db";
 import { appSettings } from "@/db/schema";
 import { logActivity } from "@/lib/activity";
 import { parseJsonBody, zodErrorResponse } from "@/lib/api-utils";
-import { isGoogleSheetConfigured } from "@/lib/google-sheets";
+import {
+  getGoogleServiceAccountEmail,
+  getUserGoogleSheetKey,
+  getUserLastExportKey,
+  isGoogleServiceAccountConfigured,
+  isGoogleSheetConfigured,
+} from "@/lib/google-sheets";
 import { requireApiSession } from "@/lib/session";
 import { lowStockThresholdSchema } from "@/lib/validators";
 import {
@@ -15,9 +21,8 @@ import {
 export const dynamic = "force-dynamic";
 
 const LOW_STOCK_KEY = "low_stock_threshold";
-const LAST_EXPORT_KEY = "last_google_sheet_export";
 
-async function readSettingsSummary() {
+async function readSettingsSummary(userId: string) {
   const rows = await db
     .select({ key: appSettings.key, value: appSettings.value })
     .from(appSettings);
@@ -35,13 +40,17 @@ async function readSettingsSummary() {
   const watermarkConfig = parseStoredWatermarkConfig(
     map.get(WATERMARK_SETTING_KEY) ?? null
   );
+  const googleSheetId = map.get(getUserGoogleSheetKey(userId))?.trim() || null;
 
   return {
     lowStockThreshold,
-    lastGoogleSheetExport: map.get(LAST_EXPORT_KEY) ?? null,
+    lastGoogleSheetExport: map.get(getUserLastExportKey(userId)) ?? null,
     pushConfigured,
     vapidPublicKey: pushConfigured ? process.env.VAPID_PUBLIC_KEY!.trim() : null,
-    googleSheetConfigured: isGoogleSheetConfigured(),
+    googleSheetId,
+    googleSheetServiceAccountEmail: getGoogleServiceAccountEmail(),
+    googleSheetServiceAccountReady: isGoogleServiceAccountConfigured(),
+    googleSheetConfigured: isGoogleSheetConfigured(googleSheetId),
     watermark: toWatermarkSummary(watermarkConfig),
   };
 }
@@ -50,7 +59,7 @@ export async function GET(request: Request) {
   const { session, errorResponse } = await requireApiSession(request.headers);
   if (errorResponse || !session) return errorResponse;
 
-  const summary = await readSettingsSummary();
+  const summary = await readSettingsSummary(session.user.id);
   return NextResponse.json(summary);
 }
 
@@ -88,7 +97,7 @@ export async function PATCH(request: Request) {
     summary: `Mengubah ambang batas stok menipis menjadi <= ${nextValue} unit.`,
   });
 
-  const summary = await readSettingsSummary();
+  const summary = await readSettingsSummary(session.user.id);
   return NextResponse.json(summary);
 }
 

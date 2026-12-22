@@ -51,7 +51,7 @@ export async function POST(request: Request) {
         entityId: created.id,
         action: "update",
         actorId: session.user.id,
-        summary: `Merotasi jalur dan API key MCP pribadi (/api/mcp/${created.slug})`,
+        summary: "Merotasi jalur dan API key MCP pribadi",
       },
       tx
     );

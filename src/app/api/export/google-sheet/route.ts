@@ -12,6 +12,8 @@ import { logActivity } from "@/lib/activity";
 import {
   buildGoogleSheetRows,
   getGoogleSheetCredentials,
+  getUserGoogleSheetKey,
+  getUserLastExportKey,
   GoogleSheetConfigError,
   pushRowsToGoogleSheet,
 } from "@/lib/google-sheets";
@@ -19,15 +21,33 @@ import { requireApiSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-const LAST_EXPORT_KEY = "last_google_sheet_export";
-
 export async function POST(request: Request) {
   const { session, errorResponse } = await requireApiSession(request.headers);
   if (errorResponse || !session) return errorResponse;
 
+  if (!process.env.GOOGLE_SERVICE_ACCOUNT_JSON?.trim()) {
+    return NextResponse.json(
+      {
+        error:
+          "Ekspor Google Sheet belum dikonfigurasi. Lengkapi variabel GOOGLE_SERVICE_ACCOUNT_JSON dan GOOGLE_SHEET_ID di .env server.",
+      },
+      { status: 503 }
+    );
+  }
+
+  let userSheetId: string | null = null;
+  if (typeof db.select === "function") {
+    const [sheetRow] = await db
+      .select({ value: appSettings.value })
+      .from(appSettings)
+      .where(eq(appSettings.key, getUserGoogleSheetKey(session.user.id)))
+      .limit(1);
+    userSheetId = sheetRow?.value?.trim() || null;
+  }
+
   let credentials;
   try {
-    credentials = getGoogleSheetCredentials();
+    credentials = getGoogleSheetCredentials(userSheetId);
   } catch (err) {
     if (err instanceof GoogleSheetConfigError) {
       return NextResponse.json(
@@ -49,6 +69,7 @@ export async function POST(request: Request) {
         housingType: projects.housingType,
         status: projects.status,
         mapsUrl: projects.mapsUrl,
+        hideMaps: projects.hideMaps,
       })
       .from(projects)
       .leftJoin(developers, eq(projects.developerId, developers.id))
@@ -79,6 +100,7 @@ export async function POST(request: Request) {
     projectRows.map((p) => ({
       ...p,
       developerName: p.developerName ?? "-",
+      mapsUrl: p.hideMaps ? null : p.mapsUrl,
     })),
     unitRows.map((u) => ({
       ...u,
@@ -96,10 +118,11 @@ export async function POST(request: Request) {
     const actorName = session.user.name || session.user.email || "Sales";
     const stampValue = JSON.stringify({ exportedAt, actorName });
 
+    const lastExportKey = getUserLastExportKey(session.user.id);
     const [savedMeta] = await db
       .insert(appSettings)
       .values({
-        key: LAST_EXPORT_KEY,
+        key: lastExportKey,
         value: stampValue,
       })
       .onConflictDoUpdate({
@@ -121,6 +144,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       ok: true,
+      sheetId: credentials.sheetId,
       exportedProjects: projectRows.length,
       exportedRows: result.updatedRows - 1,
       exportedAt,

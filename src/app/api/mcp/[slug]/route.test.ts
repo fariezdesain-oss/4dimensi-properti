@@ -48,16 +48,20 @@ describe("Endpoint MCP /api/mcp/[slug] & Tool Awal (T-027)", () => {
     const realKey = generateMcpApiKey();
     mockSelect.mockImplementationOnce(() => ({
       from: () => ({
-        where: () => ({
-          limit: async () => [
-            {
-              id: "conn-1",
-              userId: "user-1",
-              slug: "budi-123",
-              keyHash: realKey.keyHash,
-              lastUsedAt: null,
-            },
-          ],
+        innerJoin: () => ({
+          where: () => ({
+            limit: async () => [
+              {
+                id: "conn-1",
+                userId: "user-1",
+                slug: "budi-123",
+                keyHash: realKey.keyHash,
+                lastUsedAt: null,
+                userEmail: "budi@sales.id",
+                userApprovalStatus: "approved",
+              },
+            ],
+          }),
         }),
       }),
     }));
@@ -82,16 +86,20 @@ describe("Endpoint MCP /api/mcp/[slug] & Tool Awal (T-027)", () => {
 
     mockSelect.mockImplementation(() => ({
       from: () => ({
-        where: () => ({
-          limit: async () => [
-            {
-              id: "conn-a",
-              userId: "user-a",
-              slug: "budi-valid",
-              keyHash: keyA.keyHash,
-              lastUsedAt: null,
-            },
-          ],
+        innerJoin: () => ({
+          where: () => ({
+            limit: async () => [
+              {
+                id: "conn-a",
+                userId: "user-a",
+                slug: "budi-valid",
+                keyHash: keyA.keyHash,
+                lastUsedAt: null,
+                userEmail: "budi@sales.id",
+                userApprovalStatus: "approved",
+              },
+            ],
+          }),
         }),
       }),
     }));
@@ -130,6 +138,43 @@ describe("Endpoint MCP /api/mcp/[slug] & Tool Awal (T-027)", () => {
     expect(names).toContain("info_pembayaran");
     expect(names).toContain("foto_perumahan");
     expect(names).toHaveLength(6);
+  });
+
+  it("menolak request MCP dengan HTTP 403 bila akun pemilik berstatus disabled atau pending", async () => {
+    const keyDisabled = generateMcpApiKey();
+    mockSelect.mockImplementationOnce(() => ({
+      from: () => ({
+        innerJoin: () => ({
+          where: () => ({
+            limit: async () => [
+              {
+                id: "conn-disabled",
+                userId: "user-disabled",
+                slug: "budi-nonaktif",
+                keyHash: keyDisabled.keyHash,
+                lastUsedAt: null,
+                userEmail: "budi@sales.id",
+                userApprovalStatus: "disabled",
+              },
+            ],
+          }),
+        }),
+      }),
+    }));
+
+    const res = await mcpPost(
+      new Request("http://localhost/api/mcp/budi-nonaktif", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          authorization: `Bearer ${keyDisabled.rawKey}`,
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+      }),
+      { params: Promise.resolve({ slug: "budi-nonaktif" }) }
+    );
+    expect(res.status).toBe(403);
   });
 
   it("info_pembayaran & foto_perumahan default thumbnail (w_600) dan hanya sertakan w_1200 bila ukuran='full'", async () => {
@@ -226,7 +271,15 @@ describe("Endpoint MCP /api/mcp/[slug] & Tool Awal (T-027)", () => {
 
     const connectionsBySlug: Record<
       string,
-      { id: string; userId: string; slug: string; keyHash: string; lastUsedAt: null }
+      {
+        id: string;
+        userId: string;
+        slug: string;
+        keyHash: string;
+        lastUsedAt: null;
+        userEmail: string;
+        userApprovalStatus: string;
+      }
     > = {
       "sales-a": {
         id: "conn-a",
@@ -234,6 +287,8 @@ describe("Endpoint MCP /api/mcp/[slug] & Tool Awal (T-027)", () => {
         slug: "sales-a",
         keyHash: keyA.keyHash,
         lastUsedAt: null,
+        userEmail: "a@sales.id",
+        userApprovalStatus: "approved",
       },
       "sales-b": {
         id: "conn-b",
@@ -241,18 +296,22 @@ describe("Endpoint MCP /api/mcp/[slug] & Tool Awal (T-027)", () => {
         slug: "sales-b",
         keyHash: keyB.keyHash,
         lastUsedAt: null,
+        userEmail: "b@sales.id",
+        userApprovalStatus: "approved",
       },
     };
 
     let currentLookupSlug = "sales-a";
     mockSelect.mockImplementation(() => ({
       from: () => ({
-        where: () => ({
-          limit: async () => {
-            if (currentLookupSlug === "sales-a" && revokedA) return [];
-            const row = connectionsBySlug[currentLookupSlug];
-            return row ? [row] : [];
-          },
+        innerJoin: () => ({
+          where: () => ({
+            limit: async () => {
+              if (currentLookupSlug === "sales-a" && revokedA) return [];
+              const row = connectionsBySlug[currentLookupSlug];
+              return row ? [row] : [];
+            },
+          }),
         }),
       }),
     }));

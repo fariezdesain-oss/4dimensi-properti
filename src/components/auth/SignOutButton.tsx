@@ -5,6 +5,7 @@ import { useState } from "react";
 import { LogOut } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { detachCurrentDevicePushSubscription } from "@/lib/push-client";
+import { clearAppRuntimeCaches } from "@/lib/pwa-cache";
 
 export function SignOutButton({
   className = "vk-btn vk-btn--danger vk-btn--lg vk-btn--block",
@@ -20,13 +21,7 @@ export function SignOutButton({
     setLoading(true);
     try {
       await detachCurrentDevicePushSubscription();
-      if (typeof window !== "undefined" && "caches" in window) {
-        try {
-          await window.caches.delete("catalog-read-apis");
-        } catch {
-          // Abaikan bila Cache Storage tidak tersedia
-        }
-      }
+      await clearAppRuntimeCaches();
       await authClient.signOut();
       router.replace("/masuk");
       router.refresh();

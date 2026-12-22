@@ -8,6 +8,7 @@ import {
   unitListings,
 } from "@/db/schema";
 import { validateUuid } from "@/lib/api-utils";
+import { isOwnedCloudinaryUrl } from "@/lib/cloudinary";
 import {
   collectUniqueProjectImageCandidates,
   slugifyFilenameSegment,
@@ -17,8 +18,15 @@ import { requireApiSession } from "@/lib/session";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const FETCH_TIMEOUT_MS = 12_000;
+const FETCH_TIMEOUT_MS = 10_000;
 const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
+const ALLOWED_RASTER_IMAGE_MIMES: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/avif": "avif",
+  "image/gif": "gif",
+};
 
 export async function GET(
   request: Request,
@@ -105,10 +113,17 @@ export async function GET(
       );
     }
 
+    if (!isOwnedCloudinaryUrl(allowedCandidate.url)) {
+      return NextResponse.json(
+        { error: "URL gambar tidak berasal dari penyimpanan Cloudinary resmi." },
+        { status: 403 }
+      );
+    }
+
     try {
       const response = await fetch(allowedCandidate.url, {
         cache: "no-store",
-        redirect: "follow",
+        redirect: "error",
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       });
 
@@ -119,10 +134,12 @@ export async function GET(
         );
       }
 
-      const contentType = response.headers.get("content-type");
-      if (contentType && !contentType.toLowerCase().startsWith("image/")) {
+      const rawContentType = response.headers.get("content-type") ?? "";
+      const mimeType = rawContentType.split(";")[0]?.trim().toLowerCase() ?? "";
+      const fileExt = ALLOWED_RASTER_IMAGE_MIMES[mimeType];
+      if (!fileExt) {
         return NextResponse.json(
-          { error: "Respons bukan file gambar yang valid." },
+          { error: "Respons bukan file gambar raster yang diizinkan." },
           { status: 502 }
         );
       }
@@ -146,10 +163,17 @@ export async function GET(
         );
       }
 
+      const safeDownloadName = `${slugifyFilenameSegment(
+        allowedCandidate.label || projectRow.name,
+        "gambar"
+      )}.${fileExt}`;
+
       return new NextResponse(Buffer.from(arrayBuffer), {
         status: 200,
         headers: {
-          "Content-Type": contentType || "image/jpeg",
+          "Content-Type": mimeType,
+          "Content-Disposition": `attachment; filename="${safeDownloadName}"`,
+          "X-Content-Type-Options": "nosniff",
           "Cache-Control": "no-store",
         },
       });

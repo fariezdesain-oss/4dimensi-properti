@@ -43,10 +43,11 @@ export function useRealtimeSync(
 ): void {
   const enabled = options?.enabled ?? true;
   const intervalMs = options?.intervalMs;
-  const minGapMs = options?.minGapMs ?? 2000;
+  const minGapMs = options?.minGapMs ?? 3000;
 
   const callbackRef = useRef(onRefresh);
   const lastRunRef = useRef(0);
+  const inFlightRef = useRef(false);
 
   useEffect(() => {
     callbackRef.current = onRefresh;
@@ -65,12 +66,18 @@ export function useRealtimeSync(
       if (typeof navigator !== "undefined" && navigator.onLine === false) {
         return;
       }
+      if (inFlightRef.current) {
+        return;
+      }
       const now = Date.now();
       if (now - lastRunRef.current < minGapMs) {
         return;
       }
       lastRunRef.current = now;
-      void callbackRef.current();
+      inFlightRef.current = true;
+      Promise.resolve(callbackRef.current()).finally(() => {
+        inFlightRef.current = false;
+      });
     };
 
     const handleSyncEvent = () => trigger(false);

@@ -4,21 +4,27 @@ import { isPublicApiPath, isPublicSharePath } from "@/lib/public-paths";
 
 const PUBLIC_AUTH_PATHS = ["/masuk", "/daftar"];
 
-const CONTENT_SECURITY_POLICY = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' https://fonts.gstatic.com data:",
-  "img-src 'self' https://res.cloudinary.com data: blob:",
-  "connect-src 'self' https://res.cloudinary.com https://api.cloudinary.com",
-  "media-src 'self' data: blob:",
-  "worker-src 'self'",
-  "manifest-src 'self'",
-  "frame-ancestors 'none'",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-].join("; ");
+function buildContentSecurityPolicy(isProd: boolean): string {
+  const scriptSrc = isProd
+    ? "script-src 'self' 'unsafe-inline'"
+    : "script-src 'self' 'unsafe-inline' 'unsafe-eval'";
+
+  return [
+    "default-src 'self'",
+    scriptSrc,
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com data:",
+    "img-src 'self' https://res.cloudinary.com data: blob:",
+    "connect-src 'self' https://res.cloudinary.com https://api.cloudinary.com",
+    "media-src 'self' data: blob:",
+    "worker-src 'self'",
+    "manifest-src 'self'",
+    "frame-ancestors 'none'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join("; ");
+}
 
 function applySecurityHeaders(
   response: NextResponse,
@@ -30,7 +36,10 @@ function applySecurityHeaders(
 
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("X-Frame-Options", "DENY");
-  response.headers.set("Content-Security-Policy", CONTENT_SECURITY_POLICY);
+  response.headers.set(
+    "Content-Security-Policy",
+    buildContentSecurityPolicy(isProd)
+  );
 
   if (isProd) {
     response.headers.set(
@@ -96,6 +105,7 @@ export function proxy(request: NextRequest) {
     pathname === "/sw.js" ||
     pathname === "/icon.png" ||
     pathname.startsWith("/icons/") ||
+    pathname.startsWith("/sounds/") ||
     pathname.startsWith("/images/") ||
     pathname === "/favicon.ico"
   ) {
@@ -118,5 +128,7 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|images/|favicon.ico|icon.png).*)"],
+  matcher: [
+    "/((?!_next/static|_next/image|images/|icons/|sounds/|manifest.json|favicon.ico|icon.png).*)",
+  ],
 };

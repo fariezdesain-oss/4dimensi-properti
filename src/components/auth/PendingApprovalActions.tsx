@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { SignOutButton } from "@/components/auth/SignOutButton";
 import {
@@ -13,6 +14,8 @@ export function PendingApprovalActions({
 }: {
   status?: UserApprovalStatus;
 }) {
+  const router = useRouter();
+  const inFlightRef = useRef(false);
   const [checking, setChecking] = useState(false);
   const [feedback, setFeedback] = useState<{
     tone: "ok" | "info" | "err";
@@ -23,7 +26,13 @@ export function PendingApprovalActions({
     let active = true;
 
     const checkSilently = async () => {
-      if (!active || document.visibilityState === "hidden") return;
+      if (!active || inFlightRef.current || document.visibilityState === "hidden") {
+        return;
+      }
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        return;
+      }
+      inFlightRef.current = true;
       try {
         const res = await fetch("/api/account/approval-check", {
           method: "GET",
@@ -31,22 +40,26 @@ export function PendingApprovalActions({
         });
         if (!active) return;
         if (res.status === 401) {
-          window.location.replace("/masuk");
+          router.replace("/masuk");
+          router.refresh();
           return;
         }
         if (!res.ok) return;
         const data = (await res.json()) as { approved?: boolean };
         if (active && data.approved) {
-          window.location.replace("/");
+          router.replace("/");
+          router.refresh();
         }
       } catch {
         // Biarkan senyap saat offline
+      } finally {
+        inFlightRef.current = false;
       }
     };
 
     const intervalId = window.setInterval(() => {
       void checkSilently();
-    }, 8_000);
+    }, 20_000);
     const handleFocus = () => {
       void checkSilently();
     };
@@ -59,7 +72,7 @@ export function PendingApprovalActions({
       window.removeEventListener("focus", handleFocus);
       document.removeEventListener("visibilitychange", handleFocus);
     };
-  }, []);
+  }, [router]);
 
   async function handleCheckStatus() {
     if (checking) return;
@@ -71,7 +84,8 @@ export function PendingApprovalActions({
         cache: "no-store",
       });
       if (res.status === 401) {
-        window.location.href = "/masuk";
+        router.replace("/masuk");
+        router.refresh();
         return;
       }
       const data = (await res.json()) as {
@@ -88,7 +102,8 @@ export function PendingApprovalActions({
         return;
       }
       if (data.approved) {
-        window.location.href = "/";
+        router.replace("/");
+        router.refresh();
         return;
       }
       if (data.notified) {

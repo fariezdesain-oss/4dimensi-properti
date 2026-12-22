@@ -87,7 +87,7 @@ export async function POST(request: Request) {
         entityId: created.id,
         action: "create",
         actorId: session.user.id,
-        summary: `Membuat jalur MCP pribadi (/api/mcp/${created.slug})`,
+        summary: "Membuat jalur MCP pribadi baru",
       },
       tx
     );

@@ -420,9 +420,10 @@ export async function getPublicBrochureById(
       .where(eq(publicProjectShares.id, validShareId))
       .limit(1);
     if (
-      shareRow &&
-      shareRow.projectId === savedRow.projectId &&
-      (shareRow.hideMaps === true || shareRow.isActive === false)
+      !shareRow ||
+      shareRow.projectId !== savedRow.projectId ||
+      shareRow.hideMaps === true ||
+      shareRow.isActive === false
     ) {
       effectiveForceHideMaps = true;
     }

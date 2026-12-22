@@ -115,7 +115,9 @@ function setupMocks(options: SetupOptions = {}) {
         },
       }),
       delete: () => ({
-        where: async () => undefined,
+        where: () => ({
+          returning: async () => [{ id: PROJECT_ID }],
+        }),
       }),
       insert: () => ({
         values: async () => undefined,

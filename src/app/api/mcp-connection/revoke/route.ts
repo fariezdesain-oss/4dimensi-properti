@@ -38,7 +38,7 @@ export async function POST(request: Request) {
         entityId: updated.id,
         action: "delete",
         actorId: session.user.id,
-        summary: `Mencabut jalur MCP pribadi (/api/mcp/${updated.slug})`,
+        summary: "Mencabut jalur MCP pribadi",
       },
       tx
     );

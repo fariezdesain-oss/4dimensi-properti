@@ -32,6 +32,7 @@ export interface SignedUploadPayload {
   apiKey: string;
   timestamp: number;
   folder: string;
+  allowedFormats?: string;
   signature: string;
 }
 
@@ -146,6 +147,8 @@ export async function requestCloudinarySignature(
     apiKey: data.apiKey,
     timestamp: Number(data.timestamp),
     folder: data.folder ?? folder,
+    allowedFormats:
+      typeof data.allowedFormats === "string" ? data.allowedFormats : undefined,
     signature: data.signature,
   };
 }
@@ -167,6 +170,9 @@ export function uploadToCloudinaryDirect(
     formData.append("api_key", signed.apiKey);
     formData.append("timestamp", String(signed.timestamp));
     formData.append("folder", signed.folder);
+    if (signed.allowedFormats) {
+      formData.append("allowed_formats", signed.allowedFormats);
+    }
     formData.append("signature", signed.signature);
 
     const xhr = new XMLHttpRequest();
@@ -227,6 +233,7 @@ export async function compressAndUploadPhoto(params: {
   folder?: string;
   assetCategory?: WatermarkAssetCategory;
   skipWatermark?: boolean;
+  createPreviewUrl?: boolean;
   onProgress?: (info: UploadProgressInfo) => void;
 }): Promise<CloudinaryUploadResult> {
   const {
@@ -234,6 +241,7 @@ export async function compressAndUploadPhoto(params: {
     folder = "data-properti",
     assetCategory,
     skipWatermark = false,
+    createPreviewUrl = false,
     onProgress,
   } = params;
   const originalSizeKb = Math.max(1, Math.round(file.size / 1024));
@@ -276,7 +284,11 @@ export async function compressAndUploadPhoto(params: {
       preparedWidth = rendered.width;
       preparedHeight = rendered.height;
       watermarked = true;
-      if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+      if (
+        createPreviewUrl &&
+        typeof URL !== "undefined" &&
+        typeof URL.createObjectURL === "function"
+      ) {
         previewBlobUrl = URL.createObjectURL(rendered.file);
       }
 

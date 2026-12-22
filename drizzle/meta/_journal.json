@@ -8,6 +8,13 @@
       "when": 1797134352361,
       "tag": "0000_lush_metal_master",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797940617267,
+      "tag": "0001_sync_schema_and_indexes",
+      "breakpoints": true
     }
   ]
 }

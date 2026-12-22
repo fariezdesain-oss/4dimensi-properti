@@ -10,7 +10,10 @@ import {
 } from "@/db/schema";
 import { logActivity } from "@/lib/activity";
 import { parseJsonBody, validateUuid, zodErrorResponse } from "@/lib/api-utils";
-import { deleteCloudinaryAsset } from "@/lib/cloudinary";
+import {
+  deleteCloudinaryAsset,
+  isSafeProjectAssetPublicId,
+} from "@/lib/cloudinary";
 import { getHighResUrl, getThumbnailUrl } from "@/lib/cloudinary-urls";
 import {
   checkAndPushProjectLowStock,
@@ -54,7 +57,8 @@ export async function PATCH(
       .select()
       .from(unitListings)
       .where(eq(unitListings.id, unitId))
-      .limit(1);
+      .limit(1)
+      .for("update");
 
     if (!existing) {
       return { status: "not_found" as const };
@@ -96,31 +100,37 @@ export async function PATCH(
     }
 
     const data = parsed.data;
-    const [updated] = await tx
-      .update(unitListings)
-      .set({
-        blockName: data.blockName ?? null,
-        unitCode: data.unitCode ?? null,
-        typeName: data.typeName,
-        buildingStatus: data.buildingStatus,
-        unitsTotal: data.unitsTotal,
-        unitsAvailable: data.unitsAvailable,
-        price:
-          data.price !== null && data.price !== undefined
-            ? String(data.price)
-            : null,
-        notes: data.notes ?? null,
-        updatedBy: session.user.id,
-        updatedAt: new Date(),
-      })
-      .where(eq(unitListings.id, unitId))
-      .returning();
+    const booked = existing.unitsBooked ?? 0;
+    if (data.unitsAvailable + booked > data.unitsTotal) {
+      return {
+        status: "invalid_stock" as const,
+        error: `Stok tersedia (${data.unitsAvailable}) + dibooking (${booked}) melebihi total unit (${data.unitsTotal}).`,
+      };
+    }
 
-    let oldPhotoPublicIds: string[] = [];
-    let resultingPhotoUrl: string | null = null;
-    let resultingPhotoFullUrl: string | null = null;
-    let unitPhotos: UnitMediaItem[] = [];
-    let floorPlans: UnitMediaItem[] = [];
+    let validatedAssets: {
+      nextPhotoIds: string[];
+      nextFloorPlanIds: string[];
+      assetMap: Map<
+        string,
+        {
+          id: string;
+          projectId: string;
+          kind: "unit_photo" | "floor_plan";
+          label: string | null;
+          url: string;
+        }
+      >;
+    } | null = null;
+
+    if ("photo" in patch && data.photo) {
+      if (!isSafeProjectAssetPublicId(data.photo.cloudinaryPublicId)) {
+        return {
+          status: "invalid_asset" as const,
+          error: "ID aset foto tidak diizinkan untuk unit.",
+        };
+      }
+    }
 
     if ("photoAssetIds" in patch || "floorPlanAssetIds" in patch) {
       const currentRelations = await tx
@@ -153,52 +163,94 @@ export async function PATCH(
         new Set([...nextPhotoIds, ...nextFloorPlanIds])
       );
 
-      if (allRequested.length > 0) {
-        const assetRows = await tx
-          .select({
-            id: projectUnitAssets.id,
-            projectId: projectUnitAssets.projectId,
-            kind: projectUnitAssets.kind,
-            label: projectUnitAssets.label,
-            url: projectUnitAssets.url,
-          })
-          .from(projectUnitAssets)
-          .where(inArray(projectUnitAssets.id, allRequested));
+      const assetRows =
+        allRequested.length > 0
+          ? await tx
+              .select({
+                id: projectUnitAssets.id,
+                projectId: projectUnitAssets.projectId,
+                kind: projectUnitAssets.kind,
+                label: projectUnitAssets.label,
+                url: projectUnitAssets.url,
+              })
+              .from(projectUnitAssets)
+              .where(inArray(projectUnitAssets.id, allRequested))
+          : [];
 
-        const assetMap = new Map(assetRows.map((a) => [a.id, a]));
-        for (const idItem of nextPhotoIds) {
-          const found = assetMap.get(idItem);
-          if (
-            !found ||
-            found.projectId !== updated.projectId ||
-            found.kind !== "unit_photo"
-          ) {
-            return {
-              status: "invalid_asset" as const,
-              error:
-                "Ada foto unit yang tidak valid atau bukan milik perumahan ini.",
-            };
-          }
+      const assetMap = new Map(assetRows.map((a) => [a.id, a]));
+      for (const idItem of nextPhotoIds) {
+        const found = assetMap.get(idItem);
+        if (
+          !found ||
+          found.projectId !== existing.projectId ||
+          found.kind !== "unit_photo"
+        ) {
+          return {
+            status: "invalid_asset" as const,
+            error:
+              "Ada foto unit yang tidak valid atau bukan milik perumahan ini.",
+          };
         }
-        for (const idItem of nextFloorPlanIds) {
-          const found = assetMap.get(idItem);
-          if (
-            !found ||
-            found.projectId !== updated.projectId ||
-            found.kind !== "floor_plan"
-          ) {
-            return {
-              status: "invalid_asset" as const,
-              error:
-                "Ada denah yang tidak valid atau bukan milik perumahan ini.",
-            };
-          }
+      }
+      for (const idItem of nextFloorPlanIds) {
+        const found = assetMap.get(idItem);
+        if (
+          !found ||
+          found.projectId !== existing.projectId ||
+          found.kind !== "floor_plan"
+        ) {
+          return {
+            status: "invalid_asset" as const,
+            error:
+              "Ada denah yang tidak valid atau bukan milik perumahan ini.",
+          };
         }
+      }
 
-        await tx
-          .delete(unitListingAssets)
-          .where(eq(unitListingAssets.unitListingId, unitId));
+      validatedAssets = { nextPhotoIds, nextFloorPlanIds, assetMap };
+    }
 
+    const updateSet: Partial<typeof unitListings.$inferInsert> = {
+      updatedBy: session.user.id,
+      updatedAt: new Date(),
+    };
+    if ("blockName" in patch) updateSet.blockName = data.blockName ?? null;
+    if ("unitCode" in patch) updateSet.unitCode = data.unitCode ?? null;
+    if ("typeName" in patch) updateSet.typeName = data.typeName;
+    if ("buildingStatus" in patch) {
+      updateSet.buildingStatus = data.buildingStatus;
+    }
+    if ("unitsTotal" in patch) updateSet.unitsTotal = data.unitsTotal;
+    if ("unitsAvailable" in patch) {
+      updateSet.unitsAvailable = data.unitsAvailable;
+    }
+    if ("price" in patch) {
+      updateSet.price =
+        data.price !== null && data.price !== undefined
+          ? String(data.price)
+          : null;
+    }
+    if ("notes" in patch) updateSet.notes = data.notes ?? null;
+
+    const [updated] = await tx
+      .update(unitListings)
+      .set(updateSet)
+      .where(eq(unitListings.id, unitId))
+      .returning();
+
+    let oldPhotoPublicIds: string[] = [];
+    let resultingPhotoUrl: string | null = null;
+    let resultingPhotoFullUrl: string | null = null;
+    let unitPhotos: UnitMediaItem[] = [];
+    let floorPlans: UnitMediaItem[] = [];
+
+    if (validatedAssets) {
+      const { nextPhotoIds, nextFloorPlanIds, assetMap } = validatedAssets;
+      await tx
+        .delete(unitListingAssets)
+        .where(eq(unitListingAssets.unitListingId, unitId));
+
+      if (nextPhotoIds.length > 0 || nextFloorPlanIds.length > 0) {
         await tx.insert(unitListingAssets).values([
           ...nextPhotoIds.map((assetId, idx) => ({
             unitListingId: unitId,
@@ -234,10 +286,6 @@ export async function PATCH(
             fullUrl: getHighResUrl(found.url),
           };
         });
-      } else {
-        await tx
-          .delete(unitListingAssets)
-          .where(eq(unitListingAssets.unitListingId, unitId));
       }
     } else {
       const relationRows = await tx
@@ -362,6 +410,9 @@ export async function PATCH(
   }
   if (txResult.status === "invalid") {
     return zodErrorResponse(txResult.error);
+  }
+  if (txResult.status === "invalid_stock") {
+    return NextResponse.json({ error: txResult.error }, { status: 400 });
   }
   if (txResult.status === "invalid_asset") {
     return NextResponse.json({ error: txResult.error }, { status: 400 });

@@ -5,6 +5,7 @@ export const NON_INTERNAL_CLIENT_PREFIXES = [
   "/masuk",
   "/daftar",
   "/offline",
+  "/menunggu-persetujuan",
 ] as const;
 
 function matchesPrefix(pathname: string, prefix: string): boolean {

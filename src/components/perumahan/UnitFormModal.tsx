@@ -254,10 +254,14 @@ function UnitFormBody({
     }
 
     const prevPublicId = uploadedPhoto?.cloudinaryPublicId;
+    const prevPreviewUrl = photoPreviewUrl;
     setFormError(null);
     setUploadingPhoto(true);
     setPhotoStatusMsg("Mengompres foto unit (kualitas HD hingga 2560 px)...");
     const localPreview = URL.createObjectURL(file);
+    if (prevPreviewUrl?.startsWith("blob:") && prevPreviewUrl !== localPreview) {
+      URL.revokeObjectURL(prevPreviewUrl);
+    }
     setPhotoPreviewUrl(localPreview);
     setPhotoCleared(false);
 
@@ -266,10 +270,14 @@ function UnitFormBody({
         file,
         folder: "data-properti/units",
         assetCategory: "unit_photo",
+        createPreviewUrl: true,
         onProgress: (info) => setPhotoStatusMsg(info.message),
       });
       draftUploads.replace(prevPublicId, uploaded.cloudinaryPublicId);
       if (uploaded.previewBlobUrl) {
+        if (uploaded.previewBlobUrl !== localPreview) {
+          URL.revokeObjectURL(localPreview);
+        }
         setPhotoPreviewUrl(uploaded.previewBlobUrl);
       }
       setUploadedPhoto({
@@ -284,6 +292,7 @@ function UnitFormBody({
           : `Foto unit terkompres (${uploaded.compressedSizeKb} KB) siap disimpan.`
       );
     } catch (err) {
+      URL.revokeObjectURL(localPreview);
       setUploadedPhoto(null);
       setPhotoPreviewUrl(initialUnit?.photoUrl ?? null);
       setPhotoStatusMsg(null);

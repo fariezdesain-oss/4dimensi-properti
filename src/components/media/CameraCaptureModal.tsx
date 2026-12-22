@@ -200,6 +200,7 @@ export function CameraCaptureModal({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const onCloseRef = useRef(onClose);
+  const openRef = useRef(open);
 
   const [facingMode, setFacingMode] = useState<CameraFacingMode>("environment");
   const [status, setStatus] = useState<CameraStatus>("starting");
@@ -213,6 +214,10 @@ export function CameraCaptureModal({
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
+
+  useEffect(() => {
+    openRef.current = open;
+  }, [open]);
 
   const stopActiveStream = useCallback(() => {
     stopMediaStream(streamRef.current);
@@ -351,6 +356,7 @@ export function CameraCaptureModal({
 
     const videoTrack = streamRef.current?.getVideoTracks()[0];
     const stillBlob = await captureHardwareStillPhoto(videoTrack);
+    if (!openRef.current) return;
     if (stillBlob) {
       const mimeType = stillBlob.type || "image/jpeg";
       const file = new File(
@@ -382,6 +388,7 @@ export function CameraCaptureModal({
 
     canvas.toBlob(
       (blob) => {
+        if (!openRef.current) return;
         if (!blob) {
           setStatus("error");
           setErrorMessage("Gagal menyimpan gambar dari kamera. Silakan coba lagi.");

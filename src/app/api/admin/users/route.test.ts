@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { session as sessionTable, user } from "@/db/schema";
+import { mcpConnections, session as sessionTable, user } from "@/db/schema";
 
 const {
   mockSelect,
@@ -195,6 +195,16 @@ describe("API /api/admin/users", () => {
       };
     });
 
+    let revokedTable: unknown = null;
+    mockUpdate.mockImplementationOnce((table: unknown) => {
+      revokedTable = table;
+      return {
+        set: () => ({
+          where: async () => undefined,
+        }),
+      };
+    });
+
     const res = await PATCH(
       new Request("http://localhost/api/admin/users/sales-1", {
         method: "PATCH",
@@ -205,6 +215,46 @@ describe("API /api/admin/users", () => {
     );
     expect(res.status).toBe(200);
     expect(deletedTable).toBe(sessionTable);
+    expect(revokedTable).toBe(mcpConnections);
+  });
+
+  it("menolak co-admin mengubah status co-admin lain menjadi pending", async () => {
+    mockRequireAdminApiSession.mockResolvedValue({
+      session: {
+        user: {
+          id: "coadmin-1",
+          email: "coadmin1@sales.id",
+          role: "admin",
+        },
+      },
+      errorResponse: null,
+    });
+    mockSelect.mockReturnValueOnce({
+      from: () => ({
+        where: () => ({
+          limit: async () => [
+            {
+              id: "coadmin-2",
+              name: "Co Admin 2",
+              email: "coadmin2@sales.id",
+              role: "admin",
+              approvalStatus: "approved",
+            },
+          ],
+        }),
+      }),
+    });
+
+    const res = await PATCH(
+      new Request("http://localhost/api/admin/users/coadmin-2", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ approvalStatus: "pending" }),
+      }),
+      { params: Promise.resolve({ id: "coadmin-2" }) }
+    );
+    expect(res.status).toBe(403);
+    expect(mockUpdate).not.toHaveBeenCalled();
   });
 
   it("menolak perubahan status terhadap akun admin utama atau akun sendiri", async () => {

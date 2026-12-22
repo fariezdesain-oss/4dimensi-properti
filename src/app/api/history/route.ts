@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lte, notInArray, or, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { activityLog, unitListings, user } from "@/db/schema";
@@ -21,9 +21,16 @@ const PRIVATE_NO_STORE_HEADERS = {
   Vary: "Cookie",
 } as const;
 
+const PRIVATE_ACTIVITY_ENTITY_TYPES = [
+  "mcp",
+  "public_catalog",
+  "public_project",
+  "settings",
+] as const;
+
 export async function GET(request: Request) {
-  const { errorResponse } = await requireApiSession(request.headers);
-  if (errorResponse) return errorResponse;
+  const { session, errorResponse } = await requireApiSession(request.headers);
+  if (errorResponse || !session) return errorResponse;
 
   const { searchParams } = new URL(request.url);
   const typeParam = (searchParams.get("type") ?? "all") as HistoryFilter;
@@ -35,6 +42,14 @@ export async function GET(request: Request) {
     : 100;
 
   const whereConditions = [];
+  if (session.user.role !== "admin") {
+    whereConditions.push(
+      or(
+        notInArray(activityLog.entityType, [...PRIVATE_ACTIVITY_ENTITY_TYPES]),
+        eq(activityLog.actorId, session.user.id)
+      )
+    );
+  }
   if (typeParam === "sold") {
     whereConditions.push(eq(activityLog.action, "sold"));
   } else if (typeParam === "undo_sold") {
@@ -146,13 +161,18 @@ export async function GET(request: Request) {
       hrefLabel = "Lihat Developer";
     }
 
+    const summary =
+      row.entityType === "mcp"
+        ? row.summary.replace(/\s*\(\/api\/mcp\/[^)]+\)/g, "")
+        : row.summary;
+
     return {
       id: row.id,
       entityType: row.entityType,
       entityId: row.entityId,
       action: row.action,
       actorName: row.actorName ?? "Tim Sales",
-      summary: row.summary,
+      summary,
       createdAt: row.createdAt,
       href,
       hrefLabel,

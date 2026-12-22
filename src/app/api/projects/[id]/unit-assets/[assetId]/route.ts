@@ -1,9 +1,12 @@
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { photos, projectUnitAssets } from "@/db/schema";
+import { photos, projectUnitAssets, projects } from "@/db/schema";
 import { validateUuid } from "@/lib/api-utils";
-import { deleteCloudinaryAsset } from "@/lib/cloudinary";
+import {
+  deleteCloudinaryAsset,
+  isSafeProjectAssetPublicId,
+} from "@/lib/cloudinary";
 import { requireApiSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -46,7 +49,7 @@ export async function DELETE(
     );
   }
 
-  const [stillInPhotos, stillInUnitAssets] = await Promise.all([
+  const [stillInPhotos, stillInUnitAssets, stillInSiteplan] = await Promise.all([
     db
       .select({ id: photos.id })
       .from(photos)
@@ -57,9 +60,19 @@ export async function DELETE(
       .from(projectUnitAssets)
       .where(eq(projectUnitAssets.cloudinaryPublicId, deleted.cloudinaryPublicId))
       .limit(1),
+    db
+      .select({ id: projects.id })
+      .from(projects)
+      .where(eq(projects.siteplanPublicId, deleted.cloudinaryPublicId))
+      .limit(1),
   ]);
 
-  if (!stillInPhotos[0] && !stillInUnitAssets[0]) {
+  if (
+    !stillInPhotos[0] &&
+    !stillInUnitAssets[0] &&
+    !stillInSiteplan[0] &&
+    isSafeProjectAssetPublicId(deleted.cloudinaryPublicId)
+  ) {
     await Promise.allSettled([deleteCloudinaryAsset(deleted.cloudinaryPublicId)]);
   }
 

@@ -1,14 +1,34 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { AlertTriangle, Bell, X } from "lucide-react";
 import {
   playNotificationChime,
   primeNotificationAudio,
 } from "@/lib/notification-sound";
 import { syncActivePushSubscriptionToCurrentUser } from "@/lib/push-client";
-import { emitRealtimeDataUpdate } from "@/lib/use-realtime-sync";
+import {
+  emitRealtimeDataUpdate,
+  REALTIME_SYNC_EVENT,
+} from "@/lib/use-realtime-sync";
+
+const POLL_INTERVAL_MS = 45_000;
+const MIN_CHECK_GAP_MS = 4_000;
+const PUSH_SYNC_SESSION_KEY = "dp_push_synced_v1";
+
+const NotificationUnreadContext = createContext<number>(0);
+
+export function useNotificationUnreadCount(): number {
+  return useContext(NotificationUnreadContext);
+}
 
 interface LiveToast {
   id: string;
@@ -59,11 +79,37 @@ function getToastTitle(item: UnreadApiItem): string {
   }
 }
 
-export function NotificationRealtimeBridge() {
+export function NotificationRealtimeProvider({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  return (
+    <NotificationUnreadContext.Provider value={unreadCount}>
+      {children}
+      <NotificationRealtimeBridge onUnreadCountChange={setUnreadCount} />
+    </NotificationUnreadContext.Provider>
+  );
+}
+
+export function NotificationRealtimeBridge({
+  onUnreadCountChange,
+}: {
+  onUnreadCountChange?: (count: number) => void;
+}) {
   const [toast, setToast] = useState<LiveToast | null>(null);
   const initializedRef = useRef(false);
   const seenIdsRef = useRef<Set<string>>(new Set());
   const toastTimerRef = useRef<number | null>(null);
+  const inFlightRef = useRef(false);
+  const lastCheckRef = useRef(0);
+  const onUnreadCountChangeRef = useRef(onUnreadCountChange);
+
+  useEffect(() => {
+    onUnreadCountChangeRef.current = onUnreadCountChange;
+  }, [onUnreadCountChange]);
 
   useEffect(() => {
     let cancelled = false;
@@ -89,8 +135,17 @@ export function NotificationRealtimeBridge() {
       }
     };
 
-    const checkUnread = async () => {
-      if (cancelled) return;
+    const checkUnread = async (options?: { force?: boolean }) => {
+      if (cancelled || inFlightRef.current) return;
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        return;
+      }
+      const now = Date.now();
+      if (!options?.force && now - lastCheckRef.current < MIN_CHECK_GAP_MS) {
+        return;
+      }
+      inFlightRef.current = true;
+      lastCheckRef.current = now;
       try {
         const res = await fetch("/api/notifications?filter=unread", {
           cache: "no-store",
@@ -111,8 +166,16 @@ export function NotificationRealtimeBridge() {
           return;
         }
         if (!res.ok) return;
-        const data = (await res.json()) as { items?: UnreadApiItem[] };
+        const data = (await res.json()) as {
+          items?: UnreadApiItem[];
+          unreadCount?: number;
+        };
         const items = data.items ?? [];
+        const nextUnread =
+          typeof data.unreadCount === "number" ? data.unreadCount : items.length;
+        if (!cancelled) {
+          onUnreadCountChangeRef.current?.(nextUnread);
+        }
 
         if (!initializedRef.current) {
           seenIdsRef.current = new Set(items.map((item) => item.id));
@@ -144,22 +207,44 @@ export function NotificationRealtimeBridge() {
         });
       } catch {
         // Biarkan senyap saat offline
+      } finally {
+        inFlightRef.current = false;
       }
     };
 
-    void checkUnread();
-    void syncActivePushSubscriptionToCurrentUser();
+    void checkUnread({ force: true });
+
+    let alreadySyncedPush = false;
+    try {
+      alreadySyncedPush = window.sessionStorage.getItem(PUSH_SYNC_SESSION_KEY) === "1";
+    } catch {
+      alreadySyncedPush = false;
+    }
+    if (!alreadySyncedPush) {
+      void syncActivePushSubscriptionToCurrentUser().then((synced) => {
+        if (!synced) return;
+        try {
+          window.sessionStorage.setItem(PUSH_SYNC_SESSION_KEY, "1");
+        } catch {
+          // Abaikan pada mode privat yang membatasi sessionStorage
+        }
+      });
+    }
 
     intervalId = window.setInterval(() => {
       if (document.visibilityState === "visible") {
         void checkUnread();
       }
-    }, 10_000);
+    }, POLL_INTERVAL_MS);
 
     const handleVisibility = () => {
       if (document.visibilityState === "visible") {
         void checkUnread();
       }
+    };
+
+    const handleNotificationsUpdated = () => {
+      void checkUnread();
     };
 
     const handleSwMessage = (event: MessageEvent) => {
@@ -198,6 +283,7 @@ export function NotificationRealtimeBridge() {
     window.addEventListener("touchstart", handleFirstGesture, { passive: true });
     window.addEventListener("keydown", handleFirstGesture, { passive: true });
     window.addEventListener("focus", handleVisibility);
+    window.addEventListener(REALTIME_SYNC_EVENT, handleNotificationsUpdated);
     document.addEventListener("visibilitychange", handleVisibility);
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.addEventListener("message", handleSwMessage);
@@ -209,6 +295,7 @@ export function NotificationRealtimeBridge() {
       window.removeEventListener("touchstart", handleFirstGesture);
       window.removeEventListener("keydown", handleFirstGesture);
       window.removeEventListener("focus", handleVisibility);
+      window.removeEventListener(REALTIME_SYNC_EVENT, handleNotificationsUpdated);
       document.removeEventListener("visibilitychange", handleVisibility);
       if ("serviceWorker" in navigator) {
         navigator.serviceWorker.removeEventListener("message", handleSwMessage);

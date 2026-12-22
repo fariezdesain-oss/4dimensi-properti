@@ -153,7 +153,8 @@ export function useDraftUploads(): DraftUploadTracker {
   );
 
   useEffect(() => {
-    const handlePageHide = () => {
+    const handlePageHide = (event: PageTransitionEvent) => {
+      if (event.persisted) return;
       const pending = tracker.getPending();
       if (pending.length > 0) {
         discardDraftUploadsBeacon(pending);

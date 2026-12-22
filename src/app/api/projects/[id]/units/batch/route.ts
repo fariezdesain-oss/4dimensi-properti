@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import {
@@ -51,11 +51,20 @@ export async function POST(
   const items = parsed.data.units;
   const allowExistingBlock = parsed.data.allowExistingBlock;
 
-  const txResult = await db.transaction(async (tx) => {
-    const [project] = await tx
+  const validProjectId = projectId;
+  const actorId = session.user.id;
+  async function runBatchTx() {
+    return db.transaction(async (tx) => {
+      if (typeof tx.execute === "function") {
+        await tx.execute(
+          sql`SELECT id FROM projects WHERE id = ${validProjectId} FOR UPDATE`
+        );
+      }
+
+      const [project] = await tx
       .select({ id: projects.id, name: projects.name })
       .from(projects)
-      .where(eq(projects.id, projectId))
+      .where(eq(projects.id, validProjectId))
       .limit(1);
 
     if (!project) {
@@ -68,7 +77,7 @@ export async function POST(
         unitCode: unitListings.unitCode,
       })
       .from(unitListings)
-      .where(eq(unitListings.projectId, projectId));
+      .where(eq(unitListings.projectId, validProjectId));
 
     const existingBlocks = existingBlockRows
       .map((r) => r.blockName)
@@ -203,7 +212,7 @@ export async function POST(
       .insert(unitListings)
       .values(
         resolvedItems.map(({ item, resolvedBlock }) => ({
-          projectId,
+          projectId: validProjectId,
           blockName: resolvedBlock,
           unitCode: item.unitCode ?? null,
           typeName: item.typeName,
@@ -215,8 +224,8 @@ export async function POST(
               ? String(item.price)
               : null,
           notes: item.notes ?? null,
-          createdBy: session.user.id,
-          updatedBy: session.user.id,
+          createdBy: actorId,
+          updatedBy: actorId,
         }))
       )
       .returning();
@@ -284,7 +293,7 @@ export async function POST(
       await tx.insert(unitListingAssets).values(relationValues);
     }
 
-    const statusSync = await syncProjectStatus(tx, projectId, session.user.id);
+    const statusSync = await syncProjectStatus(tx, validProjectId, actorId);
 
     const blockNames = Array.from(
       new Set(
@@ -299,9 +308,9 @@ export async function POST(
     await logActivity(
       {
         entityType: "unit",
-        entityId: createdUnits[0]?.id ?? projectId,
+        entityId: createdUnits[0]?.id ?? validProjectId,
         action: "create",
-        actorId: session.user.id,
+        actorId,
         summary: `Menambahkan ${createdUnits.length} unit baru pada ${project.name}${blockSummary}`,
       },
       tx
@@ -319,6 +328,25 @@ export async function POST(
       totalUnits: statusSync.totalUnits,
     };
   });
+  }
+
+  let txResult: Awaited<ReturnType<typeof runBatchTx>>;
+  try {
+    txResult = await runBatchTx();
+  } catch (err) {
+    const pgCode = (err as { code?: string; cause?: { code?: string } } | null)
+      ?.code ?? (err as { cause?: { code?: string } } | null)?.cause?.code;
+    if (pgCode === "23505") {
+      return NextResponse.json(
+        {
+          error:
+            "Ada kode unit duplikat yang tersimpan bersamaan. Muat ulang lalu coba lagi.",
+        },
+        { status: 409 }
+      );
+    }
+    throw err;
+  }
 
   if (txResult.status === "not_found") {
     return NextResponse.json(
