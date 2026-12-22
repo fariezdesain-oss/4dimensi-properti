@@ -1214,7 +1214,8 @@ export default function DetailPerumahanPage() {
                 type="button"
                 onClick={() => void handleDownloadAllImages()}
                 disabled={downloadingImages || !hasDownloadableImages}
-                className="order-3 sm:order-none vk-btn !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center"
+                className="order-3 sm:order-none vk-btn min-w-0 max-w-full overflow-hidden !gap-1 sm:!gap-1.5 !min-h-[30px] !px-1.5 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center"
+                aria-label="Unduh semua gambar perumahan"
                 title={
                   hasDownloadableImages
                     ? "Unduh langsung semua file gambar perumahan, unit, siteplan, dan denah tanpa duplikat"
@@ -1222,19 +1223,24 @@ export default function DetailPerumahanPage() {
                 }
               >
                 {downloadingImages ? (
-                  <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+                  <Loader2 size={14} className="shrink-0 animate-spin" aria-hidden="true" />
                 ) : (
-                  <Download size={14} aria-hidden="true" />
+                  <Download size={14} className="shrink-0" aria-hidden="true" />
                 )}
-                <span>
-                  {downloadingImages
-                    ? downloadProgress
+                {downloadingImages ? (
+                  <span className="truncate">
+                    {downloadProgress
                       ? downloadProgress.phase === "fetch"
                         ? `Siap ${downloadProgress.current}/${downloadProgress.total}...`
                         : `Simpan ${downloadProgress.current}/${downloadProgress.total}...`
-                      : "Memeriksa..."
-                    : "Unduh Gambar"}
-                </span>
+                      : "Memeriksa..."}
+                  </span>
+                ) : (
+                  <>
+                    <span className="truncate sm:hidden">Unduh</span>
+                    <span className="hidden sm:inline">Unduh Gambar</span>
+                  </>
+                )}
               </button>
               <Link
                 href={`/perumahan/${projectId}/brosur`}
