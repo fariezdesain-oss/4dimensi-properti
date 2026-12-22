@@ -9,6 +9,7 @@ import {
   PRIMARY_ADMIN_EMAIL,
 } from "@/lib/admin-auth";
 import { createAndPushNotifications } from "@/lib/notifications";
+import { sendPasswordResetEmail } from "@/lib/mailer";
 
 const isProd = process.env.NODE_ENV === "production";
 const isBuildPhase = process.env.NEXT_PHASE === "phase-production-build";
@@ -100,6 +101,15 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 8,
+    resetPasswordTokenExpiresIn: 3600,
+    revokeSessionsOnPasswordReset: true,
+    sendResetPassword: async ({ user: targetUser, url }) => {
+      await sendPasswordResetEmail({
+        to: targetUser.email,
+        recipientName: targetUser.name,
+        resetUrl: url,
+      });
+    },
   },
   user: {
     additionalFields: {

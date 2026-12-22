@@ -1,9 +1,22 @@
 export function mapAuthErrorToIndonesian(
   error: { code?: string; message?: string; status?: number } | null | undefined,
-  context: "login" | "register"
+  context: "login" | "register" | "forgot" | "reset"
 ): string {
   const code = error?.code?.toUpperCase() ?? "";
   const msg = (error?.message ?? "").toLowerCase();
+
+  if (
+    code.includes("INVALID_TOKEN") ||
+    code.includes("TOKEN_EXPIRED") ||
+    msg.includes("invalid token") ||
+    msg.includes("expired")
+  ) {
+    return "Tautan reset password tidak valid atau sudah kedaluwarsa. Silakan minta tautan baru.";
+  }
+
+  if (code.includes("RESET_PASSWORD_DISABLED")) {
+    return "Fitur reset password belum aktif di server. Hubungi Admin tim Anda.";
+  }
 
   if (
     code.includes("INVALID_EMAIL_OR_PASSWORD") ||
@@ -35,9 +48,16 @@ export function mapAuthErrorToIndonesian(
 
   if (
     code.includes("PASSWORD_TOO_SHORT") ||
-    msg.includes("password") && msg.includes("short")
+    (msg.includes("password") && msg.includes("short"))
   ) {
     return "Password minimal 8 karakter.";
+  }
+
+  if (
+    code.includes("PASSWORD_TOO_LONG") ||
+    (msg.includes("password") && msg.includes("long"))
+  ) {
+    return "Password maksimal 128 karakter.";
   }
 
   if (
@@ -53,6 +73,14 @@ export function mapAuthErrorToIndonesian(
 
   if (typeof error?.status === "number" && error.status >= 500) {
     return "Terjadi kendala pada server autentikasi. Coba lagi sebentar atau periksa log server.";
+  }
+
+  if (context === "forgot") {
+    return "Gagal mengirim permintaan reset password. Periksa koneksi internet dan coba lagi.";
+  }
+
+  if (context === "reset") {
+    return "Gagal menyimpan password baru. Pastikan tautan masih berlaku lalu coba lagi.";
   }
 
   return context === "login"

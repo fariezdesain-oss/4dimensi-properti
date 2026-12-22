@@ -73,9 +73,18 @@ export default function MasukPage() {
         </div>
 
         <div className="bento-field">
-          <label className="bento-label" htmlFor="login-password">
-            Password
-          </label>
+          <div className="flex items-center justify-between gap-2">
+            <label className="bento-label" htmlFor="login-password">
+              Password
+            </label>
+            <Link
+              href="/lupa-password"
+              className="text-xs font-semibold underline-offset-4 hover:underline py-1"
+              style={{ color: "var(--vk-color-primary-text)" }}
+            >
+              Lupa password?
+            </Link>
+          </div>
           <div className="bento-pw">
             <input
               className="bento-input"

@@ -2,9 +2,13 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
+  Check,
   CheckCircle2,
   ChevronDown,
+  Copy,
+  KeyRound,
   Loader2,
+  MessageCircle,
   RefreshCw,
   ShieldCheck,
   ShieldMinus,
@@ -21,6 +25,10 @@ import {
   type UserApprovalStatus,
 } from "@/lib/admin-auth";
 import { formatDateTimeId } from "@/lib/format";
+import {
+  buildWhatsAppResetMessage,
+  normalizeIndonesianWhatsAppNumber,
+} from "@/lib/password-reset-utils";
 import {
   emitRealtimeDataUpdate,
   useRealtimeSync,
@@ -75,6 +83,21 @@ export function AdminUsersPanel({
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
+  const [resetLinkModal, setResetLinkModal] = useState<{
+    user: ManagedUserRow;
+    resetUrl: string;
+    expiresAt: string;
+  } | null>(null);
+  const [copiedMode, setCopiedMode] = useState<"url" | "wa" | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (
@@ -229,6 +252,55 @@ export function AdminUsersPanel({
       setErrorMsg("Koneksi bermasalah saat menghapus akun.");
     } finally {
       setBusyId(null);
+    }
+  }
+
+  async function handleGenerateResetLink(target: ManagedUserRow) {
+    setBusyId(target.id);
+    setStatusMsg(null);
+    setErrorMsg(null);
+    setCopiedMode(null);
+    try {
+      const res = await fetch(`/api/admin/users/${target.id}/reset-link`, {
+        method: "POST",
+      });
+      const data = (await res.json()) as {
+        resetUrl?: string;
+        expiresAt?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.resetUrl || !data.expiresAt) {
+        setErrorMsg(
+          data.error ?? "Gagal membuat tautan reset password untuk akun ini."
+        );
+        return;
+      }
+      setResetLinkModal({
+        user: target,
+        resetUrl: data.resetUrl,
+        expiresAt: data.expiresAt,
+      });
+    } catch {
+      setErrorMsg("Koneksi bermasalah saat membuat tautan reset password.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleCopyText(text: string, mode: "url" | "wa") {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedMode(mode);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedMode(null);
+      }, 2000);
+    } catch {
+      setErrorMsg(
+        "Gagal menyalin otomatis. Silakan blok lalu salin tautan secara manual."
+      );
     }
   }
 
@@ -428,6 +500,15 @@ export function AdminUsersPanel({
                           </>
                         ) : row.approvalStatus === "approved" ? (
                           <>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => void handleGenerateResetLink(row)}
+                              className="vk-btn !min-h-[40px] sm:!min-h-[36px] !px-3 text-xs"
+                            >
+                              <KeyRound size={14} aria-hidden="true" />
+                              <span>Link Reset</span>
+                            </button>
                             {canToggleRole ? (
                               isCoAdmin ? (
                                 <button
@@ -518,6 +599,110 @@ export function AdminUsersPanel({
             )}
         </CollapsibleMotion>
       </RevealCard>
+
+      <AccessibleModal
+        open={resetLinkModal !== null}
+        onClose={() => {
+          setResetLinkModal(null);
+          setCopiedMode(null);
+        }}
+        title="Tautan Reset Password"
+        footer={
+          <div className="flex flex-wrap justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setResetLinkModal(null);
+                setCopiedMode(null);
+              }}
+              className="vk-btn"
+            >
+              Tutup
+            </button>
+          </div>
+        }
+      >
+        {resetLinkModal ? (() => {
+          const waMessage = buildWhatsAppResetMessage({
+            recipientName: resetLinkModal.user.name,
+            resetUrl: resetLinkModal.resetUrl,
+          });
+          const waNumber = normalizeIndonesianWhatsAppNumber(
+            resetLinkModal.user.phone
+          );
+          return (
+            <div className="flex flex-col gap-3 text-sm">
+              <p className="bento-muted">
+                Bagikan tautan reset password ini kepada{" "}
+                <strong>{resetLinkModal.user.name}</strong> (
+                {resetLinkModal.user.email}). Tautan hanya dapat digunakan{" "}
+                <strong>satu kali</strong> dan berlaku hingga{" "}
+                <strong>{formatDateTimeId(resetLinkModal.expiresAt)}</strong>.
+              </p>
+
+              <div className="bento-field">
+                <label className="bento-label" htmlFor="admin-reset-link-input">
+                  Tautan Reset Sekali Pakai
+                </label>
+                <input
+                  id="admin-reset-link-input"
+                  type="text"
+                  readOnly
+                  value={resetLinkModal.resetUrl}
+                  onFocus={(e) => e.currentTarget.select()}
+                  className="bento-input text-xs"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    void handleCopyText(resetLinkModal.resetUrl, "url")
+                  }
+                  className="vk-btn vk-btn--primary !min-h-[40px] !px-3.5 text-xs"
+                >
+                  {copiedMode === "url" ? (
+                    <Check size={14} aria-hidden="true" />
+                  ) : (
+                    <Copy size={14} aria-hidden="true" />
+                  )}
+                  <span>
+                    {copiedMode === "url" ? "Tautan Disalin" : "Salin Tautan"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyText(waMessage, "wa")}
+                  className="vk-btn !min-h-[40px] !px-3.5 text-xs"
+                >
+                  {copiedMode === "wa" ? (
+                    <Check size={14} aria-hidden="true" />
+                  ) : (
+                    <Copy size={14} aria-hidden="true" />
+                  )}
+                  <span>
+                    {copiedMode === "wa"
+                      ? "Pesan WA Disalin"
+                      : "Salin Pesan WA"}
+                  </span>
+                </button>
+                {waNumber ? (
+                  <a
+                    href={`https://wa.me/${waNumber}?text=${encodeURIComponent(waMessage)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="vk-btn !min-h-[40px] !px-3.5 text-xs"
+                  >
+                    <MessageCircle size={14} aria-hidden="true" />
+                    <span>Buka WhatsApp</span>
+                  </a>
+                ) : null}
+              </div>
+            </div>
+          );
+        })() : null}
+      </AccessibleModal>
 
       <AccessibleModal
         open={confirmAction !== null}

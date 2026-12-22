@@ -11,11 +11,12 @@ import {
   useReducedMotion,
   useSpring,
 } from "motion/react";
+import { ArrowLeft } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { SplitWordsHeading } from "@/components/motion";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
-type AuthMode = "login" | "register";
+type AuthMode = "login" | "register" | "forgot" | "reset";
 
 const AUTH_COPY: Record<
   AuthMode,
@@ -44,6 +45,24 @@ const AUTH_COPY: Record<
     heroDescription:
       "Daftarkan akun tim Anda agar seluruh pembaruan unit perum dan foto lapangan tetap sinkron dalam satu katalog bersama.",
   },
+  forgot: {
+    formTitle: "Lupa Password Akun",
+    formSubtitle:
+      "Masukkan email akun Anda untuk menerima tautan reset password sekali pakai.",
+    heroHeadline:
+      "Pulihkan akses akun tim dengan aman tanpa mengganti data katalog.",
+    heroDescription:
+      "Tautan reset berlaku selama 1 jam dan hanya dapat dipakai satu kali. Sesi lama akan dicabut otomatis setelah password diperbarui.",
+  },
+  reset: {
+    formTitle: "Buat Password Baru",
+    formSubtitle:
+      "Masukkan password baru minimal 8 karakter untuk mengamankan kembali akun Anda.",
+    heroHeadline:
+      "Satu langkah lagi untuk kembali mengelola katalog perumahan.",
+    heroDescription:
+      "Setelah password diperbarui, semua sesi login sebelumnya akan keluar otomatis agar akun Anda tetap aman.",
+  },
 };
 
 interface AuthSplitShellProps {
@@ -52,7 +71,14 @@ interface AuthSplitShellProps {
 
 export function AuthSplitShell({ children }: AuthSplitShellProps) {
   const pathname = usePathname();
-  const mode: AuthMode = pathname?.startsWith("/daftar") ? "register" : "login";
+  const mode: AuthMode = pathname?.startsWith("/daftar")
+    ? "register"
+    : pathname?.startsWith("/lupa-password")
+      ? "forgot"
+      : pathname?.startsWith("/reset-password")
+        ? "reset"
+        : "login";
+  const showModeSwitcher = mode === "login" || mode === "register";
   const { formTitle, formSubtitle, heroHeadline, heroDescription } =
     AUTH_COPY[mode];
   const reduced = useReducedMotion();
@@ -174,51 +200,64 @@ export function AuthSplitShell({ children }: AuthSplitShellProps) {
         </header>
 
         <div className="dp-auth-form-wrap">
-          <LayoutGroup id="auth-mode-switcher">
-            <nav
-              className="dp-auth-switcher"
-              aria-label="Navigasi masuk atau daftar akun"
-            >
+          {showModeSwitcher ? (
+            <LayoutGroup id="auth-mode-switcher">
+              <nav
+                className="dp-auth-switcher"
+                aria-label="Navigasi masuk atau daftar akun"
+              >
+                <Link
+                  href="/masuk"
+                  className="dp-auth-switcher-item"
+                  aria-current={mode === "login" ? "page" : undefined}
+                >
+                  {mode === "login" ? (
+                    <motion.span
+                      layoutId="auth-mode-pill"
+                      className="dp-auth-switcher-pill"
+                      transition={
+                        reduced
+                          ? { duration: 0 }
+                          : { type: "spring", stiffness: 460, damping: 34 }
+                      }
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  <span className="dp-auth-switcher-label">Masuk</span>
+                </Link>
+                <Link
+                  href="/daftar"
+                  className="dp-auth-switcher-item"
+                  aria-current={mode === "register" ? "page" : undefined}
+                >
+                  {mode === "register" ? (
+                    <motion.span
+                      layoutId="auth-mode-pill"
+                      className="dp-auth-switcher-pill"
+                      transition={
+                        reduced
+                          ? { duration: 0 }
+                          : { type: "spring", stiffness: 460, damping: 34 }
+                      }
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  <span className="dp-auth-switcher-label">Daftar Akun</span>
+                </Link>
+              </nav>
+            </LayoutGroup>
+          ) : (
+            <div>
               <Link
                 href="/masuk"
-                className="dp-auth-switcher-item"
-                aria-current={mode === "login" ? "page" : undefined}
+                className="inline-flex items-center gap-1.5 text-sm font-semibold underline-offset-4 hover:underline py-2"
+                style={{ color: "var(--vk-color-primary-text)" }}
               >
-                {mode === "login" ? (
-                  <motion.span
-                    layoutId="auth-mode-pill"
-                    className="dp-auth-switcher-pill"
-                    transition={
-                      reduced
-                        ? { duration: 0 }
-                        : { type: "spring", stiffness: 460, damping: 34 }
-                    }
-                    aria-hidden="true"
-                  />
-                ) : null}
-                <span className="dp-auth-switcher-label">Masuk</span>
+                <ArrowLeft size={16} aria-hidden="true" />
+                <span>Kembali ke Masuk</span>
               </Link>
-              <Link
-                href="/daftar"
-                className="dp-auth-switcher-item"
-                aria-current={mode === "register" ? "page" : undefined}
-              >
-                {mode === "register" ? (
-                  <motion.span
-                    layoutId="auth-mode-pill"
-                    className="dp-auth-switcher-pill"
-                    transition={
-                      reduced
-                        ? { duration: 0 }
-                        : { type: "spring", stiffness: 460, damping: 34 }
-                    }
-                    aria-hidden="true"
-                  />
-                ) : null}
-                <span className="dp-auth-switcher-label">Daftar Akun</span>
-              </Link>
-            </nav>
-          </LayoutGroup>
+            </div>
+          )}
 
           <motion.div
             key={mode}

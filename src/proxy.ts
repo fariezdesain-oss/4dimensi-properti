@@ -2,7 +2,12 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
 import { isPublicApiPath, isPublicSharePath } from "@/lib/public-paths";
 
-const PUBLIC_AUTH_PATHS = ["/masuk", "/daftar"];
+const PUBLIC_AUTH_PATHS = [
+  "/masuk",
+  "/daftar",
+  "/lupa-password",
+  "/reset-password",
+];
 
 function buildContentSecurityPolicy(isProd: boolean): string {
   const scriptSrc = isProd

@@ -4,6 +4,8 @@ export const NON_INTERNAL_CLIENT_PREFIXES = [
   ...PUBLIC_SHARE_PREFIXES,
   "/masuk",
   "/daftar",
+  "/lupa-password",
+  "/reset-password",
   "/offline",
   "/menunggu-persetujuan",
 ] as const;
