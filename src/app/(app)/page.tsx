@@ -269,7 +269,7 @@ export default function BerandaPage() {
       }
     >
       <StaggerGroup className="bento-grid">
-        <RevealCard className="bento-tile bento-span-8" spotlight>
+        <RevealCard className="bento-tile bento-span-8 order-2 sm:order-none" spotlight>
           <div className="bento-search">
             <Search
               size={20}
@@ -455,7 +455,7 @@ export default function BerandaPage() {
             </div>
         </RevealCard>
 
-        <RevealCard className="bento-tile bento-tile--ink bento-span-4" spotlight>
+        <RevealCard className="bento-tile bento-tile--ink bento-span-4 order-1 sm:order-none" spotlight>
           <div className="bento-tile-head">
             <span className="bento-badge bento-badge--ink">
               Ringkasan Stok

@@ -58,6 +58,7 @@ const STATUS_META: Record<
 type ConfirmAction =
   | { kind: "promote"; user: ManagedUserRow }
   | { kind: "demote"; user: ManagedUserRow }
+  | { kind: "disable"; user: ManagedUserRow }
   | { kind: "delete"; user: ManagedUserRow }
   | null;
 
@@ -83,6 +84,8 @@ export function AdminUsersPanel({
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
+  const [disableConfirmed, setDisableConfirmed] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [resetLinkModal, setResetLinkModal] = useState<{
     user: ManagedUserRow;
     resetUrl: string;
@@ -304,10 +307,29 @@ export function AdminUsersPanel({
     }
   }
 
+  function openConfirmAction(next: ConfirmAction) {
+    setDisableConfirmed(false);
+    setDeleteConfirmText("");
+    setConfirmAction(next);
+  }
+
+  function closeConfirmAction() {
+    setDisableConfirmed(false);
+    setDeleteConfirmText("");
+    setConfirmAction(null);
+  }
+
   async function handleConfirmModalAction() {
     if (!confirmAction) return;
+    if (confirmAction.kind === "disable" && !disableConfirmed) return;
+    if (
+      confirmAction.kind === "delete" &&
+      deleteConfirmText.trim().toUpperCase() !== "HAPUS"
+    ) {
+      return;
+    }
     const action = confirmAction;
-    setConfirmAction(null);
+    closeConfirmAction();
     if (action.kind === "promote") {
       await patchUser(
         action.user,
@@ -319,6 +341,12 @@ export function AdminUsersPanel({
         action.user,
         { role: "sales" },
         `Peran Admin pada ${action.user.name} (${action.user.email}) berhasil dicabut.`
+      );
+    } else if (action.kind === "disable") {
+      await patchUser(
+        action.user,
+        { approvalStatus: "disabled" },
+        `Akun ${action.user.name} (${action.user.email}) berhasil dinonaktifkan.`
       );
     } else if (action.kind === "delete") {
       await deleteUserPermanently(action.user);
@@ -515,7 +543,7 @@ export function AdminUsersPanel({
                                   type="button"
                                   disabled={isBusy}
                                   onClick={() =>
-                                    setConfirmAction({
+                                    openConfirmAction({
                                       kind: "demote",
                                       user: row,
                                     })
@@ -530,7 +558,7 @@ export function AdminUsersPanel({
                                   type="button"
                                   disabled={isBusy}
                                   onClick={() =>
-                                    setConfirmAction({
+                                    openConfirmAction({
                                       kind: "promote",
                                       user: row,
                                     })
@@ -546,11 +574,10 @@ export function AdminUsersPanel({
                               type="button"
                               disabled={isBusy}
                               onClick={() =>
-                                void patchUser(
-                                  row,
-                                  { approvalStatus: "disabled" },
-                                  `Akun ${row.name} (${row.email}) berhasil dinonaktifkan.`
-                                )
+                                openConfirmAction({
+                                  kind: "disable",
+                                  user: row,
+                                })
                               }
                               className="vk-btn vk-btn--danger !min-h-[40px] sm:!min-h-[36px] !px-3 text-xs"
                             >
@@ -579,7 +606,7 @@ export function AdminUsersPanel({
                               type="button"
                               disabled={isBusy}
                               onClick={() =>
-                                setConfirmAction({
+                                openConfirmAction({
                                   kind: "delete",
                                   user: row,
                                 })
@@ -706,25 +733,33 @@ export function AdminUsersPanel({
 
       <AccessibleModal
         open={confirmAction !== null}
-        onClose={() => setConfirmAction(null)}
+        onClose={closeConfirmAction}
         title={
           confirmAction?.kind === "promote"
             ? "Jadikan Akun sebagai Admin?"
             : confirmAction?.kind === "demote"
               ? "Cabut Peran Admin?"
-              : "Hapus Akun Secara Permanen?"
+              : confirmAction?.kind === "disable"
+                ? "Nonaktifkan Akun Tim Sales?"
+                : "Hapus Akun Secara Permanen?"
         }
         footer={
           <div className="flex flex-wrap justify-end gap-2">
             <button
               type="button"
-              onClick={() => setConfirmAction(null)}
+              onClick={closeConfirmAction}
               className="vk-btn"
             >
               Batal
             </button>
             <button
               type="button"
+              disabled={
+                busyId !== null ||
+                (confirmAction?.kind === "disable" && !disableConfirmed) ||
+                (confirmAction?.kind === "delete" &&
+                  deleteConfirmText.trim().toUpperCase() !== "HAPUS")
+              }
               onClick={() => void handleConfirmModalAction()}
               className={`vk-btn ${
                 confirmAction?.kind === "promote"
@@ -738,20 +773,85 @@ export function AdminUsersPanel({
                 ? "Ya, Jadikan Admin"
                 : confirmAction?.kind === "demote"
                   ? "Ya, Cabut Admin"
-                  : "Ya, Hapus Permanen"}
+                  : confirmAction?.kind === "disable"
+                    ? "Ya, Nonaktifkan"
+                    : "Ya, Hapus Permanen"}
             </button>
           </div>
         }
       >
         {confirmAction ? (
-          <div className="flex flex-col gap-2 text-sm">
+          <div className="flex flex-col gap-3 text-sm">
+            {confirmAction.kind === "disable" ||
+            confirmAction.kind === "delete" ? (
+              <div
+                className="rounded-xl border px-3 py-2.5"
+                style={{
+                  borderColor: "var(--vk-color-border)",
+                  backgroundColor: "var(--vk-color-surface-alt)",
+                }}
+              >
+                <div
+                  className="font-semibold text-sm"
+                  style={{ color: "var(--vk-color-text)" }}
+                >
+                  {confirmAction.user.name}
+                </div>
+                <div className="bento-muted text-xs mt-0.5">
+                  {confirmAction.user.email}
+                </div>
+              </div>
+            ) : null}
+
             <p className="bento-muted">
               {confirmAction.kind === "promote"
                 ? `Akun ${confirmAction.user.name} (${confirmAction.user.email}) akan memiliki akses Admin untuk menyetujui, menolak, menonaktifkan, dan menghapus akun sales nonaktif. Hanya Anda sebagai Admin Utama yang dapat mencabut peran ini.`
                 : confirmAction.kind === "demote"
                   ? `Peran Admin pada ${confirmAction.user.name} (${confirmAction.user.email}) akan dikembalikan menjadi akun sales biasa.`
-                  : `Akun ${confirmAction.user.name} (${confirmAction.user.email}) akan dihapus permanen dari database beserta sesi, kredensial, dan tautan pribadinya. Tindakan ini tidak dapat dibatalkan, namun riwayat penjualan tim tetap aman tersimpan.`}
+                  : confirmAction.kind === "disable"
+                    ? "Sesi login aktif akan segera keluar dan jalur MCP pribadi dicabut. Akun ini masih dapat diaktifkan kembali kapan saja."
+                    : "Akun akan dihapus permanen dari database beserta sesi, kredensial, dan tautan pribadinya. Tindakan ini tidak dapat dibatalkan, namun riwayat penjualan tim tetap aman tersimpan."}
             </p>
+
+            {confirmAction.kind === "disable" ? (
+              <label
+                htmlFor="confirm-disable-user-checkbox"
+                className="flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-sm cursor-pointer select-none"
+                style={{
+                  borderColor: "var(--vk-color-border)",
+                  backgroundColor: "var(--vk-color-surface)",
+                }}
+              >
+                <input
+                  id="confirm-disable-user-checkbox"
+                  type="checkbox"
+                  checked={disableConfirmed}
+                  onChange={(e) => setDisableConfirmed(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-[#0F4C3A]"
+                />
+                <span>Saya yakin ingin menonaktifkan akun ini.</span>
+              </label>
+            ) : null}
+
+            {confirmAction.kind === "delete" ? (
+              <div className="bento-field">
+                <label
+                  className="bento-label"
+                  htmlFor="confirm-delete-user-input"
+                >
+                  Ketik HAPUS untuk mengonfirmasi penghapusan permanen
+                </label>
+                <input
+                  id="confirm-delete-user-input"
+                  type="text"
+                  autoComplete="off"
+                  placeholder="Ketik HAPUS"
+                  value={deleteConfirmText}
+                  onChange={(e) => setDeleteConfirmText(e.target.value)}
+                  className="bento-input"
+                />
+              </div>
+            ) : null}
           </div>
         ) : null}
       </AccessibleModal>

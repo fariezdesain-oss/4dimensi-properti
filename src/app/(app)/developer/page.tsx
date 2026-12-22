@@ -260,7 +260,7 @@ export default function DeveloperPage() {
       }
     >
       <div className="bento-grid">
-        <RevealCard className="bento-tile bento-span-8" spotlight>
+        <RevealCard className="bento-tile bento-span-8 order-2 sm:order-none" spotlight>
           <div className="bento-search">
             <Search
               size={20}
@@ -289,7 +289,7 @@ export default function DeveloperPage() {
           ) : null}
         </RevealCard>
 
-        <RevealCard className="bento-tile bento-tile--ink bento-span-4" spotlight>
+        <RevealCard className="bento-tile bento-tile--ink bento-span-4 order-1 sm:order-none" spotlight>
           <span className="bento-badge bento-badge--ink">Total Rekanan</span>
           <p className="bento-kpi" style={{ color: "#FFFFFF" }}>
             {developers.length}
