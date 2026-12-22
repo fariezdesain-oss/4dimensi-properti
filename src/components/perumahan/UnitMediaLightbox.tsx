@@ -27,6 +27,7 @@ export interface UnitMediaLightboxProps {
   floorPlans: UnitMediaItem[];
   initialTab?: UnitAssetKind;
   initialIndex?: number;
+  captionLabel?: string;
 }
 
 const MIN_ZOOM = 0.5;
@@ -78,6 +79,7 @@ function UnitMediaLightboxInner({
   floorPlans,
   initialTab = "unit_photo",
   initialIndex = 0,
+  captionLabel,
 }: UnitMediaLightboxProps) {
   const defaultTab: UnitAssetKind =
     initialTab === "floor_plan" && floorPlans.length > 0
@@ -427,7 +429,7 @@ function UnitMediaLightboxInner({
             type="button"
             onClick={onClose}
             className="w-9 h-9 rounded-lg border border-white/20 bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
-            aria-label="Tutup galeri unit"
+            aria-label={`Tutup ${title}`}
           >
             <X size={18} aria-hidden="true" />
           </button>
@@ -460,9 +462,15 @@ function UnitMediaLightboxInner({
               }}
             />
             <p className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-10 pointer-events-none rounded-full bg-black/65 px-3 py-1 text-[11.5px] sm:text-[12.5px] text-[#F5F2EC] backdrop-blur-sm max-w-[90%] truncate">
-              {activeTab === "floor_plan" ? "Denah" : "Foto Unit"}{" "}
-              {safeIndex + 1} / {items.length}
-              {current.label ? ` · ${current.label}` : ""}
+              {captionLabel ? (
+                captionLabel
+              ) : (
+                <>
+                  {activeTab === "floor_plan" ? "Denah" : "Foto Unit"}{" "}
+                  {safeIndex + 1} / {items.length}
+                  {current.label ? ` · ${current.label}` : ""}
+                </>
+              )}
             </p>
           </>
         ) : (

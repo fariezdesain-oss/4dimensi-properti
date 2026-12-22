@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { ExternalLink, Map, Maximize2, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
-import { AccessibleModal } from "@/components/ui/AccessibleModal";
+import { Map, Maximize2 } from "lucide-react";
+import { UnitMediaLightbox } from "@/components/perumahan/UnitMediaLightbox";
+import type { UnitMediaItem } from "@/lib/unit-assets";
 
 interface SiteplanMiniCardProps {
   siteplanUrl: string | null;
@@ -95,82 +95,30 @@ export function SiteplanLightboxModal({
   siteplanUrl,
   projectName,
 }: SiteplanLightboxModalProps) {
-  const [zoom, setZoom] = useState(1);
-
   if (!siteplanUrl) return null;
 
+  const siteplanItems: UnitMediaItem[] = [
+    {
+      id: `siteplan-${projectName}`,
+      assetId: `siteplan-${projectName}`,
+      kind: "floor_plan",
+      label: null,
+      thumbnailUrl: siteplanUrl,
+      fullUrl: siteplanUrl,
+    },
+  ];
+
   return (
-    <AccessibleModal
+    <UnitMediaLightbox
       open={open}
-      onClose={() => {
-        setZoom(1);
-        onClose();
-      }}
-      title={`Siteplan Kawasan ${projectName}`}
-      maxWidth="960px"
-    >
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setZoom((z) => Math.max(1, Number((z - 0.5).toFixed(1))))}
-              disabled={zoom <= 1}
-              className="vk-btn !min-h-[34px] !px-2.5"
-              aria-label="Perkecil siteplan"
-            >
-              <ZoomOut size={15} aria-hidden="true" />
-              <span>Perkecil</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setZoom((z) => Math.min(3, Number((z + 0.5).toFixed(1))))}
-              disabled={zoom >= 3}
-              className="vk-btn !min-h-[34px] !px-2.5"
-              aria-label="Perbesar siteplan"
-            >
-              <ZoomIn size={15} aria-hidden="true" />
-              <span>Perbesar ({Math.round(zoom * 100)}%)</span>
-            </button>
-            {zoom > 1 ? (
-              <button
-                type="button"
-                onClick={() => setZoom(1)}
-                className="vk-btn !min-h-[34px] !px-2.5"
-              >
-                <RotateCcw size={14} aria-hidden="true" />
-                <span>Reset</span>
-              </button>
-            ) : null}
-          </div>
-
-          <a
-            href={siteplanUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="vk-btn !min-h-[34px] !px-3"
-          >
-            <ExternalLink size={14} aria-hidden="true" />
-            <span>Buka Gambar Penuh</span>
-          </a>
-        </div>
-
-        <div className="overflow-auto rounded-xl border border-black/10 bg-black/[0.03] max-h-[68vh] p-2">
-          <div
-            className="flex justify-center transition-transform duration-150 origin-top-left"
-            style={{
-              width: `${zoom * 100}%`,
-            }}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={siteplanUrl}
-              alt={`Siteplan lengkap ${projectName}`}
-              className="w-full h-auto rounded-lg object-contain"
-            />
-          </div>
-        </div>
-      </div>
-    </AccessibleModal>
+      onClose={onClose}
+      title="Siteplan Kawasan"
+      subtitle={projectName}
+      unitPhotos={[]}
+      floorPlans={siteplanItems}
+      initialTab="floor_plan"
+      initialIndex={0}
+      captionLabel={`Siteplan Kawasan · ${projectName}`}
+    />
   );
 }
