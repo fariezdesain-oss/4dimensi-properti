@@ -1,8 +1,11 @@
+import { eq, sql } from "drizzle-orm";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Clock, ShieldOff, XCircle } from "lucide-react";
 import { PendingApprovalActions } from "@/components/auth/PendingApprovalActions";
 import { BrandLogo } from "@/components/brand/BrandLogo";
+import { db } from "@/db";
+import { user } from "@/db/schema";
 import {
   PRIMARY_ADMIN_EMAIL,
   resolveEffectiveApprovalStatus,
@@ -31,13 +34,24 @@ export default async function MenungguPersetujuanPage() {
     redirect("/");
   }
 
+  const [primaryAdmin] = await db
+    .select({ name: user.name })
+    .from(user)
+    .where(eq(sql`lower(${user.email})`, PRIMARY_ADMIN_EMAIL))
+    .limit(1);
+  const rawAdminName = primaryAdmin?.name?.trim() ?? "";
+  const adminLabel =
+    rawAdminName && rawAdminName.toLowerCase() !== "admin"
+      ? `Admin (${rawAdminName})`
+      : "Admin";
+
   const content =
     status === "rejected"
       ? {
           badge: "Pendaftaran Ditolak",
           badgeClass: "bento-badge bento-badge--danger",
           title: "Akun Tidak Disetujui",
-          description: `Permintaan akses akun Anda belum dapat disetujui oleh Admin. Hubungi Admin (${PRIMARY_ADMIN_EMAIL}) bila Anda termasuk anggota tim sales.`,
+          description: `Permintaan akses akun Anda belum dapat disetujui oleh Admin. Hubungi ${adminLabel} bila Anda termasuk anggota tim sales.`,
           icon: <XCircle size={16} aria-hidden="true" />,
         }
       : status === "disabled"
@@ -45,14 +59,14 @@ export default async function MenungguPersetujuanPage() {
             badge: "Akses Dinonaktifkan",
             badgeClass: "bento-badge bento-badge--danger",
             title: "Akun Sedang Dinonaktifkan",
-            description: `Akses akun Anda ke katalog tim sales sedang dinonaktifkan. Hubungi Admin (${PRIMARY_ADMIN_EMAIL}) untuk mengaktifkan kembali bila diperlukan.`,
+            description: `Akses akun Anda ke katalog tim sales sedang dinonaktifkan. Hubungi ${adminLabel} untuk mengaktifkan kembali bila diperlukan.`,
             icon: <ShieldOff size={16} aria-hidden="true" />,
           }
         : {
             badge: "Menunggu Persetujuan",
             badgeClass: "bento-badge bento-badge--warn",
             title: "Akun Menunggu Verifikasi Admin",
-            description: `Pendaftaran Anda sudah kami terima. Demi keamanan data tim, Admin (${PRIMARY_ADMIN_EMAIL}) akan meninjau dan menyetujui akun Anda terlebih dahulu sebelum dapat membuka menu utama.`,
+            description: `Pendaftaran Anda sudah kami terima. Demi keamanan data tim, ${adminLabel} akan meninjau dan menyetujui akun Anda terlebih dahulu sebelum dapat membuka menu utama.`,
             icon: <Clock size={16} aria-hidden="true" />,
           };
 
@@ -88,7 +102,7 @@ export default async function MenungguPersetujuanPage() {
             </div>
           </div>
 
-          <PendingApprovalActions status={status} />
+          <PendingApprovalActions status={status} adminLabel={adminLabel} />
         </section>
       </div>
     </div>

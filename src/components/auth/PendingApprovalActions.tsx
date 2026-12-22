@@ -4,15 +4,14 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { SignOutButton } from "@/components/auth/SignOutButton";
-import {
-  PRIMARY_ADMIN_EMAIL,
-  type UserApprovalStatus,
-} from "@/lib/admin-auth";
+import type { UserApprovalStatus } from "@/lib/admin-auth";
 
 export function PendingApprovalActions({
   status = "pending",
+  adminLabel = "Admin",
 }: {
   status?: UserApprovalStatus;
+  adminLabel?: string;
 }) {
   const router = useRouter();
   const inFlightRef = useRef(false);
@@ -115,7 +114,7 @@ export function PendingApprovalActions({
               : "pengingat persetujuan";
         setFeedback({
           tone: "ok",
-          text: `Status akun masih belum aktif. Notifikasi ${actionLabel} sudah dikirim ke Admin (${PRIMARY_ADMIN_EMAIL}).`,
+          text: `Status akun masih belum aktif. Notifikasi ${actionLabel} sudah dikirim ke ${adminLabel}.`,
         });
         return;
       }
