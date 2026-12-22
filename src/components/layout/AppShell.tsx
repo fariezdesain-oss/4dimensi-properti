@@ -27,6 +27,7 @@ interface AppShellProps {
   backLabel?: string;
   unreadNotifications?: number;
   hideMobileNav?: boolean;
+  hasMobileFab?: boolean;
   children: ReactNode;
 }
 
@@ -38,6 +39,7 @@ export function AppShell({
   backLabel = "Kembali",
   unreadNotifications,
   hideMobileNav = false,
+  hasMobileFab = false,
   children,
 }: AppShellProps) {
   const pathname = usePathname();
@@ -206,7 +208,7 @@ export function AppShell({
 
       <OfflineBanner />
 
-      <main className="bento-main">
+      <main className={`bento-main${hasMobileFab ? " bento-main--with-fab" : ""}`}>
         {subtitle || actions ? (
           <div className="no-print lg:hidden">
             {subtitle ? <p className="bento-mobile-sub">{subtitle}</p> : null}

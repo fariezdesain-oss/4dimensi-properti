@@ -1066,16 +1066,17 @@ export default function DetailPerumahanPage() {
       }
       backHref="/"
       backLabel="Kembali ke Katalog Perumahan"
+      hasMobileFab
       actions={
         detail ? (
-          <div className="grid w-full grid-cols-3 gap-1.5 lg:flex lg:w-auto lg:items-center lg:gap-1.5">
+          <div className="grid w-full grid-cols-2 gap-2 lg:flex lg:w-auto lg:items-center lg:gap-1.5">
             <button
               type="button"
               onClick={() => {
                 setShareError(null);
                 setLayoutPickerOpen(true);
               }}
-              className="vk-btn !min-h-[38px] !px-2 !text-[12px] lg:!min-h-[40px] lg:!px-3 lg:!text-[13px] justify-center whitespace-nowrap"
+              className="vk-btn !min-h-[42px] !px-3 !text-[12.5px] lg:!min-h-[40px] lg:!px-3 lg:!text-[13px] justify-center whitespace-nowrap"
             >
               <LayoutTemplate size={14} className="shrink-0" aria-hidden="true" />
               <span>Ganti Gaya</span>
@@ -1083,16 +1084,15 @@ export default function DetailPerumahanPage() {
             <button
               type="button"
               onClick={() => void openShareModal()}
-              className="vk-btn vk-btn--primary !min-h-[38px] !px-2 !text-[12px] lg:!min-h-[40px] lg:!px-3 lg:!text-[13px] justify-center whitespace-nowrap"
+              className="vk-btn vk-btn--primary hidden lg:inline-flex lg:!min-h-[40px] lg:!px-3 lg:!text-[13px] justify-center whitespace-nowrap"
             >
               <ExternalLink size={14} className="shrink-0" aria-hidden="true" />
-              <span className="sm:hidden">Publik</span>
-              <span className="hidden sm:inline">Tampilkan Publik</span>
+              <span>Tampilkan Publik</span>
             </button>
             <button
               type="button"
               onClick={openEditModal}
-              className="vk-btn !min-h-[38px] !px-2 !text-[12px] lg:!min-h-[40px] lg:!px-3 lg:!text-[13px] justify-center whitespace-nowrap !bg-[#7C4A1D] !border-[#7C4A1D] !text-white hover:!bg-[#643A15]"
+              className="vk-btn !min-h-[42px] !px-3 !text-[12.5px] lg:!min-h-[40px] lg:!px-3 lg:!text-[13px] justify-center whitespace-nowrap !bg-[#7C4A1D] !border-[#7C4A1D] !text-white hover:!bg-[#643A15]"
             >
               <span>Ubah Data</span>
             </button>
@@ -1749,6 +1749,29 @@ export default function DetailPerumahanPage() {
           salesContact={renderProjectPayload.salesContact}
           onClose={() => setHiddenMapsPopupKey(0)}
         />
+      ) : null}
+
+      {detail ? (
+        <div
+          className="vk-mobile-quickbar no-print"
+          role="region"
+          aria-label="Aksi cepat perumahan"
+        >
+          <button
+            type="button"
+            onClick={() => void openShareModal()}
+            className="vk-btn vk-btn--primary w-full justify-center !min-h-[44px] !px-3 !text-[13px]"
+          >
+            <ExternalLink size={15} className="shrink-0" aria-hidden="true" />
+            <span>Tampilkan Publik</span>
+          </button>
+          <Link
+            href={`/perumahan/${detail.id}/unit`}
+            className="vk-btn w-full justify-center !min-h-[44px] !px-3 !text-[13px] !border-[#633E15] !bg-[#7A4E1D] !text-white hover:!bg-[#633E15] dark:!border-[#A1682B] dark:!bg-[#8C5A23] dark:hover:!bg-[#754918]"
+          >
+            <span>Kelola Unit</span>
+          </Link>
+        </div>
       ) : null}
     </AppShell>
   );

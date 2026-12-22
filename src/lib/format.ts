@@ -112,6 +112,7 @@ export function formatBuildingStatus(
 }
 
 export type HousingType = "subsidi" | "komersil" | "campuran";
+export type HousingTypeFilter = "" | HousingType;
 
 export function hasHousingType(
   value: HousingType | string,
@@ -130,6 +131,22 @@ export function toggleHousingTypeSelection(
     return "subsidi";
   }
   if (current === "subsidi") return "subsidi";
+  if (current === "komersil") return "campuran";
+  return "komersil";
+}
+
+export function toggleHousingTypeFilter(
+  current: HousingTypeFilter,
+  clicked: "komersil" | "subsidi"
+): HousingTypeFilter {
+  if (clicked === "komersil") {
+    if (current === "") return "komersil";
+    if (current === "komersil") return "";
+    if (current === "subsidi") return "campuran";
+    return "subsidi";
+  }
+  if (current === "") return "subsidi";
+  if (current === "subsidi") return "";
   if (current === "komersil") return "campuran";
   return "komersil";
 }

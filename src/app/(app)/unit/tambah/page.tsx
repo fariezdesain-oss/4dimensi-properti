@@ -53,6 +53,7 @@ export default function TambahUnitGlobalPage() {
       subtitle="Pilih perumahan, upload foto & denah sekali, lalu tambahkan unit 1-per-1"
       backHref="/"
       backLabel="Kembali ke Katalog"
+      hideMobileNav
     >
       {loading ? (
         <div className="bento-tile" role="status">

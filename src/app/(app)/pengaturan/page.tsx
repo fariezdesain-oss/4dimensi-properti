@@ -352,7 +352,7 @@ export default function PengaturanPage() {
         <button
           type="button"
           onClick={() => setLogoutOpen(true)}
-          className="vk-btn vk-btn--danger"
+          className="vk-btn vk-btn--danger w-full justify-center lg:w-auto"
         >
           <LogOut aria-hidden="true" />
           <span>Keluar Akun</span>

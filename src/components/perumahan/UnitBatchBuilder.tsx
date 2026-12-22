@@ -815,7 +815,7 @@ export function UnitBatchBuilder({
                 <strong>{activeProject?.name ?? "perumahan ini"}</strong>.
               </p>
             </div>
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center justify-end gap-1.5 shrink-0 self-end lg:self-auto">
               <button
                 type="button"
                 disabled={isBusy || !activeProject}
@@ -904,7 +904,7 @@ export function UnitBatchBuilder({
                 <strong>{activeProject?.name ?? "perumahan ini"}</strong>.
               </p>
             </div>
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center justify-end gap-1.5 shrink-0 self-end lg:self-auto">
               <button
                 type="button"
                 disabled={isBusy || !activeProject}
@@ -1009,7 +1009,7 @@ export function UnitBatchBuilder({
               sebelum menekan <strong>Simpan Semua</strong>.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex w-full sm:w-auto flex-wrap items-center justify-end gap-2">
             <button
               type="button"
               disabled={isBusy}
@@ -1341,24 +1341,26 @@ export function UnitBatchBuilder({
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 pt-1">
+        <div className="grid grid-cols-2 gap-2 pt-1 sm:flex sm:flex-wrap sm:items-center">
           <button
             type="button"
             disabled={isBusy}
             onClick={handleAddEmptyRow}
-            className="vk-btn vk-btn--primary"
+            className="vk-btn vk-btn--primary w-full justify-center max-sm:!min-h-[42px] max-sm:!px-2.5 max-sm:!text-[12.5px] sm:w-auto"
           >
             <Plus size={15} aria-hidden="true" />
-            <span>Tambah Unit Baru</span>
+            <span className="sm:hidden">Tambah Unit</span>
+            <span className="hidden sm:inline">Tambah Unit Baru</span>
           </button>
           <button
             type="button"
             disabled={isBusy}
             onClick={() => handleDuplicateRow(rows.length - 1)}
-            className="vk-btn"
+            className="vk-btn w-full justify-center max-sm:!min-h-[42px] max-sm:!px-2.5 max-sm:!text-[12.5px] sm:w-auto"
           >
             <Copy size={15} aria-hidden="true" />
-            <span>Duplikat Unit Terakhir</span>
+            <span className="sm:hidden">Duplikat</span>
+            <span className="hidden sm:inline">Duplikat Unit Terakhir</span>
           </button>
         </div>
       </section>
@@ -1378,8 +1380,8 @@ export function UnitBatchBuilder({
       ) : null}
 
       {/* Bagian 4: Sticky Bar Simpan Semua */}
-      <div className="fixed bottom-[64px] lg:bottom-0 inset-x-0 z-30 border-t border-[var(--vk-color-border)] bg-[var(--vk-color-bg)]/95 backdrop-blur-md shadow-[0_-6px_24px_rgba(15,23,20,0.08)]">
-        <div className="mx-auto max-w-[1140px] px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 lg:pl-[228px]">
+      <div className="fixed bottom-0 inset-x-0 z-30 border-t border-[var(--vk-color-border)] bg-[var(--vk-color-bg)]/95 backdrop-blur-md shadow-[0_-6px_24px_rgba(15,23,20,0.08)]">
+        <div className="mx-auto max-w-[1140px] px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] lg:pb-3 flex flex-wrap items-center justify-between gap-2.5 lg:pl-[228px]">
           <div className="min-w-0">
             <p className="font-semibold text-[13.5px] truncate">
               Siap menyimpan {rows.length} unit
@@ -1406,8 +1408,11 @@ export function UnitBatchBuilder({
             )}
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <Link href={backHref} className="vk-btn">
+          <div className="flex w-full sm:w-auto items-center gap-2 shrink-0">
+            <Link
+              href={backHref}
+              className="vk-btn"
+            >
               Batal
             </Link>
             <button
@@ -1419,7 +1424,7 @@ export function UnitBatchBuilder({
                 hasUnitCodeErrors
               }
               onClick={() => void handleSaveAll()}
-              className="vk-btn vk-btn--primary"
+              className="vk-btn vk-btn--primary flex-1 sm:flex-none justify-center"
             >
               {saving ? (
                 <>

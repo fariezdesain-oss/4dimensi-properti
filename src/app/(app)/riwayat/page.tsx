@@ -227,7 +227,10 @@ export default function RiwayatPage() {
       title="Riwayat Aktivitas & Terjual"
       subtitle="Jejak siapa yang menginput data, memperbarui harga, dan mengonfirmasi unit terjual"
       actions={
-        <Link href="/" className="vk-btn vk-btn--primary shrink-0">
+        <Link
+          href="/"
+          className="vk-btn vk-btn--primary shrink-0 w-full justify-center lg:w-auto"
+        >
           <Home aria-hidden="true" />
           <span>Kembali ke Perumahan</span>
         </Link>

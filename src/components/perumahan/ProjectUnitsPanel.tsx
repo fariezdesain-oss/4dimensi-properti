@@ -351,7 +351,7 @@ export function ProjectUnitsPanel({
                 setConfirmMode("sold");
                 setSoldTarget(unit);
               }}
-              className="vk-btn dp-catalog-btn flex-1 min-w-0 vk-btn--primary"
+              className="vk-btn dp-catalog-btn flex-1 min-w-0 vk-btn--primary order-last lg:order-none"
               title="Ubah status dibooking menjadi terjual"
             >
               <span>Terjual</span>
@@ -372,7 +372,7 @@ export function ProjectUnitsPanel({
             type="button"
             disabled={mutating}
             onClick={() => setUndoTarget({ unit, target: "sold" })}
-            className="vk-btn dp-catalog-btn flex-1 min-w-0"
+            className="vk-btn dp-catalog-btn flex-1 min-w-0 order-last lg:order-none"
             aria-label={`Batalkan terjual ${unitLabel}`}
             title="Batalkan Terjual"
           >
@@ -387,7 +387,7 @@ export function ProjectUnitsPanel({
               setConfirmMode("sold");
               setSoldTarget(unit);
             }}
-            className={`vk-btn dp-catalog-btn flex-1 min-w-0 ${
+            className={`vk-btn dp-catalog-btn flex-1 min-w-0 order-last lg:order-none ${
               isLow ? "vk-btn--accent" : "vk-btn--primary"
             }`}
             title={
@@ -444,7 +444,7 @@ export function ProjectUnitsPanel({
           type="button"
           disabled={mutating}
           onClick={() => setDeleteTarget(unit)}
-          className="vk-btn dp-catalog-btn dp-catalog-btn--icon shrink-0 !border-[#FECACA] dark:!border-[#7F1D1D] !bg-[#FEF2F2] dark:!bg-[#450A0A]/50 hover:!bg-[#FEE2E2] dark:hover:!bg-[#7F1D1D]/60"
+          className="vk-btn dp-catalog-btn dp-catalog-btn--icon shrink-0 order-first lg:order-none !border-[#FECACA] dark:!border-[#7F1D1D] !bg-[#FEF2F2] dark:!bg-[#450A0A]/50 hover:!bg-[#FEE2E2] dark:hover:!bg-[#7F1D1D]/60"
           style={{ color: "var(--vk-color-danger)" }}
           aria-label={`Hapus ${unitLabel}`}
           title="Hapus Unit"
@@ -663,7 +663,10 @@ export function ProjectUnitsPanel({
                   `${totalAvailable} tersedia dari ${totalUnits} unit di ${projectName}`}
               </p>
             </div>
-            <Link href={addUnitHref} className="vk-btn vk-btn--primary">
+            <Link
+              href={addUnitHref}
+              className="vk-btn hidden lg:inline-flex !border-[#633E15] !bg-[#7A4E1D] !text-white hover:!bg-[#633E15] dark:!border-[#A1682B] dark:!bg-[#8C5A23] dark:hover:!bg-[#754918]"
+            >
               <Plus aria-hidden="true" />
               <span>Tambah Unit</span>
             </Link>

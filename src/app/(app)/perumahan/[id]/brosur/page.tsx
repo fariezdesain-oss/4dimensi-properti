@@ -264,12 +264,12 @@ export default function BrosurPerumahanPage() {
         isValidId ? "Kembali ke Detail Perumahan" : "Kembali ke Katalog"
       }
       actions={
-        <div className="grid w-full grid-cols-6 gap-1.5 lg:flex lg:w-auto lg:flex-wrap lg:items-center lg:gap-1.5">
+        <div className="grid w-full grid-cols-6 gap-2 lg:flex lg:w-auto lg:flex-wrap lg:items-center lg:gap-1.5">
           <button
             type="button"
             onClick={() => void handleOpenPublic()}
             disabled={!project || saving}
-            className="vk-btn vk-btn--primary col-span-3 !min-h-[38px] !px-2.5 !text-[12px] lg:!min-h-[40px] lg:!px-3 lg:!text-[13px] justify-center whitespace-nowrap"
+            className="vk-btn vk-btn--primary col-span-3 !min-h-[42px] !px-2.5 !text-[12.5px] lg:!min-h-[40px] lg:!px-3 lg:!text-[13px] justify-center whitespace-nowrap"
           >
             <ExternalLink size={14} className="shrink-0" aria-hidden="true" />
             <span>Tampilan Publik</span>
@@ -278,7 +278,7 @@ export default function BrosurPerumahanPage() {
             type="button"
             onClick={() => window.print()}
             disabled={!project}
-            className="vk-btn vk-btn--primary col-span-3 !min-h-[38px] !px-2.5 !text-[12px] lg:!min-h-[40px] lg:!px-3 lg:!text-[13px] justify-center whitespace-nowrap"
+            className="vk-btn vk-btn--primary col-span-3 !min-h-[42px] !px-2.5 !text-[12.5px] lg:!min-h-[40px] lg:!px-3 lg:!text-[13px] justify-center whitespace-nowrap"
           >
             <Printer size={14} className="shrink-0" aria-hidden="true" />
             <span>Cetak / PDF A4</span>
@@ -287,7 +287,7 @@ export default function BrosurPerumahanPage() {
             type="button"
             onClick={handleCopyLink}
             disabled={!project}
-            className="vk-btn col-span-2 !min-h-[36px] !px-2 !text-[12px] lg:!min-h-[40px] lg:!px-3 lg:!text-[13px] justify-center whitespace-nowrap"
+            className="vk-btn col-span-2 !min-h-[42px] !px-2 !text-[12.5px] lg:!min-h-[40px] lg:!px-3 lg:!text-[13px] justify-center whitespace-nowrap"
           >
             <Copy size={14} className="shrink-0" aria-hidden="true" />
             <span className="sm:hidden">Salin</span>
@@ -297,7 +297,7 @@ export default function BrosurPerumahanPage() {
             type="button"
             onClick={handleShare}
             disabled={!project}
-            className="vk-btn col-span-2 !min-h-[36px] !px-2 !text-[12px] lg:!min-h-[40px] lg:!px-3 lg:!text-[13px] justify-center whitespace-nowrap"
+            className="vk-btn col-span-2 !min-h-[42px] !px-2 !text-[12.5px] lg:!min-h-[40px] lg:!px-3 lg:!text-[13px] justify-center whitespace-nowrap"
           >
             <Share2 size={14} className="shrink-0" aria-hidden="true" />
             <span>Bagikan</span>
@@ -306,7 +306,7 @@ export default function BrosurPerumahanPage() {
             type="button"
             onClick={() => void handleDownloadPng()}
             disabled={!project || exportingPng}
-            className="vk-btn col-span-2 !min-h-[36px] !px-2 !text-[12px] lg:!min-h-[40px] lg:!px-3 lg:!text-[13px] justify-center whitespace-nowrap"
+            className="vk-btn col-span-2 !min-h-[42px] !px-2 !text-[12.5px] lg:!min-h-[40px] lg:!px-3 lg:!text-[13px] justify-center whitespace-nowrap"
           >
             <Download size={14} className="shrink-0" aria-hidden="true" />
             <span className="sm:hidden">

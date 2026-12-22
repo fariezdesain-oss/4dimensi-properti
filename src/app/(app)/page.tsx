@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { Globe, Plus, RotateCcw, Search } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { RevealCard, RevealSection, StaggerGroup } from "@/components/motion";
@@ -12,7 +11,10 @@ import {
   formatBuildingStatus,
   formatHousingType,
   formatRupiah,
+  hasHousingType,
+  toggleHousingTypeFilter,
   type HousingType,
+  type HousingTypeFilter,
 } from "@/lib/format";
 import { useRealtimeSync } from "@/lib/use-realtime-sync";
 
@@ -34,7 +36,7 @@ export interface CatalogProjectCard {
 interface FilterState {
   q: string;
   area: string;
-  housingType: "" | "subsidi" | "komersil";
+  housingType: HousingTypeFilter;
   buildingStatus: "" | "siap_huni" | "indent" | "siap_bangun";
   availability: "" | "tersedia" | "terjual";
   priceMax: "" | "200000000" | "350000000" | "500000000";
@@ -58,7 +60,8 @@ function parseFiltersFromSearch(searchStr: string): FilterState {
   return {
     q: sp.get("q") ?? "",
     area: sp.get("area") ?? "",
-    housingType: ht === "subsidi" || ht === "komersil" ? ht : "",
+    housingType:
+      ht === "subsidi" || ht === "komersil" || ht === "campuran" ? ht : "",
     buildingStatus:
       bs === "siap_huni" || bs === "indent" || bs === "siap_bangun" ? bs : "",
     availability: av === "tersedia" || av === "terjual" ? av : "",
@@ -79,7 +82,6 @@ function buildFilterSearchParams(filters: FilterState): URLSearchParams {
 }
 
 export default function BerandaPage() {
-  const reduced = useReducedMotion();
   const [projects, setProjects] = useState<CatalogProjectCard[]>([]);
   const [areas, setAreas] = useState<string[]>([]);
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
@@ -212,25 +214,26 @@ export default function BerandaPage() {
     <AppShell
       title="Katalog Perumahan"
       subtitle="Katalog bersama tim sales, tersinkron ke seluruh jalur MCP"
+      hasMobileFab
       actions={
         <div className="grid w-full grid-cols-2 gap-2 lg:flex lg:w-auto lg:flex-wrap lg:items-center lg:gap-1.5">
           <button
             type="button"
             onClick={() => setPublicCatalogOpen(true)}
-            className="vk-btn vk-btn--primary col-span-2 w-full justify-center !min-h-[40px] !text-[13px] lg:col-span-1 lg:w-auto"
+            className="vk-btn vk-btn--primary col-span-2 w-full justify-center !text-[13px] lg:col-span-1 lg:w-auto"
           >
             <Globe size={16} aria-hidden="true" />
             <span>Tampilkan Publik</span>
           </button>
           <Link
             href="/pengaturan/mcp"
-            className="vk-btn w-full justify-center !min-h-[40px] !text-[13px] lg:w-auto"
+            className="vk-btn w-full justify-center !text-[13px] lg:w-auto"
           >
             Jalur MCP
           </Link>
           <Link
             href="/unit/tambah"
-            className="vk-btn w-full justify-center !min-h-[40px] !text-[13px] lg:w-auto"
+            className="vk-btn w-full justify-center !text-[13px] lg:w-auto"
           >
             <Plus aria-hidden="true" />
             <span>Tambah Unit</span>
@@ -264,64 +267,51 @@ export default function BerandaPage() {
               placeholder="Cari nama perumahan, daerah, atau developer..."
             />
           </div>
-          <LayoutGroup id="catalog-housing-filter">
-            <div
-              className="bento-chips"
-              role="group"
-              aria-label="Filter cepat katalog"
+          <div
+            className="bento-chips"
+            role="group"
+            aria-label="Filter cepat katalog"
+          >
+            <button
+              type="button"
+              className="bento-chip"
+              aria-pressed={!hasActiveFilter}
+              onClick={handleResetFilters}
             >
-              {(
-                [
-                  { id: "all", label: "Semua", pressed: !hasActiveFilter },
-                  {
-                    id: "subsidi",
-                    label: "Subsidi",
-                    pressed: filters.housingType === "subsidi",
-                  },
-                  {
-                    id: "komersil",
-                    label: "Komersil",
-                    pressed: filters.housingType === "komersil",
-                  },
-                ] as const
-              ).map((chip) => {
-                const showPill =
-                  chip.id === "all"
-                    ? !hasActiveFilter
-                    : filters.housingType === chip.id;
-                return (
-                  <button
-                    key={chip.id}
-                    type="button"
-                    className="bento-chip bento-chip--pill"
-                    aria-pressed={chip.pressed}
-                    onClick={() => {
-                      if (chip.id === "all") {
-                        handleResetFilters();
-                      } else {
-                        setFilters((f) => ({
-                          ...f,
-                          housingType: f.housingType === chip.id ? "" : chip.id,
-                        }));
-                      }
-                    }}
-                  >
-                    {showPill ? (
-                      <motion.span
-                        layoutId="catalog-housing-pill"
-                        className="bento-chip-pill"
-                        transition={
-                          reduced
-                            ? { duration: 0 }
-                            : { type: "spring", stiffness: 460, damping: 34 }
-                        }
-                        aria-hidden="true"
-                      />
-                    ) : null}
-                    <span className="bento-chip-label">{chip.label}</span>
-                  </button>
-                );
-              })}
+              Semua
+            </button>
+            <button
+              type="button"
+              className="bento-chip"
+              aria-pressed={hasHousingType(filters.housingType, "subsidi")}
+              onClick={() =>
+                setFilters((f) => ({
+                  ...f,
+                  housingType: toggleHousingTypeFilter(
+                    f.housingType,
+                    "subsidi"
+                  ),
+                }))
+              }
+            >
+              Subsidi
+            </button>
+            <button
+              type="button"
+              className="bento-chip"
+              aria-pressed={hasHousingType(filters.housingType, "komersil")}
+              onClick={() =>
+                setFilters((f) => ({
+                  ...f,
+                  housingType: toggleHousingTypeFilter(
+                    f.housingType,
+                    "komersil"
+                  ),
+                }))
+              }
+            >
+              Komersil
+            </button>
             <button
               type="button"
               className="bento-chip"
@@ -335,6 +325,20 @@ export default function BerandaPage() {
               }
             >
               Siap Huni
+            </button>
+            <button
+              type="button"
+              className="bento-chip"
+              aria-pressed={filters.buildingStatus === "siap_bangun"}
+              onClick={() =>
+                setFilters((f) => ({
+                  ...f,
+                  buildingStatus:
+                    f.buildingStatus === "siap_bangun" ? "" : "siap_bangun",
+                }))
+              }
+            >
+              Siap Bangun
             </button>
             <button
               type="button"
@@ -429,7 +433,6 @@ export default function BerandaPage() {
               </button>
             ) : null}
             </div>
-          </LayoutGroup>
         </RevealCard>
 
         <RevealCard className="bento-tile bento-tile--ink bento-span-4" spotlight>
@@ -646,7 +649,7 @@ export default function BerandaPage() {
 
       <Link
         href="/perumahan/baru"
-        className="vk-btn vk-btn--lg fixed bottom-[76px] right-4 z-25 shadow-lg lg:hidden !border-[#633E15] !bg-[#7A4E1D] !text-white hover:!bg-[#633E15] dark:!border-[#A1682B] dark:!bg-[#8C5A23] dark:hover:!bg-[#754918]"
+        className="vk-btn vk-mobile-fab"
         aria-label="Tambah Perumahan Baru"
       >
         <Plus aria-hidden="true" />

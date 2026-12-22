@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { History } from "lucide-react";
+import { History, Plus } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { RevealCard, RevealSection } from "@/components/motion";
 import { ProjectUnitsPanel } from "@/components/perumahan/ProjectUnitsPanel";
@@ -95,8 +95,12 @@ export default function KelolaUnitPage() {
       subtitle={`${projectName} · Tambah, ubah, hapus, atau tandai terjual`}
       backHref={`/perumahan/${projectId}`}
       backLabel="Kembali ke Detail Perumahan"
+      hasMobileFab
       actions={
-        <Link href="/riwayat" className="vk-btn">
+        <Link
+          href="/riwayat"
+          className="vk-btn w-full justify-center max-lg:!min-h-[42px] lg:w-auto"
+        >
           <History aria-hidden="true" />
           <span>Lihat Riwayat</span>
         </Link>
@@ -159,6 +163,17 @@ export default function KelolaUnitPage() {
           units={units}
           onUnitsChanged={(nextUnits) => setUnits(nextUnits)}
         />
+      ) : null}
+
+      {!loading && !loadError ? (
+        <Link
+          href={`/perumahan/${projectId}/unit/tambah?from=unit`}
+          className="vk-btn vk-mobile-fab"
+          aria-label="Tambah Unit"
+        >
+          <Plus aria-hidden="true" />
+          <span>Unit</span>
+        </Link>
       ) : null}
     </AppShell>
   );

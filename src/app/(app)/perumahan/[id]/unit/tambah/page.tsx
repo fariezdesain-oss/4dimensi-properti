@@ -77,6 +77,7 @@ export default function TambahUnitPerumahanPage() {
           ? "Kembali ke Kelola Unit"
           : "Kembali ke Detail Perumahan"
       }
+      hideMobileNav
     >
       {loading ? (
         <div className="bento-tile" role="status">

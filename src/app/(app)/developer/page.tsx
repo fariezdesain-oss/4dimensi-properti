@@ -247,11 +247,12 @@ export default function DeveloperPage() {
     <AppShell
       title="Daftar Developer"
       subtitle="Kelola pengembang rekanan agar cepat dipilih saat menambah perumahan baru"
+      hasMobileFab
       actions={
         <button
           type="button"
           onClick={openAddModal}
-          className="vk-btn vk-btn--primary"
+          className="vk-btn hidden lg:inline-flex !border-[#633E15] !bg-[#7A4E1D] !text-white hover:!bg-[#633E15] dark:!border-[#A1682B] dark:!bg-[#8C5A23] dark:hover:!bg-[#754918]"
         >
           <Plus aria-hidden="true" />
           <span>Tambah Developer</span>
@@ -393,14 +394,14 @@ export default function DeveloperPage() {
                 <button
                   type="button"
                   onClick={() => openEditModal(dev)}
-                  className="vk-btn"
+                  className="vk-btn flex-1 justify-center max-lg:!min-h-[40px] lg:flex-none"
                 >
                   Ubah
                 </button>
                 <button
                   type="button"
                   onClick={() => setDeleting(dev)}
-                  className="vk-btn vk-btn--ghost"
+                  className="vk-btn vk-btn--ghost flex-1 justify-center max-lg:!min-h-[40px] lg:flex-none"
                   style={{ color: "var(--vk-color-danger)" }}
                 >
                   Hapus
@@ -601,6 +602,16 @@ export default function DeveloperPage() {
           </button>
         </div>
       </AccessibleModal>
+
+      <button
+        type="button"
+        onClick={openAddModal}
+        className="vk-btn vk-mobile-fab"
+        aria-label="Tambah Developer Baru"
+      >
+        <Plus aria-hidden="true" />
+        <span>Developer</span>
+      </button>
     </AppShell>
   );
 }

@@ -577,7 +577,7 @@ export default function PerumahanBaruPage() {
               Keterangan Metode Pembayaran (Opsional)
             </span>
             <div
-              className="bento-chips"
+              className="bento-chips max-lg:justify-end"
               role="group"
               aria-label="Keterangan metode pembayaran tersedia"
             >
@@ -653,7 +653,7 @@ export default function PerumahanBaruPage() {
               )}
             </div>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 max-lg:justify-end">
               <button
                 type="button"
                 className="vk-btn vk-btn--lg"
@@ -691,7 +691,7 @@ export default function PerumahanBaruPage() {
               {coverPhoto ? (
                 <button
                   type="button"
-                  className="vk-btn vk-btn--ghost vk-btn--lg"
+                  className="vk-btn vk-btn--ghost vk-btn--lg max-lg:order-first"
                   disabled={uploadingPhoto}
                   onClick={() => {
                     if (coverPhoto?.cloudinaryPublicId) {
@@ -734,7 +734,7 @@ export default function PerumahanBaruPage() {
               </div>
             ) : null}
 
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 max-lg:justify-end">
               <label
                 className="vk-btn"
                 aria-disabled={uploadingSiteplan}
@@ -758,7 +758,7 @@ export default function PerumahanBaruPage() {
               {siteplanDraft ? (
                 <button
                   type="button"
-                  className="vk-btn vk-btn--ghost"
+                  className="vk-btn vk-btn--ghost max-lg:order-first"
                   disabled={uploadingSiteplan}
                   onClick={() => {
                     if (siteplanDraft?.cloudinaryPublicId) {

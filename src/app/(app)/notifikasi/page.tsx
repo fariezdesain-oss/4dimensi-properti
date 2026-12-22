@@ -194,7 +194,6 @@ function resolveNotificationHref(item: NotificationItem): string {
 export default function NotifikasiPage() {
   const isOnline = useOnlineStatus();
   const [items, setItems] = useState<NotificationItem[]>([]);
-  const [threshold, setThreshold] = useState(3);
   const [filter, setFilter] = useState<NotificationFilter>("all");
   const [loading, setLoading] = useState(true);
   const [mutating, setMutating] = useState(false);
@@ -211,7 +210,6 @@ export default function NotifikasiPage() {
       const res = await fetch("/api/notifications", { cache: "no-store" });
       const data = (await res.json()) as {
         items?: NotificationItem[];
-        lowStockThreshold?: number;
         error?: string;
       };
       if (!res.ok) {
@@ -223,9 +221,6 @@ export default function NotifikasiPage() {
         return;
       }
       setItems(data.items ?? []);
-      if (typeof data.lowStockThreshold === "number") {
-        setThreshold(data.lowStockThreshold);
-      }
     } catch {
       if (!silent) {
         setErrorMsg(
@@ -346,29 +341,41 @@ export default function NotifikasiPage() {
       backLabel="Kembali ke Perumahan"
       unreadNotifications={unreadCount}
       actions={
-        <>
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2">
           <button
             type="button"
             onClick={handleMarkAllRead}
             disabled={unreadCount === 0 || mutating}
-            className="vk-btn vk-btn--lg"
+            className="vk-btn w-full justify-center max-lg:!min-h-[42px] max-lg:!px-3 max-lg:!text-[12.5px] sm:w-auto"
           >
-            <CheckCheck aria-hidden="true" />
-            <span>Tandai Semua Dibaca</span>
+            <CheckCheck size={15} aria-hidden="true" />
+            <span className="sm:hidden">Tandai Dibaca</span>
+            <span className="hidden sm:inline">Tandai Semua Dibaca</span>
           </button>
-          <Link href="/pengaturan" className="vk-btn">
-            <SlidersHorizontal aria-hidden="true" />
-            <span>Atur Ambang Stok</span>
+          <Link
+            href="/pengaturan"
+            className="vk-btn w-full justify-center max-lg:!min-h-[42px] max-lg:!px-3 max-lg:!text-[12.5px] sm:w-auto"
+          >
+            <SlidersHorizontal size={15} aria-hidden="true" />
+            <span className="sm:hidden">Atur Ambang</span>
+            <span className="hidden sm:inline">Atur Ambang Stok</span>
           </Link>
-        </>
+        </div>
       }
     >
       <div className="bento-grid">
-        <RevealCard className="bento-tile bento-span-8" spotlight>
+        <RevealCard
+          className="bento-tile bento-tile--soft bento-span-12 !p-3.5 sm:!p-4"
+          spotlight
+        >
+          <NotificationPreferencesCard collapsible />
+        </RevealCard>
+
+        <RevealCard className="bento-tile bento-span-12 !p-3 sm:!p-3.5" spotlight>
           <div className="bento-chips" role="group" aria-label="Filter notifikasi">
             <button
               type="button"
-              className="bento-chip"
+              className="bento-chip max-lg:!min-h-[40px] max-lg:!px-3 max-lg:!text-[12.5px]"
               aria-pressed={filter === "all"}
               onClick={() => setFilter("all")}
             >
@@ -376,7 +383,7 @@ export default function NotifikasiPage() {
             </button>
             <button
               type="button"
-              className="bento-chip"
+              className="bento-chip max-lg:!min-h-[40px] max-lg:!px-3 max-lg:!text-[12.5px]"
               aria-pressed={filter === "unread"}
               onClick={() => setFilter("unread")}
             >
@@ -384,7 +391,7 @@ export default function NotifikasiPage() {
             </button>
             <button
               type="button"
-              className="bento-chip"
+              className="bento-chip max-lg:!min-h-[40px] max-lg:!px-3 max-lg:!text-[12.5px]"
               aria-pressed={filter === "low_stock"}
               onClick={() => setFilter("low_stock")}
             >
@@ -392,7 +399,7 @@ export default function NotifikasiPage() {
             </button>
             <button
               type="button"
-              className="bento-chip"
+              className="bento-chip max-lg:!min-h-[40px] max-lg:!px-3 max-lg:!text-[12.5px]"
               aria-pressed={filter === "sales"}
               onClick={() => setFilter("sales")}
             >
@@ -400,7 +407,7 @@ export default function NotifikasiPage() {
             </button>
             <button
               type="button"
-              className="bento-chip"
+              className="bento-chip max-lg:!min-h-[40px] max-lg:!px-3 max-lg:!text-[12.5px]"
               aria-pressed={filter === "crud"}
               onClick={() => setFilter("crud")}
             >
@@ -412,27 +419,6 @@ export default function NotifikasiPage() {
               <span>{actionMsg}</span>
             </div>
           ) : null}
-        </RevealCard>
-
-        <RevealCard className="bento-tile bento-tile--ink bento-span-4" spotlight>
-          <div className="bento-tile-head">
-            <span className="bento-badge bento-badge--ink">Ambang Aktif</span>
-            <Link
-              href="/pengaturan"
-              className="vk-btn vk-btn--ghost"
-              style={{ color: "#FFFFFF", minHeight: 36, padding: "0 10px" }}
-            >
-              Sesuaikan
-            </Link>
-          </div>
-          <p className="bento-muted" style={{ color: "var(--vk-ink-muted)" }}>
-            Peringatan stok menipis aktif otomatis saat total sisa unit per
-            perumahan &lt;= {threshold} unit.
-          </p>
-        </RevealCard>
-
-        <RevealCard className="bento-tile bento-tile--soft bento-span-12" spotlight>
-          <NotificationPreferencesCard />
         </RevealCard>
       </div>
 
@@ -504,7 +490,7 @@ export default function NotifikasiPage() {
                 return (
                   <RevealCard
                     key={item.id}
-                    className={`bento-tile bento-span-6 vk-card ${
+                    className={`bento-tile bento-span-6 vk-card !p-3.5 sm:!p-4 ${
                       isLowStock ? "bento-tile--warm" : ""
                     }`}
                     spotlight
@@ -518,14 +504,16 @@ export default function NotifikasiPage() {
                       </span>
                     </div>
 
-                    <h2 className="bento-tile-title">{headingTitle}</h2>
+                    <h2 className="bento-tile-title !text-[14.5px] sm:!text-[15.5px]">
+                      {headingTitle}
+                    </h2>
 
-                    <p className="bento-muted">{item.message}</p>
+                    <p className="bento-muted !text-[13px]">{item.message}</p>
 
                     <div className="mt-auto flex flex-wrap gap-2">
                       <Link
                         href={targetHref}
-                        className={`vk-btn ${
+                        className={`vk-btn !min-h-[36px] !px-3 !text-[12.5px] ${
                           isLowStock ? "vk-btn--accent" : "vk-btn--primary"
                         }`}
                       >
@@ -535,7 +523,7 @@ export default function NotifikasiPage() {
                         type="button"
                         disabled={mutating}
                         onClick={() => void handleMarkOneRead(item.id)}
-                        className="vk-btn"
+                        className="vk-btn !min-h-[36px] !px-3 !text-[12.5px]"
                       >
                         Tandai Dibaca
                       </button>
@@ -548,9 +536,11 @@ export default function NotifikasiPage() {
 
           {readRows.length > 0 ? (
             <RevealSection className="bento-grid">
-              <RevealCard className="bento-tile bento-span-12" spotlight>
+              <RevealCard className="bento-tile bento-span-12 !p-3.5 sm:!p-4" spotlight>
                 <div className="bento-tile-head">
-                  <h2 className="bento-tile-title">Notifikasi Sudah Dibaca</h2>
+                  <h2 className="bento-tile-title !text-[15.5px]">
+                    Notifikasi Sudah Dibaca
+                  </h2>
                   <span className="bento-badge">
                     {readRows.length} pemberitahuan
                   </span>
@@ -565,7 +555,10 @@ export default function NotifikasiPage() {
                         ? "Persetujuan Akun Tim Sales"
                         : item.projectName;
                     return (
-                      <div key={item.id} className="bento-row">
+                      <div
+                        key={item.id}
+                        className="bento-row !flex-col sm:!flex-row !items-start sm:!items-center !justify-between !gap-2 sm:!gap-4 !py-2.5"
+                      >
                         <div className="min-w-0">
                           <div className="mb-1 flex flex-wrap items-center gap-2">
                             <span className={`bento-badge ${meta.badgeClass}`}>
@@ -575,13 +568,18 @@ export default function NotifikasiPage() {
                               {formatDateTimeId(item.createdAt)}
                             </span>
                           </div>
-                          <strong>
+                          <strong className="block text-[13.5px] leading-snug">
                             {rowTitle}
                             {item.actorName ? ` · Pelaku: ${item.actorName}` : ""}
                           </strong>
-                          <p className="bento-muted mt-1">{item.message}</p>
+                          <p className="bento-muted mt-0.5 text-[12.5px] leading-snug">
+                            {item.message}
+                          </p>
                         </div>
-                        <Link href={href} className="vk-btn shrink-0">
+                        <Link
+                          href={href}
+                          className="vk-btn shrink-0 max-lg:!min-h-[38px] max-lg:!px-3 max-lg:!text-[12px]"
+                        >
                           {meta.ctaLabel}
                         </Link>
                       </div>

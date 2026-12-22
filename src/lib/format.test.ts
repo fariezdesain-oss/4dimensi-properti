@@ -8,6 +8,7 @@ import {
   formatThousandDots,
   hasHousingType,
   parseThousandDots,
+  toggleHousingTypeFilter,
   toggleHousingTypeSelection,
 } from "./format";
 
@@ -63,6 +64,22 @@ describe("format harga bertitik otomatis Indonesia", () => {
     expect(formatHousingType("komersil")).toBe("Komersil");
     expect(formatHousingType("subsidi")).toBe("Subsidi");
     expect(formatHousingType("campuran")).toBe("Komersil & Subsidi");
+  });
+
+  it("mendukung filter Jenis Perumahan kosong, satu, maupun keduanya (campuran)", () => {
+    expect(toggleHousingTypeFilter("", "subsidi")).toBe("subsidi");
+    expect(toggleHousingTypeFilter("", "komersil")).toBe("komersil");
+    expect(toggleHousingTypeFilter("subsidi", "komersil")).toBe("campuran");
+    expect(toggleHousingTypeFilter("komersil", "subsidi")).toBe("campuran");
+    expect(toggleHousingTypeFilter("campuran", "subsidi")).toBe("komersil");
+    expect(toggleHousingTypeFilter("campuran", "komersil")).toBe("subsidi");
+    expect(toggleHousingTypeFilter("subsidi", "subsidi")).toBe("");
+    expect(toggleHousingTypeFilter("komersil", "komersil")).toBe("");
+
+    expect(hasHousingType("", "subsidi")).toBe(false);
+    expect(hasHousingType("", "komersil")).toBe(false);
+    expect(hasHousingType("campuran", "subsidi")).toBe(true);
+    expect(hasHousingType("campuran", "komersil")).toBe(true);
   });
 
   it("memformat nomor telepon/WhatsApp Indonesia ke format lokal bertanda hubung", () => {

@@ -61,6 +61,7 @@
   --vk-text-3xl: 38px;
   --vk-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --vk-ease-tactile: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --vk-bottom-nav-h: calc(59px + env(safe-area-inset-bottom));
 }
 
 html[data-theme="dark"] {
@@ -227,6 +228,10 @@ html[data-theme="dark"] {
   max-width: 1220px;
   margin: 0 auto;
   padding: 12px 14px calc(84px + env(safe-area-inset-bottom));
+}
+
+.bento-main--with-fab {
+  padding-bottom: calc(var(--vk-bottom-nav-h) + 84px);
 }
 
 .bento-grid {
@@ -1029,6 +1034,64 @@ html[data-theme="dark"] {
   }
 }
 
+.vk-mobile-fab {
+  position: fixed;
+  right: 16px;
+  bottom: calc(var(--vk-bottom-nav-h) + 12px);
+  z-index: 25;
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: 14px;
+  font-size: 14px;
+  font-weight: 600;
+  border-color: #633E15;
+  background: #7A4E1D;
+  color: #FFFFFF;
+  box-shadow:
+    0 10px 24px rgba(23, 20, 18, 0.22),
+    0 2px 6px rgba(23, 20, 18, 0.12);
+}
+
+.vk-mobile-fab:hover:not(:disabled) {
+  border-color: #633E15;
+  background: #633E15;
+  color: #FFFFFF;
+}
+
+html[data-theme="dark"] .vk-mobile-fab {
+  border-color: #A1682B;
+  background: #8C5A23;
+  color: #FFFFFF;
+}
+
+html[data-theme="dark"] .vk-mobile-fab:hover:not(:disabled) {
+  background: #754918;
+}
+
+.vk-mobile-quickbar {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--vk-bottom-nav-h) + 10px);
+  z-index: 25;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 8px;
+  border-radius: 16px;
+  background: var(--vk-topbar-bg);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--vk-color-border);
+  box-shadow: 0 12px 28px rgba(23, 20, 18, 0.16);
+}
+
+@media (min-width: 1024px) {
+  .vk-mobile-fab,
+  .vk-mobile-quickbar {
+    display: none;
+  }
+}
+
 /* Compact uniform catalog grid for high-volume property listings */
 .dp-catalog-grid {
   grid-column: 1 / -1;
@@ -1092,18 +1155,19 @@ html[data-theme="dark"] {
 
 @media (max-width: 639px) {
   .dp-catalog-actions {
-    gap: 5px;
+    gap: 7px;
+    flex-wrap: wrap;
   }
   .dp-catalog-actions .dp-catalog-btn {
-    min-height: 34px;
-    height: 34px;
-    padding: 0 9px;
-    font-size: 12px;
-    border-radius: 8px;
+    min-height: 40px;
+    height: 40px;
+    padding: 0 11px;
+    font-size: 12.5px;
+    border-radius: 10px;
   }
   .dp-catalog-actions .dp-catalog-btn--icon {
-    width: 34px;
-    min-width: 34px;
+    width: 40px;
+    min-width: 40px;
     padding: 0;
   }
 }
@@ -1206,15 +1270,56 @@ html[data-theme="dark"] {
 }
 
 @media (max-width: 640px) {
-  .vk-modal--compact {
-    padding: 8px;
+  .vk-modal {
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0;
+  }
+  .vk-modal-dialog {
+    width: 100%;
+    max-width: 100% !important;
+    max-height: 92dvh;
+    border-radius: 20px 20px 0 0;
+    border-bottom: 0;
+  }
+  .vk-modal-dialog::before {
+    content: "";
+    display: block;
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--vk-border-strong);
+    margin: 8px auto 2px;
+    flex-shrink: 0;
+    opacity: 0.7;
+  }
+  .vk-modal-head {
+    padding: 10px 16px 12px;
+  }
+  .vk-modal-body {
+    padding: 12px 16px;
+  }
+  .vk-modal-foot {
+    padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+    justify-content: stretch;
+  }
+  .vk-modal-foot > * {
+    flex: 1 1 0;
+    min-height: 44px;
+  }
+  .vk-modal-actions {
+    width: 100%;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .vk-modal-actions > * {
+    flex: 1 1 0;
+    min-height: 44px;
   }
   .vk-modal--compact .vk-modal-dialog {
     max-height: 92dvh;
-    border-radius: 14px;
   }
   .vk-modal--compact .vk-modal-head {
-    padding: 10px 12px;
+    padding: 8px 12px 10px;
     gap: 8px;
   }
   .vk-modal--compact .vk-modal-title {
@@ -1225,7 +1330,7 @@ html[data-theme="dark"] {
     gap: 8px;
   }
   .vk-modal--compact .vk-modal-foot {
-    padding: 10px 12px;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
   }
 }
 
@@ -1562,6 +1667,9 @@ html[data-theme="dark"] {
   .bento-main {
     max-width: 1140px;
     padding: 12px 16px 28px;
+  }
+  .bento-main--with-fab {
+    padding-bottom: 28px;
   }
   .bento-grid {
     grid-template-columns: repeat(12, minmax(0, 1fr));

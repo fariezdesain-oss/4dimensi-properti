@@ -4,7 +4,6 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   CheckCircle2,
   ChevronDown,
-  ChevronUp,
   Loader2,
   RefreshCw,
   ShieldCheck,
@@ -14,7 +13,7 @@ import {
   Users,
   XCircle,
 } from "lucide-react";
-import { RevealCard } from "@/components/motion";
+import { CollapsibleMotion, RevealCard } from "@/components/motion";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
 import {
   isAdminEmail,
@@ -281,15 +280,15 @@ export function AdminUsersPanel({
               <Users size={18} aria-hidden="true" />
               <span>Kelola Persetujuan Akun Tim Sales</span>
             </h2>
-            {expanded ? (
+            <CollapsibleMotion open={expanded}>
               <p className="bento-muted text-sm">
                 Setiap pendaftar baru di <code>/daftar</code> otomatis terkunci
                 dengan status menunggu sampai Anda setujui di sini.
               </p>
-            ) : null}
+            </CollapsibleMotion>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-center">
+          <div className="flex flex-wrap items-center justify-end gap-2 shrink-0 self-end sm:self-center">
             {expanded ? (
               <button
                 type="button"
@@ -312,11 +311,11 @@ export function AdminUsersPanel({
               aria-controls={contentId}
               className="vk-btn"
             >
-              {expanded ? (
-                <ChevronUp size={16} aria-hidden="true" />
-              ) : (
-                <ChevronDown size={16} aria-hidden="true" />
-              )}
+              <ChevronDown
+                size={16}
+                className={`transition-transform duration-300 ${expanded ? "rotate-180" : ""}`}
+                aria-hidden="true"
+              />
               <span>{expanded ? "Sembunyikan" : "Tampilkan"}</span>
             </button>
           </div>
@@ -334,8 +333,11 @@ export function AdminUsersPanel({
           </div>
         ) : null}
 
-        {expanded ? (
-          <div id={contentId} className="flex flex-col gap-2">
+        <CollapsibleMotion
+          open={expanded}
+          id={contentId}
+          innerClassName="flex flex-col gap-2"
+        >
             {loading && users.length === 0 ? (
               <div className="bento-muted flex items-center gap-2 py-3 text-sm">
                 <Loader2 size={16} className="animate-spin" aria-hidden="true" />
@@ -390,7 +392,7 @@ export function AdminUsersPanel({
                     </div>
 
                     {canManageRow ? (
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <div className="flex flex-wrap items-center justify-end gap-2 shrink-0 self-end sm:self-center">
                         {row.approvalStatus === "pending" ? (
                           <>
                             <button
@@ -403,7 +405,7 @@ export function AdminUsersPanel({
                                   `Akun ${row.name} (${row.email}) berhasil disetujui & diaktifkan.`
                                 )
                               }
-                              className="vk-btn vk-btn--primary !min-h-[36px] !px-3 text-xs"
+                              className="vk-btn vk-btn--primary !min-h-[40px] sm:!min-h-[36px] !px-3 text-xs"
                             >
                               <CheckCircle2 size={14} aria-hidden="true" />
                               <span>Setujui</span>
@@ -418,7 +420,7 @@ export function AdminUsersPanel({
                                   `Akun ${row.name} (${row.email}) berhasil ditolak.`
                                 )
                               }
-                              className="vk-btn vk-btn--danger !min-h-[36px] !px-3 text-xs"
+                              className="vk-btn vk-btn--danger !min-h-[40px] sm:!min-h-[36px] !px-3 text-xs"
                             >
                               <XCircle size={14} aria-hidden="true" />
                               <span>Tolak</span>
@@ -437,7 +439,7 @@ export function AdminUsersPanel({
                                       user: row,
                                     })
                                   }
-                                  className="vk-btn !min-h-[36px] !px-3 text-xs !bg-[#7C4A1D] !border-[#7C4A1D] !text-white hover:!bg-[#643A15]"
+                                  className="vk-btn !min-h-[40px] sm:!min-h-[36px] !px-3 text-xs !bg-[#7C4A1D] !border-[#7C4A1D] !text-white hover:!bg-[#643A15]"
                                 >
                                   <ShieldMinus size={14} aria-hidden="true" />
                                   <span>Cabut Admin</span>
@@ -452,7 +454,7 @@ export function AdminUsersPanel({
                                       user: row,
                                     })
                                   }
-                                  className="vk-btn vk-btn--primary !min-h-[36px] !px-3 text-xs"
+                                  className="vk-btn vk-btn--primary !min-h-[40px] sm:!min-h-[36px] !px-3 text-xs"
                                 >
                                   <ShieldCheck size={14} aria-hidden="true" />
                                   <span>Jadikan Admin</span>
@@ -469,7 +471,7 @@ export function AdminUsersPanel({
                                   `Akun ${row.name} (${row.email}) berhasil dinonaktifkan.`
                                 )
                               }
-                              className="vk-btn vk-btn--danger !min-h-[36px] !px-3 text-xs"
+                              className="vk-btn vk-btn--danger !min-h-[40px] sm:!min-h-[36px] !px-3 text-xs"
                             >
                               <ShieldOff size={14} aria-hidden="true" />
                               <span>Nonaktifkan</span>
@@ -487,7 +489,7 @@ export function AdminUsersPanel({
                                   `Akun ${row.name} (${row.email}) berhasil diaktifkan kembali.`
                                 )
                               }
-                              className="vk-btn vk-btn--primary !min-h-[36px] !px-3 text-xs"
+                              className="vk-btn vk-btn--primary !min-h-[40px] sm:!min-h-[36px] !px-3 text-xs"
                             >
                               <CheckCircle2 size={14} aria-hidden="true" />
                               <span>Aktifkan</span>
@@ -501,7 +503,7 @@ export function AdminUsersPanel({
                                   user: row,
                                 })
                               }
-                              className="vk-btn vk-btn--danger !min-h-[36px] !px-3 text-xs"
+                              className="vk-btn vk-btn--danger !min-h-[40px] sm:!min-h-[36px] !px-3 text-xs"
                             >
                               <Trash2 size={14} aria-hidden="true" />
                               <span>Hapus</span>
@@ -514,8 +516,7 @@ export function AdminUsersPanel({
                 );
               })
             )}
-          </div>
-        ) : null}
+        </CollapsibleMotion>
       </RevealCard>
 
       <AccessibleModal

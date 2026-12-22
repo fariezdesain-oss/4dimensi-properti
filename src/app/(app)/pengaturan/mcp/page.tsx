@@ -252,7 +252,7 @@ export default function PengaturanMcpPage() {
         !connection ? (
           <button
             type="button"
-            className="vk-btn vk-btn--primary"
+            className="vk-btn vk-btn--primary w-full justify-center lg:w-auto"
             onClick={() => setCreateOpen(true)}
           >
             <Plus aria-hidden="true" />
