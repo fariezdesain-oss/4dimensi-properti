@@ -360,7 +360,7 @@ export function ProjectUnitsPanel({
               type="button"
               disabled={mutating}
               onClick={() => setUndoTarget({ unit, target: "booked" })}
-              className="vk-btn dp-catalog-btn dp-catalog-btn--icon shrink-0"
+              className="vk-btn dp-catalog-btn dp-catalog-btn--icon shrink-0 order-3 lg:order-none"
               aria-label={`Batalkan dibooking ${unitLabel}`}
               title="Batalkan Dibooking"
             >
@@ -403,7 +403,7 @@ export function ProjectUnitsPanel({
           <button
             type="button"
             onClick={() => openUnitMedia(unit, "floor_plan")}
-            className="vk-btn dp-catalog-btn shrink-0"
+            className="vk-btn dp-catalog-btn shrink-0 order-2 lg:order-none"
             title="Lihat denah unit"
           >
             <span>Denah</span>
@@ -413,7 +413,7 @@ export function ProjectUnitsPanel({
           type="button"
           disabled={mutating}
           onClick={() => setEditTarget(unit)}
-          className="vk-btn dp-catalog-btn shrink-0"
+          className="vk-btn dp-catalog-btn shrink-0 order-1 lg:order-none"
           aria-label={`Ubah ${unitLabel}`}
           title="Ubah Unit"
         >
@@ -429,7 +429,7 @@ export function ProjectUnitsPanel({
                 target: canUndoBooked ? "booked" : "sold",
               })
             }
-            className="vk-btn dp-catalog-btn dp-catalog-btn--icon shrink-0"
+            className="vk-btn dp-catalog-btn dp-catalog-btn--icon shrink-0 order-3 lg:order-none"
             aria-label={
               canUndoBooked
                 ? `Batalkan dibooking ${unitLabel}`
