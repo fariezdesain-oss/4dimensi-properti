@@ -1288,7 +1288,7 @@ export default function DetailPerumahanPage() {
                 className={`${
                   brochureFeatureEnabled
                     ? "order-6"
-                    : "order-3 col-span-2"
+                    : "order-5 col-span-2"
                 } sm:order-none vk-btn !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center`}
               >
                 <Link2 size={14} aria-hidden="true" />
@@ -1314,7 +1314,7 @@ export default function DetailPerumahanPage() {
                 className={`${
                   brochureFeatureEnabled
                     ? "order-4"
-                    : "order-5 col-span-2"
+                    : "order-3 col-span-2"
                 } sm:order-none vk-btn vk-btn--ghost !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center`}
                 style={{ color: "var(--vk-color-danger)" }}
               >

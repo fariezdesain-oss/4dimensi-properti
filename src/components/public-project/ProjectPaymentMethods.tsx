@@ -89,19 +89,19 @@ export function ProjectPaymentMethods({
     case "compact_split":
       if (methods.length === 0) return null;
       return (
-        <div className={`flex flex-wrap items-center ${className}`}>
-          <div className="inline-flex flex-wrap items-stretch rounded-lg border border-[#DDD8CE] dark:border-white/15 bg-[#F7F6F2] dark:bg-white/[0.04] overflow-hidden">
-            <span className="inline-flex items-center px-2.5 py-1.5 text-[11px] font-semibold text-[#575049] dark:text-[#B5AEA3] bg-[#EFECE4] dark:bg-white/[0.07] border-r border-[#DDD8CE] dark:border-white/15">
+        <div className={`flex items-center ${className}`}>
+          <div className="flex sm:inline-flex w-full sm:w-auto flex-nowrap items-stretch rounded-lg border border-[#DDD8CE] dark:border-white/15 bg-[#F7F6F2] dark:bg-white/[0.04] overflow-hidden">
+            <span className="inline-flex shrink-0 items-center whitespace-nowrap px-1.5 sm:px-2.5 py-1.5 text-[10px] sm:text-[11px] font-semibold text-[#575049] dark:text-[#B5AEA3] bg-[#EFECE4] dark:bg-white/[0.07] border-r border-[#DDD8CE] dark:border-white/15">
               Pembayaran
             </span>
             {methods.map((m) => (
               <span
                 key={m}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold text-[#171412] dark:text-[#F5F2EC] bg-white dark:bg-[#1A1815] border-r last:border-r-0 border-[#DDD8CE] dark:border-white/15"
+                className="inline-flex flex-auto sm:flex-initial items-center justify-center gap-0.5 sm:gap-1.5 whitespace-nowrap px-1 sm:px-2.5 py-1.5 text-[10.5px] sm:text-[12px] font-semibold text-[#171412] dark:text-[#F5F2EC] bg-white dark:bg-[#1A1815] border-r last:border-r-0 border-[#DDD8CE] dark:border-white/15"
               >
                 <Check
                   size={12}
-                  className="text-[#135D3E] dark:text-[#6EE7B7] shrink-0"
+                  className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-[#135D3E] dark:text-[#6EE7B7] shrink-0"
                   aria-hidden="true"
                 />
                 <span>{formatPaymentMethod(m)}</span>
@@ -171,16 +171,16 @@ export function ProjectPaymentMethods({
             Skema Pembayaran
           </span>
           {methods.length > 0 ? (
-            <div className="flex flex-wrap gap-2.5">
+            <div className="flex flex-nowrap sm:flex-wrap gap-1.5 sm:gap-2.5">
               {methods.map((m) => (
                 <div
                   key={m}
-                  className="inline-flex items-center gap-2.5 rounded-xl border border-[#E6DEC8] dark:border-white/12 bg-[#FAF6EE] dark:bg-white/[0.04] px-3 py-2"
+                  className="flex-auto sm:flex-initial inline-flex items-center justify-center sm:justify-start gap-1 sm:gap-2.5 rounded-xl border border-[#E6DEC8] dark:border-white/12 bg-[#FAF6EE] dark:bg-white/[0.04] px-1.5 sm:px-3 py-1.5 sm:py-2"
                 >
-                  <span className="w-7 h-7 rounded-lg bg-[#E6EFE9] text-[#134E3A] dark:bg-[#0D2A20] dark:text-[#6EE7B7] inline-flex items-center justify-center shrink-0">
+                  <span className="w-5 h-5 sm:w-7 sm:h-7 rounded-md sm:rounded-lg bg-[#E6EFE9] text-[#134E3A] dark:bg-[#0D2A20] dark:text-[#6EE7B7] inline-flex items-center justify-center shrink-0">
                     {renderPaymentIcon(m, 14)}
                   </span>
-                  <span className="text-[13px] font-semibold text-[#171412] dark:text-[#F5F2EC]">
+                  <span className="text-[11.5px] sm:text-[13px] font-semibold text-[#171412] dark:text-[#F5F2EC] whitespace-nowrap">
                     {formatPaymentMethod(m)}
                   </span>
                 </div>
