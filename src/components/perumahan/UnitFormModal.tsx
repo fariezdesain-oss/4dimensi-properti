@@ -129,6 +129,8 @@ function UnitFormBody({
   const [poolUploadingKind, setPoolUploadingKind] =
     useState<UnitAssetKind | null>(null);
   const floorPlanInputRef = useRef<HTMLInputElement | null>(null);
+  const poolPhotoCameraFallbackRef = useRef<HTMLInputElement | null>(null);
+  const poolFloorPlanCameraFallbackRef = useRef<HTMLInputElement | null>(null);
 
   const [uploadedPhoto, setUploadedPhoto] = useState<UploadedUnitPhoto | null>(
     null
@@ -139,7 +141,9 @@ function UnitFormBody({
   const [photoCleared, setPhotoCleared] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [photoStatusMsg, setPhotoStatusMsg] = useState<string | null>(null);
-  const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraTarget, setCameraTarget] = useState<
+    "create_unit_photo" | "pool_unit_photo" | "pool_floor_plan" | null
+  >(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -645,23 +649,34 @@ function UnitFormBody({
         {mode === "edit" ? (
           <div className="flex flex-col gap-3 pt-2 border-t border-[var(--vk-color-border)]">
             <div className="flex flex-col gap-1.5">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="bento-label">
                   Foto Unit dari Pustaka ({selectedPhotoIds.length} dipilih)
                 </span>
-                <button
-                  type="button"
-                  disabled={Boolean(poolUploadingKind)}
-                  onClick={() => galleryInputRef.current?.click()}
-                  className="vk-btn dp-catalog-btn"
-                >
-                  <ImagePlus size={13} aria-hidden="true" />
-                  <span>
-                    {poolUploadingKind === "unit_photo"
-                      ? "Mengunggah..."
-                      : "Tambah Foto"}
-                  </span>
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                  <button
+                    type="button"
+                    disabled={Boolean(poolUploadingKind) || !activeProjectId}
+                    onClick={() => setCameraTarget("pool_unit_photo")}
+                    className="vk-btn dp-catalog-btn"
+                  >
+                    <Camera size={13} aria-hidden="true" />
+                    <span>Kamera</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={Boolean(poolUploadingKind)}
+                    onClick={() => galleryInputRef.current?.click()}
+                    className="vk-btn dp-catalog-btn"
+                  >
+                    <ImagePlus size={13} aria-hidden="true" />
+                    <span>
+                      {poolUploadingKind === "unit_photo"
+                        ? "Mengunggah..."
+                        : "Tambah Foto"}
+                    </span>
+                  </button>
+                </div>
               </div>
               {poolPhotos.length === 0 ? (
                 <p className="bento-hint" style={{ margin: 0 }}>
@@ -721,26 +736,52 @@ function UnitFormBody({
                 aria-hidden="true"
                 tabIndex={-1}
               />
+              <input
+                ref={poolPhotoCameraFallbackRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                disabled={Boolean(poolUploadingKind)}
+                onChange={(e) => {
+                  const files = e.target.files ? Array.from(e.target.files) : [];
+                  e.target.value = "";
+                  if (files.length > 0) void uploadPoolFiles(files, "unit_photo");
+                }}
+                className="sr-only"
+                aria-hidden="true"
+                tabIndex={-1}
+              />
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="bento-label">
                   Denah dari Pustaka ({selectedFloorPlanIds.length} dipilih)
                 </span>
-                <button
-                  type="button"
-                  disabled={Boolean(poolUploadingKind)}
-                  onClick={() => floorPlanInputRef.current?.click()}
-                  className="vk-btn dp-catalog-btn"
-                >
-                  <LayoutGrid size={13} aria-hidden="true" />
-                  <span>
-                    {poolUploadingKind === "floor_plan"
-                      ? "Mengunggah..."
-                      : "Tambah Denah"}
-                  </span>
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                  <button
+                    type="button"
+                    disabled={Boolean(poolUploadingKind) || !activeProjectId}
+                    onClick={() => setCameraTarget("pool_floor_plan")}
+                    className="vk-btn dp-catalog-btn"
+                  >
+                    <Camera size={13} aria-hidden="true" />
+                    <span>Kamera</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={Boolean(poolUploadingKind)}
+                    onClick={() => floorPlanInputRef.current?.click()}
+                    className="vk-btn dp-catalog-btn"
+                  >
+                    <LayoutGrid size={13} aria-hidden="true" />
+                    <span>
+                      {poolUploadingKind === "floor_plan"
+                        ? "Mengunggah..."
+                        : "Tambah Denah"}
+                    </span>
+                  </button>
+                </div>
               </div>
               {poolFloorPlans.length === 0 ? (
                 <p className="bento-hint" style={{ margin: 0 }}>
@@ -799,6 +840,21 @@ function UnitFormBody({
                 aria-hidden="true"
                 tabIndex={-1}
               />
+              <input
+                ref={poolFloorPlanCameraFallbackRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                disabled={Boolean(poolUploadingKind)}
+                onChange={(e) => {
+                  const files = e.target.files ? Array.from(e.target.files) : [];
+                  e.target.value = "";
+                  if (files.length > 0) void uploadPoolFiles(files, "floor_plan");
+                }}
+                className="sr-only"
+                aria-hidden="true"
+                tabIndex={-1}
+              />
             </div>
 
             {photoStatusMsg ? (
@@ -844,7 +900,7 @@ function UnitFormBody({
                 type="button"
                 className="vk-btn vk-btn--lg"
                 disabled={uploadingPhoto}
-                onClick={() => setCameraOpen(true)}
+                onClick={() => setCameraTarget("create_unit_photo")}
               >
                 <Camera aria-hidden="true" />
                 <span>{uploadingPhoto ? "Mengunggah..." : "Kamera"}</span>
@@ -908,16 +964,37 @@ function UnitFormBody({
       </AccessibleModal>
 
       <CameraCaptureModal
-        open={cameraOpen}
-        onClose={() => setCameraOpen(false)}
+        open={Boolean(cameraTarget)}
+        onClose={() => setCameraTarget(null)}
         onCapture={(file) => {
-          void processUnitFile(file);
+          const target = cameraTarget;
+          setCameraTarget(null);
+          if (target === "pool_unit_photo") {
+            void uploadPoolFiles([file], "unit_photo");
+          } else if (target === "pool_floor_plan") {
+            void uploadPoolFiles([file], "floor_plan");
+          } else {
+            void processUnitFile(file);
+          }
         }}
         onFallbackFilePicker={() => {
-          setCameraOpen(false);
-          cameraFallbackInputRef.current?.click();
+          const target = cameraTarget;
+          setCameraTarget(null);
+          if (target === "pool_unit_photo") {
+            poolPhotoCameraFallbackRef.current?.click();
+          } else if (target === "pool_floor_plan") {
+            poolFloorPlanCameraFallbackRef.current?.click();
+          } else {
+            cameraFallbackInputRef.current?.click();
+          }
         }}
-        title="Ambil Foto Tipe Unit"
+        title={
+          cameraTarget === "pool_floor_plan"
+            ? "Ambil Foto Denah"
+            : cameraTarget === "pool_unit_photo"
+              ? "Ambil Foto Unit"
+              : "Ambil Foto Tipe Unit"
+        }
       />
     </>
   );

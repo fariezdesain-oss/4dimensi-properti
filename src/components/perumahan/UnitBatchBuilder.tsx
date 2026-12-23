@@ -130,6 +130,8 @@ export function UnitBatchBuilder({
 
   const photoFileInputRef = useRef<HTMLInputElement | null>(null);
   const floorPlanFileInputRef = useRef<HTMLInputElement | null>(null);
+  const photoCameraFallbackInputRef = useRef<HTMLInputElement | null>(null);
+  const floorPlanCameraFallbackInputRef = useRef<HTMLInputElement | null>(null);
 
   const assetsAbortRef = useRef<AbortController | null>(null);
   const assetsSeqRef = useRef(0);
@@ -869,6 +871,17 @@ export function UnitBatchBuilder({
               hidden
               onChange={(e) => handleFileInputChange(e, "unit_photo")}
             />
+            <input
+              ref={photoCameraFallbackInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              disabled={isBusy || !activeProject}
+              onChange={(e) => handleFileInputChange(e, "unit_photo")}
+              className="sr-only"
+              aria-hidden="true"
+              tabIndex={-1}
+            />
           </div>
 
           {unitPhotos.length === 0 ? (
@@ -957,6 +970,17 @@ export function UnitBatchBuilder({
               multiple
               hidden
               onChange={(e) => handleFileInputChange(e, "floor_plan")}
+            />
+            <input
+              ref={floorPlanCameraFallbackInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              disabled={isBusy || !activeProject}
+              onChange={(e) => handleFileInputChange(e, "floor_plan")}
+              className="sr-only"
+              aria-hidden="true"
+              tabIndex={-1}
             />
           </div>
 
@@ -1473,6 +1497,15 @@ export function UnitBatchBuilder({
           const targetKind = cameraOpenKind ?? "unit_photo";
           setCameraOpenKind(null);
           void uploadAssetFiles([file], targetKind);
+        }}
+        onFallbackFilePicker={() => {
+          const targetKind = cameraOpenKind ?? "unit_photo";
+          setCameraOpenKind(null);
+          if (targetKind === "floor_plan") {
+            floorPlanCameraFallbackInputRef.current?.click();
+          } else {
+            photoCameraFallbackInputRef.current?.click();
+          }
         }}
       />
 

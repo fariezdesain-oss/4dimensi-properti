@@ -222,6 +222,18 @@ html[data-theme="dark"] {
   flex-wrap: wrap;
 }
 
+@media (max-width: 1023px) {
+  .bento-topbar {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .bento-topbar-actions {
+    flex-shrink: 0;
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+}
+
 .bento-main {
   width: 100%;
   min-width: 0;
@@ -1345,6 +1357,51 @@ html[data-theme="dark"] .vk-mobile-fab:hover:not(:disabled) {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 4px;
+}
+
+.vk-modal-actions--camera {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.vk-modal-actions--camera-secondary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .vk-modal-actions--camera {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .vk-modal-actions--camera > * {
+    flex: none;
+    width: 100%;
+  }
+  .vk-modal-actions--camera-secondary {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    justify-items: end;
+    align-items: center;
+    gap: 8px;
+  }
+  .vk-modal-actions--camera-secondary > .vk-btn {
+    min-height: 44px;
+  }
+  .vk-camera-btn-native {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    justify-self: end;
+  }
+  .vk-camera-btn-switch {
+    grid-column: 2;
+  }
+  .vk-camera-btn-cancel {
+    grid-column: 3;
+  }
 }
 
 /* Interactive Architectural Showcase inside AuthHeroCard */

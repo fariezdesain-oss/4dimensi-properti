@@ -389,7 +389,7 @@ function UnitMediaLightboxInner({
           ) : null}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 ml-auto sm:ml-0">
           {unitPhotos.length > 0 && floorPlans.length > 0 ? (
             <div
               className="inline-flex rounded-lg border border-white/15 bg-white/5 p-0.5"
@@ -401,10 +401,10 @@ function UnitMediaLightboxInner({
                 role="tab"
                 aria-selected={activeTab === "unit_photo"}
                 onClick={() => switchTab("unit_photo")}
-                className={`px-2.5 py-1 rounded-md text-[12px] font-semibold cursor-pointer transition-colors ${
+                className={`min-h-[44px] sm:min-h-0 px-3 sm:px-2.5 py-2 sm:py-1 rounded-md text-[12px] font-semibold cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6EE7B7] ${
                   activeTab === "unit_photo"
                     ? "bg-[#134E3A] text-white"
-                    : "text-[#D7D2C8] hover:text-white"
+                    : "text-[#D7D2C8] hover:text-white active:bg-white/10"
                 }`}
               >
                 Foto ({unitPhotos.length})
@@ -414,10 +414,10 @@ function UnitMediaLightboxInner({
                 role="tab"
                 aria-selected={activeTab === "floor_plan"}
                 onClick={() => switchTab("floor_plan")}
-                className={`px-2.5 py-1 rounded-md text-[12px] font-semibold cursor-pointer transition-colors ${
+                className={`min-h-[44px] sm:min-h-0 px-3 sm:px-2.5 py-2 sm:py-1 rounded-md text-[12px] font-semibold cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6EE7B7] ${
                   activeTab === "floor_plan"
                     ? "bg-[#134E3A] text-white"
-                    : "text-[#D7D2C8] hover:text-white"
+                    : "text-[#D7D2C8] hover:text-white active:bg-white/10"
                 }`}
               >
                 Denah ({floorPlans.length})
@@ -428,7 +428,7 @@ function UnitMediaLightboxInner({
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 rounded-lg border border-white/20 bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
+            className="w-11 h-11 sm:w-9 sm:h-9 rounded-lg border border-white/20 bg-white/10 hover:bg-white/20 active:bg-white/25 flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6EE7B7]"
             aria-label={`Tutup ${title}`}
           >
             <X size={18} aria-hidden="true" />

@@ -53,6 +53,13 @@ export default function PublicProjectDetailPage() {
         queryState.fromCatalogId ? `/katalog/${queryState.fromCatalogId}` : null
       }
       brochureCatalogId={queryState.fromCatalogId}
+      visitTracking={
+        queryState.ready && isValidId
+          ? queryState.fromCatalogId
+            ? { linkType: "catalog", shareId: queryState.fromCatalogId }
+            : { linkType: "project", shareId: shareOrProjectId }
+          : null
+      }
     />
   );
 }

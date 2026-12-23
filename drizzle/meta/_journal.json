@@ -15,6 +15,13 @@
       "when": 1797940617267,
       "tag": "0001_sync_schema_and_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798034945530,
+      "tag": "0002_public_link_visits",
+      "breakpoints": true
     }
   ]
 }

@@ -39,6 +39,7 @@ const catalogRuntimeCaching: RuntimeCaching[] = [
       pathname.startsWith("/api/mcp") ||
       pathname.startsWith("/api/upload-sign") ||
       pathname.startsWith("/api/notifications") ||
+      pathname.startsWith("/api/visitors") ||
       pathname.startsWith("/api/profile") ||
       pathname.startsWith("/api/settings") ||
       pathname.startsWith("/api/export/") ||
@@ -60,6 +61,8 @@ const catalogRuntimeCaching: RuntimeCaching[] = [
       pathname.startsWith("/pengaturan/") ||
       pathname === "/notifikasi" ||
       pathname.startsWith("/notifikasi/") ||
+      pathname === "/pengunjung" ||
+      pathname.startsWith("/pengunjung/") ||
       pathname === "/menunggu-persetujuan" ||
       pathname.startsWith("/menunggu-persetujuan/") ||
       pathname.startsWith("/masuk") ||

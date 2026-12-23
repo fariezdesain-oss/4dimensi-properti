@@ -11,6 +11,7 @@ import {
   Clock,
   LayoutGrid,
   Settings,
+  Users,
 } from "lucide-react";
 import { BrandLogo, BrandLogoMark } from "@/components/brand/BrandLogo";
 import { SplitWordsHeading } from "@/components/motion";
@@ -52,6 +53,7 @@ export function AppShell({
     pathname === "/" || pathname.startsWith("/perumahan");
   const isDeveloperActive = pathname.startsWith("/developer");
   const isHistoryActive = pathname.startsWith("/riwayat");
+  const isVisitorsActive = pathname.startsWith("/pengunjung");
   const isSettingsActive =
     pathname.startsWith("/pengaturan") || pathname.startsWith("/notifikasi");
 
@@ -150,13 +152,22 @@ export function AppShell({
           </Link>
         )}
 
-        <div className="min-w-[140px] flex-1">
+        <div className="min-w-0 flex-1 lg:min-w-[140px]">
           <SplitWordsHeading text={title} as="h1" className="bento-topbar-title" />
           {subtitle ? <p className="bento-topbar-sub">{subtitle}</p> : null}
         </div>
 
         <div className="bento-topbar-actions no-print">
           <ThemeToggle />
+          <Link
+            href="/pengunjung"
+            className={`vk-btn vk-btn--icon relative${isVisitorsActive ? " vk-btn--primary" : ""}`}
+            aria-label="Buka data pengunjung link publik"
+            aria-current={isVisitorsActive ? "page" : undefined}
+            title="Pengunjung Link Publik"
+          >
+            <Users aria-hidden="true" />
+          </Link>
           <Link
             href="/notifikasi"
             className="vk-btn vk-btn--icon relative"

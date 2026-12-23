@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Copy, RefreshCw, Share2 } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { PublicCatalogRenderer } from "@/components/public-catalog/PublicCatalogRenderer";
@@ -11,6 +11,7 @@ import {
   DEFAULT_PUBLIC_CATALOG_LAYOUT_ID,
   getPublicCatalogCanvasBgClass,
 } from "@/lib/public-catalog-layouts";
+import { trackPublicVisit } from "@/lib/public-visit-client";
 import { useRealtimeSync } from "@/lib/use-realtime-sync";
 
 const UUID_RE =
@@ -27,6 +28,7 @@ export default function PublicCatalogPage() {
     isValidId ? null : "Tautan katalog publik tidak valid."
   );
   const [shareMsg, setShareMsg] = useState<string | null>(null);
+  const trackedCatalogIdRef = useRef<string | null>(null);
 
   const loadCatalog = useCallback(async (options?: { silent?: boolean }) => {
     const silent = options?.silent ?? false;
@@ -61,6 +63,10 @@ export default function PublicCatalogPage() {
       }
       setCatalog(data.catalog);
       setErrorMsg(null);
+      if (trackedCatalogIdRef.current !== catalogId) {
+        trackedCatalogIdRef.current = catalogId;
+        trackPublicVisit("catalog", catalogId);
+      }
     } catch {
       if (!silent) {
         setErrorMsg(

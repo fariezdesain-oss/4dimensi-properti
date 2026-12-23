@@ -533,24 +533,22 @@ export function CameraCaptureModal({
         perangkat Anda.
       </p>
 
-      <div
-        className="vk-modal-actions"
-        style={{ flexWrap: "wrap", justifyContent: "space-between" }}
-      >
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+      <div className="vk-modal-actions vk-modal-actions--camera">
+        <div className="vk-modal-actions--camera-secondary">
           <button
             type="button"
-            className="vk-btn vk-btn--lg"
+            className="vk-btn vk-btn--lg vk-camera-btn-switch"
             disabled={status === "starting" || status === "capturing"}
             onClick={handleToggleCamera}
           >
             <SwitchCamera aria-hidden="true" />
             <span>Ganti Kamera</span>
           </button>
-          {onFallbackFilePicker && status === "ready" ? (
+          {onFallbackFilePicker && status !== "error" ? (
             <button
               type="button"
-              className="vk-btn vk-btn--lg"
+              className="vk-btn vk-btn--lg vk-camera-btn-native"
+              disabled={status === "capturing"}
               onClick={() => {
                 stopActiveStream();
                 onFallbackFilePicker();
@@ -562,7 +560,7 @@ export function CameraCaptureModal({
           ) : null}
           <button
             type="button"
-            className="vk-btn vk-btn--ghost vk-btn--lg"
+            className="vk-btn vk-btn--ghost vk-btn--lg vk-camera-btn-cancel"
             onClick={handleClose}
           >
             Batal

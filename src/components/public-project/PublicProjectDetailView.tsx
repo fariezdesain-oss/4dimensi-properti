@@ -18,6 +18,7 @@ import {
   type PublicProjectLayoutId,
 } from "@/lib/public-project-layouts";
 import { sanitizeExternalHttpUrl } from "@/lib/url-safety";
+import { trackPublicVisit } from "@/lib/public-visit-client";
 import { useRealtimeSync } from "@/lib/use-realtime-sync";
 
 interface PublicProjectDetailViewProps {
@@ -29,6 +30,7 @@ interface PublicProjectDetailViewProps {
   brochureCatalogId?: string | null;
   previewLayout?: PublicProjectLayoutId | null;
   invalidMessage?: string;
+  visitTracking?: { linkType: "catalog" | "project"; shareId: string } | null;
 }
 
 export function PublicProjectDetailView({
@@ -40,8 +42,12 @@ export function PublicProjectDetailView({
   brochureCatalogId = null,
   previewLayout = null,
   invalidMessage = "Tautan tampilan publik perumahan tidak valid.",
+  visitTracking = null,
 }: PublicProjectDetailViewProps) {
   const mapsCheckingRef = useRef(false);
+  const trackedVisitKeyRef = useRef<string | null>(null);
+  const visitLinkType = visitTracking?.linkType ?? null;
+  const visitShareId = visitTracking?.shareId ?? null;
   const [project, setProject] = useState<PublicProjectDetailData | null>(null);
   const [loading, setLoading] = useState(isValidId);
   const [errorMsg, setErrorMsg] = useState<string | null>(
@@ -103,6 +109,14 @@ export function PublicProjectDetailView({
       }
     }
   }, [fetchUrl, invalidMessage, isValidId]);
+
+  useEffect(() => {
+    if (!project || !visitLinkType || !visitShareId) return;
+    const trackingKey = `${visitLinkType}:${visitShareId}`;
+    if (trackedVisitKeyRef.current === trackingKey) return;
+    trackedVisitKeyRef.current = trackingKey;
+    trackPublicVisit(visitLinkType, visitShareId);
+  }, [project, visitLinkType, visitShareId]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {

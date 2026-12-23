@@ -61,6 +61,11 @@ export const unitAssetKindEnum = pgEnum("unit_asset_kind", [
   "unit_photo",
   "floor_plan",
 ]);
+export const publicLinkTypeEnum = pgEnum("public_link_type", [
+  "catalog",
+  "project",
+]);
+export type PublicLinkType = (typeof publicLinkTypeEnum.enumValues)[number];
 
 export const developers = pgTable("developers", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -543,6 +548,61 @@ export const publicCatalogShares = pgTable(
     index("public_catalog_shares_owner_updated_idx").on(
       table.ownerId,
       table.updatedAt
+    ),
+  ]
+);
+
+export const publicLinkVisits = pgTable(
+  "public_link_visits",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    linkType: publicLinkTypeEnum("link_type").notNull(),
+    catalogShareId: uuid("catalog_share_id").references(
+      () => publicCatalogShares.id,
+      { onDelete: "set null" }
+    ),
+    projectShareId: uuid("project_share_id").references(
+      () => publicProjectShares.id,
+      { onDelete: "set null" }
+    ),
+    projectId: uuid("project_id").references(() => projects.id, {
+      onDelete: "set null",
+    }),
+    targetKey: text("target_key").notNull(),
+    linkLabelSnapshot: text("link_label_snapshot").notNull(),
+    visitDate: text("visit_date").notNull(),
+    visitorKey: text("visitor_key").notNull(),
+    ipHash: text("ip_hash").notNull(),
+    ipMasked: text("ip_masked").notNull(),
+    uaSignature: text("ua_signature").notNull(),
+    deviceType: text("device_type").notNull(),
+    osName: text("os_name").notNull(),
+    browserName: text("browser_name").notNull(),
+    hitCount: integer("hit_count").default(1).notNull(),
+    firstVisitedAt: timestamp("first_visited_at").defaultNow().notNull(),
+    lastVisitedAt: timestamp("last_visited_at").defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("public_link_visits_dedup_uidx").on(
+      table.ownerId,
+      table.targetKey,
+      table.visitDate,
+      table.visitorKey
+    ),
+    index("public_link_visits_owner_date_idx").on(
+      table.ownerId,
+      table.visitDate,
+      table.firstVisitedAt
+    ),
+    index("public_link_visits_owner_ip_date_idx").on(
+      table.ownerId,
+      table.targetKey,
+      table.visitDate,
+      table.ipHash,
+      table.uaSignature
     ),
   ]
 );
