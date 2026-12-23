@@ -314,17 +314,10 @@ export default function PengaturanMcpPage() {
                 </span>
               </div>
 
-              <div
-                style={{
-                  display: "flex",
-                  gap: 8,
-                  flexWrap: "wrap",
-                  marginTop: 4,
-                }}
-              >
+              <div className="mt-1 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                 <button
                   type="button"
-                  className="vk-btn vk-btn--primary"
+                  className="vk-btn vk-btn--primary col-span-2 order-1 w-full justify-center sm:order-none sm:w-auto"
                   onClick={() => void copyText(endpointUrl, "URL Jalur MCP")}
                 >
                   <Copy aria-hidden="true" />
@@ -332,7 +325,7 @@ export default function PengaturanMcpPage() {
                 </button>
                 <button
                   type="button"
-                  className="vk-btn"
+                  className="vk-btn order-3 w-full justify-center sm:order-none sm:w-auto"
                   onClick={() => setRotateOpen(true)}
                 >
                   <RefreshCw aria-hidden="true" />
@@ -340,7 +333,7 @@ export default function PengaturanMcpPage() {
                 </button>
                 <button
                   type="button"
-                  className="vk-btn vk-btn--danger"
+                  className="vk-btn vk-btn--danger order-2 w-full justify-center sm:order-none sm:w-auto"
                   onClick={() => setRevokeOpen(true)}
                 >
                   <Trash2 aria-hidden="true" />

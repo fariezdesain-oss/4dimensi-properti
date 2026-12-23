@@ -364,7 +364,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                       {getStockLabel(featuredItem)}
                     </span>
                   </div>
-                  <div className="flex flex-wrap gap-2 pt-1">
+                  <div className="flex flex-row-reverse sm:flex-row flex-wrap gap-2 pt-1">
                     <Link
                       href={getDetailHref(featuredItem, catalog.catalogId)}
                       className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-xl bg-[#0F5132] px-4 text-[14px] font-semibold text-white hover:bg-[#14532D]"
@@ -428,7 +428,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-row-reverse sm:flex-row items-center gap-2">
                       <Link
                         href={getDetailHref(item, catalog.catalogId)}
                         className="inline-flex min-h-[42px] flex-1 items-center justify-center rounded-xl bg-[#0F5132] px-3.5 text-[13.5px] font-semibold text-white hover:bg-[#14532D]"
@@ -613,7 +613,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                       {getStockLabel(item)}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2 pt-1">
+                  <div className="flex flex-row-reverse sm:flex-row items-center gap-2 pt-1">
                     <Link
                       href={getDetailHref(item, catalog.catalogId)}
                       className="inline-flex min-h-[42px] flex-1 items-center justify-center rounded-xl bg-[#D9A85B] px-3 text-[13.5px] font-bold text-[#12110F] hover:bg-[#E5B86E]"
@@ -821,10 +821,14 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                       {formatRupiah(item.minPrice)}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5 md:w-full">
+                  <div className="flex flex-row-reverse sm:flex-row items-center gap-1.5 md:w-full">
                     <Link
                       href={getDetailHref(item, catalog.catalogId)}
-                      className="inline-flex min-h-[40px] md:flex-1 items-center justify-center rounded-xl bg-[#0F5132] px-3.5 text-[13px] font-semibold text-white hover:bg-[#14532D]"
+                      className={`inline-flex min-h-[40px] items-center justify-center rounded-xl bg-[#0F5132] text-[13px] font-semibold text-white hover:bg-[#14532D] ${
+                        getBrochureHref(item, catalog.catalogId)
+                          ? "px-3.5 md:flex-1"
+                          : "min-w-[112px] px-5 md:min-w-0 md:px-3.5 md:flex-1"
+                      }`}
                     >
                       Detail
                     </Link>
@@ -866,7 +870,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
           ) : null}
           {catalog.salesContact?.salesName ? (
             <p className="text-[12.5px] font-semibold text-[#7A4E16] dark:text-[#E6BC73]">
-              Kurasi oleh {catalog.salesContact.salesName}
+              Kontak resmi katalog: {catalog.salesContact.salesName}
               {catalog.salesContact.whatsappNumber
                 ? ` · WA ${catalog.salesContact.whatsappNumber}`
                 : ""}
@@ -977,10 +981,14 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                         </span>
                       ) : null}
                     </div>
-                    <div className="flex flex-wrap gap-2 pt-2">
+                    <div className="flex flex-row-reverse sm:flex-row flex-wrap gap-2 pt-2">
                       <Link
                         href={getDetailHref(item, catalog.catalogId)}
-                        className="inline-flex min-h-[42px] items-center justify-center rounded-xl bg-[#171412] dark:bg-[#E6BC73] px-5 text-[13.5px] font-semibold text-white dark:text-[#11100E]"
+                        className={`inline-flex min-h-[42px] items-center justify-center rounded-xl bg-[#171412] dark:bg-[#E6BC73] px-5 text-[13.5px] font-semibold text-white dark:text-[#11100E] ${
+                          getBrochureHref(item, catalog.catalogId)
+                            ? ""
+                            : "w-full sm:w-auto sm:min-w-[168px]"
+                        }`}
                       >
                         Baca Detail
                       </Link>
@@ -1186,7 +1194,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                       {getStockLabel(item)}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5 pt-1">
+                  <div className="flex flex-row-reverse sm:flex-row items-center gap-1.5 pt-1">
                     <Link
                       href={getDetailHref(item, catalog.catalogId)}
                       className="inline-flex min-h-[40px] flex-1 items-center justify-center rounded-xl bg-[#0F5132] px-3 text-[13px] font-semibold text-white hover:bg-[#14532D]"
@@ -1344,7 +1352,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                     </span>
                   </div>
 
-                  <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
+                  <div className="mt-auto flex flex-row-reverse sm:flex-row flex-nowrap items-center gap-2 pt-1">
                     <Link
                       href={getDetailHref(item, catalog.catalogId)}
                       className="inline-flex min-h-[42px] flex-1 items-center justify-center rounded-xl bg-[#0F5132] px-3.5 text-[13.5px] font-semibold text-white hover:bg-[#14532D]"

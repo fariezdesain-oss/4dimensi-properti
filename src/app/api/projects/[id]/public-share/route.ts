@@ -97,6 +97,7 @@ export async function GET(
     {
       shares: result.shares,
       defaults: result.defaults,
+      brochureFeatureEnabled: result.defaults.brochureFeatureEnabled,
       share: {
         shareId: latestShare?.shareId ?? null,
         layoutId: result.defaults.layoutId,
@@ -105,6 +106,7 @@ export async function GET(
         hideMaps: latestShare?.hideMaps ?? null,
         projectHideMaps: result.defaults.projectHideMaps,
         brochureId: result.defaults.brochureId,
+        brochureFeatureEnabled: result.defaults.brochureFeatureEnabled,
       },
       currentUserName: session.user.name ?? null,
     },

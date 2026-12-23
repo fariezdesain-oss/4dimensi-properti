@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  appSettings,
   developers,
   paymentOptions,
   photos,
@@ -31,6 +32,7 @@ function setupBrochureMocks(params: {
   hideMaps?: boolean;
   mapsUrl?: string | null;
   showMapsQr?: boolean;
+  brochureFeatureEnabled?: boolean;
   share?: { projectId?: string; hideMaps: boolean | null; isActive: boolean } | null;
 }) {
   const defaultState = buildDefaultBrochureState({
@@ -41,6 +43,16 @@ function setupBrochureMocks(params: {
 
   mockSelect.mockImplementation(() => ({
     from: (table: unknown) => {
+      if (table === appSettings) {
+        return {
+          where: () => ({
+            limit: async () =>
+              params.brochureFeatureEnabled === false
+                ? [{ value: "false" }]
+                : [],
+          }),
+        };
+      }
       if (table === projectBrochures) {
         return {
           where: () => ({
@@ -50,6 +62,7 @@ function setupBrochureMocks(params: {
                     {
                       id: BROCHURE_ID,
                       projectId: PROJECT_ID,
+                      ownerId: "user-1",
                       templateId: defaultState.templateId,
                       themeId: defaultState.themeId,
                       config: defaultState.config,
@@ -267,5 +280,21 @@ describe("getPublicBrochureById keamanan & penguncian Maps", () => {
     if (result.status === "ok") {
       expect(result.project.mapsUrl).toBeNull();
     }
+  });
+
+  it("mengembalikan status disabled saat pemilik menonaktifkan fitur brosur (langsung, dari katalog, maupun dari share)", async () => {
+    setupBrochureMocks({
+      hasSavedBrochure: true,
+      brochureFeatureEnabled: false,
+    });
+    expect(await getPublicBrochureById(BROCHURE_ID)).toEqual({
+      status: "disabled",
+    });
+    expect(
+      await getPublicBrochureById(BROCHURE_ID, { forceHideMaps: true })
+    ).toEqual({ status: "disabled" });
+    expect(
+      await getPublicBrochureById(BROCHURE_ID, { fromShareId: SHARE_ID })
+    ).toEqual({ status: "disabled" });
   });
 });

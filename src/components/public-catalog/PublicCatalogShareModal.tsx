@@ -893,7 +893,7 @@ export function PublicCatalogShareModal({
                                 );
                               }
                             }}
-                            className="vk-btn vk-btn--primary !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] justify-center"
+                            className="order-2 sm:order-none vk-btn vk-btn--primary !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] justify-center"
                           >
                             <ExternalLink size={14} aria-hidden="true" />
                             <span>Buka</span>
@@ -901,7 +901,7 @@ export function PublicCatalogShareModal({
                           <button
                             type="button"
                             onClick={() => void handleCopyUrl(item.catalogId)}
-                            className="vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] justify-center"
+                            className="order-4 sm:order-none vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] justify-center"
                           >
                             {isCopied ? (
                               <Check size={14} aria-hidden="true" />
@@ -913,7 +913,7 @@ export function PublicCatalogShareModal({
                           <button
                             type="button"
                             onClick={() => openEditForm(item)}
-                            className="vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] justify-center"
+                            className="order-1 sm:order-none vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] justify-center"
                           >
                             <Pencil size={14} aria-hidden="true" />
                             <span>Ubah</span>
@@ -925,7 +925,7 @@ export function PublicCatalogShareModal({
                               setStatusMsg(null);
                               setConfirmDeleteId(item.catalogId);
                             }}
-                            className="vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] !text-[#991B1B] dark:!text-[#FCA5A5] justify-center sm:ml-auto"
+                            className="order-3 sm:order-none vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] !text-[#991B1B] dark:!text-[#FCA5A5] justify-center sm:ml-auto"
                           >
                             <Trash2 size={14} aria-hidden="true" />
                             <span>Hapus</span>

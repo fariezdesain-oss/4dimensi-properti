@@ -11,6 +11,7 @@ import {
   DEFAULT_PUBLIC_CATALOG_LAYOUT_ID,
   getPublicCatalogCanvasBgClass,
 } from "@/lib/public-catalog-layouts";
+import { useRealtimeSync } from "@/lib/use-realtime-sync";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -27,15 +28,18 @@ export default function PublicCatalogPage() {
   );
   const [shareMsg, setShareMsg] = useState<string | null>(null);
 
-  const loadCatalog = useCallback(async () => {
+  const loadCatalog = useCallback(async (options?: { silent?: boolean }) => {
+    const silent = options?.silent ?? false;
     if (!UUID_RE.test(catalogId)) {
       setErrorMsg("Tautan katalog publik tidak valid.");
       setLoading(false);
       return;
     }
 
-    setLoading(true);
-    setErrorMsg(null);
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg(null);
+    }
     try {
       const res = await fetch(`/api/public/catalog/${catalogId}`, {
         cache: "no-store",
@@ -47,18 +51,26 @@ export default function PublicCatalogPage() {
         error?: string;
       };
       if (!res.ok || !data.catalog) {
-        setErrorMsg(
-          data.error ?? "Katalog publik tidak ditemukan atau belum dibagikan."
-        );
+        if (!silent || res.status === 404 || res.status === 400) {
+          setCatalog(null);
+          setErrorMsg(
+            data.error ?? "Katalog publik tidak ditemukan atau belum dibagikan."
+          );
+        }
         return;
       }
       setCatalog(data.catalog);
+      setErrorMsg(null);
     } catch {
-      setErrorMsg(
-        "Koneksi terputus saat memuat katalog. Periksa sinyal lalu tekan Muat Ulang."
-      );
+      if (!silent) {
+        setErrorMsg(
+          "Koneksi terputus saat memuat katalog. Periksa sinyal lalu tekan Muat Ulang."
+        );
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [catalogId]);
 
@@ -68,6 +80,11 @@ export default function PublicCatalogPage() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [loadCatalog]);
+
+  useRealtimeSync(
+    () => loadCatalog({ silent: true }),
+    { enabled: isValidId, intervalMs: 15_000 }
+  );
 
   async function handleCopyLink() {
     setShareMsg(null);

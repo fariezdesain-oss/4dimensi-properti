@@ -6,6 +6,7 @@ import { hashOwnerFolderSegment } from "@/lib/cloudinary";
 const {
   mockRequireApiSession,
   mockGetUserProjectBrochure,
+  mockIsUserBrochureFeatureEnabled,
   mockLogActivity,
   mockDeleteCloudinaryAsset,
   mockSelect,
@@ -13,6 +14,7 @@ const {
 } = vi.hoisted(() => ({
   mockRequireApiSession: vi.fn(),
   mockGetUserProjectBrochure: vi.fn(),
+  mockIsUserBrochureFeatureEnabled: vi.fn(),
   mockLogActivity: vi.fn(),
   mockDeleteCloudinaryAsset: vi.fn(),
   mockSelect: vi.fn(),
@@ -21,6 +23,10 @@ const {
 
 vi.mock("@/lib/session", () => ({
   requireApiSession: mockRequireApiSession,
+}));
+
+vi.mock("@/lib/brochure-feature", () => ({
+  isUserBrochureFeatureEnabled: mockIsUserBrochureFeatureEnabled,
 }));
 
 vi.mock("@/lib/public-brochure", () => ({
@@ -58,6 +64,7 @@ describe("Isolasi Brosur Per Akun (GET/PUT & Upload Sign)", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockIsUserBrochureFeatureEnabled.mockResolvedValue(true);
     process.env.CLOUDINARY_CLOUD_NAME = "demo-cloud";
     process.env.CLOUDINARY_API_KEY = "demo-api-key";
     process.env.CLOUDINARY_API_SECRET = "demo-secret";
@@ -381,5 +388,34 @@ describe("Isolasi Brosur Per Akun (GET/PUT & Upload Sign)", () => {
     expect(mockDeleteCloudinaryAsset).not.toHaveBeenCalledWith(
       "data-properti/foto-1"
     );
+  });
+
+  it("menolak GET dan PUT dengan HTTP 403 BROCHURE_DISABLED saat fitur brosur akun dinonaktifkan", async () => {
+    mockRequireApiSession.mockResolvedValue({
+      session: { user: { id: "user-a", name: "Sales A" } },
+      errorResponse: null,
+    });
+    mockIsUserBrochureFeatureEnabled.mockResolvedValue(false);
+
+    const getRes = await GET(
+      new Request(`http://localhost/api/projects/${PROJ_ID}/brochure`),
+      { params: Promise.resolve({ id: PROJ_ID }) }
+    );
+    expect(getRes.status).toBe(403);
+    expect(await getRes.json()).toMatchObject({ code: "BROCHURE_DISABLED" });
+
+    const payload = buildDefaultBrochureState({}, "Sales A");
+    const putRes = await PUT(
+      new Request(`http://localhost/api/projects/${PROJ_ID}/brochure`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(payload),
+      }),
+      { params: Promise.resolve({ id: PROJ_ID }) }
+    );
+    expect(putRes.status).toBe(403);
+    expect(await putRes.json()).toMatchObject({ code: "BROCHURE_DISABLED" });
+    expect(mockTransaction).not.toHaveBeenCalled();
+    expect(mockDeleteCloudinaryAsset).not.toHaveBeenCalled();
   });
 });

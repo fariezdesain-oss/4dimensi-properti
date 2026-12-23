@@ -53,6 +53,13 @@ export async function GET(
     );
   }
 
+  if (result.status === "disabled") {
+    return NextResponse.json(
+      { error: "Brosur perumahan sedang dinonaktifkan oleh sales." },
+      { status: 404, headers: NO_STORE_HEADERS }
+    );
+  }
+
   if (result.status === "not_found") {
     return NextResponse.json(
       { error: "Brosur perumahan tidak ditemukan." },

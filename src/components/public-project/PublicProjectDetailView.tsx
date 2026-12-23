@@ -18,6 +18,7 @@ import {
   type PublicProjectLayoutId,
 } from "@/lib/public-project-layouts";
 import { sanitizeExternalHttpUrl } from "@/lib/url-safety";
+import { useRealtimeSync } from "@/lib/use-realtime-sync";
 
 interface PublicProjectDetailViewProps {
   isValidId: boolean;
@@ -51,7 +52,8 @@ export function PublicProjectDetailView({
   const [siteplanOpen, setSiteplanOpen] = useState(false);
   const [hiddenMapsPopupKey, setHiddenMapsPopupKey] = useState(0);
 
-  const loadPublicProject = useCallback(async () => {
+  const loadPublicProject = useCallback(async (options?: { silent?: boolean }) => {
+    const silent = options?.silent ?? false;
     if (!isValidId) {
       setErrorMsg(invalidMessage);
       setLoading(false);
@@ -61,8 +63,10 @@ export function PublicProjectDetailView({
       return;
     }
 
-    setLoading(true);
-    setErrorMsg(null);
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg(null);
+    }
     try {
       const res = await fetch(fetchUrl, {
         cache: "no-store",
@@ -75,20 +79,28 @@ export function PublicProjectDetailView({
       };
 
       if (!res.ok || !data.project) {
-        setErrorMsg(
-          data.error ??
-            "Halaman detail perumahan tidak ditemukan atau belum tersedia."
-        );
+        if (!silent || res.status === 404 || res.status === 400) {
+          setProject(null);
+          setErrorMsg(
+            data.error ??
+              "Halaman detail perumahan tidak ditemukan atau belum tersedia."
+          );
+        }
         return;
       }
 
       setProject(data.project);
+      setErrorMsg(null);
     } catch {
-      setErrorMsg(
-        "Koneksi terputus saat memuat detail perumahan. Periksa sinyal lalu tekan Muat Ulang."
-      );
+      if (!silent) {
+        setErrorMsg(
+          "Koneksi terputus saat memuat detail perumahan. Periksa sinyal lalu tekan Muat Ulang."
+        );
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [fetchUrl, invalidMessage, isValidId]);
 
@@ -98,6 +110,11 @@ export function PublicProjectDetailView({
     }, 0);
     return () => window.clearTimeout(timer);
   }, [loadPublicProject]);
+
+  useRealtimeSync(
+    () => loadPublicProject({ silent: true }),
+    { enabled: isValidId && Boolean(fetchUrl), intervalMs: 15_000 }
+  );
 
   async function handleCopyLink() {
     setShareMsg(null);

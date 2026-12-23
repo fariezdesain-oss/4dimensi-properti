@@ -180,8 +180,8 @@ export function PublicSalesCard({
                 target="_blank"
                 rel="noopener noreferrer"
                 className={`dp-pub-btn dp-pub-btn--sm justify-center ${
-                  isDark ? "dp-pub-btn--ghost-light" : ""
-                }`}
+                  !hasBrochure ? "!min-h-[40px]" : ""
+                } ${isDark ? "dp-pub-btn--ghost-light" : ""}`}
               >
                 <ExternalLink size={15} aria-hidden="true" />
                 <span>Google Maps</span>
@@ -191,8 +191,8 @@ export function PublicSalesCard({
                 type="button"
                 onClick={onOpenHiddenMaps}
                 className={`dp-pub-btn dp-pub-btn--sm justify-center ${
-                  isDark ? "dp-pub-btn--ghost-light" : ""
-                }`}
+                  !hasBrochure ? "!min-h-[40px]" : ""
+                } ${isDark ? "dp-pub-btn--ghost-light" : ""}`}
               >
                 <ExternalLink size={15} aria-hidden="true" />
                 <span>Google Maps</span>

@@ -25,6 +25,7 @@ import {
 } from "@/lib/external-browser";
 import { formatHousingType } from "@/lib/format";
 import type { PublicBrochureProject } from "@/lib/public-brochure";
+import { useRealtimeSync } from "@/lib/use-realtime-sync";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -40,6 +41,7 @@ export default function BrosurPerumahanPage() {
   const [galleryPhotos, setGalleryPhotos] = useState<StudioGalleryPhoto[]>([]);
   const [brochure, setBrochure] = useState<BrochureState | null>(null);
   const [loading, setLoading] = useState(isValidId);
+  const [brochureDisabled, setBrochureDisabled] = useState(false);
   const [saving, setSaving] = useState(false);
   const [exportingPng, setExportingPng] = useState(false);
   const [savedVersion, setSavedVersion] = useState(0);
@@ -51,7 +53,8 @@ export default function BrosurPerumahanPage() {
 
   const canvasRef = useRef<HTMLDivElement>(null);
 
-  const loadBrochure = useCallback(async () => {
+  const loadBrochure = useCallback(async (options?: { silent?: boolean }) => {
+    const silent = options?.silent ?? false;
     if (!UUID_RE.test(projectId)) {
       setProject(null);
       setBrochureId(null);
@@ -60,8 +63,11 @@ export default function BrosurPerumahanPage() {
       return;
     }
 
-    setLoading(true);
-    setErrorMsg(null);
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg(null);
+      setBrochureDisabled(false);
+    }
     try {
       const res = await fetch(`/api/projects/${projectId}/brochure`, {
         cache: "no-store",
@@ -72,15 +78,26 @@ export default function BrosurPerumahanPage() {
         currentUserName?: string | null;
         galleryPhotos?: StudioGalleryPhoto[];
         error?: string;
+        code?: string;
       };
 
-      if (!res.ok || !data.project) {
-        setErrorMsg(
-          data.error ?? "Data brosur perumahan tidak ditemukan atau gagal dimuat."
-        );
+      if (res.status === 403 && data.code === "BROCHURE_DISABLED") {
+        setBrochureDisabled(true);
+        setProject(null);
+        setBrochure(null);
         return;
       }
 
+      if (!res.ok || !data.project) {
+        if (!silent) {
+          setErrorMsg(
+            data.error ?? "Data brosur perumahan tidak ditemukan atau gagal dimuat."
+          );
+        }
+        return;
+      }
+
+      setBrochureDisabled(false);
       setProject(data.project);
       setBrochureId(data.brochureId ?? data.project.brochureId ?? null);
       setCurrentUserName(data.currentUserName ?? null);
@@ -88,11 +105,15 @@ export default function BrosurPerumahanPage() {
       setGalleryPhotos(data.galleryPhotos ?? []);
       setDirty(false);
     } catch {
-      setErrorMsg(
-        "Koneksi terputus saat mengambil data brosur. Periksa sinyal lalu tekan Muat Ulang."
-      );
+      if (!silent) {
+        setErrorMsg(
+          "Koneksi terputus saat mengambil data brosur. Periksa sinyal lalu tekan Muat Ulang."
+        );
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [projectId]);
 
@@ -102,6 +123,14 @@ export default function BrosurPerumahanPage() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [loadBrochure]);
+
+  useRealtimeSync(
+    () => loadBrochure({ silent: true }),
+    {
+      enabled: isValidId && (brochureDisabled || !dirty),
+      intervalMs: 20_000,
+    }
+  );
 
   function getPublicShareUrl(targetBrochureId: string) {
     return `${window.location.origin}/brosur/${targetBrochureId}`;
@@ -264,6 +293,7 @@ export default function BrosurPerumahanPage() {
         isValidId ? "Kembali ke Detail Perumahan" : "Kembali ke Katalog"
       }
       actions={
+        loading || brochureDisabled ? undefined : (
         <div className="grid w-full grid-cols-6 gap-2 lg:flex lg:w-auto lg:flex-wrap lg:items-center lg:gap-1.5">
           <button
             type="button"
@@ -317,6 +347,7 @@ export default function BrosurPerumahanPage() {
             </span>
           </button>
         </div>
+        )
       }
     >
       {shareMsg ? (
@@ -335,6 +366,34 @@ export default function BrosurPerumahanPage() {
           <p className="bento-muted">
             Memuat template, galeri foto proyek, dan daftar harga terbaru...
           </p>
+        </section>
+      ) : brochureDisabled ? (
+        <section
+          className="bento-tile bento-tile--soft flex flex-col gap-3"
+          data-state="disabled"
+          role="status"
+        >
+          <h2 className="bento-tile-title">
+            Fitur Brosur Sedang Dinonaktifkan
+          </h2>
+          <p className="bento-muted">
+            Fitur brosur pada akun Anda sedang dimatikan. Seluruh desain brosur
+            yang pernah Anda simpan tetap aman dan tidak terhapus. Anda dapat
+            mengaktifkannya kembali kapan saja melalui halaman Pengaturan.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/pengaturan" className="vk-btn vk-btn--primary">
+              Aktifkan di Pengaturan
+            </Link>
+            <Link
+              href={isValidId ? `/perumahan/${projectId}` : "/"}
+              className="vk-btn"
+            >
+              {isValidId
+                ? "Kembali ke Detail Perumahan"
+                : "Kembali ke Katalog"}
+            </Link>
+          </div>
         </section>
       ) : errorMsg || !project || !brochure ? (
         <section

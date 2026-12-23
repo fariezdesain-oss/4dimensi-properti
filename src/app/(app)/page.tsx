@@ -90,6 +90,7 @@ export default function BerandaPage() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [publicCatalogOpen, setPublicCatalogOpen] = useState(false);
+  const [brochureFeatureEnabled, setBrochureFeatureEnabled] = useState(true);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -154,6 +155,7 @@ export default function BerandaPage() {
         });
         const data = (await res.json()) as {
           projects?: CatalogProjectCard[];
+          brochureFeatureEnabled?: boolean;
           error?: string;
         };
         if (seq !== projectsSeqRef.current) return;
@@ -164,6 +166,9 @@ export default function BerandaPage() {
           return;
         }
         setProjects(data.projects ?? []);
+        if (typeof data.brochureFeatureEnabled === "boolean") {
+          setBrochureFeatureEnabled(data.brochureFeatureEnabled);
+        }
       } catch (err) {
         if (err instanceof DOMException && err.name === "AbortError") {
           return;
@@ -637,10 +642,18 @@ export default function BerandaPage() {
                       </p>
                     ) : null}
 
-                    <div className="mt-auto pt-1 flex items-center gap-1.5">
+                    <div
+                      className={
+                        brochureFeatureEnabled
+                          ? "mt-auto pt-1 flex items-center gap-1.5"
+                          : "mt-auto pt-1 grid grid-cols-2 gap-1.5"
+                      }
+                    >
                       <Link
                         href={`/perumahan/${project.id}`}
-                        className="vk-btn vk-btn--primary dp-catalog-btn flex-1"
+                        className={`vk-btn vk-btn--primary dp-catalog-btn ${
+                          brochureFeatureEnabled ? "flex-1" : "justify-center"
+                        }`}
                       >
                         {project.status === "sold_out"
                           ? "Arsip Unit"
@@ -648,16 +661,20 @@ export default function BerandaPage() {
                       </Link>
                       <Link
                         href={`/perumahan/${project.id}/unit`}
-                        className="vk-btn dp-catalog-btn"
+                        className={`vk-btn dp-catalog-btn ${
+                          brochureFeatureEnabled ? "" : "justify-center"
+                        }`}
                       >
                         Unit
                       </Link>
-                      <Link
-                        href={`/perumahan/${project.id}/brosur`}
-                        className="vk-btn dp-catalog-btn"
-                      >
-                        Brosur
-                      </Link>
+                      {brochureFeatureEnabled ? (
+                        <Link
+                          href={`/perumahan/${project.id}/brosur`}
+                          className="vk-btn dp-catalog-btn"
+                        >
+                          Brosur
+                        </Link>
+                      ) : null}
                     </div>
                   </div>
                 </RevealCard>

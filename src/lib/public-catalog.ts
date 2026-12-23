@@ -13,6 +13,7 @@ import {
   userProjectLayoutPreferences,
 } from "@/db/schema";
 import { validateUuid } from "@/lib/api-utils";
+import { isUserBrochureFeatureEnabled } from "@/lib/brochure-feature";
 import { brochurePayloadSchema } from "@/lib/brochure/schema";
 import {
   getAvatarUrl,
@@ -451,12 +452,13 @@ export async function getPublicCatalogById(
     }
   }
 
-  const [ownerRows] = await Promise.all([
+  const [ownerRows, brochureEnabled] = await Promise.all([
     db
       .select({ name: user.name, image: user.image, phone: user.phone })
       .from(user)
       .where(eq(user.id, catalogRow.ownerId))
       .limit(1),
+    isUserBrochureFeatureEnabled(catalogRow.ownerId),
   ]);
 
   const resolvedSalesName =
@@ -535,18 +537,20 @@ export async function getPublicCatalogById(
         })
         .from(paymentOptions)
         .where(inArray(paymentOptions.projectId, orderedIds)),
-      db
-        .select({
-          id: projectBrochures.id,
-          projectId: projectBrochures.projectId,
-        })
-        .from(projectBrochures)
-        .where(
-          and(
-            eq(projectBrochures.ownerId, catalogRow.ownerId),
-            inArray(projectBrochures.projectId, orderedIds)
-          )
-        ),
+      brochureEnabled
+        ? db
+            .select({
+              id: projectBrochures.id,
+              projectId: projectBrochures.projectId,
+            })
+            .from(projectBrochures)
+            .where(
+              and(
+                eq(projectBrochures.ownerId, catalogRow.ownerId),
+                inArray(projectBrochures.projectId, orderedIds)
+              )
+            )
+        : Promise.resolve([]),
     ]);
 
   const coverByProject = new Map<string, string>();

@@ -4,6 +4,10 @@ import { appSettings } from "@/db/schema";
 import { logActivity } from "@/lib/activity";
 import { parseJsonBody, zodErrorResponse } from "@/lib/api-utils";
 import {
+  getUserBrochureFeatureKey,
+  parseBrochureFeatureEnabled,
+} from "@/lib/brochure-feature";
+import {
   getGoogleServiceAccountEmail,
   getUserGoogleSheetKey,
   getUserLastExportKey,
@@ -21,6 +25,11 @@ import {
 export const dynamic = "force-dynamic";
 
 const LOW_STOCK_KEY = "low_stock_threshold";
+
+const PRIVATE_NO_STORE_HEADERS = {
+  "Cache-Control": "private, no-store, must-revalidate",
+  Vary: "Cookie",
+} as const;
 
 async function readSettingsSummary(userId: string) {
   const rows = await db
@@ -41,6 +50,9 @@ async function readSettingsSummary(userId: string) {
     map.get(WATERMARK_SETTING_KEY) ?? null
   );
   const googleSheetId = map.get(getUserGoogleSheetKey(userId))?.trim() || null;
+  const brochureFeatureEnabled = parseBrochureFeatureEnabled(
+    map.get(getUserBrochureFeatureKey(userId)) ?? null
+  );
 
   return {
     lowStockThreshold,
@@ -52,6 +64,7 @@ async function readSettingsSummary(userId: string) {
     googleSheetServiceAccountReady: isGoogleServiceAccountConfigured(),
     googleSheetConfigured: isGoogleSheetConfigured(googleSheetId),
     watermark: toWatermarkSummary(watermarkConfig),
+    brochureFeatureEnabled,
   };
 }
 
@@ -60,7 +73,7 @@ export async function GET(request: Request) {
   if (errorResponse || !session) return errorResponse;
 
   const summary = await readSettingsSummary(session.user.id);
-  return NextResponse.json(summary);
+  return NextResponse.json(summary, { headers: PRIVATE_NO_STORE_HEADERS });
 }
 
 export async function PATCH(request: Request) {
@@ -98,6 +111,6 @@ export async function PATCH(request: Request) {
   });
 
   const summary = await readSettingsSummary(session.user.id);
-  return NextResponse.json(summary);
+  return NextResponse.json(summary, { headers: PRIVATE_NO_STORE_HEADERS });
 }
 

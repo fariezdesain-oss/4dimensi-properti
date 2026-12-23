@@ -48,6 +48,7 @@ export function useRealtimeSync(
   const callbackRef = useRef(onRefresh);
   const lastRunRef = useRef(0);
   const inFlightRef = useRef(false);
+  const pendingSyncRef = useRef(false);
 
   useEffect(() => {
     callbackRef.current = onRefresh;
@@ -56,7 +57,12 @@ export function useRealtimeSync(
   useEffect(() => {
     if (!enabled || typeof window === "undefined") return;
 
-    const trigger = (ignoreVisibility = false) => {
+    const trigger = (triggerOptions?: {
+      ignoreVisibility?: boolean;
+      force?: boolean;
+    }) => {
+      const ignoreVisibility = triggerOptions?.ignoreVisibility ?? false;
+      const force = triggerOptions?.force ?? false;
       if (
         !ignoreVisibility &&
         document.visibilityState === "hidden"
@@ -70,7 +76,7 @@ export function useRealtimeSync(
         return;
       }
       const now = Date.now();
-      if (now - lastRunRef.current < minGapMs) {
+      if (!force && now - lastRunRef.current < minGapMs) {
         return;
       }
       lastRunRef.current = now;
@@ -80,13 +86,32 @@ export function useRealtimeSync(
       });
     };
 
-    const handleSyncEvent = () => trigger(false);
+    const handleSyncEvent = () => {
+      if (document.visibilityState === "hidden") {
+        pendingSyncRef.current = true;
+        return;
+      }
+      pendingSyncRef.current = false;
+      trigger({ force: true });
+    };
     const handleVisibility = () => {
       if (document.visibilityState === "visible") {
-        trigger(false);
+        if (pendingSyncRef.current) {
+          pendingSyncRef.current = false;
+          trigger({ force: true });
+        } else {
+          trigger();
+        }
       }
     };
-    const handleFocus = () => trigger(false);
+    const handleFocus = () => {
+      if (pendingSyncRef.current) {
+        pendingSyncRef.current = false;
+        trigger({ force: true });
+      } else {
+        trigger();
+      }
+    };
 
     window.addEventListener(REALTIME_SYNC_EVENT, handleSyncEvent);
     window.addEventListener("focus", handleFocus);
@@ -104,7 +129,7 @@ export function useRealtimeSync(
 
     const intervalId =
       typeof intervalMs === "number" && intervalMs > 0
-        ? window.setInterval(() => trigger(false), intervalMs)
+        ? window.setInterval(() => trigger(), intervalMs)
         : null;
 
     return () => {

@@ -11,6 +11,7 @@ import {
   user,
 } from "@/db/schema";
 import { validateUuid } from "@/lib/api-utils";
+import { isUserBrochureFeatureEnabled } from "@/lib/brochure-feature";
 import { sanitizeExternalHttpUrl } from "@/lib/url-safety";
 import {
   type BrochureOwnerDefaults,
@@ -60,6 +61,7 @@ export interface PublicBrochureProject {
 export type PublicBrochureResult =
   | { status: "invalid_id" }
   | { status: "not_found" }
+  | { status: "disabled" }
   | { status: "ok"; project: PublicBrochureProject };
 
 interface ProjectBaseData {
@@ -393,6 +395,7 @@ export async function getPublicBrochureById(
     .select({
       id: projectBrochures.id,
       projectId: projectBrochures.projectId,
+      ownerId: projectBrochures.ownerId,
       templateId: projectBrochures.templateId,
       themeId: projectBrochures.themeId,
       config: projectBrochures.config,
@@ -403,6 +406,13 @@ export async function getPublicBrochureById(
 
   if (!savedRow) {
     return { status: "not_found" };
+  }
+
+  if (savedRow.ownerId) {
+    const brochureEnabled = await isUserBrochureFeatureEnabled(savedRow.ownerId);
+    if (!brochureEnabled) {
+      return { status: "disabled" };
+    }
   }
 
   let effectiveForceHideMaps = Boolean(options?.forceHideMaps);

@@ -92,7 +92,30 @@ describe("API Pengaturan Ambang Stok (T-039)", () => {
     expect(okRes.status).toBe(200);
     const data = await okRes.json();
     expect(data.lowStockThreshold).toBe(5);
+    expect(data.brochureFeatureEnabled).toBe(true);
+    expect(okRes.headers.get("Cache-Control")).toContain("private");
+    expect(okRes.headers.get("Vary")).toBe("Cookie");
     expect(mockLogActivity).toHaveBeenCalledTimes(1);
+  });
+
+  it("mengembalikan brochureFeatureEnabled sesuai pengaturan per akun masing-masing", async () => {
+    mockRequireApiSession.mockResolvedValue({
+      session: { user: { id: "sales-1", name: "Budi" } },
+      errorResponse: null,
+    });
+    mockSelect.mockReturnValueOnce({
+      from: async () => [
+        { key: "brochure_feature_enabled:sales-1", value: "false" },
+        { key: "brochure_feature_enabled:sales-2", value: "true" },
+      ],
+    });
+
+    const res = await GET(new Request("http://localhost/api/settings"));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toContain("private");
+    expect(res.headers.get("Vary")).toBe("Cookie");
+    const data = await res.json();
+    expect(data.brochureFeatureEnabled).toBe(false);
   });
 });
 

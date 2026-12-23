@@ -183,6 +183,7 @@ export default function DetailPerumahanPage() {
   const [shareSaving, setShareSaving] = useState(false);
   const [shareId, setShareId] = useState<string | null>(null);
   const [shareBrochureId, setShareBrochureId] = useState<string | null>(null);
+  const [brochureFeatureEnabled, setBrochureFeatureEnabled] = useState(true);
   const [currentUserName, setCurrentUserName] = useState<string | null>(null);
   const [shareLayoutId, setShareLayoutId] = useState<PublicProjectLayoutId>(
     DEFAULT_PUBLIC_LAYOUT_ID
@@ -267,11 +268,6 @@ export default function DetailPerumahanPage() {
     [projectId, fetchDetailRecord]
   );
 
-  useRealtimeSync(
-    () => loadDetail({ silent: true }),
-    { enabled: Boolean(projectId), intervalMs: 20_000 }
-  );
-
   const loadDevelopers = useCallback(async () => {
     try {
       const res = await fetch("/api/developers", { cache: "no-store" });
@@ -293,6 +289,10 @@ export default function DetailPerumahanPage() {
           cache: "no-store",
         });
         const data = (await res.json()) as {
+          brochureFeatureEnabled?: boolean;
+          defaults?: {
+            brochureFeatureEnabled?: boolean;
+          };
           share?: {
             shareId: string | null;
             layoutId?: PublicProjectLayoutId;
@@ -301,9 +301,19 @@ export default function DetailPerumahanPage() {
             hideMaps?: boolean | null;
             projectHideMaps?: boolean;
             brochureId?: string | null;
+            brochureFeatureEnabled?: boolean;
           };
           currentUserName?: string | null;
         };
+        if (res.ok) {
+          const nextBrochureEnabled =
+            data.brochureFeatureEnabled ??
+            data.defaults?.brochureFeatureEnabled ??
+            data.share?.brochureFeatureEnabled;
+          if (typeof nextBrochureEnabled === "boolean") {
+            setBrochureFeatureEnabled(nextBrochureEnabled);
+          }
+        }
         if (res.ok && data.share) {
           setShareId(data.share.shareId);
           setShareBrochureId(data.share.brochureId ?? null);
@@ -332,6 +342,13 @@ export default function DetailPerumahanPage() {
       }
     },
     [projectId]
+  );
+
+  useRealtimeSync(
+    async () => {
+      await Promise.all([loadDetail({ silent: true }), loadShareDraft()]);
+    },
+    { enabled: Boolean(projectId), intervalMs: 20_000 }
   );
 
   useEffect(() => {
@@ -998,7 +1015,7 @@ export default function DetailPerumahanPage() {
         id: detail.id,
         shareId,
         layoutId: shareLayoutId,
-        brochureId: shareBrochureId,
+        brochureId: brochureFeatureEnabled ? shareBrochureId : null,
         name: detail.name,
         developerName: detail.developerName,
         area: detail.area,
@@ -1202,10 +1219,18 @@ export default function DetailPerumahanPage() {
                 {detail.updatedByName ?? "Tim Sales"}
               </span>
             </div>
-            <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center lg:flex-nowrap lg:shrink-0">
+            <div
+              className={
+                brochureFeatureEnabled
+                  ? "grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center lg:flex-nowrap lg:shrink-0"
+                  : "grid grid-cols-6 gap-1.5 sm:flex sm:flex-wrap sm:items-center lg:flex-nowrap lg:shrink-0"
+              }
+            >
               <Link
                 href={`/perumahan/${projectId}/foto`}
-                className="order-1 sm:order-none vk-btn !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center"
+                className={`order-1 ${
+                  brochureFeatureEnabled ? "" : "col-span-3"
+                } sm:order-none vk-btn !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center`}
               >
                 <Images size={14} aria-hidden="true" />
                 <span>Foto ({photos.length})</span>
@@ -1214,7 +1239,11 @@ export default function DetailPerumahanPage() {
                 type="button"
                 onClick={() => void handleDownloadAllImages()}
                 disabled={downloadingImages || !hasDownloadableImages}
-                className="order-3 sm:order-none vk-btn min-w-0 max-w-full overflow-hidden !gap-1 sm:!gap-1.5 !min-h-[30px] !px-1.5 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center"
+                className={`${
+                  brochureFeatureEnabled
+                    ? "order-3"
+                    : "order-2 col-span-3"
+                } sm:order-none vk-btn min-w-0 max-w-full overflow-hidden !gap-1 sm:!gap-1.5 !min-h-[30px] !px-1.5 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center`}
                 aria-label="Unduh semua gambar perumahan"
                 title={
                   hasDownloadableImages
@@ -1235,31 +1264,43 @@ export default function DetailPerumahanPage() {
                         : `Simpan ${downloadProgress.current}/${downloadProgress.total}...`
                       : "Memeriksa..."}
                   </span>
-                ) : (
+                ) : brochureFeatureEnabled ? (
                   <>
                     <span className="truncate sm:hidden">Unduh</span>
                     <span className="hidden sm:inline">Unduh Gambar</span>
                   </>
+                ) : (
+                  <span className="truncate">Unduh Gambar</span>
                 )}
               </button>
-              <Link
-                href={`/perumahan/${projectId}/brosur`}
-                className="order-2 sm:order-none vk-btn !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center"
-              >
-                <FileText size={14} aria-hidden="true" />
-                <span>Brosur</span>
-              </Link>
+              {brochureFeatureEnabled ? (
+                <Link
+                  href={`/perumahan/${projectId}/brosur`}
+                  className="order-2 sm:order-none vk-btn !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center"
+                >
+                  <FileText size={14} aria-hidden="true" />
+                  <span>Brosur</span>
+                </Link>
+              ) : null}
               <button
                 type="button"
                 onClick={() => void openShareModal()}
-                className="order-6 sm:order-none vk-btn !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center"
+                className={`${
+                  brochureFeatureEnabled
+                    ? "order-6"
+                    : "order-3 col-span-2"
+                } sm:order-none vk-btn !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center`}
               >
                 <Link2 size={14} aria-hidden="true" />
                 <span>Link</span>
               </button>
               <Link
                 href="/riwayat"
-                className="order-5 sm:order-none vk-btn !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center"
+                className={`${
+                  brochureFeatureEnabled
+                    ? "order-5"
+                    : "order-4 col-span-2"
+                } sm:order-none vk-btn !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center`}
               >
                 <Clock size={14} aria-hidden="true" />
                 <span>Riwayat</span>
@@ -1270,7 +1311,11 @@ export default function DetailPerumahanPage() {
                   setDeleteError(null);
                   setDeleteOpen(true);
                 }}
-                className="order-4 sm:order-none vk-btn vk-btn--ghost !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center"
+                className={`${
+                  brochureFeatureEnabled
+                    ? "order-4"
+                    : "order-5 col-span-2"
+                } sm:order-none vk-btn vk-btn--ghost !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center`}
                 style={{ color: "var(--vk-color-danger)" }}
               >
                 <Trash2 size={14} aria-hidden="true" />

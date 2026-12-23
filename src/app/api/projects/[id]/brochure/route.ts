@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { photos, projectBrochures, projects } from "@/db/schema";
 import { logActivity } from "@/lib/activity";
 import { parseJsonBody, validateUuid, zodErrorResponse } from "@/lib/api-utils";
+import { isUserBrochureFeatureEnabled } from "@/lib/brochure-feature";
 import {
   extractOwnedBrochureCloudinaryPublicIds,
   findUnusedBrochureCloudinaryPublicIds,
@@ -19,12 +20,33 @@ import { requireApiSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
+const PRIVATE_NO_STORE_HEADERS = {
+  "Cache-Control": "private, no-store, must-revalidate",
+  Vary: "Cookie",
+} as const;
+
+function brochureDisabledResponse() {
+  return NextResponse.json(
+    {
+      error:
+        "Fitur brosur pada akun Anda sedang dinonaktifkan. Aktifkan kembali di Pengaturan untuk mengelola brosur.",
+      code: "BROCHURE_DISABLED",
+    },
+    { status: 403, headers: PRIVATE_NO_STORE_HEADERS }
+  );
+}
+
 export async function GET(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   const { session, errorResponse } = await requireApiSession(request.headers);
   if (errorResponse || !session) return errorResponse;
+
+  const brochureEnabled = await isUserBrochureFeatureEnabled(session.user.id);
+  if (!brochureEnabled) {
+    return brochureDisabledResponse();
+  }
 
   const { id } = await context.params;
   const projectId = validateUuid(id);
@@ -44,6 +66,10 @@ export async function GET(
       { error: "ID perumahan tidak valid." },
       { status: 400 }
     );
+  }
+
+  if (result.status === "disabled") {
+    return brochureDisabledResponse();
   }
 
   if (result.status === "not_found") {
@@ -86,6 +112,11 @@ export async function PUT(
 ) {
   const { session, errorResponse } = await requireApiSession(request.headers);
   if (errorResponse || !session) return errorResponse;
+
+  const brochureEnabled = await isUserBrochureFeatureEnabled(session.user.id);
+  if (!brochureEnabled) {
+    return brochureDisabledResponse();
+  }
 
   const { id } = await context.params;
   const projectId = validateUuid(id);

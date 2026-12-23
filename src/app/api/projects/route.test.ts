@@ -13,6 +13,10 @@ vi.mock("@/lib/session", () => ({
   requireApiSession: mockRequireApiSession,
 }));
 
+vi.mock("@/lib/brochure-feature", () => ({
+  isUserBrochureFeatureEnabled: vi.fn(async () => true),
+}));
+
 vi.mock("@/db", () => ({
   db: {
     select: mockSelect,

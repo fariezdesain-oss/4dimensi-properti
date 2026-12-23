@@ -10,7 +10,9 @@ import {
   Copy,
   ExternalLink,
   FileSpreadsheet,
+  FileText,
   KeyRound,
+  Loader2,
   LogOut,
   Pencil,
   Save,
@@ -29,6 +31,7 @@ import { clearAppRuntimeCaches } from "@/lib/pwa-cache";
 import { getAvatarUrl } from "@/lib/cloudinary-urls";
 import { formatDateTimeId } from "@/lib/format";
 import { formatIndonesianPhoneDisplay } from "@/lib/public-catalog-layouts";
+import { emitRealtimeDataUpdate } from "@/lib/use-realtime-sync";
 import { OFFLINE_MUTATION_MESSAGE, useOnlineStatus } from "@/lib/use-online-status";
 import { lowStockThresholdSchema } from "@/lib/validators";
 
@@ -51,6 +54,7 @@ interface SettingsApiResponse {
     hasLogo: boolean;
     logoUrl: string | null;
   };
+  brochureFeatureEnabled?: boolean;
 }
 
 function getInitials(name: string) {
@@ -141,6 +145,14 @@ export default function PengaturanPage() {
   } | null>(null);
   const [exportMsg, setExportMsg] = useState<string | null>(null);
   const [exportErr, setExportErr] = useState<string | null>(null);
+  const [brochureFeatureEnabled, setBrochureFeatureEnabled] = useState(true);
+  const [savingBrochureFeature, setSavingBrochureFeature] = useState(false);
+  const [brochureFeatureMsg, setBrochureFeatureMsg] = useState<string | null>(
+    null
+  );
+  const [brochureFeatureErr, setBrochureFeatureErr] = useState<string | null>(
+    null
+  );
 
   const [installPrompt, setInstallPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
@@ -194,6 +206,9 @@ export default function PengaturanPage() {
           setLastExportText(formatLastExportLabel(data.lastGoogleSheetExport));
           if (data.watermark) {
             setWatermarkSummary(data.watermark);
+          }
+          if (typeof data.brochureFeatureEnabled === "boolean") {
+            setBrochureFeatureEnabled(data.brochureFeatureEnabled);
           }
         }
 
@@ -280,6 +295,49 @@ export default function PengaturanPage() {
       );
     } finally {
       setSavingThreshold(false);
+    }
+  }
+
+  async function handleToggleBrochureFeature() {
+    setBrochureFeatureMsg(null);
+    setBrochureFeatureErr(null);
+
+    if (!isOnline) {
+      setBrochureFeatureErr(OFFLINE_MUTATION_MESSAGE);
+      return;
+    }
+
+    const nextEnabled = !brochureFeatureEnabled;
+    setSavingBrochureFeature(true);
+    try {
+      const res = await fetch("/api/settings/brochure", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: nextEnabled }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        enabled?: boolean;
+        error?: string;
+      };
+      if (!res.ok || typeof data.enabled !== "boolean") {
+        setBrochureFeatureErr(
+          data.error ?? "Gagal mengubah status fitur brosur. Coba lagi."
+        );
+        return;
+      }
+      setBrochureFeatureEnabled(data.enabled);
+      setBrochureFeatureMsg(
+        data.enabled
+          ? "Fitur brosur diaktifkan untuk akun dan seluruh link publik Anda."
+          : "Fitur brosur dinonaktifkan untuk akun dan seluruh link publik Anda. Desain tersimpan tetap aman."
+      );
+      emitRealtimeDataUpdate();
+    } catch {
+      setBrochureFeatureErr(
+        "Koneksi terputus saat menyimpan pengaturan brosur. Coba lagi saat online."
+      );
+    } finally {
+      setSavingBrochureFeature(false);
     }
   }
 
@@ -593,6 +651,88 @@ export default function PengaturanPage() {
               <span>Atur Watermark Foto</span>
             </Link>
           </div>
+        </RevealCard>
+
+        <RevealCard className="bento-tile bento-span-12" spotlight>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3 min-w-0">
+              <div
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border"
+                style={{
+                  borderColor: "var(--vk-color-border)",
+                  backgroundColor: "var(--vk-color-primary-soft)",
+                  color: "var(--vk-color-primary-text)",
+                }}
+              >
+                <FileText size={20} aria-hidden="true" />
+              </div>
+              <div className="min-w-0 flex flex-col gap-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="bento-tile-title">Fitur Brosur Akun Anda</h2>
+                  <span
+                    className={`bento-badge shrink-0 ${
+                      brochureFeatureEnabled
+                        ? "bento-badge--ok"
+                        : "bento-badge--warn"
+                    }`}
+                  >
+                    {loadingSettings
+                      ? "Memuat..."
+                      : brochureFeatureEnabled
+                        ? "Aktif"
+                        : "Nonaktif"}
+                  </span>
+                </div>
+                <p className="bento-muted" style={{ margin: 0 }}>
+                  Aktifkan atau nonaktifkan tombol Brosur khusus untuk akun Anda
+                  (berlaku di aplikasi dan seluruh link publik milik Anda). Tidak
+                  memengaruhi akun sales lain dan tidak menghapus desain brosur
+                  yang sudah tersimpan.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={brochureFeatureEnabled}
+              disabled={loadingSettings || savingBrochureFeature}
+              onClick={() => void handleToggleBrochureFeature()}
+              className={`vk-btn vk-btn--lg w-full sm:w-auto shrink-0 justify-center ${
+                brochureFeatureEnabled ? "" : "vk-btn--primary"
+              }`}
+            >
+              {savingBrochureFeature ? (
+                <Loader2 className="animate-spin" aria-hidden="true" />
+              ) : (
+                <FileText aria-hidden="true" />
+              )}
+              <span>
+                {savingBrochureFeature
+                  ? "Menyimpan..."
+                  : brochureFeatureEnabled
+                    ? "Nonaktifkan Brosur"
+                    : "Aktifkan Brosur"}
+              </span>
+            </button>
+          </div>
+          {brochureFeatureMsg ? (
+            <div
+              className="bento-banner bento-banner--ok"
+              data-state="success"
+              role="status"
+            >
+              <span>{brochureFeatureMsg}</span>
+            </div>
+          ) : null}
+          {brochureFeatureErr ? (
+            <div
+              className="bento-banner bento-banner--err"
+              data-state="error"
+              role="alert"
+            >
+              <span>{brochureFeatureErr}</span>
+            </div>
+          ) : null}
         </RevealCard>
 
         <div className="bento-span-12 grid grid-cols-1 gap-3.5 lg:grid-cols-2 lg:items-start">

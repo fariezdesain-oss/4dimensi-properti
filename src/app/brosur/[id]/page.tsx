@@ -10,6 +10,7 @@ import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { exportBrochureElementToPng } from "@/lib/brochure/export-png";
 import { formatHousingType } from "@/lib/format";
 import type { PublicBrochureProject } from "@/lib/public-brochure";
+import { useRealtimeSync } from "@/lib/use-realtime-sync";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -54,7 +55,8 @@ export default function PublicBrosurPage() {
   const fromCatalogId = queryState.fromCatalogId;
   const fromShareId = queryState.fromShareId;
 
-  const loadBrochure = useCallback(async () => {
+  const loadBrochure = useCallback(async (options?: { silent?: boolean }) => {
+    const silent = options?.silent ?? false;
     if (!UUID_RE.test(projectId)) {
       setErrorMsg("Tautan brosur perumahan tidak valid.");
       setLoading(false);
@@ -64,8 +66,10 @@ export default function PublicBrosurPage() {
       return;
     }
 
-    setLoading(true);
-    setErrorMsg(null);
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg(null);
+    }
     try {
       const sp = new URLSearchParams();
       if (fromCatalogId) sp.set("fromCatalog", fromCatalogId);
@@ -82,19 +86,27 @@ export default function PublicBrosurPage() {
       };
 
       if (!res.ok || !data.project) {
-        setErrorMsg(
-          data.error ?? "Brosur perumahan tidak ditemukan atau belum tersedia."
-        );
+        if (!silent || res.status === 404 || res.status === 400) {
+          setProject(null);
+          setErrorMsg(
+            data.error ?? "Brosur perumahan tidak ditemukan atau belum tersedia."
+          );
+        }
         return;
       }
 
       setProject(data.project);
+      setErrorMsg(null);
     } catch {
-      setErrorMsg(
-        "Koneksi terputus saat mengambil brosur. Periksa sinyal lalu tekan Muat Ulang."
-      );
+      if (!silent) {
+        setErrorMsg(
+          "Koneksi terputus saat mengambil brosur. Periksa sinyal lalu tekan Muat Ulang."
+        );
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [fromCatalogId, fromShareId, projectId, queryState.ready]);
 
@@ -104,6 +116,11 @@ export default function PublicBrosurPage() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [loadBrochure]);
+
+  useRealtimeSync(
+    () => loadBrochure({ silent: true }),
+    { enabled: isValidId && queryState.ready, intervalMs: 15_000 }
+  );
 
   async function handleCopyLink() {
     setShareMsg(null);

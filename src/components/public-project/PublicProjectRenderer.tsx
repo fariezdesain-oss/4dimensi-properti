@@ -371,29 +371,31 @@ export function PublicProjectRenderer({
                     </div>
                   )}
 
-                  <div className="flex flex-col gap-2">
-                    {stats.whatsappHref ? (
-                      <a
-                        href={stats.whatsappHref}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="dp-pub-btn dp-pub-btn--primary dp-pub-btn--lg w-full justify-center"
-                      >
-                        <MessageCircle aria-hidden="true" />
-                        <span>Hubungi via WhatsApp</span>
-                      </a>
-                    ) : null}
+                  {stats.whatsappHref || brochureHref ? (
+                    <div className="flex flex-col gap-2">
+                      {stats.whatsappHref ? (
+                        <a
+                          href={stats.whatsappHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="dp-pub-btn dp-pub-btn--primary dp-pub-btn--lg w-full justify-center"
+                        >
+                          <MessageCircle aria-hidden="true" />
+                          <span>Hubungi via WhatsApp</span>
+                        </a>
+                      ) : null}
 
-                    {brochureHref ? (
-                      <Link
-                        href={brochureHref}
-                        className="dp-pub-btn w-full justify-center"
-                      >
-                        <FileText size={15} aria-hidden="true" />
-                        <span>Cek Brosur</span>
-                      </Link>
-                    ) : null}
-                  </div>
+                      {brochureHref ? (
+                        <Link
+                          href={brochureHref}
+                          className="dp-pub-btn w-full justify-center"
+                        >
+                          <FileText size={15} aria-hidden="true" />
+                          <span>Cek Brosur</span>
+                        </Link>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </aside>
                 </PublicScrollReveal>
 
@@ -553,7 +555,9 @@ export function PublicProjectRenderer({
                             href={project.mapsUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="dp-pub-btn dp-pub-btn--sm justify-center"
+                            className={`dp-pub-btn dp-pub-btn--sm justify-center ${
+                              !brochureHref ? "!min-h-[40px]" : ""
+                            }`}
                           >
                             <ExternalLink size={14} aria-hidden="true" />
                             <span>Google Maps</span>
@@ -562,7 +566,9 @@ export function PublicProjectRenderer({
                           <button
                             type="button"
                             onClick={onOpenHiddenMaps}
-                            className="dp-pub-btn dp-pub-btn--sm justify-center"
+                            className={`dp-pub-btn dp-pub-btn--sm justify-center ${
+                              !brochureHref ? "!min-h-[40px]" : ""
+                            }`}
                           >
                             <ExternalLink size={14} aria-hidden="true" />
                             <span>Google Maps</span>
@@ -686,6 +692,10 @@ export function PublicProjectRenderer({
                   </div>
                 </div>
 
+                {stats.whatsappHref ||
+                project.brochureId ||
+                project.mapsUrl ||
+                (project.mapsHidden && onOpenHiddenMaps) ? (
                 <div className="flex flex-col gap-2">
                   {stats.whatsappHref ? (
                     <a
@@ -738,6 +748,7 @@ export function PublicProjectRenderer({
                     </div>
                   ) : null}
                 </div>
+                ) : null}
               </PublicHeroItem>
             </PublicHeroStagger>
 
@@ -1192,28 +1203,30 @@ export function PublicProjectRenderer({
                     </div>
                   ) : null}
 
-                  <div className="flex flex-col gap-2">
-                    {stats.whatsappHref ? (
-                      <a
-                        href={stats.whatsappHref}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="dp-pub-btn dp-pub-btn--primary dp-pub-btn--lg w-full justify-center"
-                      >
-                        <MessageCircle aria-hidden="true" />
-                        <span>Chat WhatsApp Sekarang</span>
-                      </a>
-                    ) : null}
-                    {brochureHref ? (
-                      <Link
-                        href={brochureHref}
-                        className="dp-pub-btn w-full justify-center"
-                      >
-                        <FileText size={15} aria-hidden="true" />
-                        <span>Cek Brosur</span>
-                      </Link>
-                    ) : null}
-                  </div>
+                  {stats.whatsappHref || brochureHref ? (
+                    <div className="flex flex-col gap-2">
+                      {stats.whatsappHref ? (
+                        <a
+                          href={stats.whatsappHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="dp-pub-btn dp-pub-btn--primary dp-pub-btn--lg w-full justify-center"
+                        >
+                          <MessageCircle aria-hidden="true" />
+                          <span>Chat WhatsApp Sekarang</span>
+                        </a>
+                      ) : null}
+                      {brochureHref ? (
+                        <Link
+                          href={brochureHref}
+                          className="dp-pub-btn w-full justify-center"
+                        >
+                          <FileText size={15} aria-hidden="true" />
+                          <span>Cek Brosur</span>
+                        </Link>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </aside>
                 </PublicScrollReveal>
 
