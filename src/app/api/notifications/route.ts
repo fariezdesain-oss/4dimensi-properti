@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { user } from "@/db/auth-schema";
@@ -8,6 +8,7 @@ import {
   notifications,
   projects,
 } from "@/db/schema";
+import { parseHistoryDateRange } from "@/lib/history-range";
 import { requireApiSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +24,10 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url);
   const filter = url.searchParams.get("filter") ?? "all";
+  const { startDate, endDate } = parseHistoryDateRange(
+    url.searchParams.get("from"),
+    url.searchParams.get("to")
+  );
 
   const baseVisibilityCondition = or(
     isNull(notifications.targetUserId),
@@ -54,9 +59,19 @@ export async function GET(request: Request) {
                 ])
               : undefined;
 
-  const listWhere = filterCondition
-    ? and(baseVisibilityCondition, filterCondition)
-    : baseVisibilityCondition;
+  const listConditions = [baseVisibilityCondition];
+  if (filterCondition) {
+    listConditions.push(filterCondition);
+  }
+  if (startDate) {
+    listConditions.push(gte(notifications.createdAt, startDate));
+  }
+  if (endDate) {
+    listConditions.push(lte(notifications.createdAt, endDate));
+  }
+
+  const listWhere =
+    listConditions.length > 1 ? and(...listConditions) : baseVisibilityCondition;
 
   const [rows, countRows, thresholdRows] = await Promise.all([
     db
@@ -83,7 +98,7 @@ export async function GET(request: Request) {
         )
       )
       .where(listWhere)
-      .orderBy(desc(notifications.createdAt))
+      .orderBy(desc(notifications.createdAt), desc(notifications.id))
       .limit(100),
     db
       .select({

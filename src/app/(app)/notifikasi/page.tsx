@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Bell, CheckCheck, RefreshCw, SlidersHorizontal } from "lucide-react";
+import { Bell, CheckCheck, ChevronDown, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { RevealCard, RevealSection } from "@/components/motion";
+import { CollapsibleMotion, RevealCard, RevealSection } from "@/components/motion";
 import { NotificationPreferencesCard } from "@/components/pwa/NotificationPreferencesCard";
 import { formatDateTimeId } from "@/lib/format";
 import { OFFLINE_MUTATION_MESSAGE, useOnlineStatus } from "@/lib/use-online-status";
@@ -30,6 +30,66 @@ type NotificationType =
   | "account_pending";
 
 type NotificationFilter = "all" | "unread" | "low_stock" | "sales" | "crud";
+type NotificationDatePreset = "today" | "7d" | "30d" | "all" | "custom";
+
+const DATE_PRESETS: Array<{ value: NotificationDatePreset; label: string }> = [
+  { value: "today", label: "Hari Ini" },
+  { value: "7d", label: "7 Hari" },
+  { value: "30d", label: "30 Hari" },
+  { value: "all", label: "Semua" },
+  { value: "custom", label: "Set Tanggal" },
+];
+
+function getWibTodayInput(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+function getWibLastNDaysRange(days: number): { from: string; to: string } {
+  const today = getWibTodayInput();
+  const [y, m, d] = today.split("-").map(Number);
+  const start = new Date(
+    Date.UTC(y, m - 1, d - Math.max(0, Math.trunc(days) - 1))
+  );
+  const from = `${start.getUTCFullYear()}-${String(start.getUTCMonth() + 1).padStart(2, "0")}-${String(start.getUTCDate()).padStart(2, "0")}`;
+  return { from, to: today };
+}
+
+function getRangeForPreset(preset: NotificationDatePreset): {
+  from: string;
+  to: string;
+} {
+  if (preset === "today") {
+    const today = getWibTodayInput();
+    return { from: today, to: today };
+  }
+  if (preset === "7d") {
+    return getWibLastNDaysRange(7);
+  }
+  if (preset === "30d") {
+    return getWibLastNDaysRange(30);
+  }
+  return { from: "", to: "" };
+}
+
+function getCategoryLabel(filter: NotificationFilter): string {
+  switch (filter) {
+    case "unread":
+      return "Belum Dibaca";
+    case "low_stock":
+      return "Stok Menipis";
+    case "sales":
+      return "Booking & Terjual";
+    case "crud":
+      return "Aktivitas CRUD";
+    default:
+      return "Semua";
+  }
+}
 
 function getNotificationMeta(type: NotificationType): {
   label: string;
@@ -198,53 +258,99 @@ function NotifikasiPageContent() {
   const isOnline = useOnlineStatus();
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [filter, setFilter] = useState<NotificationFilter>("all");
+  const [datePreset, setDatePreset] = useState<NotificationDatePreset>("today");
+  const [dateFrom, setDateFrom] = useState<string>(() => getRangeForPreset("today").from);
+  const [dateTo, setDateTo] = useState<string>(() => getRangeForPreset("today").to);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [serverUnreadCount, setServerUnreadCount] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [mutating, setMutating] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const lastScrolledFocusRef = useRef<string | null>(null);
-  const focusRefetchedRef = useRef<string | null>(null);
+  const focusStageRef = useRef<string | null>(null);
+  const hasLoadedOnceRef = useRef(false);
+  const abortRef = useRef<AbortController | null>(null);
+  const seqRef = useRef(0);
 
-  const loadNotifications = useCallback(async (options?: { silent?: boolean }) => {
-    const silent = options?.silent ?? false;
-    if (!silent) {
-      setLoading(true);
-      setErrorMsg(null);
-    }
-    try {
-      const res = await fetch("/api/notifications", { cache: "no-store" });
-      const data = (await res.json()) as {
-        items?: NotificationItem[];
-        error?: string;
-      };
-      if (!res.ok) {
+  const loadNotifications = useCallback(
+    async (options?: { silent?: boolean }) => {
+      const silent = options?.silent ?? false;
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+      const seq = ++seqRef.current;
+
+      if (!silent) {
+        if (!hasLoadedOnceRef.current) {
+          setLoading(true);
+        } else {
+          setRefreshing(true);
+        }
+        setErrorMsg(null);
+      }
+
+      const params = new URLSearchParams();
+      if (datePreset !== "all") {
+        if (dateFrom) params.set("from", dateFrom);
+        if (dateTo) params.set("to", dateTo);
+      }
+      const qs = params.toString() ? `?${params.toString()}` : "";
+
+      try {
+        const res = await fetch(`/api/notifications${qs}`, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (seq !== seqRef.current) return;
+        const data = (await res.json()) as {
+          items?: NotificationItem[];
+          unreadCount?: number;
+          error?: string;
+        };
+        if (seq !== seqRef.current) return;
+        if (!res.ok) {
+          if (!silent) {
+            setErrorMsg(
+              data.error ?? "Gagal memuat notifikasi dari server. Coba muat ulang."
+            );
+          }
+          return;
+        }
+        hasLoadedOnceRef.current = true;
+        setItems(data.items ?? []);
+        if (typeof data.unreadCount === "number") {
+          setServerUnreadCount(data.unreadCount);
+        }
+        setErrorMsg(null);
+      } catch (err) {
+        if ((err as { name?: string })?.name === "AbortError") return;
+        if (seq !== seqRef.current) return;
         if (!silent) {
           setErrorMsg(
-            data.error ?? "Gagal memuat notifikasi dari server. Coba muat ulang."
+            "Koneksi terputus saat memuat notifikasi. Tekan Muat Ulang saat sinyal kembali."
           );
         }
-        return;
+      } finally {
+        if (seq === seqRef.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
-      setItems(data.items ?? []);
-    } catch {
-      if (!silent) {
-        setErrorMsg(
-          "Koneksi terputus saat memuat notifikasi. Tekan Muat Ulang saat sinyal kembali."
-        );
-      }
-    } finally {
-      if (!silent) {
-        setLoading(false);
-      }
-    }
-  }, []);
+    },
+    [datePreset, dateFrom, dateTo]
+  );
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
       void loadNotifications();
     }, 0);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      abortRef.current?.abort();
+    };
   }, [loadNotifications]);
 
   useRealtimeSync(
@@ -254,13 +360,23 @@ function NotifikasiPageContent() {
 
   useEffect(() => {
     if (!focusParam) return;
-    if (items.length === 0) return;
+    if (loading || refreshing) return;
 
     const existsInAll = items.some((item) => item.id === focusParam);
     if (!existsInAll) {
-      if (focusRefetchedRef.current !== focusParam) {
-        focusRefetchedRef.current = focusParam;
+      const stageKey = `${focusParam}:${datePreset}`;
+      if (focusStageRef.current !== stageKey) {
+        focusStageRef.current = stageKey;
         void loadNotifications({ silent: true });
+        return;
+      }
+      if (datePreset !== "all") {
+        const expandTimer = window.setTimeout(() => {
+          setDatePreset("all");
+          setDateFrom("");
+          setDateTo("");
+        }, 0);
+        return () => window.clearTimeout(expandTimer);
       }
       return;
     }
@@ -287,7 +403,7 @@ function NotifikasiPageContent() {
     return () => {
       window.clearTimeout(highlightTimer);
     };
-  }, [focusParam, items, filter, loadNotifications]);
+  }, [focusParam, items, filter, datePreset, loading, refreshing, loadNotifications]);
 
   useEffect(() => {
     if (!highlightedId) return;
@@ -297,10 +413,59 @@ function NotifikasiPageContent() {
     return () => window.clearTimeout(timer);
   }, [highlightedId]);
 
+  function handleSelectPreset(preset: NotificationDatePreset) {
+    setActionMsg(null);
+    setDatePreset(preset);
+    if (preset === "custom") {
+      if (!dateFrom && !dateTo) {
+        const today = getWibTodayInput();
+        setDateFrom(today);
+        setDateTo(today);
+      }
+      return;
+    }
+    const nextRange = getRangeForPreset(preset);
+    setDateFrom(nextRange.from);
+    setDateTo(nextRange.to);
+  }
+
+  function handleSelectCategory(next: NotificationFilter) {
+    setActionMsg(null);
+    setFilter(next);
+  }
+
   const unreadCount = useMemo(
     () => items.filter((item) => !item.isRead).length,
     [items]
   );
+
+  const globalUnreadCount = serverUnreadCount ?? unreadCount;
+  const outsideUnreadCount =
+    datePreset !== "all" ? Math.max(0, globalUnreadCount - unreadCount) : 0;
+
+  const orderedFrom =
+    dateFrom && dateTo ? (dateFrom <= dateTo ? dateFrom : dateTo) : dateFrom;
+  const orderedTo =
+    dateFrom && dateTo ? (dateFrom <= dateTo ? dateTo : dateFrom) : dateTo;
+
+  const rangeLabel =
+    datePreset === "today"
+      ? "Hari ini (WIB)"
+      : datePreset === "7d"
+        ? "7 hari terakhir"
+        : datePreset === "30d"
+          ? "30 hari terakhir"
+          : datePreset === "all"
+            ? "Seluruh riwayat"
+            : orderedFrom && orderedTo
+              ? `${orderedFrom} s.d. ${orderedTo}`
+              : orderedFrom
+                ? `Mulai ${orderedFrom}`
+                : orderedTo
+                  ? `Sampai ${orderedTo}`
+                  : "Pilih tanggal";
+
+  const activeFilterSummary = `${getCategoryLabel(filter)} · ${rangeLabel}${refreshing ? " · Memperbarui..." : ""}`;
 
   const filteredItems = useMemo(() => {
     return items.filter((item) => {
@@ -342,6 +507,7 @@ function NotifikasiPageContent() {
         return;
       }
       setItems((prev) => prev.map((item) => ({ ...item, isRead: true })));
+      setServerUnreadCount(0);
       setActionMsg("Semua notifikasi ditandai sudah dibaca.");
       emitRealtimeDataUpdate();
     } catch {
@@ -375,6 +541,9 @@ function NotifikasiPageContent() {
       setItems((prev) =>
         prev.map((item) => (item.id === id ? { ...item, isRead: true } : item))
       );
+      setServerUnreadCount((prev) =>
+        prev === null ? null : Math.max(0, prev - 1)
+      );
       setActionMsg("Notifikasi ditandai sudah dibaca.");
       emitRealtimeDataUpdate();
     } catch {
@@ -390,14 +559,14 @@ function NotifikasiPageContent() {
       subtitle="Peringatan stok menipis per perumahan, booking, terjual, dan seluruh aktivitas CRUD tim"
       backHref="/"
       backLabel="Kembali ke Perumahan"
-      unreadNotifications={unreadCount}
+      unreadNotifications={globalUnreadCount}
       hideMobileActions
       actions={
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2">
           <button
             type="button"
             onClick={handleMarkAllRead}
-            disabled={unreadCount === 0 || mutating}
+            disabled={globalUnreadCount === 0 || mutating}
             className="vk-btn order-2 w-full justify-center max-lg:!min-h-[42px] max-lg:!px-3 max-lg:!text-[12.5px] sm:w-auto lg:order-1"
           >
             <CheckCheck size={15} aria-hidden="true" />
@@ -418,9 +587,11 @@ function NotifikasiPageContent() {
       <div className="bento-grid">
         <RevealCard
           className="bento-tile bento-tile--soft bento-span-12 !p-3.5 sm:!p-4"
+          hoverY={0}
+          hoverScale={1}
           spotlight
         >
-          <NotificationPreferencesCard collapsible />
+          <NotificationPreferencesCard collapsible defaultMinimized />
         </RevealCard>
 
         <div className="bento-span-12 grid w-full grid-cols-2 gap-2 lg:hidden">
@@ -434,7 +605,7 @@ function NotifikasiPageContent() {
           <button
             type="button"
             onClick={handleMarkAllRead}
-            disabled={unreadCount === 0 || mutating}
+            disabled={globalUnreadCount === 0 || mutating}
             className="vk-btn w-full justify-center max-lg:!min-h-[42px] max-lg:!px-3 max-lg:!text-[12.5px]"
           >
             <CheckCheck size={15} aria-hidden="true" />
@@ -442,54 +613,186 @@ function NotifikasiPageContent() {
           </button>
         </div>
 
-        <RevealCard className="bento-tile bento-span-12 !p-3 sm:!p-3.5" spotlight>
-          <div className="bento-chips" role="group" aria-label="Filter notifikasi">
-            <button
-              type="button"
-              className="bento-chip max-lg:!min-h-[40px] max-lg:!px-3 max-lg:!text-[12.5px]"
-              aria-pressed={filter === "all"}
-              onClick={() => setFilter("all")}
-            >
-              Semua ({items.length})
-            </button>
-            <button
-              type="button"
-              className="bento-chip max-lg:!min-h-[40px] max-lg:!px-3 max-lg:!text-[12.5px]"
-              aria-pressed={filter === "unread"}
-              onClick={() => setFilter("unread")}
-            >
-              Belum Dibaca ({unreadCount})
-            </button>
-            <button
-              type="button"
-              className="bento-chip max-lg:!min-h-[40px] max-lg:!px-3 max-lg:!text-[12.5px]"
-              aria-pressed={filter === "low_stock"}
-              onClick={() => setFilter("low_stock")}
-            >
-              Stok Menipis
-            </button>
-            <button
-              type="button"
-              className="bento-chip max-lg:!min-h-[40px] max-lg:!px-3 max-lg:!text-[12.5px]"
-              aria-pressed={filter === "sales"}
-              onClick={() => setFilter("sales")}
-            >
-              Booking &amp; Terjual
-            </button>
-            <button
-              type="button"
-              className="bento-chip max-lg:!min-h-[40px] max-lg:!px-3 max-lg:!text-[12.5px]"
-              aria-pressed={filter === "crud"}
-              onClick={() => setFilter("crud")}
-            >
-              Aktivitas CRUD
-            </button>
-          </div>
-          {actionMsg ? (
-            <div className="bento-banner bento-banner--ok" role="status">
-              <span>{actionMsg}</span>
+        <RevealCard
+          className="bento-tile bento-span-12 !p-3 sm:!p-3.5"
+          hoverY={0}
+          hoverScale={1}
+          spotlight
+        >
+          <div className="flex flex-col">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <strong className="block text-[14px] truncate">
+                  Filter Notifikasi
+                </strong>
+                <span className="block bento-muted !text-[12px] truncate">
+                  {activeFilterSummary}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFilterOpen((prev) => !prev)}
+                aria-expanded={filterOpen}
+                aria-controls="notif-filter-panel"
+                className="vk-btn min-h-[40px] sm:min-h-[38px] shrink-0"
+              >
+                <SlidersHorizontal size={15} aria-hidden="true" />
+                <span>{filterOpen ? "Tutup Filter" : "Filter"}</span>
+                <ChevronDown
+                  size={15}
+                  aria-hidden="true"
+                  className={`transition-transform duration-300 motion-reduce:transition-none ${
+                    filterOpen ? "rotate-180" : "rotate-0"
+                  }`}
+                />
+              </button>
             </div>
-          ) : null}
+
+            <CollapsibleMotion
+              open={filterOpen}
+              id="notif-filter-panel"
+              innerClassName="pt-3"
+            >
+              <div className="flex flex-col gap-3 pt-3 border-t border-[var(--vk-color-border)]">
+                <div className="flex flex-col gap-1.5">
+                  <span className="bento-label !text-[12px]">Rentang Waktu</span>
+                  <div
+                    className="bento-chips"
+                    role="group"
+                    aria-label="Filter rentang waktu notifikasi"
+                  >
+                    {DATE_PRESETS.map((preset) => (
+                      <button
+                        key={preset.value}
+                        type="button"
+                        className="bento-chip max-lg:!min-h-[40px] max-lg:!px-3 max-lg:!text-[12.5px]"
+                        aria-pressed={datePreset === preset.value}
+                        onClick={() => handleSelectPreset(preset.value)}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <CollapsibleMotion
+                    open={datePreset === "custom"}
+                    id="notif-custom-date-panel"
+                    innerClassName="pt-1"
+                  >
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="bento-field">
+                        <label className="bento-label" htmlFor="notif-date-from">
+                          Dari Tanggal
+                        </label>
+                        <input
+                          id="notif-date-from"
+                          type="date"
+                          className="bento-input"
+                          value={dateFrom}
+                          onChange={(e) => {
+                            setActionMsg(null);
+                            setDateFrom(e.target.value);
+                          }}
+                        />
+                      </div>
+                      <div className="bento-field">
+                        <label className="bento-label" htmlFor="notif-date-to">
+                          Sampai Tanggal
+                        </label>
+                        <input
+                          id="notif-date-to"
+                          type="date"
+                          className="bento-input"
+                          value={dateTo}
+                          onChange={(e) => {
+                            setActionMsg(null);
+                            setDateTo(e.target.value);
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </CollapsibleMotion>
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <span className="bento-label !text-[12px]">Kategori</span>
+                  <div
+                    className="bento-chips"
+                    role="group"
+                    aria-label="Filter notifikasi"
+                  >
+                    <button
+                      type="button"
+                      className="bento-chip max-lg:!min-h-[40px] max-lg:!px-3 max-lg:!text-[12.5px]"
+                      aria-pressed={filter === "all"}
+                      onClick={() => handleSelectCategory("all")}
+                    >
+                      Semua ({items.length})
+                    </button>
+                    <button
+                      type="button"
+                      className="bento-chip max-lg:!min-h-[40px] max-lg:!px-3 max-lg:!text-[12.5px]"
+                      aria-pressed={filter === "unread"}
+                      onClick={() => handleSelectCategory("unread")}
+                    >
+                      Belum Dibaca ({unreadCount})
+                    </button>
+                    <button
+                      type="button"
+                      className="bento-chip max-lg:!min-h-[40px] max-lg:!px-3 max-lg:!text-[12.5px]"
+                      aria-pressed={filter === "low_stock"}
+                      onClick={() => handleSelectCategory("low_stock")}
+                    >
+                      Stok Menipis
+                    </button>
+                    <button
+                      type="button"
+                      className="bento-chip max-lg:!min-h-[40px] max-lg:!px-3 max-lg:!text-[12.5px]"
+                      aria-pressed={filter === "sales"}
+                      onClick={() => handleSelectCategory("sales")}
+                    >
+                      Booking &amp; Terjual
+                    </button>
+                    <button
+                      type="button"
+                      className="bento-chip max-lg:!min-h-[40px] max-lg:!px-3 max-lg:!text-[12.5px]"
+                      aria-pressed={filter === "crud"}
+                      onClick={() => handleSelectCategory("crud")}
+                    >
+                      Aktivitas CRUD
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </CollapsibleMotion>
+
+            {outsideUnreadCount > 0 ? (
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--vk-color-border)] bg-[var(--vk-color-surface-alt)] px-3 py-2 text-[12.5px]">
+                <span className="bento-muted">
+                  Ada <strong>{outsideUnreadCount}</strong> notifikasi belum dibaca di luar periode ini.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActionMsg(null);
+                    setDatePreset("all");
+                    setDateFrom("");
+                    setDateTo("");
+                    setFilter("unread");
+                  }}
+                  className="vk-btn shrink-0 !min-h-[34px] !px-2.5 !text-[12px]"
+                >
+                  Lihat Semua
+                </button>
+              </div>
+            ) : null}
+
+            {actionMsg ? (
+              <div className="bento-banner bento-banner--ok mt-2.5" role="status">
+                <span>{actionMsg}</span>
+              </div>
+            ) : null}
+          </div>
         </RevealCard>
       </div>
 
@@ -527,7 +830,9 @@ function NotifikasiPageContent() {
           </div>
           <p className="bento-muted">
             {items.length === 0
-              ? "Belum ada peringatan stok menipis atau konfirmasi unit terjual yang tercatat."
+              ? datePreset === "all"
+                ? "Belum ada peringatan stok menipis atau konfirmasi unit terjual yang tercatat."
+                : `Belum ada notifikasi pada periode ${rangeLabel.toLowerCase()}.`
               : "Semua notifikasi pada kategori filter ini sudah dibaca atau belum tersedia."}
           </p>
           <div className="flex flex-wrap gap-2 max-lg:justify-end">
@@ -537,7 +842,21 @@ function NotifikasiPageContent() {
                 onClick={() => setFilter("all")}
                 className="vk-btn"
               >
-                Tampilkan Semua
+                Tampilkan Semua Kategori
+              </button>
+            ) : null}
+            {datePreset !== "all" ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setDatePreset("all");
+                  setDateFrom("");
+                  setDateTo("");
+                  setFilter("all");
+                }}
+                className="vk-btn"
+              >
+                Tampilkan Semua Waktu
               </button>
             ) : null}
             <Link href="/" className="vk-btn vk-btn--primary">
@@ -548,7 +867,10 @@ function NotifikasiPageContent() {
       ) : (
         <div className="mt-3 space-y-3">
           {unreadCards.length > 0 ? (
-            <RevealSection className="bento-grid" refreshKey={filter}>
+            <RevealSection
+              className="bento-grid"
+              refreshKey={`${filter}:${datePreset}:${dateFrom}:${dateTo}`}
+            >
               {unreadCards.map((item) => {
                 const isLowStock = item.type === "low_stock";
                 const meta = getNotificationMeta(item.type);

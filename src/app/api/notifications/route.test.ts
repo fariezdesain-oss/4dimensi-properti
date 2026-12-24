@@ -207,5 +207,68 @@ describe("API Notifikasi & Status Baca per Sales (T-039)", () => {
     expect(res.status).toBe(404);
     expect(mockInsert).not.toHaveBeenCalled();
   });
+
+  it("mendukung filter rentang tanggal from/to tanpa mengubah hitungan global unreadCount/totalCount", async () => {
+    mockRequireApiSession.mockResolvedValue({
+      session: { user: { id: "sales-1", name: "Budi" } },
+      errorResponse: null,
+    });
+
+    const todayItemDate = new Date("2026-12-25T02:00:00.000+07:00");
+    mockSelect
+      .mockReturnValueOnce({
+        from: () => ({
+          leftJoin: () => ({
+            leftJoin: () => ({
+              leftJoin: () => ({
+                where: () => ({
+                  orderBy: () => ({
+                    limit: async () => [
+                      {
+                        id: NOTIF_ID,
+                        type: "project_update",
+                        projectId: "22222222-2222-4222-8222-222222222222",
+                        projectName: "Griya Asri",
+                        unitListingId: null,
+                        actorId: "sales-1",
+                        actorName: "Budi",
+                        message: "Budi memperbarui Griya Asri",
+                        createdAt: todayItemDate,
+                        readAt: null,
+                      },
+                    ],
+                  }),
+                }),
+              }),
+            }),
+          }),
+        }),
+      })
+      .mockReturnValueOnce({
+        from: () => ({
+          leftJoin: () => ({
+            where: async () => [{ totalCount: 70, unreadCount: 5 }],
+          }),
+        }),
+      })
+      .mockReturnValueOnce({
+        from: () => ({
+          where: () => ({
+            limit: async () => [{ value: "3" }],
+          }),
+        }),
+      });
+
+    const res = await getNotifications(
+      new Request(
+        "http://localhost/api/notifications?from=2026-12-25&to=2026-12-25"
+      )
+    );
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.items).toHaveLength(1);
+    expect(json.totalCount).toBe(70);
+    expect(json.unreadCount).toBe(5);
+  });
 });
 

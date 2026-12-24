@@ -20,13 +20,15 @@ import {
 interface NotificationPreferencesCardProps {
   compact?: boolean;
   collapsible?: boolean;
+  defaultMinimized?: boolean;
 }
 
 export function NotificationPreferencesCard({
   compact = false,
   collapsible = false,
+  defaultMinimized = false,
 }: NotificationPreferencesCardProps) {
-  const [minimized, setMinimized] = useState(false);
+  const [minimized, setMinimized] = useState(collapsible && defaultMinimized);
   const [androidGuideOpen, setAndroidGuideOpen] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [pushSupported, setPushSupported] = useState(true);
