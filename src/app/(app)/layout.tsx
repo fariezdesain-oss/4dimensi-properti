@@ -23,9 +23,9 @@ export default async function ProtectedAppLayout({
 }: {
   children: ReactNode;
 }) {
-  await requireSession();
+  const session = await requireSession();
   return (
-    <NotificationRealtimeProvider>
+    <NotificationRealtimeProvider currentUserId={session.user.id}>
       {children}
       <DesktopHorizontalScrollBridge />
     </NotificationRealtimeProvider>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   Check,
@@ -8,12 +8,15 @@ import {
   ExternalLink,
   Info,
   Link2,
+  MapPin,
+  MapPinOff,
   Pencil,
   Plus,
   Search,
   Trash2,
 } from "lucide-react";
 import { PublicCatalogWireframe } from "@/components/public-catalog/PublicCatalogWireframe";
+import { PublicLayoutWireframe } from "@/components/public-project/PublicLayoutWireframe";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
 import {
   isStandalonePwa,
@@ -30,6 +33,12 @@ import {
   PUBLIC_CATALOG_LAYOUTS,
   type PublicCatalogLayoutId,
 } from "@/lib/public-catalog-layouts";
+import {
+  DEFAULT_PUBLIC_LAYOUT_ID,
+  normalizePublicLayoutId,
+  PUBLIC_PROJECT_LAYOUTS,
+  type PublicProjectLayoutId,
+} from "@/lib/public-project-layouts";
 import {
   OFFLINE_MUTATION_MESSAGE,
   useOnlineStatus,
@@ -71,6 +80,9 @@ interface SingleShareApiPayload {
 const LAYOUT_META_BY_ID = new Map(
   PUBLIC_CATALOG_LAYOUTS.map((layout) => [layout.id, layout])
 );
+const DETAIL_LAYOUT_META_BY_ID = new Map(
+  PUBLIC_PROJECT_LAYOUTS.map((layout) => [layout.id, layout])
+);
 
 function formatShortDate(iso: string): string {
   try {
@@ -103,6 +115,11 @@ export function PublicCatalogShareModal({
   projects,
 }: PublicCatalogShareModalProps) {
   const isOnline = useOnlineStatus();
+  const projectsRef = useRef(projects);
+
+  useEffect(() => {
+    projectsRef.current = projects;
+  }, [projects]);
 
   const [viewMode, setViewMode] = useState<"list" | "form">("list");
   const [editingCatalogId, setEditingCatalogId] = useState<string | null>(null);
@@ -126,6 +143,7 @@ export function PublicCatalogShareModal({
   const [savingRenameId, setSavingRenameId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [togglingMapsId, setTogglingMapsId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -135,6 +153,10 @@ export function PublicCatalogShareModal({
   const [layoutId, setLayoutId] = useState<PublicCatalogLayoutId>(
     DEFAULT_PUBLIC_CATALOG_LAYOUT_ID
   );
+  const [detailLayoutId, setDetailLayoutId] = useState<PublicProjectLayoutId>(
+    DEFAULT_PUBLIC_LAYOUT_ID
+  );
+  const [hideMaps, setHideMaps] = useState<boolean>(true);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [label, setLabel] = useState("");
   const [title, setTitle] = useState("");
@@ -181,10 +203,10 @@ export function PublicCatalogShareModal({
             if (Array.isArray(pData.projects)) {
               setAllProjects(pData.projects);
             } else {
-              setAllProjects(projects);
+              setAllProjects(projectsRef.current);
             }
           } else if (!cancelled) {
-            setAllProjects(projects);
+            setAllProjects(projectsRef.current);
           }
 
           if (!cancelled && listRes.ok) {
@@ -206,7 +228,7 @@ export function PublicCatalogShareModal({
           }
         } catch {
           if (!cancelled) {
-            setAllProjects(projects);
+            setAllProjects(projectsRef.current);
             setErrorMsg(
               "Tidak dapat terhubung ke server. Periksa koneksi internet Anda."
             );
@@ -224,7 +246,7 @@ export function PublicCatalogShareModal({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [open, projects]);
+  }, [open]);
 
   const projectOptions = allProjects.length > 0 ? allProjects : projects;
 
@@ -250,6 +272,8 @@ export function PublicCatalogShareModal({
     setConfirmDeleteId(null);
     setEditingCatalogId(null);
     setLayoutId(DEFAULT_PUBLIC_CATALOG_LAYOUT_ID);
+    setDetailLayoutId(DEFAULT_PUBLIC_LAYOUT_ID);
+    setHideMaps(true);
     setSelectedIds([]);
     setLabel("");
     setTitle("");
@@ -267,6 +291,12 @@ export function PublicCatalogShareModal({
     setConfirmDeleteId(null);
     setEditingCatalogId(item.catalogId);
     setLayoutId(normalizePublicCatalogLayoutId(item.layoutId));
+    setDetailLayoutId(
+      item.detailLayoutId
+        ? normalizePublicLayoutId(item.detailLayoutId)
+        : DEFAULT_PUBLIC_LAYOUT_ID
+    );
+    setHideMaps(item.hideMaps !== false);
     setSelectedIds(item.selectedProjectIds ?? []);
     setLabel(item.label ?? "");
     setTitle(item.title ?? "");
@@ -341,6 +371,8 @@ export function PublicCatalogShareModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           layoutId,
+          detailLayoutId,
+          hideMaps,
           selectedProjectIds: cleanIds,
           label: label.trim() || null,
           title: title.trim() || null,
@@ -514,6 +546,64 @@ export function PublicCatalogShareModal({
     }
   }
 
+  async function handleToggleMaps(item: UserCatalogShareItem) {
+    setErrorMsg(null);
+    setStatusMsg(null);
+
+    if (!isOnline) {
+      setErrorMsg(OFFLINE_MUTATION_MESSAGE);
+      return;
+    }
+
+    const nextHideMaps = !(item.hideMaps !== false);
+    setTogglingMapsId(item.catalogId);
+    try {
+      const res = await fetch(`/api/catalog/public-share/${item.catalogId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ hideMaps: nextHideMaps }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        hideMaps?: boolean;
+        updatedAt?: string;
+        error?: string;
+      };
+      if (!res.ok) {
+        setErrorMsg(
+          data.error ?? "Gagal mengubah status Google Maps katalog. Coba lagi."
+        );
+        return;
+      }
+
+      const resolvedHideMaps =
+        typeof data.hideMaps === "boolean" ? data.hideMaps : nextHideMaps;
+      setShares((prev) =>
+        prev.map((row) =>
+          row.catalogId === item.catalogId
+            ? {
+                ...row,
+                hideMaps: resolvedHideMaps,
+                updatedAt: data.updatedAt ?? row.updatedAt,
+              }
+            : row
+        )
+      );
+      const displayName =
+        item.label?.trim() || item.title?.trim() || "Katalog Perumahan";
+      setStatusMsg(
+        resolvedHideMaps
+          ? `Google Maps pada "${displayName}" dikunci (muncul pop-up hubungi Anda).`
+          : `Google Maps pada "${displayName}" dibuka langsung untuk link katalog ini.`
+      );
+    } catch {
+      setErrorMsg(
+        "Koneksi terputus saat mengubah status Google Maps. Coba lagi saat online."
+      );
+    } finally {
+      setTogglingMapsId(null);
+    }
+  }
+
   async function handleCopyUrl(catalogId: string) {
     const url = getPublicCatalogShareUrl(catalogId);
     setErrorMsg(null);
@@ -551,6 +641,7 @@ export function PublicCatalogShareModal({
       title={modalTitle}
       maxWidth="820px"
       compactMobile
+      closeOnBackdropClick={false}
       footer={
         viewMode === "list" ? (
           <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -641,10 +732,10 @@ export function PublicCatalogShareModal({
                 aria-hidden="true"
               />
               <p className="m-0">
-                Setiap link bersifat mandiri: link baru tidak mengubah link
-                lama. Saat klien membuka detail dari katalog, tombol{" "}
-                <strong>Google Maps</strong> otomatis terkunci (muncul pop-up
-                hubungi Anda).
+                Setiap link bersifat mandiri: gaya katalog, gaya detail
+                perumahan, dan status <strong>Google Maps</strong> dapat diatur
+                terpisah per link tanpa mengubah link lain maupun link detail
+                perumahan mandiri.
               </p>
             </div>
 
@@ -712,6 +803,11 @@ export function PublicCatalogShareModal({
               <div className="flex flex-col gap-2.5 sm:gap-3">
                 {shares.map((item) => {
                   const layoutMeta = LAYOUT_META_BY_ID.get(item.layoutId);
+                  const detailLayoutMeta = item.detailLayoutId
+                    ? DETAIL_LAYOUT_META_BY_ID.get(item.detailLayoutId)
+                    : null;
+                  const itemHideMaps = item.hideMaps !== false;
+                  const isTogglingMaps = togglingMapsId === item.catalogId;
                   const shareUrl = getPublicCatalogShareUrl(item.catalogId);
                   const displayName =
                     item.label?.trim() ||
@@ -813,11 +909,25 @@ export function PublicCatalogShareModal({
 
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="bento-badge !min-h-[20px] !px-2 !py-0 !text-[11px]">
-                            Gaya {layoutMeta?.code ?? "A"}
+                            Katalog: Gaya {layoutMeta?.code ?? "A"}
                             {layoutMeta ? ` · ${layoutMeta.name}` : ""}
+                          </span>
+                          <span className="bento-badge !min-h-[20px] !px-2 !py-0 !text-[11px]">
+                            {detailLayoutMeta
+                              ? `Detail: Gaya ${detailLayoutMeta.code} · ${detailLayoutMeta.name}`
+                              : "Detail: Bawaan"}
                           </span>
                           <span className="bento-badge bento-badge--ok !min-h-[20px] !px-2 !py-0 !text-[11px]">
                             {item.selectedProjectIds.length} perumahan
+                          </span>
+                          <span
+                            className={`bento-badge !min-h-[20px] !px-2 !py-0 !text-[11px] ${
+                              itemHideMaps
+                                ? "bento-badge--warn"
+                                : "bento-badge--ok"
+                            }`}
+                          >
+                            {itemHideMaps ? "Maps Terkunci" : "Maps Terbuka"}
                           </span>
                         </div>
 
@@ -901,7 +1011,7 @@ export function PublicCatalogShareModal({
                           <button
                             type="button"
                             onClick={() => void handleCopyUrl(item.catalogId)}
-                            className="order-4 sm:order-none vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] justify-center"
+                            className="col-span-2 order-5 sm:col-span-1 sm:order-none vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] justify-center"
                           >
                             {isCopied ? (
                               <Check size={14} aria-hidden="true" />
@@ -913,10 +1023,29 @@ export function PublicCatalogShareModal({
                           <button
                             type="button"
                             onClick={() => openEditForm(item)}
-                            className="order-1 sm:order-none vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] justify-center"
+                            className="order-4 sm:order-none vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] justify-center"
                           >
                             <Pencil size={14} aria-hidden="true" />
                             <span>Ubah</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isTogglingMaps}
+                            onClick={() => void handleToggleMaps(item)}
+                            className="order-1 sm:order-none vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] justify-center"
+                          >
+                            {itemHideMaps ? (
+                              <MapPin size={14} aria-hidden="true" />
+                            ) : (
+                              <MapPinOff size={14} aria-hidden="true" />
+                            )}
+                            <span>
+                              {isTogglingMaps
+                                ? "Memproses..."
+                                : itemHideMaps
+                                  ? "Buka Maps"
+                                  : "Kunci Maps"}
+                            </span>
                           </button>
                           <button
                             type="button"
@@ -1004,7 +1133,8 @@ export function PublicCatalogShareModal({
                   style={{ margin: 0 }}
                 >
                   Hanya perumahan yang dicentang yang muncul di link ini.
-                  Tombol Google Maps pada detailnya otomatis terkunci.
+                  Gaya detail dan Google Maps diatur pada langkah 4 dan 5 di
+                  bawah.
                 </p>
               </div>
 
@@ -1216,13 +1346,138 @@ export function PublicCatalogShareModal({
               </div>
             </section>
 
-            {/* Langkah 4: Judul Publik & Kontak Sales */}
+            {/* Langkah 4: Pilih Gaya Detail Perumahan (Khusus Link Katalog Ini) */}
+            <section className="flex flex-col gap-2 sm:gap-2.5">
+              <div>
+                <h3
+                  className="font-semibold text-[13.5px] sm:text-[14.5px]"
+                  style={{ color: "var(--vk-color-text)", margin: 0 }}
+                >
+                  4. Pilih Gaya Detail Perumahan (Khusus Link Katalog Ini)
+                </h3>
+                <p
+                  className="bento-hint !text-[11.5px] sm:!text-[12px]"
+                  style={{ margin: 0 }}
+                >
+                  Hanya berlaku saat klien membuka perumahan dari link katalog
+                  ini. Tidak memengaruhi link publik detail perumahan mandiri
+                  maupun link katalog lain.
+                </p>
+              </div>
+
+              <div
+                className="grid grid-cols-2 gap-2 sm:gap-2.5 md:grid-cols-3"
+                role="radiogroup"
+                aria-label="Pilihan 6 gaya detail perumahan untuk link katalog"
+              >
+                {PUBLIC_PROJECT_LAYOUTS.map((layout) => {
+                  const active = detailLayoutId === layout.id;
+                  return (
+                    <button
+                      key={layout.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setDetailLayoutId(layout.id)}
+                      className="flex flex-col gap-1.5 sm:gap-2 rounded-xl border p-2 sm:p-2.5 text-left transition cursor-pointer"
+                      style={{
+                        borderColor: active
+                          ? "var(--vk-color-primary)"
+                          : "var(--vk-color-border)",
+                        backgroundColor: active
+                          ? "var(--vk-color-primary-soft)"
+                          : "var(--vk-color-surface)",
+                        boxShadow: active
+                          ? "0 0 0 1px var(--vk-color-primary)"
+                          : "none",
+                      }}
+                    >
+                      <PublicLayoutWireframe layoutId={layout.id} />
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="bento-badge !min-h-[20px] !px-1.5 !py-0 !text-[10.5px]">
+                          Gaya {layout.code}
+                        </span>
+                        {active ? (
+                          <span
+                            className="inline-flex items-center gap-0.5 text-[11px] font-semibold"
+                            style={{ color: "var(--vk-color-primary-text)" }}
+                          >
+                            <Check size={12} aria-hidden="true" />
+                            <span>Dipilih</span>
+                          </span>
+                        ) : null}
+                      </div>
+                      <div>
+                        <p
+                          className="font-semibold text-[12.5px] leading-tight"
+                          style={{ color: "var(--vk-color-text)", margin: 0 }}
+                        >
+                          {layout.name}
+                        </p>
+                        <p
+                          className="bento-hint !text-[11px] !leading-snug mt-0.5"
+                          style={{ margin: 0 }}
+                        >
+                          {layout.tagline}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Langkah 5: Tampilan Google Maps (Khusus Link Katalog Ini) */}
+            <section className="flex flex-col gap-2 sm:gap-2.5">
+              <div>
+                <h3
+                  className="font-semibold text-[13.5px] sm:text-[14.5px]"
+                  style={{ color: "var(--vk-color-text)", margin: 0 }}
+                >
+                  5. Tampilan Google Maps (Khusus Link Katalog Ini)
+                </h3>
+                <div
+                  className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2 mt-2"
+                  role="group"
+                  aria-label="Pengaturan visibilitas Google Maps untuk link katalog ini"
+                >
+                  <button
+                    type="button"
+                    className="bento-chip justify-center !min-h-[40px]"
+                    aria-pressed={hideMaps}
+                    onClick={() => setHideMaps(true)}
+                  >
+                    <MapPinOff size={14} aria-hidden="true" />
+                    <span>Sembunyikan (Pop-up Sales)</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="bento-chip justify-center !min-h-[40px]"
+                    aria-pressed={!hideMaps}
+                    onClick={() => setHideMaps(false)}
+                  >
+                    <MapPin size={14} aria-hidden="true" />
+                    <span>Tampilkan Langsung</span>
+                  </button>
+                </div>
+              </div>
+              <p
+                className="bento-hint !text-[11.5px] sm:!text-[12px] !leading-snug"
+                style={{ margin: 0 }}
+              >
+                {hideMaps
+                  ? "Aman untuk promosi umum: klik tombol Maps di dalam katalog ini memunculkan pop-up kontak Anda dan mengirim notifikasi ke akun Anda."
+                  : "Khusus klien survei: klik tombol Maps pada perumahan di dalam katalog ini langsung membuka Google Maps (bila perumahan memiliki tautan Maps). Tidak memengaruhi link detail mandiri maupun link katalog lain."}
+              </p>
+            </section>
+
+            {/* Langkah 6: Judul Publik & Kontak Sales */}
             <section className="flex flex-col gap-2 sm:gap-2.5">
               <h3
                 className="font-semibold text-[13.5px] sm:text-[14.5px]"
                 style={{ color: "var(--vk-color-text)", margin: 0 }}
               >
-                4. Judul Publik & Kontak Sales
+                6. Judul Publik & Kontak Sales
               </h3>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
                 <div className="bento-field">

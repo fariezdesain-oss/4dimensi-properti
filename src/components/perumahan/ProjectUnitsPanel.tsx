@@ -27,6 +27,7 @@ import {
   type UnitMediaItem,
 } from "@/lib/unit-assets";
 import { OFFLINE_MUTATION_MESSAGE, useOnlineStatus } from "@/lib/use-online-status";
+import { emitRealtimeDataUpdate } from "@/lib/use-realtime-sync";
 
 type UnitFilterKey = "all" | "available" | "siap_huni" | "indent" | "siap_bangun";
 
@@ -148,6 +149,7 @@ export function ProjectUnitsPanel({
       const msg = `Unit ${formatUnitLabel(deleteTarget)} berhasil dihapus.`;
       setSuccessMsg(msg);
       setDeleteTarget(null);
+      emitRealtimeDataUpdate();
       onUnitsChanged(nextUnits, {
         projectStatus: data.projectStatus,
         message: msg,
@@ -225,6 +227,7 @@ export function ProjectUnitsPanel({
       }`;
       setSuccessMsg(msg);
       setSoldTarget(null);
+      emitRealtimeDataUpdate();
       onUnitsChanged(nextUnits, {
         projectStatus: data.projectStatus,
         message: msg,
@@ -303,6 +306,7 @@ export function ProjectUnitsPanel({
       const msg = `Koreksi ${labelAction} diterapkan pada ${formatUnitLabel(updatedUnit)}. Stok kembali menjadi ${updatedUnit.unitsAvailable} unit.`;
       setSuccessMsg(msg);
       setUndoTarget(null);
+      emitRealtimeDataUpdate();
       onUnitsChanged(nextUnits, {
         projectStatus: data.projectStatus,
         message: msg,
@@ -796,6 +800,7 @@ export function ProjectUnitsPanel({
           );
           const msg = `Perubahan unit ${formatUnitLabel(unit)} disimpan.`;
           setSuccessMsg(msg);
+          emitRealtimeDataUpdate();
           onUnitsChanged(nextUnits, { projectStatus, message: msg });
         }}
       />

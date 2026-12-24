@@ -62,6 +62,7 @@ export async function POST(
       id: publicCatalogShares.id,
       ownerId: publicCatalogShares.ownerId,
       selectedProjectIds: publicCatalogShares.selectedProjectIds,
+      hideMaps: publicCatalogShares.hideMaps,
     })
     .from(publicCatalogShares)
     .where(eq(publicCatalogShares.id, catalogId))
@@ -98,6 +99,13 @@ export async function POST(
     return NextResponse.json(
       { error: "Perumahan tidak ditemukan." },
       { status: 404, headers: NO_STORE_HEADERS }
+    );
+  }
+
+  if (catalogRow.hideMaps === false) {
+    return NextResponse.json(
+      { ok: true, notified: false },
+      { headers: NO_STORE_HEADERS }
     );
   }
 

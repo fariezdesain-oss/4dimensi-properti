@@ -23,6 +23,7 @@ import {
 import { useDraftUploads } from "@/lib/draft-uploads";
 import { compressAndUploadPhoto } from "@/lib/image-upload";
 import { OFFLINE_MUTATION_MESSAGE, useOnlineStatus } from "@/lib/use-online-status";
+import { emitRealtimeDataUpdate } from "@/lib/use-realtime-sync";
 import { createProjectSchema, developerSchema } from "@/lib/validators";
 
 interface DevOption {
@@ -403,6 +404,7 @@ export default function PerumahanBaruPage() {
       }
 
       draftUploads.commit();
+      emitRealtimeDataUpdate();
       router.replace(`/perumahan/${data.project.id}?created=1`);
     } catch {
       setErrorMsg(

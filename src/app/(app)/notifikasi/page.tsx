@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bell, CheckCheck, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { RevealCard, RevealSection } from "@/components/motion";
@@ -191,7 +192,9 @@ function resolveNotificationHref(item: NotificationItem): string {
   return "/riwayat";
 }
 
-export default function NotifikasiPage() {
+function NotifikasiPageContent() {
+  const searchParams = useSearchParams();
+  const focusParam = searchParams.get("focus")?.trim() || null;
   const isOnline = useOnlineStatus();
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [filter, setFilter] = useState<NotificationFilter>("all");
@@ -199,6 +202,9 @@ export default function NotifikasiPage() {
   const [mutating, setMutating] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
+  const lastScrolledFocusRef = useRef<string | null>(null);
+  const focusRefetchedRef = useRef<string | null>(null);
 
   const loadNotifications = useCallback(async (options?: { silent?: boolean }) => {
     const silent = options?.silent ?? false;
@@ -243,8 +249,53 @@ export default function NotifikasiPage() {
 
   useRealtimeSync(
     () => loadNotifications({ silent: true }),
-    { intervalMs: 15_000 }
+    { intervalMs: 8_000 }
   );
+
+  useEffect(() => {
+    if (!focusParam) return;
+    if (items.length === 0) return;
+
+    const existsInAll = items.some((item) => item.id === focusParam);
+    if (!existsInAll) {
+      if (focusRefetchedRef.current !== focusParam) {
+        focusRefetchedRef.current = focusParam;
+        void loadNotifications({ silent: true });
+      }
+      return;
+    }
+
+    const targetEl = document.getElementById(`notif-${focusParam}`);
+    if (!targetEl) {
+      if (filter !== "all") {
+        const resetTimer = window.setTimeout(() => {
+          setFilter("all");
+        }, 0);
+        return () => window.clearTimeout(resetTimer);
+      }
+      return;
+    }
+
+    if (lastScrolledFocusRef.current === focusParam) return;
+
+    const highlightTimer = window.setTimeout(() => {
+      lastScrolledFocusRef.current = focusParam;
+      setHighlightedId(focusParam);
+      targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 60);
+
+    return () => {
+      window.clearTimeout(highlightTimer);
+    };
+  }, [focusParam, items, filter, loadNotifications]);
+
+  useEffect(() => {
+    if (!highlightedId) return;
+    const timer = window.setTimeout(() => {
+      setHighlightedId(null);
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [highlightedId]);
 
   const unreadCount = useMemo(
     () => items.filter((item) => !item.isRead).length,
@@ -507,10 +558,20 @@ export default function NotifikasiPage() {
                     ? "Persetujuan Akun Tim Sales"
                     : `${item.projectName} · ${meta.label}`;
 
+                const isFocused = highlightedId === item.id;
+
                 return (
-                  <RevealCard
+                  <div
                     key={item.id}
-                    className={`bento-tile bento-span-6 vk-card !p-3.5 sm:!p-4 ${
+                    id={`notif-${item.id}`}
+                    className={`bento-span-6 scroll-mt-20 rounded-[16px] transition-shadow ${
+                      isFocused
+                        ? "ring-2 ring-[var(--vk-color-primary)] ring-offset-2 ring-offset-[var(--vk-color-bg)]"
+                        : ""
+                    }`}
+                  >
+                  <RevealCard
+                    className={`bento-tile vk-card h-full !p-3.5 sm:!p-4 ${
                       isLowStock ? "bento-tile--warm" : ""
                     }`}
                     spotlight
@@ -549,6 +610,7 @@ export default function NotifikasiPage() {
                       </button>
                     </div>
                   </RevealCard>
+                  </div>
                 );
               })}
             </RevealSection>
@@ -574,10 +636,16 @@ export default function NotifikasiPage() {
                       item.type === "account_pending"
                         ? "Persetujuan Akun Tim Sales"
                         : item.projectName;
+                    const isFocused = highlightedId === item.id;
                     return (
                       <div
                         key={item.id}
-                        className="bento-row !flex-col sm:!flex-row !items-start sm:!items-center !justify-between !gap-2 sm:!gap-4 !py-2.5"
+                        id={`notif-${item.id}`}
+                        className={`bento-row scroll-mt-20 !flex-col sm:!flex-row !items-start sm:!items-center !justify-between !gap-2 sm:!gap-4 !py-2.5 rounded-xl px-2 transition-colors ${
+                          isFocused
+                            ? "ring-2 ring-[var(--vk-color-primary)] bg-[var(--vk-color-primary-soft)]/50"
+                            : ""
+                        }`}
                       >
                         <div className="min-w-0">
                           <div className="mb-1 flex flex-wrap items-center gap-2">
@@ -612,5 +680,13 @@ export default function NotifikasiPage() {
         </div>
       )}
     </AppShell>
+  );
+}
+
+export default function NotifikasiPage() {
+  return (
+    <Suspense fallback={null}>
+      <NotifikasiPageContent />
+    </Suspense>
   );
 }

@@ -12,7 +12,10 @@ import {
   getPublicCatalogCanvasBgClass,
 } from "@/lib/public-catalog-layouts";
 import { trackPublicVisit } from "@/lib/public-visit-client";
-import { useRealtimeSync } from "@/lib/use-realtime-sync";
+import {
+  usePublicVersionSync,
+  useRealtimeSync,
+} from "@/lib/use-realtime-sync";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -87,9 +90,14 @@ export default function PublicCatalogPage() {
     return () => window.clearTimeout(timer);
   }, [loadCatalog]);
 
+  usePublicVersionSync(
+    () => loadCatalog({ silent: true }),
+    { enabled: isValidId, intervalMs: 5_000 }
+  );
+
   useRealtimeSync(
     () => loadCatalog({ silent: true }),
-    { enabled: isValidId, intervalMs: 15_000 }
+    { enabled: isValidId, intervalMs: 45_000 }
   );
 
   async function handleCopyLink() {

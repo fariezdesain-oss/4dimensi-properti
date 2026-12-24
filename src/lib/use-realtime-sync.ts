@@ -49,6 +49,8 @@ export function useRealtimeSync(
   const lastRunRef = useRef(0);
   const inFlightRef = useRef(false);
   const pendingSyncRef = useRef(false);
+  const queuedRef = useRef(false);
+  const queuedForceRef = useRef(false);
 
   useEffect(() => {
     callbackRef.current = onRefresh;
@@ -73,6 +75,10 @@ export function useRealtimeSync(
         return;
       }
       if (inFlightRef.current) {
+        queuedRef.current = true;
+        if (force) {
+          queuedForceRef.current = true;
+        }
         return;
       }
       const now = Date.now();
@@ -83,6 +89,12 @@ export function useRealtimeSync(
       inFlightRef.current = true;
       Promise.resolve(callbackRef.current()).finally(() => {
         inFlightRef.current = false;
+        if (queuedRef.current) {
+          const nextForce = queuedForceRef.current;
+          queuedRef.current = false;
+          queuedForceRef.current = false;
+          trigger({ force: nextForce });
+        }
       });
     };
 
@@ -145,4 +157,90 @@ export function useRealtimeSync(
       }
     };
   }, [enabled, intervalMs, minGapMs]);
+}
+
+interface UsePublicVersionSyncOptions {
+  enabled?: boolean;
+  intervalMs?: number;
+}
+
+/**
+ * Memeriksa versi sinkronisasi publik yang ringan (`/api/public/sync-version`).
+ * Hanya memanggil `onChanged` ketika timestamp versi di server benar-benar berubah,
+ * sehingga halaman katalog dan detail publik ikut realtime namun tetap hemat beban DB.
+ */
+export function usePublicVersionSync(
+  onChanged: () => void | Promise<void>,
+  options?: UsePublicVersionSyncOptions
+): void {
+  const enabled = options?.enabled ?? true;
+  const intervalMs = options?.intervalMs ?? 5_000;
+
+  const callbackRef = useRef(onChanged);
+  const lastVersionRef = useRef<string | null>(null);
+  const inFlightRef = useRef(false);
+
+  useEffect(() => {
+    callbackRef.current = onChanged;
+  }, [onChanged]);
+
+  useEffect(() => {
+    if (!enabled || typeof window === "undefined") return;
+
+    let cancelled = false;
+
+    const checkVersion = async () => {
+      if (cancelled || inFlightRef.current) return;
+      if (document.visibilityState === "hidden") return;
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        return;
+      }
+      inFlightRef.current = true;
+      try {
+        const res = await fetch("/api/public/sync-version", {
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as { version?: unknown };
+        const nextVersion =
+          typeof data.version === "string" ? data.version.trim() : "";
+        if (!nextVersion) return;
+
+        if (lastVersionRef.current === null) {
+          lastVersionRef.current = nextVersion;
+          return;
+        }
+        if (nextVersion !== lastVersionRef.current) {
+          lastVersionRef.current = nextVersion;
+          await callbackRef.current();
+        }
+      } catch {
+        // Biarkan senyap saat jaringan terputus sementara
+      } finally {
+        inFlightRef.current = false;
+      }
+    };
+
+    void checkVersion();
+
+    const intervalId = window.setInterval(() => {
+      void checkVersion();
+    }, intervalMs);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void checkVersion();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("focus", handleVisibility);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("focus", handleVisibility);
+    };
+  }, [enabled, intervalMs]);
 }

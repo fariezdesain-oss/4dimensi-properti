@@ -751,6 +751,8 @@ export async function getPublicCatalogProjectDetail(
     .select({
       id: publicCatalogShares.id,
       ownerId: publicCatalogShares.ownerId,
+      detailLayoutId: publicCatalogShares.detailLayoutId,
+      hideMaps: publicCatalogShares.hideMaps,
       selectedProjectIds: publicCatalogShares.selectedProjectIds,
       salesName: publicCatalogShares.salesName,
       whatsappNumber: publicCatalogShares.whatsappNumber,
@@ -821,9 +823,9 @@ export async function getPublicCatalogProjectDetail(
   }
 
   const shareRow = shareRows[0] ?? null;
-  const resolvedLayoutId = normalizePublicLayoutId(
-    prefRows[0]?.layoutId ?? shareRow?.layoutId
-  );
+  const resolvedLayoutId = catalogRow.detailLayoutId
+    ? normalizePublicLayoutId(catalogRow.detailLayoutId)
+    : normalizePublicLayoutId(prefRows[0]?.layoutId ?? shareRow?.layoutId);
   const salesName =
     ownerRows[0]?.name?.trim() ||
     catalogRow.salesName?.trim() ||
@@ -840,11 +842,12 @@ export async function getPublicCatalogProjectDetail(
 
   const { hideMaps: projectHideMaps, mapsUrl: rawMapsUrl, ...publicBase } =
     base;
+  const effectiveHideMaps = catalogRow.hideMaps !== false;
   const mapsState = resolvePublicMapsState({
     rawMapsUrl,
     projectHideMaps,
-    shareHideMaps: null,
-    forceHideMaps: true,
+    shareHideMaps: effectiveHideMaps,
+    forceHideMaps: effectiveHideMaps,
   });
 
   return {

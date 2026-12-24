@@ -7,6 +7,7 @@ import {
   unitListings,
   type NotificationType,
 } from "@/db/schema";
+import { publishRealtimeNotification } from "@/lib/realtime-bus";
 import {
   sendWebPushToAllSubscribers,
   sendWebPushToUser,
@@ -17,6 +18,7 @@ export type { NotificationType };
 type DbSelectExecutor = Pick<Database, "select">;
 
 export interface CreateNotificationInput {
+  notificationId?: string | null;
   type: NotificationType;
   projectId: string | null;
   unitListingId?: string | null;
@@ -93,29 +95,15 @@ export function getNotificationTitle(
 }
 
 export function getNotificationTargetUrl(
-  type: NotificationType,
-  projectId: string | null
+  _type: NotificationType,
+  _projectId: string | null,
+  notificationId?: string | null
 ): string {
-  if (type === "account_pending") return "/pengaturan#kelola-tim-sales";
-  if (!projectId) return "/notifikasi";
-  switch (type) {
-    case "low_stock":
-    case "unit_create":
-    case "unit_update":
-    case "unit_delete":
-    case "unit_booked":
-    case "unit_undo_booked":
-    case "unit_sold":
-    case "unit_undo_sold":
-      return `/perumahan/${projectId}/unit`;
-    case "project_delete":
-      return "/notifikasi";
-    case "project_create":
-    case "project_update":
-    case "maps_request":
-    default:
-      return `/perumahan/${projectId}`;
+  const cleanId = notificationId?.trim();
+  if (cleanId) {
+    return `/notifikasi?focus=${encodeURIComponent(cleanId)}`;
   }
+  return "/notifikasi";
 }
 
 async function runInBackground(task: () => Promise<void>): Promise<void> {
@@ -135,14 +123,25 @@ export async function dispatchWebPushNotifications(
     const payload = {
       title: getNotificationTitle(row.type, row.projectName),
       body: row.message,
-      url: getNotificationTargetUrl(row.type, row.projectId),
-      tag: row.projectId ? `${row.type}:${row.projectId}` : row.type,
+      url: getNotificationTargetUrl(
+        row.type,
+        row.projectId,
+        row.notificationId
+      ),
+      tag: row.notificationId
+        ? `${row.type}:${row.notificationId}`
+        : row.projectId
+          ? `${row.type}:${row.projectId}`
+          : row.type,
       type: row.type,
     };
     const targetUserId = row.targetUserId?.trim();
+    const actorId = row.actorId?.trim();
     return targetUserId
       ? sendWebPushToUser(targetUserId, payload)
-      : sendWebPushToAllSubscribers(payload);
+      : actorId
+        ? sendWebPushToAllSubscribers(payload, { excludeUserId: actorId })
+        : sendWebPushToAllSubscribers(payload);
   });
   await Promise.allSettled(tasks);
 }
@@ -151,6 +150,17 @@ export async function scheduleWebPushNotifications(
   rows: CreateNotificationInput[]
 ): Promise<void> {
   if (rows.length === 0) return;
+  for (const row of rows) {
+    publishRealtimeNotification({
+      notificationId: row.notificationId ?? null,
+      type: row.type,
+      projectId: row.projectId,
+      projectName: row.projectName?.trim() || "Perumahan",
+      message: row.message,
+      actorId: row.actorId,
+      targetUserId: row.targetUserId?.trim() || null,
+    });
+  }
   await runInBackground(() => dispatchWebPushNotifications(rows));
 }
 
@@ -159,8 +169,9 @@ export async function createAndPushNotifications(
 ): Promise<void> {
   if (rows.length === 0) return;
 
+  let insertedIds: Array<{ id: string }> = [];
   try {
-    await db.insert(notifications).values(
+    const insertBuilder = db.insert(notifications).values(
       rows.map((row) => ({
         type: row.type,
         projectId: row.projectId,
@@ -170,12 +181,25 @@ export async function createAndPushNotifications(
         message: row.message,
       }))
     );
+    if (
+      insertBuilder &&
+      typeof (insertBuilder as { returning?: unknown }).returning === "function"
+    ) {
+      insertedIds = await insertBuilder.returning({ id: notifications.id });
+    } else {
+      await insertBuilder;
+    }
   } catch (err) {
     console.error("[notifications] gagal menyimpan notifikasi:", err);
     return;
   }
 
-  await scheduleWebPushNotifications(rows);
+  const enrichedRows: CreateNotificationInput[] = rows.map((row, idx) => ({
+    ...row,
+    notificationId: insertedIds[idx]?.id ?? row.notificationId ?? null,
+  }));
+
+  await scheduleWebPushNotifications(enrichedRows);
 }
 
 export async function checkAndPushProjectLowStock(params: {
@@ -220,7 +244,7 @@ export async function checkAndPushProjectLowStock(params: {
   }
 }
 
-const MAPS_REQUEST_COOLDOWN_MS = 60_000;
+const MAPS_REQUEST_COOLDOWN_MS = 15_000;
 const lastMapsRequestByKey = new Map<string, number>();
 
 export function shouldNotifyMapsRequest(

@@ -1,5 +1,9 @@
 import { z } from "zod";
 import { hasHousingType, type HousingType } from "@/lib/format";
+import {
+  DEFAULT_PUBLIC_LAYOUT_ID,
+  PUBLIC_PROJECT_LAYOUT_IDS,
+} from "@/lib/public-project-layouts";
 
 export type CatalogHousingTypeFilter = "subsidi" | "komersil";
 
@@ -103,6 +107,10 @@ export const upsertCatalogShareSchema = z.object({
   layoutId: z
     .enum(PUBLIC_CATALOG_LAYOUT_IDS)
     .default(DEFAULT_PUBLIC_CATALOG_LAYOUT_ID),
+  detailLayoutId: z
+    .enum(PUBLIC_PROJECT_LAYOUT_IDS)
+    .default(DEFAULT_PUBLIC_LAYOUT_ID),
+  hideMaps: z.boolean().default(true),
   selectedProjectIds: z
     .array(z.string().uuid("ID perumahan tidak valid."))
     .min(1, "Pilih minimal 1 perumahan untuk ditampilkan ke publik.")
@@ -145,6 +153,10 @@ export const renameCatalogShareSchema = z.object({
     .trim()
     .max(100, "Nama link maksimal 100 karakter.")
     .nullable(),
+});
+
+export const toggleCatalogMapsSchema = z.object({
+  hideMaps: z.boolean(),
 });
 
 export function normalizePublicCatalogLayoutId(

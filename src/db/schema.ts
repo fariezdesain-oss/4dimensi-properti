@@ -530,6 +530,8 @@ export const publicCatalogShares = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     label: text("label"),
     layoutId: text("layout_id").default("signature_gallery").notNull(),
+    detailLayoutId: text("detail_layout_id"),
+    hideMaps: boolean("hide_maps").default(true).notNull(),
     selectedProjectIds: jsonb("selected_project_ids")
       .$type<string[]>()
       .notNull(),

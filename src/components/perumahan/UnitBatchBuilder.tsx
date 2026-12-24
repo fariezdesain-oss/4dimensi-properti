@@ -27,6 +27,7 @@ import { UnitMediaLightbox } from "@/components/perumahan/UnitMediaLightbox";
 import { discardDraftUploads } from "@/lib/draft-uploads";
 import { formatThousandDots, parseThousandDots } from "@/lib/format";
 import { compressAndUploadPhoto } from "@/lib/image-upload";
+import { emitRealtimeDataUpdate } from "@/lib/use-realtime-sync";
 import {
   findLastUnitCode,
   normalizeBlockKey,
@@ -644,6 +645,7 @@ export function UnitBatchBuilder({
       }
 
       const savedCount = data.count ?? rows.length;
+      emitRealtimeDataUpdate();
       setSuccessMsg(
         `Berhasil menyimpan ${savedCount} unit ke ${activeProject.name}. Mengarahkan kembali...`
       );

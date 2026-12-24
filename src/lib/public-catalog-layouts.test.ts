@@ -47,6 +47,29 @@ describe("Konfigurasi & Helper Gaya Katalog Publik", () => {
       title: "Katalog Pilihan",
     });
     expect(ok.success).toBe(true);
+    if (ok.success) {
+      expect(ok.data.detailLayoutId).toBe("portal_modern");
+      expect(ok.data.hideMaps).toBe(true);
+    }
+
+    const customDetailAndMaps = upsertCatalogShareSchema.safeParse({
+      layoutId: "signature_gallery",
+      detailLayoutId: "editorial_luxury",
+      hideMaps: false,
+      selectedProjectIds: [VALID_UUID_1],
+    });
+    expect(customDetailAndMaps.success).toBe(true);
+    if (customDetailAndMaps.success) {
+      expect(customDetailAndMaps.data.detailLayoutId).toBe("editorial_luxury");
+      expect(customDetailAndMaps.data.hideMaps).toBe(false);
+    }
+
+    const invalidDetailLayout = upsertCatalogShareSchema.safeParse({
+      layoutId: "signature_gallery",
+      detailLayoutId: "unknown_detail_style",
+      selectedProjectIds: [VALID_UUID_1],
+    });
+    expect(invalidDetailLayout.success).toBe(false);
 
     const tooLongLabel = upsertCatalogShareSchema.safeParse({
       layoutId: "signature_gallery",

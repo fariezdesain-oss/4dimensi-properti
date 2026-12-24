@@ -11,8 +11,10 @@ import {
 import {
   normalizePublicCatalogLayoutId,
   renameCatalogShareSchema,
+  toggleCatalogMapsSchema,
   upsertCatalogShareSchema,
 } from "@/lib/public-catalog-layouts";
+import { normalizePublicLayoutId } from "@/lib/public-project-layouts";
 import { requireApiSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -50,7 +52,17 @@ export async function PATCH(
     rawBody !== null &&
     "label" in rawBody &&
     !("selectedProjectIds" in rawBody) &&
-    !("layoutId" in rawBody);
+    !("layoutId" in rawBody) &&
+    !("detailLayoutId" in rawBody) &&
+    !("hideMaps" in rawBody);
+
+  const isToggleMapsOnly =
+    rawBody !== null &&
+    "hideMaps" in rawBody &&
+    !("selectedProjectIds" in rawBody) &&
+    !("layoutId" in rawBody) &&
+    !("detailLayoutId" in rawBody) &&
+    !("label" in rawBody);
 
   if (isRenameOnly) {
     const parsedRename = renameCatalogShareSchema.safeParse(rawBody);
@@ -117,6 +129,71 @@ export async function PATCH(
     }
   }
 
+  if (isToggleMapsOnly) {
+    const parsedToggle = toggleCatalogMapsSchema.safeParse(rawBody);
+    if (!parsedToggle.success) {
+      return zodErrorResponse(parsedToggle.error);
+    }
+
+    const nextHideMaps = parsedToggle.data.hideMaps;
+
+    try {
+      const [updated] = await db
+        .update(publicCatalogShares)
+        .set({
+          hideMaps: nextHideMaps,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(publicCatalogShares.id, catalogId),
+            eq(publicCatalogShares.ownerId, session.user.id)
+          )
+        )
+        .returning({
+          id: publicCatalogShares.id,
+          label: publicCatalogShares.label,
+          hideMaps: publicCatalogShares.hideMaps,
+          updatedAt: publicCatalogShares.updatedAt,
+        });
+
+      if (!updated) {
+        return NextResponse.json(
+          { error: "Tautan katalog publik tidak ditemukan." },
+          { status: 404, headers: PRIVATE_NO_STORE_HEADERS }
+        );
+      }
+
+      const displayName = updated.label?.trim() || "";
+      await logActivity({
+        entityType: "public_catalog",
+        entityId: updated.id,
+        action: "update",
+        actorId: session.user.id,
+        summary: `${nextHideMaps ? "Mengunci" : "Membuka"} akses Google Maps pada tautan katalog publik${displayName ? ` "${displayName}"` : ""}.`,
+      });
+
+      return NextResponse.json(
+        {
+          ok: true,
+          catalogId: updated.id,
+          hideMaps: updated.hideMaps !== false,
+          updatedAt: updated.updatedAt.toISOString(),
+        },
+        { headers: PRIVATE_NO_STORE_HEADERS }
+      );
+    } catch (err) {
+      console.error("[PATCH /api/catalog/public-share/[id] toggle-maps] gagal:", err);
+      return NextResponse.json(
+        {
+          error:
+            "Terjadi kesalahan saat mengubah status Google Maps katalog. Silakan coba lagi.",
+        },
+        { status: 500, headers: PRIVATE_NO_STORE_HEADERS }
+      );
+    }
+  }
+
   const parsed = upsertCatalogShareSchema.safeParse(body.data);
   if (!parsed.success) {
     return zodErrorResponse(parsed.error);
@@ -150,6 +227,8 @@ export async function PATCH(
   }
 
   const layoutId = normalizePublicCatalogLayoutId(parsed.data.layoutId);
+  const detailLayoutId = normalizePublicLayoutId(parsed.data.detailLayoutId);
+  const hideMaps = parsed.data.hideMaps !== false;
   const label = parsed.data.label?.trim() || null;
   const title = parsed.data.title?.trim() || null;
   const subtitle = parsed.data.subtitle?.trim() || null;
@@ -164,6 +243,8 @@ export async function PATCH(
       .set({
         label,
         layoutId,
+        detailLayoutId,
+        hideMaps,
         selectedProjectIds: selectedProjectIdsJson,
         title,
         subtitle,
@@ -181,6 +262,8 @@ export async function PATCH(
         id: publicCatalogShares.id,
         label: publicCatalogShares.label,
         layoutId: publicCatalogShares.layoutId,
+        detailLayoutId: publicCatalogShares.detailLayoutId,
+        hideMaps: publicCatalogShares.hideMaps,
         selectedProjectIds: publicCatalogShares.selectedProjectIds,
         title: publicCatalogShares.title,
         subtitle: publicCatalogShares.subtitle,
@@ -209,7 +292,7 @@ export async function PATCH(
       entityId: updated.id,
       action: "update",
       actorId: session.user.id,
-      summary: `Memperbarui tautan katalog publik${label ? ` "${label}"` : ""} (${verifiedIds.length} perumahan, gaya ${layoutId}).`,
+      summary: `Memperbarui tautan katalog publik${label ? ` "${label}"` : ""} (${verifiedIds.length} perumahan, katalog ${layoutId}, detail ${detailLayoutId}, maps ${hideMaps ? "terkunci" : "terbuka"}).`,
     });
 
     const finalIds = Array.isArray(updated.selectedProjectIds)
@@ -220,6 +303,10 @@ export async function PATCH(
       catalogId: updated.id,
       label: updated.label ?? null,
       layoutId: normalizePublicCatalogLayoutId(updated.layoutId),
+      detailLayoutId: updated.detailLayoutId
+        ? normalizePublicLayoutId(updated.detailLayoutId)
+        : null,
+      hideMaps: updated.hideMaps !== false,
       selectedProjectIds: finalIds,
       selectedProjectNames: finalIds
         .map((pid) => projectNameById.get(pid))

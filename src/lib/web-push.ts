@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { sendNotification, setVapidDetails } from "web-push";
 import { db } from "@/db";
 import { pushSubscriptions } from "@/db/schema";
@@ -123,20 +123,31 @@ async function deliverToSubscriptions(
 }
 
 export async function sendWebPushToAllSubscribers(
-  payload: WebPushPayload
+  payload: WebPushPayload,
+  options?: { excludeUserId?: string | null }
 ): Promise<PushSendResult> {
   if (!ensureVapidConfigured()) {
     return { sent: 0, failed: 0, cleaned: 0 };
   }
 
   try {
-    const subs = await db
+    const excludeUserId = options?.excludeUserId?.trim();
+    const baseQuery = db
       .select({
         id: pushSubscriptions.id,
         endpoint: pushSubscriptions.endpoint,
         keys: pushSubscriptions.keys,
       })
       .from(pushSubscriptions);
+
+    const subs = excludeUserId
+      ? await baseQuery.where(
+          or(
+            isNull(pushSubscriptions.userId),
+            ne(pushSubscriptions.userId, excludeUserId)
+          )
+        )
+      : await baseQuery;
 
     return await deliverToSubscriptions(subs, payload);
   } catch (err) {

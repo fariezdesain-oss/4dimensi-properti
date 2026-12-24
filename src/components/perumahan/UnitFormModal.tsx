@@ -22,6 +22,7 @@ import type {
   UnitMediaItem,
 } from "@/lib/unit-assets";
 import { OFFLINE_MUTATION_MESSAGE, useOnlineStatus } from "@/lib/use-online-status";
+import { emitRealtimeDataUpdate } from "@/lib/use-realtime-sync";
 import { unitListingSchema } from "@/lib/validators";
 
 export interface UnitItem {
@@ -396,6 +397,7 @@ function UnitFormBody({
           return;
         }
         draftUploads.commit();
+        emitRealtimeDataUpdate();
         onSaved({
           unit: data.unit,
           projectId: targetProjectId,
@@ -446,6 +448,7 @@ function UnitFormBody({
       }
 
       draftUploads.commit();
+      emitRealtimeDataUpdate();
       onSaved({
         unit: data.unit,
         projectId: targetProjectId,
@@ -468,6 +471,7 @@ function UnitFormBody({
         onClose={onClose}
         title={mode === "create" ? "Tambah Unit Perum" : "Ubah Data Unit Perum"}
         maxWidth="540px"
+        closeOnBackdropClick={false}
         footer={
           <>
             <button

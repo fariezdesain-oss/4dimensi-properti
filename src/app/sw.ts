@@ -39,6 +39,7 @@ const catalogRuntimeCaching: RuntimeCaching[] = [
       pathname.startsWith("/api/mcp") ||
       pathname.startsWith("/api/upload-sign") ||
       pathname.startsWith("/api/notifications") ||
+      pathname.startsWith("/api/realtime/") ||
       pathname.startsWith("/api/visitors") ||
       pathname.startsWith("/api/profile") ||
       pathname.startsWith("/api/settings") ||

@@ -13,6 +13,7 @@ import {
   normalizePublicCatalogLayoutId,
   upsertCatalogShareSchema,
 } from "@/lib/public-catalog-layouts";
+import { normalizePublicLayoutId } from "@/lib/public-project-layouts";
 import { requireApiSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -81,6 +82,8 @@ export async function POST(request: Request) {
   }
 
   const layoutId = normalizePublicCatalogLayoutId(parsed.data.layoutId);
+  const detailLayoutId = normalizePublicLayoutId(parsed.data.detailLayoutId);
+  const hideMaps = parsed.data.hideMaps !== false;
   const label = parsed.data.label?.trim() || null;
   const title = parsed.data.title?.trim() || null;
   const subtitle = parsed.data.subtitle?.trim() || null;
@@ -97,6 +100,8 @@ export async function POST(request: Request) {
         ownerId: session.user.id,
         label,
         layoutId,
+        detailLayoutId,
+        hideMaps,
         selectedProjectIds: selectedProjectIdsJson,
         title,
         subtitle,
@@ -107,6 +112,8 @@ export async function POST(request: Request) {
         id: publicCatalogShares.id,
         label: publicCatalogShares.label,
         layoutId: publicCatalogShares.layoutId,
+        detailLayoutId: publicCatalogShares.detailLayoutId,
+        hideMaps: publicCatalogShares.hideMaps,
         selectedProjectIds: publicCatalogShares.selectedProjectIds,
         title: publicCatalogShares.title,
         subtitle: publicCatalogShares.subtitle,
@@ -128,7 +135,7 @@ export async function POST(request: Request) {
       entityId: saved.id,
       action: "create",
       actorId: session.user.id,
-      summary: `Membuat tautan katalog publik baru${label ? ` "${label}"` : ""} (${verifiedIds.length} perumahan, gaya ${layoutId}).`,
+      summary: `Membuat tautan katalog publik baru${label ? ` "${label}"` : ""} (${verifiedIds.length} perumahan, katalog ${layoutId}, detail ${detailLayoutId}, maps ${hideMaps ? "terkunci" : "terbuka"}).`,
     });
 
     const finalIds = Array.isArray(saved.selectedProjectIds)
@@ -139,6 +146,10 @@ export async function POST(request: Request) {
       catalogId: saved.id,
       label: saved.label ?? null,
       layoutId: normalizePublicCatalogLayoutId(saved.layoutId),
+      detailLayoutId: saved.detailLayoutId
+        ? normalizePublicLayoutId(saved.detailLayoutId)
+        : null,
+      hideMaps: saved.hideMaps !== false,
       selectedProjectIds: finalIds,
       selectedProjectNames: finalIds
         .map((id) => projectNameById.get(id))

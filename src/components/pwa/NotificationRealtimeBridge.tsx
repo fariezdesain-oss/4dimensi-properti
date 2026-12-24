@@ -20,8 +20,9 @@ import {
   REALTIME_SYNC_EVENT,
 } from "@/lib/use-realtime-sync";
 
-const POLL_INTERVAL_MS = 45_000;
-const MIN_CHECK_GAP_MS = 4_000;
+const POLL_INTERVAL_SSE_CONNECTED_MS = 12_000;
+const POLL_INTERVAL_FALLBACK_MS = 8_000;
+const MIN_CHECK_GAP_MS = 2_000;
 const PUSH_SYNC_SESSION_KEY = "dp_push_synced_v1";
 
 const NotificationUnreadContext = createContext<number>(0);
@@ -43,33 +44,53 @@ interface UnreadApiItem {
   type: string;
   projectId: string | null;
   projectName: string;
+  actorId?: string | null;
   message: string;
 }
 
 function getToastTargetUrl(item: UnreadApiItem): string {
-  if (item.type === "account_pending") return "/pengaturan#kelola-tim-sales";
-  if (!item.projectId) return "/notifikasi";
-  if (
-    item.type === "project_create" ||
-    item.type === "project_update" ||
-    item.type === "maps_request"
-  ) {
-    return `/perumahan/${item.projectId}`;
+  const cleanId = item.id?.trim();
+  if (cleanId) {
+    return `/notifikasi?focus=${encodeURIComponent(cleanId)}`;
   }
-  if (item.type === "project_delete") {
-    return "/notifikasi";
-  }
-  return `/perumahan/${item.projectId}/unit`;
+  return "/notifikasi";
 }
 
-function getToastTitle(item: UnreadApiItem): string {
+function extractFocusIdFromUrl(url: string | undefined): string | null {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url, "http://localhost");
+    const focus = parsed.searchParams.get("focus")?.trim();
+    return focus || null;
+  } catch {
+    return null;
+  }
+}
+
+export function getToastTitle(item: UnreadApiItem): string {
   switch (item.type) {
     case "low_stock":
       return `Stok Menipis: ${item.projectName}`;
     case "unit_sold":
       return `Unit Terjual: ${item.projectName}`;
+    case "unit_undo_sold":
+      return `Batal Terjual: ${item.projectName}`;
     case "unit_booked":
       return `Unit Dibooking: ${item.projectName}`;
+    case "unit_undo_booked":
+      return `Batal Booking: ${item.projectName}`;
+    case "project_create":
+      return `Perumahan Baru: ${item.projectName}`;
+    case "project_update":
+      return `Perumahan Diperbarui: ${item.projectName}`;
+    case "project_delete":
+      return `Perumahan Dihapus: ${item.projectName}`;
+    case "unit_create":
+      return `Unit Baru: ${item.projectName}`;
+    case "unit_update":
+      return `Unit Diperbarui: ${item.projectName}`;
+    case "unit_delete":
+      return `Unit Dihapus: ${item.projectName}`;
     case "maps_request":
       return `Minta Lokasi Maps: ${item.projectName}`;
     case "account_pending":
@@ -80,8 +101,10 @@ function getToastTitle(item: UnreadApiItem): string {
 }
 
 export function NotificationRealtimeProvider({
+  currentUserId,
   children,
 }: {
+  currentUserId?: string | null;
   children: ReactNode;
 }) {
   const [unreadCount, setUnreadCount] = useState(0);
@@ -89,14 +112,19 @@ export function NotificationRealtimeProvider({
   return (
     <NotificationUnreadContext.Provider value={unreadCount}>
       {children}
-      <NotificationRealtimeBridge onUnreadCountChange={setUnreadCount} />
+      <NotificationRealtimeBridge
+        currentUserId={currentUserId}
+        onUnreadCountChange={setUnreadCount}
+      />
     </NotificationUnreadContext.Provider>
   );
 }
 
 export function NotificationRealtimeBridge({
+  currentUserId,
   onUnreadCountChange,
 }: {
+  currentUserId?: string | null;
   onUnreadCountChange?: (count: number) => void;
 }) {
   const [toast, setToast] = useState<LiveToast | null>(null);
@@ -104,15 +132,27 @@ export function NotificationRealtimeBridge({
   const seenIdsRef = useRef<Set<string>>(new Set());
   const toastTimerRef = useRef<number | null>(null);
   const inFlightRef = useRef(false);
+  const queuedCheckRef = useRef(false);
+  const queuedForceRef = useRef(false);
+  const queuedSuppressToastRef = useRef(true);
   const lastCheckRef = useRef(0);
+  const sseConnectedRef = useRef(false);
+  const lastPollAtRef = useRef(0);
   const onUnreadCountChangeRef = useRef(onUnreadCountChange);
+  const currentUserIdRef = useRef(currentUserId ?? null);
 
   useEffect(() => {
     onUnreadCountChangeRef.current = onUnreadCountChange;
   }, [onUnreadCountChange]);
 
   useEffect(() => {
+    currentUserIdRef.current = currentUserId ?? null;
+  }, [currentUserId]);
+
+  useEffect(() => {
     let cancelled = false;
+    let eventSource: EventSource | null = null;
+    let pollTimerId: number | null = null;
 
     const showToast = (nextToast: LiveToast) => {
       if (cancelled) return;
@@ -125,18 +165,38 @@ export function NotificationRealtimeBridge({
       }, 6500);
     };
 
-    let intervalId: number | null = null;
-
-    const stopPolling = () => {
-      cancelled = true;
-      if (intervalId !== null) {
-        window.clearInterval(intervalId);
-        intervalId = null;
+    const closeEventSource = () => {
+      sseConnectedRef.current = false;
+      if (eventSource) {
+        eventSource.close();
+        eventSource = null;
       }
     };
 
-    const checkUnread = async (options?: { force?: boolean }) => {
-      if (cancelled || inFlightRef.current) return;
+    const stopPolling = () => {
+      cancelled = true;
+      closeEventSource();
+      if (pollTimerId !== null) {
+        window.clearInterval(pollTimerId);
+        pollTimerId = null;
+      }
+    };
+
+    const checkUnread = async (options?: {
+      force?: boolean;
+      suppressToast?: boolean;
+    }) => {
+      if (cancelled) return;
+      if (inFlightRef.current) {
+        queuedCheckRef.current = true;
+        if (options?.force) {
+          queuedForceRef.current = true;
+        }
+        if (!options?.suppressToast) {
+          queuedSuppressToastRef.current = false;
+        }
+        return;
+      }
       if (typeof navigator !== "undefined" && navigator.onLine === false) {
         return;
       }
@@ -146,6 +206,7 @@ export function NotificationRealtimeBridge({
       }
       inFlightRef.current = true;
       lastCheckRef.current = now;
+      lastPollAtRef.current = now;
       try {
         const res = await fetch("/api/notifications?filter=unread", {
           cache: "no-store",
@@ -190,16 +251,32 @@ export function NotificationRealtimeBridge({
           seenIdsRef.current.add(item.id);
         }
 
-        const latest = fresh[0];
-        const hasLowStock = fresh.some((item) => item.type === "low_stock");
-        playNotificationChime(hasLowStock ? "low_stock" : "default");
         emitRealtimeDataUpdate();
+
+        if (options?.suppressToast) {
+          return;
+        }
+
+        // Opsi 2A: toast & suara hanya muncul untuk aksi dari sales lain / sistem
+        const activeUserId = currentUserIdRef.current;
+        const toastEligible = fresh.filter(
+          (item) => !activeUserId || !item.actorId || item.actorId !== activeUserId
+        );
+        if (toastEligible.length === 0) {
+          return;
+        }
+
+        const latest = toastEligible[0];
+        const hasLowStock = toastEligible.some(
+          (item) => item.type === "low_stock"
+        );
+        playNotificationChime(hasLowStock ? "low_stock" : "default");
 
         showToast({
           id: latest.id,
           title:
-            fresh.length > 1
-              ? `${fresh.length} Notifikasi Baru`
+            toastEligible.length > 1
+              ? `${toastEligible.length} Notifikasi Baru`
               : getToastTitle(latest),
           body: latest.message,
           url: getToastTargetUrl(latest),
@@ -209,14 +286,67 @@ export function NotificationRealtimeBridge({
         // Biarkan senyap saat offline
       } finally {
         inFlightRef.current = false;
+        if (!cancelled && queuedCheckRef.current) {
+          const nextForce = queuedForceRef.current;
+          const nextSuppress = queuedSuppressToastRef.current;
+          queuedCheckRef.current = false;
+          queuedForceRef.current = false;
+          queuedSuppressToastRef.current = true;
+          void checkUnread({ force: nextForce, suppressToast: nextSuppress });
+        }
+      }
+    };
+
+    const connectEventSource = () => {
+      if (cancelled || eventSource) return;
+      if (typeof EventSource === "undefined") return;
+      if (document.visibilityState === "hidden") return;
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        return;
+      }
+
+      try {
+        const es = new EventSource("/api/realtime/stream");
+        eventSource = es;
+
+        es.addEventListener("open", () => {
+          sseConnectedRef.current = true;
+        });
+
+        es.addEventListener("connected", () => {
+          sseConnectedRef.current = true;
+        });
+
+        es.addEventListener("error", () => {
+          sseConnectedRef.current = false;
+        });
+
+        es.addEventListener("data_updated", () => {
+          emitRealtimeDataUpdate();
+        });
+
+        es.addEventListener("notification", () => {
+          emitRealtimeDataUpdate();
+          void checkUnread({ force: true });
+        });
+
+        es.addEventListener("notification_sync", () => {
+          emitRealtimeDataUpdate();
+          void checkUnread({ force: true });
+        });
+      } catch {
+        sseConnectedRef.current = false;
+        eventSource = null;
       }
     };
 
     void checkUnread({ force: true });
+    connectEventSource();
 
     let alreadySyncedPush = false;
     try {
-      alreadySyncedPush = window.sessionStorage.getItem(PUSH_SYNC_SESSION_KEY) === "1";
+      alreadySyncedPush =
+        window.sessionStorage.getItem(PUSH_SYNC_SESSION_KEY) === "1";
     } catch {
       alreadySyncedPush = false;
     }
@@ -231,16 +361,39 @@ export function NotificationRealtimeBridge({
       });
     }
 
-    intervalId = window.setInterval(() => {
-      if (document.visibilityState === "visible") {
+    pollTimerId = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      const targetInterval = sseConnectedRef.current
+        ? POLL_INTERVAL_SSE_CONNECTED_MS
+        : POLL_INTERVAL_FALLBACK_MS;
+      if (Date.now() - lastPollAtRef.current >= targetInterval) {
         void checkUnread();
       }
-    }, POLL_INTERVAL_MS);
+    }, 2_000);
 
     const handleVisibility = () => {
       if (document.visibilityState === "visible") {
+        connectEventSource();
+        void checkUnread({ force: true });
+      } else {
+        closeEventSource();
+      }
+    };
+
+    const handleFocus = () => {
+      if (document.visibilityState === "visible") {
+        connectEventSource();
         void checkUnread();
       }
+    };
+
+    const handleOnline = () => {
+      connectEventSource();
+      void checkUnread({ force: true });
+    };
+
+    const handleOffline = () => {
+      closeEventSource();
     };
 
     const handleNotificationsUpdated = () => {
@@ -259,12 +412,24 @@ export function NotificationRealtimeBridge({
       } | null;
       if (msg?.type !== "DP_PUSH_RECEIVED") return;
 
+      const focusId = extractFocusIdFromUrl(msg.payload?.url);
+      if (focusId && seenIdsRef.current.has(focusId)) {
+        emitRealtimeDataUpdate();
+        void checkUnread({ force: true, suppressToast: true });
+        return;
+      }
+
+      if (focusId) {
+        seenIdsRef.current.add(focusId);
+      }
+
       const isLowStock = msg.payload?.notificationType === "low_stock";
       playNotificationChime(isLowStock ? "low_stock" : "default");
       emitRealtimeDataUpdate();
+      void checkUnread({ force: true, suppressToast: true });
 
       showToast({
-        id: `push-${Date.now()}`,
+        id: focusId || `push-${Date.now()}`,
         title: msg.payload?.title || "4Dimensi Properti",
         body: msg.payload?.body || "Ada pembaruan terbaru pada katalog.",
         url: msg.payload?.url || "/notifikasi",
@@ -279,10 +444,16 @@ export function NotificationRealtimeBridge({
       window.removeEventListener("keydown", handleFirstGesture);
     };
 
-    window.addEventListener("pointerdown", handleFirstGesture, { passive: true });
-    window.addEventListener("touchstart", handleFirstGesture, { passive: true });
+    window.addEventListener("pointerdown", handleFirstGesture, {
+      passive: true,
+    });
+    window.addEventListener("touchstart", handleFirstGesture, {
+      passive: true,
+    });
     window.addEventListener("keydown", handleFirstGesture, { passive: true });
-    window.addEventListener("focus", handleVisibility);
+    window.addEventListener("focus", handleFocus);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
     window.addEventListener(REALTIME_SYNC_EVENT, handleNotificationsUpdated);
     document.addEventListener("visibilitychange", handleVisibility);
     if ("serviceWorker" in navigator) {
@@ -294,8 +465,13 @@ export function NotificationRealtimeBridge({
       window.removeEventListener("pointerdown", handleFirstGesture);
       window.removeEventListener("touchstart", handleFirstGesture);
       window.removeEventListener("keydown", handleFirstGesture);
-      window.removeEventListener("focus", handleVisibility);
-      window.removeEventListener(REALTIME_SYNC_EVENT, handleNotificationsUpdated);
+      window.removeEventListener("focus", handleFocus);
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      window.removeEventListener(
+        REALTIME_SYNC_EVENT,
+        handleNotificationsUpdated
+      );
       document.removeEventListener("visibilitychange", handleVisibility);
       if ("serviceWorker" in navigator) {
         navigator.serviceWorker.removeEventListener("message", handleSwMessage);

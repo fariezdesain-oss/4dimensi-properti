@@ -31,6 +31,10 @@ import {
   type UnitMediaItem,
 } from "@/lib/unit-assets";
 import { OFFLINE_MUTATION_MESSAGE, useOnlineStatus } from "@/lib/use-online-status";
+import {
+  emitRealtimeDataUpdate,
+  useRealtimeSync,
+} from "@/lib/use-realtime-sync";
 
 type PhotoItem = ManageablePhotoItem;
 
@@ -86,14 +90,19 @@ export default function FotoPerumahanPage() {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<PhotoItem | null>(null);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setLoadError(null);
+  const loadData = useCallback(async (options?: { silent?: boolean }) => {
+    const silent = options?.silent ?? false;
+    if (!silent) {
+      setLoading(true);
+      setLoadError(null);
+    }
 
     if (!UUID_RE.test(projectId)) {
       setPhotos([]);
-      setLoadError("ID perumahan tidak valid.");
-      setLoading(false);
+      if (!silent) {
+        setLoadError("ID perumahan tidak valid.");
+        setLoading(false);
+      }
       return;
     }
 
@@ -127,9 +136,11 @@ export default function FotoPerumahanPage() {
         error?: string;
       };
       if (!res.ok || !data.project) {
-        setLoadError(
-          data.error ?? "Gagal memuat galeri foto perumahan dari server."
-        );
+        if (!silent) {
+          setLoadError(
+            data.error ?? "Gagal memuat galeri foto perumahan dari server."
+          );
+        }
         return;
       }
 
@@ -151,11 +162,15 @@ export default function FotoPerumahanPage() {
       );
       setPhotos(loadedPhotos);
     } catch {
-      setLoadError(
-        "Koneksi terputus saat memuat galeri foto. Periksa jaringan lalu coba ulang."
-      );
+      if (!silent) {
+        setLoadError(
+          "Koneksi terputus saat memuat galeri foto. Periksa jaringan lalu coba ulang."
+        );
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [projectId]);
 
@@ -165,6 +180,11 @@ export default function FotoPerumahanPage() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [loadData]);
+
+  useRealtimeSync(
+    () => loadData({ silent: true }),
+    { enabled: UUID_RE.test(projectId), intervalMs: 25_000 }
+  );
 
   async function processQueueItem(entry: QueueEntry, nextOrder: number, makeCover: boolean) {
     setQueue((prev) =>
@@ -284,6 +304,7 @@ export default function FotoPerumahanPage() {
         }
 
         saved = saveJson.photo;
+        emitRealtimeDataUpdate();
       } catch (saveErr) {
         void discardDraftUploads([uploaded.cloudinaryPublicId]);
         throw saveErr;
@@ -531,6 +552,7 @@ export default function FotoPerumahanPage() {
         })
       );
       setSuccessMsg(`Foto urutan #${targetIndex + 1} dijadikan sampul.`);
+      emitRealtimeDataUpdate();
       return;
     }
 
@@ -553,6 +575,7 @@ export default function FotoPerumahanPage() {
         return { ...p, isCover: p.id === photoId };
       })
     );
+    emitRealtimeDataUpdate();
     setSuccessMsg(`Foto urutan #${targetIndex + 1} dijadikan sampul.`);
   }
 
@@ -606,6 +629,7 @@ export default function FotoPerumahanPage() {
     next[targetIndex] = current;
 
     setPhotos(next);
+    emitRealtimeDataUpdate();
     setSuccessMsg("Urutan foto berhasil diperbarui.");
   }
 
@@ -646,6 +670,7 @@ export default function FotoPerumahanPage() {
         .filter((item) => item.id !== deleteTarget.id)
         .map((item, idx) => ({ ...item, sortOrder: idx }))
     );
+    emitRealtimeDataUpdate();
     setSuccessMsg("Foto berhasil dihapus dari galeri.");
     setDeleteTarget(null);
   }

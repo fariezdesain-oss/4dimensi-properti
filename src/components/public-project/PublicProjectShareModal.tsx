@@ -482,6 +482,8 @@ export function PublicProjectShareModal({
       }}
       title={modalTitle}
       maxWidth="760px"
+      compactMobile
+      closeOnBackdropClick={false}
       footer={
         viewMode === "list" ? (
           <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -511,34 +513,34 @@ export function PublicProjectShareModal({
             </div>
           </div>
         ) : (
-          <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-between">
             <button
               type="button"
               disabled={saving}
               onClick={backToList}
-              className="vk-btn vk-btn--lg justify-center sm:justify-start"
+              className="vk-btn vk-btn--lg justify-center !min-h-[40px] !px-3 !text-[13px] sm:!min-h-[44px] sm:!px-4 sm:!text-sm"
             >
               <ArrowLeft size={16} aria-hidden="true" />
               <span>Daftar Link</span>
             </button>
-            <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+            <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
               <button
                 type="button"
                 disabled={saving}
                 onClick={() => void saveShare(false)}
-                className="vk-btn vk-btn--lg justify-center"
+                className="vk-btn vk-btn--lg justify-center !min-h-[40px] !px-3 !text-[13px] sm:!min-h-[44px] sm:!px-4 sm:!text-sm"
               >
                 {saving
                   ? "Menyimpan..."
                   : isEditing
-                    ? "Simpan"
+                    ? "Simpan Perubahan"
                     : "Simpan Link"}
               </button>
               <button
                 type="button"
                 disabled={saving}
                 onClick={() => void saveShare(true)}
-                className="vk-btn vk-btn--primary vk-btn--lg justify-center"
+                className="vk-btn vk-btn--primary vk-btn--lg col-span-2 w-full justify-center !min-h-[42px] !px-3 !text-[13.5px] sm:col-span-1 sm:w-auto sm:!min-h-[44px] sm:!px-4 sm:!text-sm"
               >
                 <ExternalLink size={16} aria-hidden="true" />
                 <span>{saving ? "Menyimpan..." : "Simpan & Buka"}</span>
@@ -825,7 +827,11 @@ export function PublicProjectShareModal({
                           <button
                             type="button"
                             onClick={() => void handleCopyUrl(item.shareId)}
-                            className="order-4 sm:order-none vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] justify-center"
+                            className={`${
+                              hasMapsUrl
+                                ? "col-span-2 order-5 sm:col-span-1"
+                                : "order-4"
+                            } sm:order-none vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] justify-center`}
                           >
                             {isCopied ? (
                               <Check size={14} aria-hidden="true" />
@@ -833,6 +839,16 @@ export function PublicProjectShareModal({
                               <Copy size={14} aria-hidden="true" />
                             )}
                             <span>{isCopied ? "Tersalin" : "Salin"}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEditForm(item)}
+                            className={`${
+                              hasMapsUrl ? "order-4" : "order-1"
+                            } sm:order-none vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] justify-center`}
+                          >
+                            <Pencil size={14} aria-hidden="true" />
+                            <span>Ubah</span>
                           </button>
                           {hasMapsUrl ? (
                             <button
@@ -851,20 +867,10 @@ export function PublicProjectShareModal({
                                   ? "Memproses..."
                                   : effectiveHideMaps
                                     ? "Buka Maps"
-                                    : "Tutup Maps"}
+                                    : "Kunci Maps"}
                               </span>
                             </button>
                           ) : null}
-                          <button
-                            type="button"
-                            onClick={() => openEditForm(item)}
-                            className={`${
-                              hasMapsUrl ? "order-3" : "order-1"
-                            } sm:order-none vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] justify-center`}
-                          >
-                            <Pencil size={14} aria-hidden="true" />
-                            <span>Ubah</span>
-                          </button>
                           <button
                             type="button"
                             onClick={() => {
@@ -872,11 +878,7 @@ export function PublicProjectShareModal({
                               setStatusMsg(null);
                               setConfirmDeleteId(item.shareId);
                             }}
-                            className={`${
-                              hasMapsUrl
-                                ? "order-5 col-span-2 sm:col-span-1"
-                                : "order-3"
-                            } sm:order-none vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] !text-[#991B1B] dark:!text-[#FCA5A5] justify-center sm:ml-auto`}
+                            className="order-3 sm:order-none vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] !text-[#991B1B] dark:!text-[#FCA5A5] justify-center sm:ml-auto"
                           >
                             <Trash2 size={14} aria-hidden="true" />
                             <span>Hapus</span>
@@ -964,19 +966,21 @@ export function PublicProjectShareModal({
                 >
                   <button
                     type="button"
-                    className="bento-chip justify-center"
-                    aria-pressed={!hideMaps}
-                    onClick={() => setHideMaps(false)}
-                  >
-                    Tampilkan Langsung
-                  </button>
-                  <button
-                    type="button"
-                    className="bento-chip justify-center"
+                    className="bento-chip justify-center !min-h-[40px]"
                     aria-pressed={hideMaps}
                     onClick={() => setHideMaps(true)}
                   >
-                    Sembunyikan (Pop-up Sales)
+                    <MapPinOff size={14} aria-hidden="true" />
+                    <span>Sembunyikan (Pop-up Sales)</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="bento-chip justify-center !min-h-[40px]"
+                    aria-pressed={!hideMaps}
+                    onClick={() => setHideMaps(false)}
+                  >
+                    <MapPin size={14} aria-hidden="true" />
+                    <span>Tampilkan Langsung</span>
                   </button>
                 </div>
                 <span className="bento-hint !text-[11.5px]" style={{ margin: 0 }}>

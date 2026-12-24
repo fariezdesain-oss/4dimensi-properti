@@ -12,6 +12,7 @@ interface AccessibleModalProps {
   footer?: ReactNode;
   maxWidth?: string;
   compactMobile?: boolean;
+  closeOnBackdropClick?: boolean;
 }
 
 const FOCUSABLE_SELECTOR =
@@ -30,6 +31,7 @@ export function AccessibleModal({
   footer,
   maxWidth = "480px",
   compactMobile = false,
+  closeOnBackdropClick = true,
 }: AccessibleModalProps) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement | null>(null);
@@ -129,7 +131,7 @@ export function AccessibleModal({
       data-lenis-prevent-wheel=""
       data-lenis-prevent-touch=""
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) {
+        if (closeOnBackdropClick && event.target === event.currentTarget) {
           onClose();
         }
       }}

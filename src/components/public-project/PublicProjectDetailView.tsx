@@ -19,7 +19,10 @@ import {
 } from "@/lib/public-project-layouts";
 import { sanitizeExternalHttpUrl } from "@/lib/url-safety";
 import { trackPublicVisit } from "@/lib/public-visit-client";
-import { useRealtimeSync } from "@/lib/use-realtime-sync";
+import {
+  usePublicVersionSync,
+  useRealtimeSync,
+} from "@/lib/use-realtime-sync";
 
 interface PublicProjectDetailViewProps {
   isValidId: boolean;
@@ -125,9 +128,14 @@ export function PublicProjectDetailView({
     return () => window.clearTimeout(timer);
   }, [loadPublicProject]);
 
+  usePublicVersionSync(
+    () => loadPublicProject({ silent: true }),
+    { enabled: isValidId && Boolean(fetchUrl), intervalMs: 5_000 }
+  );
+
   useRealtimeSync(
     () => loadPublicProject({ silent: true }),
-    { enabled: isValidId && Boolean(fetchUrl), intervalMs: 15_000 }
+    { enabled: isValidId && Boolean(fetchUrl), intervalMs: 45_000 }
   );
 
   async function handleCopyLink() {
@@ -176,6 +184,7 @@ export function PublicProjectDetailView({
         method: "POST",
         credentials: "omit",
         referrerPolicy: "no-referrer",
+        keepalive: true,
       }).catch(() => {
         // Biarkan senyap bila gagal mengirim notif
       });

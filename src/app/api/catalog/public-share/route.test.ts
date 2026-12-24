@@ -159,6 +159,8 @@ describe("API Manajemen Multi-Link Katalog Publik (/api/catalog/public-share)", 
             id: CATALOG_ID_2,
             label: "Klien Pak Andi",
             layoutId: "editorial_magazine",
+            detailLayoutId: "warm_tropical",
+            hideMaps: false,
             selectedProjectIds: [PROJ_1, PROJ_2],
             title: "Hunian Pilihan",
             subtitle: null,
@@ -178,6 +180,8 @@ describe("API Manajemen Multi-Link Katalog Publik (/api/catalog/public-share)", 
         body: JSON.stringify({
           label: "Klien Pak Andi",
           layoutId: "editorial_magazine",
+          detailLayoutId: "warm_tropical",
+          hideMaps: false,
           selectedProjectIds: [PROJ_1, PROJ_2, PROJ_1],
           title: "Hunian Pilihan",
           whatsappNumber: "081234567890",
@@ -191,6 +195,8 @@ describe("API Manajemen Multi-Link Katalog Publik (/api/catalog/public-share)", 
     expect(data.share.catalogId).toBe(CATALOG_ID_2);
     expect(data.share.label).toBe("Klien Pak Andi");
     expect(data.share.layoutId).toBe("editorial_magazine");
+    expect(data.share.detailLayoutId).toBe("warm_tropical");
+    expect(data.share.hideMaps).toBe(false);
     expect(data.share.selectedProjectNames).toEqual([
       "Griya Asri",
       "Pesona Mertoyudan",

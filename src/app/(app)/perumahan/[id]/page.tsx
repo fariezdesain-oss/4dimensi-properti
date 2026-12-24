@@ -40,7 +40,10 @@ import { SiteplanLightboxModal } from "@/components/public-project/SiteplanCard"
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
 import { authClient } from "@/lib/auth-client";
 import { getAvatarUrl } from "@/lib/cloudinary-urls";
-import { useRealtimeSync } from "@/lib/use-realtime-sync";
+import {
+  emitRealtimeDataUpdate,
+  useRealtimeSync,
+} from "@/lib/use-realtime-sync";
 import {
   hasHousingType,
   toggleHousingTypeSelection,
@@ -561,6 +564,7 @@ export default function DetailPerumahanPage() {
       }
 
       editDraftUploads.commit();
+      emitRealtimeDataUpdate();
       setEditOpen(false);
       setStatusMsg("Perubahan data perumahan tersimpan.");
       await loadDetail();
@@ -593,6 +597,7 @@ export default function DetailPerumahanPage() {
         return;
       }
 
+      emitRealtimeDataUpdate();
       setDeleteOpen(false);
       router.replace("/");
     } catch {
@@ -1375,6 +1380,7 @@ export default function DetailPerumahanPage() {
         }}
         title="Ubah Data Perumahan"
         maxWidth="540px"
+        closeOnBackdropClick={false}
         footer={
           <>
             <button
@@ -1468,7 +1474,7 @@ export default function DetailPerumahanPage() {
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="bento-field">
+            <div className="bento-field order-2 sm:order-1">
               <span className="bento-label">Jenis Perumahan</span>
               <div
                 className="grid grid-cols-2 gap-2"
@@ -1512,7 +1518,7 @@ export default function DetailPerumahanPage() {
                 Bisa pilih salah satu atau keduanya.
               </span>
             </div>
-            <div className="bento-field">
+            <div className="bento-field order-1 sm:order-2">
               <label className="bento-label" htmlFor="edit-proj-status">
                 Status
               </label>
@@ -1574,7 +1580,7 @@ export default function DetailPerumahanPage() {
               Keterangan Metode Pembayaran (Opsional)
             </span>
             <div
-              className="bento-chips"
+              className="bento-chips justify-end sm:justify-start"
               role="group"
               aria-label="Keterangan metode pembayaran perumahan"
             >

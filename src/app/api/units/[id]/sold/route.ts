@@ -146,7 +146,7 @@ export async function POST(
         });
       }
 
-      await tx.insert(notifications).values(
+      const insertBookingBuilder = tx.insert(notifications).values(
         notifRows.map((row) => ({
           type: row.type,
           projectId: row.projectId,
@@ -155,6 +155,12 @@ export async function POST(
           message: row.message,
         }))
       );
+      const insertedBookingIds =
+        insertBookingBuilder &&
+        typeof (insertBookingBuilder as { returning?: unknown }).returning ===
+          "function"
+          ? await insertBookingBuilder.returning({ id: notifications.id })
+          : ((await insertBookingBuilder), []);
 
       return {
         status: "ok" as const,
@@ -162,7 +168,10 @@ export async function POST(
         projectStatus: statusSync.status,
         totalAvailable: statusSync.totalAvailable,
         lowStockTriggered: isLowStock,
-        notifRows,
+        notifRows: notifRows.map((row, idx) => ({
+          ...row,
+          notificationId: insertedBookingIds[idx]?.id ?? null,
+        })),
       };
     }
 
@@ -288,7 +297,7 @@ export async function POST(
       });
     }
 
-    await tx.insert(notifications).values(
+    const insertSoldBuilder = tx.insert(notifications).values(
       notifRows.map((row) => ({
         type: row.type,
         projectId: row.projectId,
@@ -297,6 +306,12 @@ export async function POST(
         message: row.message,
       }))
     );
+    const insertedSoldIds =
+      insertSoldBuilder &&
+      typeof (insertSoldBuilder as { returning?: unknown }).returning ===
+        "function"
+        ? await insertSoldBuilder.returning({ id: notifications.id })
+        : ((await insertSoldBuilder), []);
 
     return {
       status: "ok" as const,
@@ -304,7 +319,10 @@ export async function POST(
       projectStatus: statusSync.status,
       totalAvailable: statusSync.totalAvailable,
       lowStockTriggered: isLowStock,
-      notifRows,
+      notifRows: notifRows.map((row, idx) => ({
+        ...row,
+        notificationId: insertedSoldIds[idx]?.id ?? null,
+      })),
     };
   });
 

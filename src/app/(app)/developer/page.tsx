@@ -6,7 +6,10 @@ import { AppShell } from "@/components/layout/AppShell";
 import { RevealCard, RevealSection } from "@/components/motion";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
 import { OFFLINE_MUTATION_MESSAGE, useOnlineStatus } from "@/lib/use-online-status";
-import { useRealtimeSync } from "@/lib/use-realtime-sync";
+import {
+  emitRealtimeDataUpdate,
+  useRealtimeSync,
+} from "@/lib/use-realtime-sync";
 import { developerSchema } from "@/lib/validators";
 
 export interface DeveloperItem {
@@ -151,6 +154,7 @@ export default function DeveloperPage() {
       setStatusMsg(
         "Data developer tersimpan dan langsung tersedia di dropdown form perumahan."
       );
+      emitRealtimeDataUpdate();
       await loadDevelopers();
     } catch {
       setFormError(
@@ -199,6 +203,7 @@ export default function DeveloperPage() {
       const updatedName = parsed.data.name;
       setEditing(null);
       setStatusMsg(`Perubahan data ${updatedName} tersimpan.`);
+      emitRealtimeDataUpdate();
       await loadDevelopers();
     } catch {
       setFormError(
@@ -232,6 +237,7 @@ export default function DeveloperPage() {
       const deletedName = deleting.name;
       setDeleting(null);
       setStatusMsg(`Developer ${deletedName} telah dihapus.`);
+      emitRealtimeDataUpdate();
       await loadDevelopers();
     } catch {
       setErrorMsg(

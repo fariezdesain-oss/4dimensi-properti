@@ -29,6 +29,7 @@ import {
 import {
   DEFAULT_PUBLIC_LAYOUT_ID,
   normalizePublicLayoutId,
+  type PublicProjectLayoutId,
 } from "@/lib/public-project-layouts";
 
 export interface PublicCatalogProjectItem {
@@ -78,6 +79,8 @@ export interface UserCatalogShareItem {
   catalogId: string;
   label: string | null;
   layoutId: PublicCatalogLayoutId;
+  detailLayoutId: PublicProjectLayoutId | null;
+  hideMaps: boolean;
   selectedProjectIds: string[];
   selectedProjectNames: string[];
   title: string | null;
@@ -111,6 +114,8 @@ export async function listUserCatalogShares(
         id: publicCatalogShares.id,
         label: publicCatalogShares.label,
         layoutId: publicCatalogShares.layoutId,
+        detailLayoutId: publicCatalogShares.detailLayoutId,
+        hideMaps: publicCatalogShares.hideMaps,
         selectedProjectIds: publicCatalogShares.selectedProjectIds,
         title: publicCatalogShares.title,
         subtitle: publicCatalogShares.subtitle,
@@ -181,6 +186,10 @@ export async function listUserCatalogShares(
       catalogId: row.id,
       label: row.label ?? null,
       layoutId: normalizePublicCatalogLayoutId(row.layoutId),
+      detailLayoutId: row.detailLayoutId
+        ? normalizePublicLayoutId(row.detailLayoutId)
+        : null,
+      hideMaps: row.hideMaps !== false,
       selectedProjectIds: dedupedIds,
       selectedProjectNames,
       title: row.title ?? null,
