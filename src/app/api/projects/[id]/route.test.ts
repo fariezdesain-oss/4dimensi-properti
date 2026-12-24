@@ -35,6 +35,9 @@ vi.mock("@/lib/cloudinary", async (importOriginal) => {
 vi.mock("@/db", () => ({
   db: {
     select: mockSelect,
+    insert: () => ({
+      values: () => ({ returning: async () => [{ id: "notif-mock-1" }] }),
+    }),
     transaction: mockTransaction,
   },
 }));
@@ -74,9 +77,10 @@ function setupMocks(options: SetupOptions = {}) {
     from: (table: unknown) => ({
       where: () => {
         if (table === projects) {
-          return {
+          const result = Promise.resolve([]);
+          return Object.assign(result, {
             limit: async () => [projectRow],
-          };
+          });
         }
         if (table === photos) {
           return Promise.resolve(remainingPhotos);

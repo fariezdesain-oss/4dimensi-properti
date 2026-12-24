@@ -25,7 +25,10 @@ import {
 } from "@/lib/external-browser";
 import { formatHousingType } from "@/lib/format";
 import type { PublicBrochureProject } from "@/lib/public-brochure";
-import { useRealtimeSync } from "@/lib/use-realtime-sync";
+import {
+  emitRealtimeDataUpdate,
+  useRealtimeSync,
+} from "@/lib/use-realtime-sync";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -171,6 +174,7 @@ export default function BrosurPerumahanPage() {
       );
       setSavedVersion((v) => v + 1);
       setDirty(false);
+      emitRealtimeDataUpdate();
       return nextBrochureId;
     } catch {
       setShareMsg(

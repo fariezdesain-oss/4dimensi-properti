@@ -106,6 +106,9 @@ describe("API Pengaturan Fitur Brosur Per Akun (/api/settings/brochure)", () => 
       { key: "brochure_feature_enabled:sales-1", value: "false" },
     ]);
     expect(mockLogActivity).toHaveBeenCalledTimes(1);
+    expect(mockLogActivity).toHaveBeenCalledWith(
+      expect.objectContaining({ entityType: "brochure_feature" })
+    );
   });
 
   it("mengizinkan admin mengaktifkan kembali fitur brosur miliknya sendiri dan menolak payload invalid", async () => {

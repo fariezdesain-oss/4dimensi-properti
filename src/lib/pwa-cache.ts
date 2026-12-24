@@ -1,3 +1,5 @@
+import { clearPushSyncSessionFlag } from "@/lib/push-client";
+
 export const SENSITIVE_RUNTIME_CACHES = [
   "catalog-read-apis",
   "apis",
@@ -10,7 +12,9 @@ export const SENSITIVE_RUNTIME_CACHES = [
 ] as const;
 
 export async function clearAppRuntimeCaches(): Promise<void> {
-  if (typeof window === "undefined" || !("caches" in window)) return;
+  if (typeof window === "undefined") return;
+  clearPushSyncSessionFlag();
+  if (!("caches" in window)) return;
   try {
     const keys = await window.caches.keys();
     const targets = new Set<string>(SENSITIVE_RUNTIME_CACHES);

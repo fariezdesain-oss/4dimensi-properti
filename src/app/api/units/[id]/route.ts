@@ -10,10 +10,8 @@ import {
 } from "@/db/schema";
 import { logActivity } from "@/lib/activity";
 import { parseJsonBody, validateUuid, zodErrorResponse } from "@/lib/api-utils";
-import {
-  deleteCloudinaryAsset,
-  isSafeProjectAssetPublicId,
-} from "@/lib/cloudinary";
+import { isSafeProjectAssetPublicId } from "@/lib/cloudinary";
+import { deleteUnreferencedProjectCloudinaryAssets } from "@/lib/cloudinary-discard";
 import { getHighResUrl, getThumbnailUrl } from "@/lib/cloudinary-urls";
 import {
   checkAndPushProjectLowStock,
@@ -52,7 +50,9 @@ export async function PATCH(
   }
   const patch = rawBody.data as Record<string, unknown>;
 
-  const txResult = await db.transaction(async (tx) => {
+  let txResult;
+  try {
+    txResult = await db.transaction(async (tx) => {
     const [existing] = await tx
       .select()
       .from(unitListings)
@@ -399,8 +399,20 @@ export async function PATCH(
       projectStatus: sync.status,
       totalAvailable: sync.totalAvailable,
       oldPhotoPublicIds,
+      savedPhotoPublicId:
+        "photo" in patch && data.photo ? data.photo.cloudinaryPublicId : null,
     };
   });
+  } catch (err) {
+    const pgErr = err as { code?: string; cause?: { code?: string } };
+    if (pgErr?.code === "23505" || pgErr?.cause?.code === "23505") {
+      return NextResponse.json(
+        { error: "Kode unit sudah digunakan pada blok ini. Gunakan kode unit lain." },
+        { status: 409 }
+      );
+    }
+    throw err;
+  }
 
   if (txResult.status === "not_found") {
     return NextResponse.json(
@@ -419,9 +431,11 @@ export async function PATCH(
   }
 
   if (txResult.oldPhotoPublicIds.length > 0) {
-    await Promise.allSettled(
-      txResult.oldPhotoPublicIds.map((publicId) => deleteCloudinaryAsset(publicId))
-    );
+    await deleteUnreferencedProjectCloudinaryAssets(txResult.oldPhotoPublicIds, {
+      excludePublicIds: txResult.savedPhotoPublicId
+        ? [txResult.savedPhotoPublicId]
+        : undefined,
+    });
   }
 
   await createAndPushNotifications([
@@ -488,7 +502,13 @@ export async function DELETE(
       .from(photos)
       .where(eq(photos.unitListingId, unitId));
 
-    await tx.delete(unitListings).where(eq(unitListings.id, unitId));
+    const [deletedRow] = await tx
+      .delete(unitListings)
+      .where(eq(unitListings.id, unitId))
+      .returning({ id: unitListings.id });
+    if (!deletedRow) {
+      return null;
+    }
 
     const sync = await syncProjectStatus(
       tx,
@@ -530,10 +550,8 @@ export async function DELETE(
   }
 
   if (deletedResult.photoPublicIds.length > 0) {
-    await Promise.allSettled(
-      deletedResult.photoPublicIds.map((publicId) =>
-        deleteCloudinaryAsset(publicId)
-      )
+    await deleteUnreferencedProjectCloudinaryAssets(
+      deletedResult.photoPublicIds
     );
   }
 

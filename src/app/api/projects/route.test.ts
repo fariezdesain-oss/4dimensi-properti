@@ -21,6 +21,9 @@ vi.mock("@/db", () => ({
   db: {
     select: mockSelect,
     selectDistinct: mockSelectDistinct,
+    insert: () => ({
+      values: () => ({ returning: async () => [{ id: "notif-mock-1" }] }),
+    }),
     transaction: mockTransaction,
   },
 }));

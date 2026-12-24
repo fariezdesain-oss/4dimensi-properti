@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Copy, RefreshCw, Share2 } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { PublicCatalogRenderer } from "@/components/public-catalog/PublicCatalogRenderer";
+import { PublicButtonRippleBridge } from "@/components/public-project/PublicButtonRippleBridge";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import type { PublicCatalogData } from "@/lib/public-catalog";
 import {
@@ -12,10 +13,7 @@ import {
   getPublicCatalogCanvasBgClass,
 } from "@/lib/public-catalog-layouts";
 import { trackPublicVisit } from "@/lib/public-visit-client";
-import {
-  usePublicVersionSync,
-  useRealtimeSync,
-} from "@/lib/use-realtime-sync";
+import { usePublicVersionSync } from "@/lib/use-realtime-sync";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -95,11 +93,6 @@ export default function PublicCatalogPage() {
     { enabled: isValidId, intervalMs: 5_000 }
   );
 
-  useRealtimeSync(
-    () => loadCatalog({ silent: true }),
-    { enabled: isValidId, intervalMs: 45_000 }
-  );
-
   async function handleCopyLink() {
     setShareMsg(null);
     try {
@@ -142,8 +135,9 @@ export default function PublicCatalogPage() {
         activeLayoutId
       )}`}
     >
+      <PublicButtonRippleBridge />
       <header
-        className={`sticky top-0 z-20 w-full border-b backdrop-blur-md ${
+        className={`sticky top-[var(--dp-pwa-bar-h,0px)] z-20 w-full border-b backdrop-blur-md ${
           isObsidian
             ? "border-[#2D2820] bg-[#12110F]/95 text-[#F5F2EC]"
             : "border-[#E6E3DC] dark:border-white/10 bg-white/95 dark:bg-[#161513]/95"
@@ -165,7 +159,7 @@ export default function PublicCatalogPage() {
               type="button"
               onClick={() => void handleCopyLink()}
               disabled={!displayedCatalog}
-              className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 text-[13px] font-semibold cursor-pointer ${
+              className={`dp-pub-motion-btn inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 text-[13px] font-semibold cursor-pointer ${
                 isObsidian
                   ? "border-[#3C352B] bg-[#1A1814] text-[#F5F2EC] hover:border-[#D9A85B]/70"
                   : "border-[#DDD6C9] dark:border-white/15 bg-white dark:bg-[#1A1815] text-[#171412] dark:text-[#F5F2EC]"
@@ -178,7 +172,7 @@ export default function PublicCatalogPage() {
               type="button"
               onClick={() => void handleShare()}
               disabled={!displayedCatalog}
-              className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 text-[13px] font-semibold cursor-pointer ${
+              className={`dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 text-[13px] font-semibold cursor-pointer ${
                 isObsidian
                   ? "border-[#D9A85B] bg-[#D9A85B] text-[#12110F] hover:bg-[#E5B86E]"
                   : "border-[#0F5132] bg-[#0F5132] text-white hover:bg-[#14532D]"
@@ -232,7 +226,7 @@ export default function PublicCatalogPage() {
               <button
                 type="button"
                 onClick={() => void loadCatalog()}
-                className="vk-btn vk-btn--lg"
+                className="vk-btn vk-btn--lg dp-pub-motion-btn dp-pub-icon-spin"
               >
                 <RefreshCw size={15} aria-hidden="true" />
                 <span>Muat Ulang</span>

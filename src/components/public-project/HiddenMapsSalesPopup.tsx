@@ -134,7 +134,12 @@ interface HiddenMapsSalesPopupProps {
   onClose: () => void;
 }
 
-export function HiddenMapsSalesPopup({
+export function HiddenMapsSalesPopup(props: HiddenMapsSalesPopupProps) {
+  if (props.openKey <= 0) return null;
+  return <HiddenMapsSalesPopupBody key={props.openKey} {...props} />;
+}
+
+function HiddenMapsSalesPopupBody({
   openKey,
   layoutId,
   projectName,
@@ -153,13 +158,6 @@ export function HiddenMapsSalesPopup({
   }, [onClose]);
 
   useEffect(() => {
-    if (openKey <= 0) return;
-    remainingRef.current = HIDDEN_MAPS_POPUP_DURATION_MS;
-    startRef.current = Date.now();
-  }, [openKey]);
-
-  useEffect(() => {
-    if (openKey <= 0) return;
     if (paused) {
       if (timerRef.current !== null) {
         window.clearTimeout(timerRef.current);
@@ -181,9 +179,7 @@ export function HiddenMapsSalesPopup({
         timerRef.current = null;
       }
     };
-  }, [openKey, paused]);
-
-  if (openKey <= 0) return null;
+  }, [paused]);
 
   const theme = getPopupTheme(layoutId);
   const salesName = salesContact?.salesName?.trim() || "Kontak Resmi";
@@ -210,7 +206,7 @@ export function HiddenMapsSalesPopup({
             type="button"
             onClick={onClose}
             aria-label="Tutup info lokasi"
-            className={`-mr-1 -mt-1 inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent transition-colors ${theme.closeBtn}`}
+            className={`dp-pub-motion-btn -mr-1 -mt-1 inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent ${theme.closeBtn}`}
           >
             <X size={15} aria-hidden="true" />
           </button>
@@ -249,7 +245,7 @@ export function HiddenMapsSalesPopup({
           href={customWaHref}
           target="_blank"
           rel="noopener noreferrer"
-          className={`inline-flex min-h-[38px] w-full items-center justify-center gap-2 rounded-xl px-3.5 text-[13px] font-semibold no-underline transition-colors ${theme.cta}`}
+          className={`dp-pub-motion-btn inline-flex min-h-[38px] w-full items-center justify-center gap-2 rounded-xl px-3.5 text-[13px] font-semibold no-underline ${theme.cta}`}
         >
           <MessageCircle size={15} aria-hidden="true" />
           <span>Minta Lokasi via WhatsApp</span>
@@ -283,7 +279,7 @@ export function HiddenMapsSalesPopup({
               type="button"
               onClick={onClose}
               aria-label="Tutup info lokasi"
-              className={`inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent transition-colors ${theme.closeBtn}`}
+              className={`dp-pub-motion-btn inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent ${theme.closeBtn}`}
             >
               <X size={15} aria-hidden="true" />
             </button>

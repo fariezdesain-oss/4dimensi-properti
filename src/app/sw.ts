@@ -68,6 +68,8 @@ const catalogRuntimeCaching: RuntimeCaching[] = [
       pathname.startsWith("/menunggu-persetujuan/") ||
       pathname.startsWith("/masuk") ||
       pathname.startsWith("/daftar") ||
+      pathname.startsWith("/lupa-password") ||
+      pathname.startsWith("/reset-password") ||
       pathname.startsWith("/brosur/") ||
       pathname.startsWith("/publik/") ||
       pathname.startsWith("/katalog/") ||

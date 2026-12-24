@@ -227,7 +227,28 @@ export default function DetailPerumahanPage() {
     null
   );
   const editDraftUploads = useDraftUploads();
+  const editSiteplanBlobUrlRef = useRef<string | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const nextBlob = editSiteplan?.previewUrl?.startsWith("blob:")
+      ? editSiteplan.previewUrl
+      : null;
+    const prevBlob = editSiteplanBlobUrlRef.current;
+    if (prevBlob && prevBlob !== nextBlob) {
+      URL.revokeObjectURL(prevBlob);
+    }
+    editSiteplanBlobUrlRef.current = nextBlob;
+  }, [editSiteplan?.previewUrl]);
+
+  useEffect(() => {
+    return () => {
+      if (editSiteplanBlobUrlRef.current) {
+        URL.revokeObjectURL(editSiteplanBlobUrlRef.current);
+        editSiteplanBlobUrlRef.current = null;
+      }
+    };
+  }, []);
 
   const fetchDetailRecord = useCallback(async () => {
     if (!projectId) return;
@@ -649,6 +670,7 @@ export default function DetailPerumahanPage() {
       if (data.currentUserName !== undefined) {
         setCurrentUserName(data.currentUserName);
       }
+      emitRealtimeDataUpdate();
       return true;
     } catch {
       setShareError(
@@ -1374,7 +1396,7 @@ export default function DetailPerumahanPage() {
       <AccessibleModal
         open={editOpen}
         onClose={() => {
-          if (saving) return;
+          if (saving || uploadingSiteplan) return;
           void editDraftUploads.discardAll();
           setEditOpen(false);
         }}

@@ -1,4 +1,4 @@
-import { desc, eq, isNull, or } from "drizzle-orm";
+import { desc, eq, isNull, notInArray, or } from "drizzle-orm";
 import { db } from "@/db";
 import {
   activityLog,
@@ -104,6 +104,26 @@ export function subscribeRealtimeEvents(listener: RealtimeListener): () => void 
   };
 }
 
+export const PRIVATE_ACTIVITY_ENTITY_TYPES = [
+  "mcp",
+  "public_catalog",
+  "public_project",
+  "settings",
+  "brochure_feature",
+  "sales_profile",
+] as const;
+
+export function isActivityVisibleToUser(
+  entityType: string,
+  actorId: string | null | undefined,
+  userId: string
+): boolean {
+  if ((PRIVATE_ACTIVITY_ENTITY_TYPES as readonly string[]).includes(entityType)) {
+    return Boolean(actorId && actorId === userId);
+  }
+  return true;
+}
+
 export function isNotificationVisibleToUser(
   targetUserId: string | null | undefined,
   userId: string
@@ -135,7 +155,13 @@ export async function getRealtimeCursorForUser(userId: string): Promise<{
         createdAt: activityLog.createdAt,
       })
       .from(activityLog)
-      .orderBy(desc(activityLog.createdAt))
+      .where(
+        or(
+          notInArray(activityLog.entityType, [...PRIVATE_ACTIVITY_ENTITY_TYPES]),
+          eq(activityLog.actorId, userId)
+        )
+      )
+      .orderBy(desc(activityLog.createdAt), desc(activityLog.id))
       .limit(1),
     db
       .select({
@@ -149,7 +175,7 @@ export async function getRealtimeCursorForUser(userId: string): Promise<{
           eq(notifications.targetUserId, userId)
         )
       )
-      .orderBy(desc(notifications.createdAt))
+      .orderBy(desc(notifications.createdAt), desc(notifications.id))
       .limit(1),
   ]);
 
@@ -167,7 +193,8 @@ export async function getPublicSyncVersion(): Promise<string> {
         createdAt: activityLog.createdAt,
       })
       .from(activityLog)
-      .orderBy(desc(activityLog.createdAt))
+      .where(notInArray(activityLog.entityType, ["mcp", "settings"]))
+      .orderBy(desc(activityLog.createdAt), desc(activityLog.id))
       .limit(1);
 
     return formatCursor(latest) ?? "0";

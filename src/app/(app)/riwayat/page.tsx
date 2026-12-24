@@ -1,7 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Clock, Home, RefreshCw } from "lucide-react";
 import {
   Bar,
@@ -114,6 +120,8 @@ export default function RiwayatPage() {
   const [weeklyTotals, setWeeklyTotals] = useState({ sold: 0, booked: 0 });
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const seqRef = useRef(0);
   const chartMounted = useSyncExternalStore(
     subscribeMounted,
     getMountedSnapshot,
@@ -128,6 +136,11 @@ export default function RiwayatPage() {
       options?: { silent?: boolean }
     ) => {
       const silent = options?.silent === true;
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+      const seq = ++seqRef.current;
+
       if (!silent) {
         setLoading(true);
         setErrorMsg(null);
@@ -138,7 +151,9 @@ export default function RiwayatPage() {
         if (activeTo) params.set("to", activeTo);
         const res = await fetch(`/api/history?${params.toString()}`, {
           cache: "no-store",
+          signal: controller.signal,
         });
+        if (seq !== seqRef.current) return;
         const data = (await res.json()) as {
           items?: HistoryItem[];
           weeklySales?: Array<{
@@ -150,6 +165,7 @@ export default function RiwayatPage() {
           weeklyTotals?: { sold: number; booked: number };
           error?: string;
         };
+        if (seq !== seqRef.current) return;
         if (!res.ok) {
           if (!silent) {
             setErrorMsg(
@@ -177,14 +193,16 @@ export default function RiwayatPage() {
             });
           }
         }
-      } catch {
+      } catch (err) {
+        if ((err as { name?: string })?.name === "AbortError") return;
+        if (seq !== seqRef.current) return;
         if (!silent) {
           setErrorMsg(
             "Koneksi terputus saat mengambil linimasa. Tekan Muat Ulang untuk mencoba kembali."
           );
         }
       } finally {
-        if (!silent) {
+        if (!silent && seq === seqRef.current) {
           setLoading(false);
         }
       }
@@ -196,7 +214,10 @@ export default function RiwayatPage() {
     const timer = window.setTimeout(() => {
       void loadHistory(filter, dateFrom, dateTo);
     }, 0);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      abortRef.current?.abort();
+    };
   }, [filter, dateFrom, dateTo, loadHistory]);
 
   useRealtimeSync(

@@ -177,7 +177,7 @@ export async function PATCH(request: Request) {
   }
 
   await logActivity({
-    entityType: "settings",
+    entityType: "sales_profile",
     entityId: session.user.id,
     action: "update",
     actorId: session.user.id,

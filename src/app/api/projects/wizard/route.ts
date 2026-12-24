@@ -10,6 +10,7 @@ import {
 } from "@/db/schema";
 import { logActivity } from "@/lib/activity";
 import { parseJsonBody, zodErrorResponse } from "@/lib/api-utils";
+import { isSafeProjectAssetPublicId } from "@/lib/cloudinary";
 import { createAndPushNotifications } from "@/lib/notifications";
 import {
   computeProjectStatus,
@@ -34,6 +35,29 @@ export async function POST(request: Request) {
   }
 
   const { project: projectData, units, payments, coverPhoto } = parsed.data;
+
+  if (
+    coverPhoto &&
+    !coverPhoto.cloudinaryPublicId.startsWith("draft-") &&
+    !isSafeProjectAssetPublicId(coverPhoto.cloudinaryPublicId)
+  ) {
+    return NextResponse.json(
+      { error: "ID aset foto tidak diizinkan." },
+      { status: 400 }
+    );
+  }
+  for (const unit of units) {
+    if (
+      unit.photo &&
+      !unit.photo.cloudinaryPublicId.startsWith("draft-") &&
+      !isSafeProjectAssetPublicId(unit.photo.cloudinaryPublicId)
+    ) {
+      return NextResponse.json(
+        { error: "ID aset foto tidak diizinkan." },
+        { status: 400 }
+      );
+    }
+  }
 
   const txResult = await db.transaction(async (tx) => {
     if (projectData.developerId) {
@@ -106,7 +130,7 @@ export async function POST(request: Request) {
 
           return {
             projectId: createdProject.id,
-            unitListingId: pay.unitListingId ?? targetUnit,
+            unitListingId: targetUnit,
             method: pay.method,
             downPayment:
               pay.downPayment !== null && pay.downPayment !== undefined

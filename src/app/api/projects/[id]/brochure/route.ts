@@ -91,19 +91,22 @@ export async function GET(
     .where(eq(photos.projectId, projectId))
     .orderBy(asc(photos.sortOrder));
 
-  return NextResponse.json({
-    project: result.project,
-    brochureId: result.project.brochureId,
-    galleryPhotos: projectPhotos.map((p) => ({
-      id: p.id,
-      url: p.url,
-      thumbnailUrl: getThumbnailUrl(p.url),
-      highResUrl: getHighResUrl(p.url),
-      isCover: p.isCover,
-      unitListingId: p.unitListingId,
-    })),
-    currentUserName: session.user.name ?? null,
-  });
+  return NextResponse.json(
+    {
+      project: result.project,
+      brochureId: result.project.brochureId,
+      galleryPhotos: projectPhotos.map((p) => ({
+        id: p.id,
+        url: p.url,
+        thumbnailUrl: getThumbnailUrl(p.url),
+        highResUrl: getHighResUrl(p.url),
+        isCover: p.isCover,
+        unitListingId: p.unitListingId,
+      })),
+      currentUserName: session.user.name ?? null,
+    },
+    { headers: PRIVATE_NO_STORE_HEADERS }
+  );
 }
 
 export async function PUT(
@@ -236,5 +239,8 @@ export async function PUT(
     }
   }
 
-  return NextResponse.json({ brochure: brochureData, brochureId: savedId });
+  return NextResponse.json(
+    { brochure: brochureData, brochureId: savedId },
+    { headers: PRIVATE_NO_STORE_HEADERS }
+  );
 }

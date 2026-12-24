@@ -5,6 +5,7 @@ vi.mock("@/db", () => ({
 }));
 
 import {
+  isActivityVisibleToUser,
   isNotificationVisibleToUser,
   publishRealtimeDataChange,
   publishRealtimeNotification,
@@ -78,5 +79,36 @@ describe("realtime-bus", () => {
     expect(isNotificationVisibleToUser("", "user-a")).toBe(true);
     expect(isNotificationVisibleToUser("user-owner", "user-owner")).toBe(true);
     expect(isNotificationVisibleToUser("user-owner", "user-other")).toBe(false);
+  });
+
+  it("isActivityVisibleToUser menyembunyikan entitas privat dari user lain", () => {
+    expect(isActivityVisibleToUser("public_catalog", "user-a", "user-a")).toBe(
+      true
+    );
+    expect(isActivityVisibleToUser("public_catalog", "user-a", "user-b")).toBe(
+      false
+    );
+    expect(isActivityVisibleToUser("public_project", "user-a", "user-b")).toBe(
+      false
+    );
+    expect(isActivityVisibleToUser("mcp", "user-a", "user-b")).toBe(false);
+    expect(isActivityVisibleToUser("settings", "user-a", "user-b")).toBe(false);
+    expect(isActivityVisibleToUser("brochure_feature", "user-a", "user-a")).toBe(
+      true
+    );
+    expect(isActivityVisibleToUser("brochure_feature", "user-a", "user-b")).toBe(
+      false
+    );
+    expect(isActivityVisibleToUser("sales_profile", "user-a", "user-a")).toBe(
+      true
+    );
+    expect(isActivityVisibleToUser("sales_profile", "user-a", "user-b")).toBe(
+      false
+    );
+    expect(isActivityVisibleToUser("public_catalog", null, "user-b")).toBe(
+      false
+    );
+    expect(isActivityVisibleToUser("project", "user-a", "user-b")).toBe(true);
+    expect(isActivityVisibleToUser("unit", "user-a", "user-b")).toBe(true);
   });
 });

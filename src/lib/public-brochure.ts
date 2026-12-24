@@ -6,6 +6,7 @@ import {
   photos,
   projectBrochures,
   projects,
+  publicCatalogShares,
   publicProjectShares,
   unitListings,
   user,
@@ -17,6 +18,7 @@ import {
   type BrochureOwnerDefaults,
   brochurePayloadSchema,
   buildDefaultBrochureState,
+  DEFAULT_LOGO_BADGE_COLOR,
   type BrochureState,
 } from "@/lib/brochure/schema";
 import { getHighResUrl } from "@/lib/cloudinary-urls";
@@ -353,9 +355,10 @@ export async function getUserProjectBrochure(
           brandName: ownerDefaults?.brandName ?? "4Dimensi Properti",
           brandTagline: ownerDefaults?.brandTagline ?? "",
           logoUrl: ownerDefaults?.logoUrl ?? null,
-          logoScale: ownerDefaults?.logoScale ?? 100,
-          logoBadgeEnabled: ownerDefaults?.logoBadgeEnabled ?? false,
-          logoBadgeColor: ownerDefaults?.logoBadgeColor ?? "#0F5132",
+          logoScale: ownerDefaults?.logoScale ?? 1,
+          logoBadgeEnabled: ownerDefaults?.logoBadgeEnabled ?? true,
+          logoBadgeColor:
+            ownerDefaults?.logoBadgeColor ?? DEFAULT_LOGO_BADGE_COLOR,
           salesName: profileName || ownerDefaults?.salesName || "",
           whatsappNumber: profilePhone || ownerDefaults?.whatsappNumber || "",
           secondaryPhone: ownerDefaults?.secondaryPhone ?? "",
@@ -434,6 +437,42 @@ export async function getPublicBrochureById(
       shareRow.projectId !== savedRow.projectId ||
       shareRow.hideMaps === true ||
       shareRow.isActive === false
+    ) {
+      effectiveForceHideMaps = true;
+    }
+  } else if (!effectiveForceHideMaps && !validShareId && savedRow.ownerId) {
+    const [lockedShareRows, lockedCatalogRows] = await Promise.all([
+      db
+        .select({ id: publicProjectShares.id })
+        .from(publicProjectShares)
+        .where(
+          and(
+            eq(publicProjectShares.ownerId, savedRow.ownerId),
+            eq(publicProjectShares.projectId, savedRow.projectId),
+            eq(publicProjectShares.isActive, true),
+            eq(publicProjectShares.hideMaps, true)
+          )
+        )
+        .limit(1),
+      db
+        .select({ selectedProjectIds: publicCatalogShares.selectedProjectIds })
+        .from(publicCatalogShares)
+        .where(
+          and(
+            eq(publicCatalogShares.ownerId, savedRow.ownerId),
+            eq(publicCatalogShares.hideMaps, true)
+          )
+        )
+        .limit(50),
+    ]);
+
+    if (
+      lockedShareRows.length > 0 ||
+      lockedCatalogRows.some(
+        (row) =>
+          Array.isArray(row.selectedProjectIds) &&
+          row.selectedProjectIds.includes(savedRow.projectId)
+      )
     ) {
       effectiveForceHideMaps = true;
     }

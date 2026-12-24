@@ -186,7 +186,7 @@ export function PublicUnitCatalog({
                 key={choice.id}
                 type="button"
                 onClick={() => setFilter(choice.id)}
-                className={`bento-chip !min-h-[32px] !px-3 !text-[12px] ${
+                className={`bento-chip dp-pub-motion-btn !min-h-[32px] !px-3 !text-[12px] ${
                   active ? "!font-semibold" : ""
                 }`}
                 aria-pressed={active}
@@ -264,7 +264,7 @@ export function PublicUnitCatalog({
                           href={unitWaHref}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="vk-btn vk-btn--primary dp-catalog-btn flex-1"
+                          className="vk-btn vk-btn--primary dp-catalog-btn dp-pub-motion-btn flex-1"
                         >
                           Tanya Unit
                         </a>
@@ -272,7 +272,7 @@ export function PublicUnitCatalog({
                           <button
                             type="button"
                             onClick={() => openUnitMedia(unit, "floor_plan")}
-                            className="vk-btn dp-catalog-btn shrink-0"
+                            className="vk-btn dp-catalog-btn dp-pub-motion-btn shrink-0"
                           >
                             Denah
                           </button>
@@ -280,7 +280,7 @@ export function PublicUnitCatalog({
                           <button
                             type="button"
                             onClick={() => openUnitMedia(unit, "unit_photo")}
-                            className="vk-btn dp-catalog-btn shrink-0"
+                            className="vk-btn dp-catalog-btn dp-pub-motion-btn shrink-0"
                           >
                             Foto
                           </button>
@@ -292,7 +292,7 @@ export function PublicUnitCatalog({
                           <button
                             type="button"
                             onClick={() => openUnitMedia(unit, "unit_photo")}
-                            className="vk-btn dp-catalog-btn flex-1"
+                            className="vk-btn dp-catalog-btn dp-pub-motion-btn flex-1"
                           >
                             Foto
                           </button>
@@ -300,7 +300,7 @@ export function PublicUnitCatalog({
                         <button
                           type="button"
                           onClick={() => openUnitMedia(unit, "floor_plan")}
-                          className={`vk-btn dp-catalog-btn ${hasPhoto ? "shrink-0" : "flex-1"}`}
+                          className={`vk-btn dp-catalog-btn dp-pub-motion-btn ${hasPhoto ? "shrink-0" : "flex-1"}`}
                         >
                           Lihat Denah
                         </button>
@@ -309,7 +309,7 @@ export function PublicUnitCatalog({
                       <button
                         type="button"
                         onClick={() => openUnitMedia(unit, "unit_photo")}
-                        className="vk-btn dp-catalog-btn flex-1"
+                        className="vk-btn dp-catalog-btn dp-pub-motion-btn flex-1"
                       >
                         Lihat Foto
                       </button>

@@ -1,5 +1,6 @@
 import {
   getRealtimeCursorForUser,
+  isActivityVisibleToUser,
   isNotificationVisibleToUser,
   subscribeRealtimeEvents,
 } from "@/lib/realtime-bus";
@@ -35,7 +36,8 @@ export async function GET(request: Request) {
     start(controller) {
       let lastActivityCursor = initial.activityCursor;
       let lastNotificationCursor = initial.notificationCursor;
-      let lastPushedNotificationId: string | null = null;
+      const pushedNotificationIds = new Set<string>();
+      const MAX_PUSHED_NOTIFICATION_IDS = 64;
       let lastInMemoryDataAt = 0;
       let closed = false;
       let checkingCursor = false;
@@ -60,9 +62,16 @@ export async function GET(request: Request) {
             return;
           }
           if (event.notificationId) {
-            lastPushedNotificationId = event.notificationId;
+            if (pushedNotificationIds.size >= MAX_PUSHED_NOTIFICATION_IDS) {
+              const oldest = pushedNotificationIds.values().next().value;
+              if (oldest) pushedNotificationIds.delete(oldest);
+            }
+            pushedNotificationIds.add(event.notificationId);
           }
           sendEvent("notification", event);
+          return;
+        }
+        if (!isActivityVisibleToUser(event.entityType, event.actorId, userId)) {
           return;
         }
         lastInMemoryDataAt = Date.now();
@@ -81,9 +90,9 @@ export async function GET(request: Request) {
             next.notificationCursor !== lastNotificationCursor
           ) {
             lastNotificationCursor = next.notificationCursor;
+            const cursorId = next.notificationCursor.split(":")[1] ?? "";
             const alreadyPushed = Boolean(
-              lastPushedNotificationId &&
-                next.notificationCursor.endsWith(`:${lastPushedNotificationId}`)
+              cursorId && pushedNotificationIds.has(cursorId)
             );
             if (!alreadyPushed) {
               sendEvent("notification_sync", {
@@ -149,7 +158,8 @@ export async function GET(request: Request) {
   return new Response(stream, {
     headers: {
       "Content-Type": "text/event-stream; charset=utf-8",
-      "Cache-Control": "no-cache, no-transform",
+      "Cache-Control": "private, no-cache, no-store, no-transform",
+      Vary: "Cookie",
       Connection: "keep-alive",
       "X-Accel-Buffering": "no",
     },

@@ -399,6 +399,7 @@ export function UnitBatchBuilder({
       setUploadStatusMsg(
         `${uploadedCount} ${kind === "floor_plan" ? "denah" : "foto unit"} berhasil ditambahkan ke pustaka ${activeProject.name}.`
       );
+      emitRealtimeDataUpdate();
     } catch (error) {
       setAssetsError(
         error instanceof Error
@@ -459,6 +460,7 @@ export function UnitBatchBuilder({
           }))
         );
       }
+      emitRealtimeDataUpdate();
     } catch {
       setAssetsError("Koneksi terputus saat menghapus aset.");
     } finally {

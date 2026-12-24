@@ -5,7 +5,22 @@ interface CacheEntry<T> {
   expiresAt: number;
 }
 
+const MAX_MCP_CACHE_ENTRIES = 500;
 const mcpReadCache = new Map<string, CacheEntry<unknown>>();
+
+function pruneMcpReadCache(now: number): void {
+  if (mcpReadCache.size < MAX_MCP_CACHE_ENTRIES) return;
+  for (const [key, entry] of mcpReadCache.entries()) {
+    if (now >= entry.expiresAt) {
+      mcpReadCache.delete(key);
+    }
+  }
+  while (mcpReadCache.size >= MAX_MCP_CACHE_ENTRIES) {
+    const oldestKey = mcpReadCache.keys().next().value;
+    if (!oldestKey) break;
+    mcpReadCache.delete(oldestKey);
+  }
+}
 
 export function clearMcpReadCache() {
   mcpReadCache.clear();
@@ -22,6 +37,7 @@ export async function getOrSetMcpCache<T>(
     return cached.value;
   }
   const fresh = await loader();
+  pruneMcpReadCache(now);
   mcpReadCache.set(key, { value: fresh, expiresAt: now + ttlMs });
   return fresh;
 }

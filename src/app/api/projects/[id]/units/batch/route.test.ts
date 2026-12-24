@@ -27,6 +27,9 @@ vi.mock("@/lib/project-status", () => ({
 }));
 vi.mock("@/db", () => ({
   db: {
+    insert: () => ({
+      values: () => ({ returning: async () => [{ id: "notif-mock-1" }] }),
+    }),
     transaction: mocks.transaction,
   },
 }));

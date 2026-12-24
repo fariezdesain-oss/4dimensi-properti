@@ -165,7 +165,19 @@ export async function syncActivePushSubscriptionToCurrentUser(): Promise<boolean
   }
 }
 
+export const PUSH_SYNC_SESSION_KEY = "dp_push_synced_v1";
+
+export function clearPushSyncSessionFlag(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(PUSH_SYNC_SESSION_KEY);
+  } catch {
+    // Abaikan bila sessionStorage dibatasi
+  }
+}
+
 export async function detachCurrentDevicePushSubscription(): Promise<void> {
+  clearPushSyncSessionFlag();
   const existing = await getCurrentPushSubscription();
   const endpoint = existing?.endpoint?.trim();
   if (!endpoint) return;

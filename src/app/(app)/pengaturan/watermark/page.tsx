@@ -14,6 +14,7 @@ import {
   OFFLINE_MUTATION_MESSAGE,
   useOnlineStatus,
 } from "@/lib/use-online-status";
+import { emitRealtimeDataUpdate } from "@/lib/use-realtime-sync";
 import { setCachedWatermarkConfig } from "@/lib/watermark-client";
 import {
   DEFAULT_WATERMARK_CONFIG,
@@ -224,6 +225,7 @@ export default function PengaturanWatermarkPage() {
         setLocalLogoPreviewUrl(null);
       }
       setLogoVersion((v) => v + 1);
+      emitRealtimeDataUpdate();
       setStatusMsg(
         data.watermark.enabled
           ? `Pengaturan watermark disimpan (Aktif, Mode ${

@@ -142,14 +142,22 @@ export async function POST(request: Request) {
       summary: `Ekspor satu arah ${projectRows.length} perumahan (${result.updatedRows - 1} baris unit) ke Google Sheet.`,
     });
 
-    return NextResponse.json({
-      ok: true,
-      sheetId: credentials.sheetId,
-      exportedProjects: projectRows.length,
-      exportedRows: result.updatedRows - 1,
-      exportedAt,
-      actorName,
-    });
+    return NextResponse.json(
+      {
+        ok: true,
+        sheetId: credentials.sheetId,
+        exportedProjects: projectRows.length,
+        exportedRows: result.updatedRows - 1,
+        exportedAt,
+        actorName,
+      },
+      {
+        headers: {
+          "Cache-Control": "private, no-store, must-revalidate",
+          Vary: "Cookie",
+        },
+      }
+    );
   } catch (err) {
     if (err instanceof GoogleSheetConfigError) {
       return NextResponse.json(

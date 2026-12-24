@@ -286,6 +286,7 @@ export default function PengaturanPage() {
       }
       setSavedThreshold(data.lowStockThreshold);
       setThresholdInput(String(data.lowStockThreshold));
+      emitRealtimeDataUpdate();
       setThresholdMsg(
         `Ambang stok menipis disimpan (<= ${data.lowStockThreshold} unit).`
       );
@@ -837,7 +838,7 @@ export default function PengaturanPage() {
                     <button
                       type="button"
                       onClick={() => void handleCopyBotEmail()}
-                      className="vk-btn vk-btn--sm shrink-0"
+                      className="vk-btn shrink-0 !min-h-[34px] !px-2.5 !text-[12px]"
                     >
                       {copiedBotEmail ? (
                         <Check aria-hidden="true" />
@@ -864,7 +865,7 @@ export default function PengaturanPage() {
                     value={sheetInput}
                     onChange={(e) => setSheetInput(e.target.value)}
                     placeholder="https://docs.google.com/spreadsheets/d/..."
-                    className="vk-input flex-1 min-w-0"
+                    className="bento-input flex-1 min-w-0"
                   />
                   <button
                     type="submit"

@@ -187,7 +187,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
         <button
           type="button"
           onClick={resetFilters}
-          className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-[13.5px] font-semibold cursor-pointer ${
+          className={`dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-[13.5px] font-semibold cursor-pointer ${
             isObsidian
               ? "bg-[#D9A85B] text-[#12110F] hover:bg-[#E5B86E]"
               : "bg-[#0F5132] text-white hover:bg-[#14532D]"
@@ -246,7 +246,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                   href={contactWaHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#0F5132] px-3 text-[12.5px] font-semibold text-white hover:bg-[#14532D]"
+                  className="dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#0F5132] px-3 text-[12.5px] font-semibold text-white hover:bg-[#14532D]"
                 >
                   <MessageCircle size={14} aria-hidden="true" />
                   <span>WhatsApp</span>
@@ -291,7 +291,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                     );
                   }
                 }}
-                className={`min-h-[40px] rounded-xl border px-3.5 text-[13px] font-semibold transition cursor-pointer ${
+                className={`dp-pub-motion-btn min-h-[40px] rounded-xl border px-3.5 text-[13px] font-semibold cursor-pointer ${
                   active
                     ? "border-[#0F5132] bg-[#0F5132] text-white"
                     : "border-[#DDD6C9] dark:border-white/15 bg-white dark:bg-[#1A1815] text-[#171412] dark:text-[#F5F2EC]"
@@ -367,14 +367,14 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                   <div className="flex flex-row-reverse sm:flex-row flex-wrap gap-2 pt-1">
                     <Link
                       href={getDetailHref(featuredItem, catalog.catalogId)}
-                      className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-xl bg-[#0F5132] px-4 text-[14px] font-semibold text-white hover:bg-[#14532D]"
+                      className="dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[44px] flex-1 items-center justify-center rounded-xl bg-[#0F5132] px-4 text-[14px] font-semibold text-white hover:bg-[#14532D]"
                     >
                       Lihat Detail
                     </Link>
                     {getBrochureHref(featuredItem, catalog.catalogId) ? (
                       <Link
                         href={getBrochureHref(featuredItem, catalog.catalogId)!}
-                        className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#DDD6C9] dark:border-white/15 px-4 text-[14px] font-semibold text-[#171412] dark:text-[#F5F2EC] hover:bg-[#F5F1EA] dark:hover:bg-white/5"
+                        className="dp-pub-motion-btn inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#DDD6C9] dark:border-white/15 px-4 text-[14px] font-semibold text-[#171412] dark:text-[#F5F2EC] hover:bg-[#F5F1EA] dark:hover:bg-white/5"
                       >
                         <FileText size={15} aria-hidden="true" />
                         <span>Brosur</span>
@@ -431,14 +431,14 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                     <div className="flex flex-row-reverse sm:flex-row items-center gap-2">
                       <Link
                         href={getDetailHref(item, catalog.catalogId)}
-                        className="inline-flex min-h-[42px] flex-1 items-center justify-center rounded-xl bg-[#0F5132] px-3.5 text-[13.5px] font-semibold text-white hover:bg-[#14532D]"
+                        className="dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[42px] flex-1 items-center justify-center rounded-xl bg-[#0F5132] px-3.5 text-[13.5px] font-semibold text-white hover:bg-[#14532D]"
                       >
                         Detail
                       </Link>
                       {getBrochureHref(item, catalog.catalogId) ? (
                         <Link
                           href={getBrochureHref(item, catalog.catalogId)!}
-                          className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#DDD6C9] dark:border-white/15 px-3.5 text-[13.5px] font-semibold text-[#171412] dark:text-[#F5F2EC] hover:bg-[#F5F1EA] dark:hover:bg-white/5"
+                          className="dp-pub-motion-btn inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#DDD6C9] dark:border-white/15 px-3.5 text-[13.5px] font-semibold text-[#171412] dark:text-[#F5F2EC] hover:bg-[#F5F1EA] dark:hover:bg-white/5"
                         >
                           <FileText size={14} aria-hidden="true" />
                           <span>Brosur</span>
@@ -502,7 +502,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                 href={contactWaHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#D9A85B] px-4 text-[13.5px] font-bold text-[#12110F] hover:bg-[#E5B86E]"
+                className="dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#D9A85B] px-4 text-[13.5px] font-bold text-[#12110F] hover:bg-[#E5B86E]"
               >
                 <MessageCircle size={15} aria-hidden="true" />
                 <span>Hubungi WhatsApp</span>
@@ -546,7 +546,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                     );
                   }
                 }}
-                className={`min-h-[42px] rounded-xl border px-3.5 text-[13px] font-semibold cursor-pointer transition ${
+                className={`dp-pub-motion-btn min-h-[42px] rounded-xl border px-3.5 text-[13px] font-semibold cursor-pointer ${
                   active
                     ? "border-[#D9A85B] bg-[#D9A85B] text-[#12110F]"
                     : "border-[#352F26] bg-[#1A1814] text-[#F5F2EC] hover:border-[#D9A85B]/60"
@@ -616,14 +616,14 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                   <div className="flex flex-row-reverse sm:flex-row items-center gap-2 pt-1">
                     <Link
                       href={getDetailHref(item, catalog.catalogId)}
-                      className="inline-flex min-h-[42px] flex-1 items-center justify-center rounded-xl bg-[#D9A85B] px-3 text-[13.5px] font-bold text-[#12110F] hover:bg-[#E5B86E]"
+                      className="dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[42px] flex-1 items-center justify-center rounded-xl bg-[#D9A85B] px-3 text-[13.5px] font-bold text-[#12110F] hover:bg-[#E5B86E]"
                     >
                       Detail
                     </Link>
                     {getBrochureHref(item, catalog.catalogId) ? (
                       <Link
                         href={getBrochureHref(item, catalog.catalogId)!}
-                        className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#3E372D] px-3 text-[13.5px] font-semibold text-[#F5F2EC] hover:border-[#D9A85B]/70"
+                        className="dp-pub-motion-btn inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#3E372D] px-3 text-[13.5px] font-semibold text-[#F5F2EC] hover:border-[#D9A85B]/70"
                       >
                         <FileText size={14} aria-hidden="true" />
                         <span>Brosur</span>
@@ -663,7 +663,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                 href={contactWaHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#0F5132] px-4 text-[13px] font-semibold text-white hover:bg-[#14532D]"
+                className="dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#0F5132] px-4 text-[13px] font-semibold text-white hover:bg-[#14532D]"
               >
                 <MessageCircle size={14} aria-hidden="true" />
                 <span>Tanya {catalog.salesContact?.salesName ?? "Sales"}</span>
@@ -720,7 +720,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                         toggleCatalogHousingType(prev, t)
                       )
                     }
-                    className={`min-h-[40px] flex-1 rounded-xl border px-3 text-[13px] font-semibold transition cursor-pointer ${
+                    className={`dp-pub-motion-btn min-h-[40px] flex-1 rounded-xl border px-3 text-[13px] font-semibold cursor-pointer ${
                       active
                         ? "border-[#0F5132] bg-[#0F5132] text-white"
                         : "border-[#DDD6C9] dark:border-white/15 bg-white dark:bg-[#1A1815] text-[#171412] dark:text-[#F5F2EC]"
@@ -824,7 +824,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                   <div className="flex flex-row-reverse sm:flex-row items-center gap-1.5 md:w-full">
                     <Link
                       href={getDetailHref(item, catalog.catalogId)}
-                      className={`inline-flex min-h-[40px] items-center justify-center rounded-xl bg-[#0F5132] text-[13px] font-semibold text-white hover:bg-[#14532D] ${
+                      className={`dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[40px] items-center justify-center rounded-xl bg-[#0F5132] text-[13px] font-semibold text-white hover:bg-[#14532D] ${
                         getBrochureHref(item, catalog.catalogId)
                           ? "px-3.5 md:flex-1"
                           : "min-w-[112px] px-5 md:min-w-0 md:px-3.5 md:flex-1"
@@ -835,7 +835,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                     {getBrochureHref(item, catalog.catalogId) ? (
                       <Link
                         href={getBrochureHref(item, catalog.catalogId)!}
-                        className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border border-[#D4DAD6] dark:border-white/15 px-3 text-[13px] font-semibold text-[#171412] dark:text-[#F5F2EC]"
+                        className="dp-pub-motion-btn inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border border-[#D4DAD6] dark:border-white/15 px-3 text-[13px] font-semibold text-[#171412] dark:text-[#F5F2EC]"
                       >
                         <FileText size={14} aria-hidden="true" />
                         <span>Brosur</span>
@@ -895,7 +895,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                     );
                   }
                 }}
-                className={`min-h-[38px] rounded-full border px-4 text-[13px] font-semibold cursor-pointer ${
+                className={`dp-pub-motion-btn min-h-[38px] rounded-full border px-4 text-[13px] font-semibold cursor-pointer ${
                   active
                     ? "border-[#171412] bg-[#171412] text-[#FAF8F5] dark:border-[#E6BC73] dark:bg-[#E6BC73] dark:text-[#11100E]"
                     : "border-[#CFC4B1] dark:border-white/15 text-[#171412] dark:text-[#F5F2EC]"
@@ -910,7 +910,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               href={contactWaHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#0F5132] px-4 text-[13px] font-semibold text-white hover:bg-[#14532D]"
+              className="dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#0F5132] px-4 text-[13px] font-semibold text-white hover:bg-[#14532D]"
             >
               <MessageCircle size={14} aria-hidden="true" />
               <span>Hubungi Sales</span>
@@ -984,7 +984,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                     <div className="flex flex-row-reverse sm:flex-row flex-wrap gap-2 pt-2">
                       <Link
                         href={getDetailHref(item, catalog.catalogId)}
-                        className={`inline-flex min-h-[42px] items-center justify-center rounded-xl bg-[#171412] dark:bg-[#E6BC73] px-5 text-[13.5px] font-semibold text-white dark:text-[#11100E] ${
+                        className={`dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[42px] items-center justify-center rounded-xl bg-[#171412] dark:bg-[#E6BC73] px-5 text-[13.5px] font-semibold text-white dark:text-[#11100E] ${
                           getBrochureHref(item, catalog.catalogId)
                             ? ""
                             : "w-full sm:w-auto sm:min-w-[168px]"
@@ -995,7 +995,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                       {getBrochureHref(item, catalog.catalogId) ? (
                         <Link
                           href={getBrochureHref(item, catalog.catalogId)!}
-                          className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#C9BFA9] dark:border-white/20 px-4 text-[13.5px] font-semibold text-[#171412] dark:text-[#F5F2EC]"
+                          className="dp-pub-motion-btn inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#C9BFA9] dark:border-white/20 px-4 text-[13.5px] font-semibold text-[#171412] dark:text-[#F5F2EC]"
                         >
                           <FileText size={14} aria-hidden="true" />
                           <span>Brosur</span>
@@ -1055,7 +1055,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                   href={contactWaHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-white px-4 text-[13.5px] font-bold text-[#0F5132] hover:bg-[#ECFDF5]"
+                  className="dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-white px-4 text-[13.5px] font-bold text-[#0F5132] hover:bg-[#ECFDF5]"
                 >
                   <MessageCircle size={15} aria-hidden="true" />
                   <span>Chat WhatsApp</span>
@@ -1127,7 +1127,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                     );
                   }
                 }}
-                className={`min-h-[40px] rounded-xl border px-3.5 text-[13px] font-semibold transition cursor-pointer ${
+                className={`dp-pub-motion-btn min-h-[40px] rounded-xl border px-3.5 text-[13px] font-semibold cursor-pointer ${
                   active
                     ? "border-[#0F5132] bg-[#0F5132] text-white"
                     : "border-[#DDD6C9] dark:border-white/15 bg-white dark:bg-[#1A1815] text-[#171412] dark:text-[#F5F2EC]"
@@ -1197,14 +1197,14 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                   <div className="flex flex-row-reverse sm:flex-row items-center gap-1.5 pt-1">
                     <Link
                       href={getDetailHref(item, catalog.catalogId)}
-                      className="inline-flex min-h-[40px] flex-1 items-center justify-center rounded-xl bg-[#0F5132] px-3 text-[13px] font-semibold text-white hover:bg-[#14532D]"
+                      className="dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[40px] flex-1 items-center justify-center rounded-xl bg-[#0F5132] px-3 text-[13px] font-semibold text-white hover:bg-[#14532D]"
                     >
                       Detail
                     </Link>
                     {getBrochureHref(item, catalog.catalogId) ? (
                       <Link
                         href={getBrochureHref(item, catalog.catalogId)!}
-                        className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border border-[#DED8CE] dark:border-white/15 px-3 text-[13px] font-semibold text-[#171412] dark:text-[#F5F2EC]"
+                        className="dp-pub-motion-btn inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border border-[#DED8CE] dark:border-white/15 px-3 text-[13px] font-semibold text-[#171412] dark:text-[#F5F2EC]"
                       >
                         <FileText size={14} aria-hidden="true" />
                         <span>Brosur</span>
@@ -1270,7 +1270,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                   );
                 }
               }}
-              className={`min-h-[42px] rounded-full border px-4 text-[13px] font-semibold transition cursor-pointer ${
+              className={`dp-pub-motion-btn min-h-[42px] rounded-full border px-4 text-[13px] font-semibold cursor-pointer ${
                 active
                   ? "border-[#8A5A1E] bg-[#8A5A1E] text-white"
                   : "border-[#E0D5C2] dark:border-white/15 bg-white dark:bg-[#1A1815] text-[#171412] dark:text-[#F5F2EC] hover:border-[#8A5A1E]/60"
@@ -1355,14 +1355,14 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                   <div className="mt-auto flex flex-row-reverse sm:flex-row flex-nowrap items-center gap-2 pt-1">
                     <Link
                       href={getDetailHref(item, catalog.catalogId)}
-                      className="inline-flex min-h-[42px] flex-1 items-center justify-center rounded-xl bg-[#0F5132] px-3.5 text-[13.5px] font-semibold text-white hover:bg-[#14532D]"
+                      className="dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[42px] flex-1 items-center justify-center rounded-xl bg-[#0F5132] px-3.5 text-[13.5px] font-semibold text-white hover:bg-[#14532D]"
                     >
                       Detail
                     </Link>
                     {getBrochureHref(item, catalog.catalogId) ? (
                       <Link
                         href={getBrochureHref(item, catalog.catalogId)!}
-                        className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#DFD3BF] dark:border-white/15 px-3.5 text-[13.5px] font-semibold text-[#171412] dark:text-[#F5F2EC]"
+                        className="dp-pub-motion-btn inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#DFD3BF] dark:border-white/15 px-3.5 text-[13.5px] font-semibold text-[#171412] dark:text-[#F5F2EC]"
                       >
                         <FileText size={14} aria-hidden="true" />
                         <span>Brosur</span>
@@ -1374,7 +1374,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                         target="_blank"
                         rel="noopener noreferrer"
                         aria-label={`Tanya ${item.name} lewat WhatsApp`}
-                        className="inline-flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl bg-[#8A5A1E] px-3 text-white hover:bg-[#734A17]"
+                        className="dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl bg-[#8A5A1E] px-3 text-white hover:bg-[#734A17]"
                       >
                         <MessageCircle size={16} aria-hidden="true" />
                       </a>

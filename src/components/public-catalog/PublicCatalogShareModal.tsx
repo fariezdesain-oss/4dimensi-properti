@@ -636,7 +636,9 @@ export function PublicCatalogShareModal({
     <AccessibleModal
       open={open}
       onClose={() => {
-        if (!saving && !deletingId) onClose();
+        if (!saving && !deletingId && !savingRenameId && !togglingMapsId) {
+          onClose();
+        }
       }}
       title={modalTitle}
       maxWidth="820px"
@@ -853,6 +855,8 @@ export function PublicCatalogShareModal({
                               onKeyDown={(e) => {
                                 if (e.key === "Escape") {
                                   e.preventDefault();
+                                  e.stopPropagation();
+                                  e.nativeEvent.stopImmediatePropagation();
                                   cancelRename();
                                 }
                               }}

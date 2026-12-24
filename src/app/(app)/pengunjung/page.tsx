@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ChevronDown,
   Globe,
@@ -105,10 +105,17 @@ export default function PengunjungPage() {
   const [report, setReport] = useState<OwnerVisitorReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const seqRef = useRef(0);
 
   const loadVisitors = useCallback(
     async (options?: { silent?: boolean }) => {
       const silent = options?.silent ?? false;
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+      const seq = ++seqRef.current;
+
       if (!silent) {
         setLoading(true);
         setErrorMsg(null);
@@ -129,10 +136,13 @@ export default function PengunjungPage() {
         const res = await fetch(`/api/visitors?${params.toString()}`, {
           cache: "no-store",
           credentials: "include",
+          signal: controller.signal,
         });
+        if (seq !== seqRef.current) return;
         const data = (await res.json()) as OwnerVisitorReport & {
           error?: string;
         };
+        if (seq !== seqRef.current) return;
         if (!res.ok) {
           if (!silent) {
             setErrorMsg(data.error ?? "Gagal memuat data pengunjung.");
@@ -141,14 +151,16 @@ export default function PengunjungPage() {
         }
         setReport(data);
         setErrorMsg(null);
-      } catch {
+      } catch (err) {
+        if ((err as { name?: string })?.name === "AbortError") return;
+        if (seq !== seqRef.current) return;
         if (!silent) {
           setErrorMsg(
             "Koneksi terputus saat memuat data pengunjung. Silakan coba lagi."
           );
         }
       } finally {
-        if (!silent) {
+        if (!silent && seq === seqRef.current) {
           setLoading(false);
         }
       }
@@ -160,7 +172,10 @@ export default function PengunjungPage() {
     const timer = window.setTimeout(() => {
       void loadVisitors();
     }, 0);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      abortRef.current?.abort();
+    };
   }, [loadVisitors]);
 
   useRealtimeSync(() => loadVisitors({ silent: true }), {

@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db";
@@ -186,6 +186,28 @@ export async function PUT(
       return { status: "project_not_found" as const };
     }
 
+    const requestedUnitIds = Array.from(
+      new Set(
+        [unitListingId, ...payments.map((p) => p.unitListingId)].filter(
+          (value): value is string => Boolean(value)
+        )
+      )
+    );
+    if (requestedUnitIds.length > 0) {
+      const foundUnits = await tx
+        .select({ id: unitListings.id })
+        .from(unitListings)
+        .where(
+          and(
+            eq(unitListings.projectId, projectId),
+            inArray(unitListings.id, requestedUnitIds)
+          )
+        );
+      if (foundUnits.length !== requestedUnitIds.length) {
+        return { status: "unit_not_found" as const };
+      }
+    }
+
     if (replaceAll) {
       await tx
         .delete(paymentOptions)
@@ -255,6 +277,12 @@ export async function PUT(
   if (result.status === "project_not_found") {
     return NextResponse.json(
       { error: "Perumahan tidak ditemukan." },
+      { status: 404 }
+    );
+  }
+  if (result.status === "unit_not_found") {
+    return NextResponse.json(
+      { error: "Salah satu unit yang dipilih tidak ditemukan pada perumahan ini." },
       { status: 404 }
     );
   }

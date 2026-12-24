@@ -350,75 +350,80 @@ export async function recordPublicLinkVisit(
       )
     : eq(publicLinkVisits.visitorKey, identity.visitorKey);
 
-  const [existing] = await db
-    .select({ id: publicLinkVisits.id })
-    .from(publicLinkVisits)
-    .where(
-      and(
-        eq(publicLinkVisits.ownerId, ownerId),
-        eq(publicLinkVisits.targetKey, targetKey),
-        eq(publicLinkVisits.visitDate, visitDate),
-        duplicateCondition
-      )
-    )
-    .limit(1);
+  return await db.transaction(async (tx) => {
+    const lockKey = `visit:${ownerId}:${targetKey}:${visitDate}:${identity.ipHash}`;
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${lockKey}))`);
 
-  if (existing) {
-    await db
-      .update(publicLinkVisits)
-      .set({
-        hitCount: sql`${publicLinkVisits.hitCount} + 1`,
+    const [existing] = await tx
+      .select({ id: publicLinkVisits.id })
+      .from(publicLinkVisits)
+      .where(
+        and(
+          eq(publicLinkVisits.ownerId, ownerId),
+          eq(publicLinkVisits.targetKey, targetKey),
+          eq(publicLinkVisits.visitDate, visitDate),
+          duplicateCondition
+        )
+      )
+      .limit(1);
+
+    if (existing) {
+      await tx
+        .update(publicLinkVisits)
+        .set({
+          hitCount: sql`${publicLinkVisits.hitCount} + 1`,
+          lastVisitedAt: now,
+        })
+        .where(eq(publicLinkVisits.id, existing.id));
+
+      return { recorded: false, deduplicated: true };
+    }
+
+    const [inserted] = await tx
+      .insert(publicLinkVisits)
+      .values({
+        ownerId,
+        linkType: input.linkType,
+        catalogShareId,
+        projectShareId,
+        projectId,
+        targetKey,
+        linkLabelSnapshot,
+        visitDate,
+        visitorKey: identity.visitorKey,
+        ipHash: identity.ipHash,
+        ipMasked: identity.ipMasked,
+        uaSignature: identity.uaSignature,
+        deviceType: identity.deviceType,
+        osName: identity.osName,
+        browserName: identity.browserName,
+        hitCount: 1,
+        firstVisitedAt: now,
         lastVisitedAt: now,
       })
-      .where(eq(publicLinkVisits.id, existing.id));
+      .onConflictDoUpdate({
+        target: [
+          publicLinkVisits.ownerId,
+          publicLinkVisits.targetKey,
+          publicLinkVisits.visitDate,
+          publicLinkVisits.visitorKey,
+        ],
+        set: {
+          hitCount: sql`${publicLinkVisits.hitCount} + 1`,
+          lastVisitedAt: now,
+        },
+      })
+      .returning({
+        id: publicLinkVisits.id,
+        hitCount: publicLinkVisits.hitCount,
+      });
 
-    return { recorded: false, deduplicated: true };
-  }
-
-  const [inserted] = await db
-    .insert(publicLinkVisits)
-    .values({
-      ownerId,
-      linkType: input.linkType,
-      catalogShareId,
-      projectShareId,
-      projectId,
-      targetKey,
-      linkLabelSnapshot,
-      visitDate,
-      visitorKey: identity.visitorKey,
-      ipHash: identity.ipHash,
-      ipMasked: identity.ipMasked,
-      uaSignature: identity.uaSignature,
-      deviceType: identity.deviceType,
-      osName: identity.osName,
-      browserName: identity.browserName,
-      hitCount: 1,
-      firstVisitedAt: now,
-      lastVisitedAt: now,
-    })
-    .onConflictDoUpdate({
-      target: [
-        publicLinkVisits.ownerId,
-        publicLinkVisits.targetKey,
-        publicLinkVisits.visitDate,
-        publicLinkVisits.visitorKey,
-      ],
-      set: {
-        hitCount: sql`${publicLinkVisits.hitCount} + 1`,
-        lastVisitedAt: now,
-      },
-    })
-    .returning({
-      id: publicLinkVisits.id,
-      hitCount: publicLinkVisits.hitCount,
-    });
-
-  const wasNewInsert = (inserted?.hitCount ?? 1) === 1;
-  return {
-    recorded: wasNewInsert,
-    deduplicated: !wasNewInsert,
-  };
+    const wasNewInsert = (inserted?.hitCount ?? 1) === 1;
+    return {
+      recorded: wasNewInsert,
+      deduplicated: !wasNewInsert,
+    };
+  });
 }
 
 export async function getOwnerVisitorReport(options: {

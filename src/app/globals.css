@@ -46,6 +46,7 @@
   --vk-shadow-1: 0 1px 2px rgba(23, 20, 18, 0.05);
   --vk-shadow-2: 0 10px 26px rgba(23, 20, 18, 0.08);
   --vk-shadow-modal: 0 24px 56px rgba(23, 20, 18, 0.18);
+  --dp-ease-snappy: cubic-bezier(0.22, 1, 0.36, 1);
   --vk-font-display: var(--font-display), "Fraunces", Georgia, serif;
   --vk-font-body: var(--font-body), "Plus Jakarta Sans", system-ui, sans-serif;
   --vk-font-mono: var(--font-mono), "IBM Plex Mono", ui-monospace, monospace;
@@ -1991,13 +1992,11 @@ html[data-theme="dark"] .vk-mobile-fab:hover:not(:disabled) {
   text-decoration: none;
   cursor: pointer;
   user-select: none;
+  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   transition:
-    background-color 140ms ease,
-    border-color 140ms ease,
-    color 140ms ease,
-    transform 110ms var(--vk-ease-tactile),
-    box-shadow 140ms ease;
+    transform 240ms var(--dp-ease-snappy),
+    opacity 200ms var(--dp-ease-snappy);
 }
 
 html[data-theme="dark"] .dp-pub-btn {
@@ -2010,6 +2009,7 @@ html[data-theme="dark"] .dp-pub-btn {
   width: 16px;
   height: 16px;
   flex: none;
+  transition: transform 220ms var(--dp-ease-snappy);
 }
 
 .dp-pub-btn:hover:not(:disabled) {
@@ -2020,10 +2020,6 @@ html[data-theme="dark"] .dp-pub-btn {
 html[data-theme="dark"] .dp-pub-btn:hover:not(:disabled) {
   background: #2A2723;
   border-color: #4A443C;
-}
-
-.dp-pub-btn:active:not(:disabled) {
-  transform: scale(0.98);
 }
 
 .dp-pub-btn:focus-visible {
@@ -2139,6 +2135,116 @@ html[data-theme="dark"] .dp-pub-btn--outline-green:hover:not(:disabled) {
   background: rgba(110, 231, 183, 0.12);
   border-color: #6EE7B7;
 }
+
+.dp-pub-motion-btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 240ms var(--dp-ease-snappy),
+    opacity 200ms var(--dp-ease-snappy);
+}
+
+.dp-pub-motion-btn svg {
+  transition: transform 220ms var(--dp-ease-snappy);
+}
+
+.dp-pub-motion-btn:disabled {
+  transform: none;
+}
+
+.dp-pub-sheen {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.dp-pub-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.26) 50%,
+    transparent 80%
+  );
+  transform: translate3d(-120%, 0, 0);
+  opacity: 0;
+  transition:
+    transform 420ms var(--dp-ease-snappy),
+    opacity 180ms var(--dp-ease-snappy);
+}
+
+[data-dp-ripple-rel="1"] {
+  position: relative;
+}
+
+[data-dp-ripple-clip="1"] {
+  overflow: hidden;
+}
+
+.dp-pub-ripple-wave {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 9999px;
+  background: currentColor;
+  transform: scale(0);
+  opacity: 0.24;
+  will-change: transform, opacity;
+  animation: dp-pub-ripple-expand 420ms var(--dp-ease-snappy) forwards;
+}
+
+@keyframes dp-pub-ripple-expand {
+  from {
+    transform: scale(0);
+    opacity: 0.24;
+  }
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dp-pub-btn:hover:not(:disabled),
+  .dp-pub-motion-btn:hover:not(:disabled) {
+    transform: translate3d(0, -1.5px, 0) scale(1.025);
+    transition-duration: 180ms;
+  }
+  .dp-pub-btn:hover:not(:disabled) svg,
+  .dp-pub-motion-btn:hover:not(:disabled) svg {
+    transform: scale(1.12) rotate(-4deg);
+  }
+  .dp-pub-icon-right:hover:not(:disabled) svg {
+    transform: translate3d(3.5px, 0, 0);
+  }
+  .dp-pub-icon-left:hover:not(:disabled) svg {
+    transform: translate3d(-3.5px, 0, 0);
+  }
+  .dp-pub-icon-diag:hover:not(:disabled) svg {
+    transform: translate3d(2px, -2px, 0);
+  }
+  .dp-pub-icon-spin:hover:not(:disabled) svg {
+    transform: rotate(45deg);
+  }
+  .dp-pub-sheen:hover:not(:disabled)::after {
+    transform: translate3d(120%, 0, 0);
+    opacity: 1;
+  }
+}
+
+.dp-pub-btn:active:not(:disabled),
+.dp-pub-motion-btn:active:not(:disabled) {
+  transform: translate3d(0, 1px, 0) scale(0.95);
+  transition-duration: 70ms;
+}
+
+.dp-pub-btn:active:not(:disabled) svg,
+.dp-pub-motion-btn:active:not(:disabled) svg {
+  transform: scale(0.92);
+  transition-duration: 70ms;
+}
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2147,22 +2253,35 @@ html[data-theme="dark"] .dp-pub-btn--outline-green:hover:not(:disabled) {
   .bento-media img,
   .vk-btn,
   .dp-pub-btn,
+  .dp-pub-btn svg,
+  .dp-pub-motion-btn,
+  .dp-pub-motion-btn svg,
   .bento-chip,
   .bento-nav-item,
   .dp-tab {
-    transition: none;
+    transition: none !important;
+  }
+  .dp-pub-sheen::after,
+  .dp-pub-ripple-wave {
+    display: none !important;
   }
   .vk-btn:hover:not(:disabled),
   .vk-btn:active:not(:disabled),
   .dp-pub-btn:hover:not(:disabled),
   .dp-pub-btn:active:not(:disabled),
+  .dp-pub-btn:hover:not(:disabled) svg,
+  .dp-pub-btn:active:not(:disabled) svg,
+  .dp-pub-motion-btn:hover:not(:disabled),
+  .dp-pub-motion-btn:active:not(:disabled),
+  .dp-pub-motion-btn:hover:not(:disabled) svg,
+  .dp-pub-motion-btn:active:not(:disabled) svg,
   .bento-chip:active,
   .bento-nav-item:active,
   .dp-tab:active,
   .bento-tile[data-vk-spotlight]:hover,
   .bento-tile[data-vk-spotlight]:hover .bento-media img,
   .vk-card:hover {
-    transform: none;
+    transform: none !important;
   }
 }
 

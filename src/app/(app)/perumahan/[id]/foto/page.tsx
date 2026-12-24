@@ -85,6 +85,7 @@ export default function FotoPerumahanPage() {
   const [queue, setQueue] = useState<QueueEntry[]>([]);
 
   const [loading, setLoading] = useState(true);
+  const [mutating, setMutating] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -528,6 +529,7 @@ export default function FotoPerumahanPage() {
   }
 
   async function handleSetCover(photoId: string) {
+    if (mutating) return;
     setStatusError(null);
     setSuccessMsg(null);
     if (!isOnline) {
@@ -538,48 +540,56 @@ export default function FotoPerumahanPage() {
     if (targetIndex < 0) return;
     const target = photos[targetIndex];
 
-    if (target.source === "unit_asset") {
-      const promoted = await promoteUnitAssetPhoto(target, targetIndex, true);
-      if (!promoted) {
-        setStatusError("Gagal menjadikan foto unit sebagai sampul. Periksa koneksi lalu coba lagi.");
+    setMutating(true);
+    try {
+      if (target.source === "unit_asset") {
+        const promoted = await promoteUnitAssetPhoto(target, targetIndex, true);
+        if (!promoted) {
+          setStatusError("Gagal menjadikan foto unit sebagai sampul. Periksa koneksi lalu coba lagi.");
+          return;
+        }
+        setPhotos((prev) =>
+          prev.map((p, idx) => {
+            if (idx === targetIndex) return promoted;
+            if (!p.unitListingId) return { ...p, isCover: false };
+            return p;
+          })
+        );
+        setSuccessMsg(`Foto urutan #${targetIndex + 1} dijadikan sampul.`);
+        emitRealtimeDataUpdate();
         return;
       }
+
+      if (UUID_RE.test(projectId) && UUID_RE.test(photoId)) {
+        const res = await fetch(`/api/photos/${photoId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ isCover: true }),
+        });
+        if (!res.ok) {
+          setStatusError("Gagal menjadikan foto sampul. Periksa koneksi lalu coba lagi.");
+          return;
+        }
+      }
+
       setPhotos((prev) =>
-        prev.map((p, idx) => {
-          if (idx === targetIndex) return promoted;
-          if (!p.unitListingId) return { ...p, isCover: false };
-          return p;
+        prev.map((p) => {
+          const sameScope = p.unitListingId === target.unitListingId;
+          if (!sameScope) return p;
+          return { ...p, isCover: p.id === photoId };
         })
       );
-      setSuccessMsg(`Foto urutan #${targetIndex + 1} dijadikan sampul.`);
       emitRealtimeDataUpdate();
-      return;
+      setSuccessMsg(`Foto urutan #${targetIndex + 1} dijadikan sampul.`);
+    } catch {
+      setStatusError("Koneksi terputus saat menyimpan perubahan foto. Silakan coba lagi.");
+    } finally {
+      setMutating(false);
     }
-
-    if (UUID_RE.test(projectId) && UUID_RE.test(photoId)) {
-      const res = await fetch(`/api/photos/${photoId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isCover: true }),
-      });
-      if (!res.ok) {
-        setStatusError("Gagal menjadikan foto sampul. Periksa koneksi lalu coba lagi.");
-        return;
-      }
-    }
-
-    setPhotos((prev) =>
-      prev.map((p) => {
-        const sameScope = p.unitListingId === target.unitListingId;
-        if (!sameScope) return p;
-        return { ...p, isCover: p.id === photoId };
-      })
-    );
-    emitRealtimeDataUpdate();
-    setSuccessMsg(`Foto urutan #${targetIndex + 1} dijadikan sampul.`);
   }
 
   async function handleMovePhoto(index: number, direction: -1 | 1) {
+    if (mutating) return;
     const targetIndex = index + direction;
     if (index < 0 || targetIndex < 0 || targetIndex >= photos.length) {
       return;
@@ -594,47 +604,54 @@ export default function FotoPerumahanPage() {
     let current = next[index];
     let swapped = next[targetIndex];
 
-    if (UUID_RE.test(projectId)) {
-      const updateItemOrder = async (item: PhotoItem, newOrder: number): Promise<PhotoItem | null> => {
-        if (item.source === "unit_asset") {
-          return promoteUnitAssetPhoto(item, newOrder);
-        }
-        if (UUID_RE.test(item.id)) {
-          const res = await fetch(`/api/photos/${item.id}`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ sortOrder: newOrder }),
-          });
-          if (!res.ok) return null;
-        }
-        return { ...item, sortOrder: newOrder };
-      };
+    setMutating(true);
+    try {
+      if (UUID_RE.test(projectId)) {
+        const updateItemOrder = async (item: PhotoItem, newOrder: number): Promise<PhotoItem | null> => {
+          if (item.source === "unit_asset") {
+            return promoteUnitAssetPhoto(item, newOrder);
+          }
+          if (UUID_RE.test(item.id)) {
+            const res = await fetch(`/api/photos/${item.id}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ sortOrder: newOrder }),
+            });
+            if (!res.ok) return null;
+          }
+          return { ...item, sortOrder: newOrder };
+        };
 
-      const [updatedCurrent, updatedSwapped] = await Promise.all([
-        updateItemOrder(current, targetIndex),
-        updateItemOrder(swapped, index),
-      ]);
-      if (!updatedCurrent || !updatedSwapped) {
-        setStatusError("Gagal menyimpan urutan foto baru ke server.");
-        return;
+        const [updatedCurrent, updatedSwapped] = await Promise.all([
+          updateItemOrder(current, targetIndex),
+          updateItemOrder(swapped, index),
+        ]);
+        if (!updatedCurrent || !updatedSwapped) {
+          setStatusError("Gagal menyimpan urutan foto baru ke server.");
+          return;
+        }
+        current = updatedCurrent;
+        swapped = updatedSwapped;
+      } else {
+        current = { ...current, sortOrder: targetIndex };
+        swapped = { ...swapped, sortOrder: index };
       }
-      current = updatedCurrent;
-      swapped = updatedSwapped;
-    } else {
-      current = { ...current, sortOrder: targetIndex };
-      swapped = { ...swapped, sortOrder: index };
+
+      next[index] = swapped;
+      next[targetIndex] = current;
+
+      setPhotos(next);
+      emitRealtimeDataUpdate();
+      setSuccessMsg("Urutan foto berhasil diperbarui.");
+    } catch {
+      setStatusError("Koneksi terputus saat menyimpan perubahan foto. Silakan coba lagi.");
+    } finally {
+      setMutating(false);
     }
-
-    next[index] = swapped;
-    next[targetIndex] = current;
-
-    setPhotos(next);
-    emitRealtimeDataUpdate();
-    setSuccessMsg("Urutan foto berhasil diperbarui.");
   }
 
   async function handleConfirmDelete() {
-    if (!deleteTarget) return;
+    if (!deleteTarget || mutating) return;
     setStatusError(null);
     if (!isOnline) {
       setStatusError(OFFLINE_MUTATION_MESSAGE);
@@ -642,37 +659,44 @@ export default function FotoPerumahanPage() {
       return;
     }
 
-    if (deleteTarget.source === "unit_asset") {
-      if (UUID_RE.test(projectId) && deleteTarget.assetId && UUID_RE.test(deleteTarget.assetId)) {
-        const res = await fetch(
-          `/api/projects/${projectId}/unit-assets/${deleteTarget.assetId}`,
-          { method: "DELETE" }
-        );
+    setMutating(true);
+    try {
+      if (deleteTarget.source === "unit_asset") {
+        if (UUID_RE.test(projectId) && deleteTarget.assetId && UUID_RE.test(deleteTarget.assetId)) {
+          const res = await fetch(
+            `/api/projects/${projectId}/unit-assets/${deleteTarget.assetId}`,
+            { method: "DELETE" }
+          );
+          if (!res.ok) {
+            setStatusError("Gagal menghapus foto unit dari server.");
+            setDeleteTarget(null);
+            return;
+          }
+        }
+      } else if (UUID_RE.test(projectId) && UUID_RE.test(deleteTarget.id)) {
+        const res = await fetch(`/api/photos/${deleteTarget.id}`, {
+          method: "DELETE",
+        });
         if (!res.ok) {
-          setStatusError("Gagal menghapus foto unit dari server.");
+          setStatusError("Gagal menghapus foto dari server.");
           setDeleteTarget(null);
           return;
         }
       }
-    } else if (UUID_RE.test(projectId) && UUID_RE.test(deleteTarget.id)) {
-      const res = await fetch(`/api/photos/${deleteTarget.id}`, {
-        method: "DELETE",
-      });
-      if (!res.ok) {
-        setStatusError("Gagal menghapus foto dari server.");
-        setDeleteTarget(null);
-        return;
-      }
-    }
 
-    setPhotos((prev) =>
-      prev
-        .filter((item) => item.id !== deleteTarget.id)
-        .map((item, idx) => ({ ...item, sortOrder: idx }))
-    );
-    emitRealtimeDataUpdate();
-    setSuccessMsg("Foto berhasil dihapus dari galeri.");
-    setDeleteTarget(null);
+      setPhotos((prev) =>
+        prev
+          .filter((item) => item.id !== deleteTarget.id)
+          .map((item, idx) => ({ ...item, sortOrder: idx }))
+      );
+      emitRealtimeDataUpdate();
+      setSuccessMsg("Foto berhasil dihapus dari galeri.");
+      setDeleteTarget(null);
+    } catch {
+      setStatusError("Koneksi terputus saat menghapus foto. Silakan coba lagi.");
+    } finally {
+      setMutating(false);
+    }
   }
 
   const isUploadingQueue = queue.some(
@@ -1002,7 +1026,9 @@ export default function FotoPerumahanPage() {
 
       <AccessibleModal
         open={Boolean(deleteTarget)}
-        onClose={() => setDeleteTarget(null)}
+        onClose={() => {
+          if (!mutating) setDeleteTarget(null);
+        }}
         title="Hapus Foto Ini?"
       >
         <p className="bento-muted">
@@ -1019,6 +1045,7 @@ export default function FotoPerumahanPage() {
           <button
             type="button"
             className="vk-btn"
+            disabled={mutating}
             onClick={() => setDeleteTarget(null)}
           >
             Batal
@@ -1026,9 +1053,10 @@ export default function FotoPerumahanPage() {
           <button
             type="button"
             className="vk-btn vk-btn--danger"
+            disabled={mutating}
             onClick={handleConfirmDelete}
           >
-            Hapus Foto
+            {mutating ? "Menghapus..." : "Hapus Foto"}
           </button>
         </div>
       </AccessibleModal>

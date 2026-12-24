@@ -360,13 +360,16 @@ export async function executeDetailPerumahan(
       })
       .from(projects)
       .leftJoin(developers, eq(projects.developerId, developers.id))
-      .where(input.project_id ? eq(projects.id, input.project_id) : undefined);
+      .where(
+        input.project_id
+          ? eq(projects.id, input.project_id)
+          : input.nama?.trim()
+            ? ilike(projects.name, `%${input.nama.trim()}%`)
+            : undefined
+      )
+      .limit(1);
 
-    const target = input.project_id
-      ? projectRows[0]
-      : projectRows.find((p) =>
-          p.name.toLowerCase().includes((input.nama ?? "").toLowerCase())
-        );
+    const target = projectRows[0];
 
     if (!target) {
       return {

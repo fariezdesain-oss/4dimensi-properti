@@ -490,20 +490,22 @@ describe("Endpoint MCP /api/mcp/[slug] & Tool Awal (T-027)", () => {
         return {
           from: () => ({
             leftJoin: () => ({
-              where: async () => [
-                {
-                  id: "22222222-2222-4222-8222-222222222222",
-                  name: "Griya Asri",
-                  developerName: "PT Griya Nusantara",
-                  area: "Cibinong",
-                  address: "Jl. Raya",
-                  mapsUrl: "https://maps.app.goo.gl/xyz",
-                  housingType: "subsidi",
-                  status: "active",
-                  description: "Dekat stasiun",
-                  coverPhotoId: null,
-                },
-              ],
+              where: () => ({
+                limit: async () => [
+                  {
+                    id: "22222222-2222-4222-8222-222222222222",
+                    name: "Griya Asri",
+                    developerName: "PT Griya Nusantara",
+                    area: "Cibinong",
+                    address: "Jl. Raya",
+                    mapsUrl: "https://maps.app.goo.gl/xyz",
+                    housingType: "subsidi",
+                    status: "active",
+                    description: "Dekat stasiun",
+                    coverPhotoId: null,
+                  },
+                ],
+              }),
             }),
           }),
         };

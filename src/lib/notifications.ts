@@ -245,7 +245,22 @@ export async function checkAndPushProjectLowStock(params: {
 }
 
 const MAPS_REQUEST_COOLDOWN_MS = 15_000;
+const MAX_MAPS_REQUEST_COOLDOWN_ENTRIES = 1_000;
 const lastMapsRequestByKey = new Map<string, number>();
+
+function pruneMapsRequestCooldown(nowMs: number): void {
+  if (lastMapsRequestByKey.size < MAX_MAPS_REQUEST_COOLDOWN_ENTRIES) return;
+  for (const [k, ts] of lastMapsRequestByKey.entries()) {
+    if (nowMs - ts >= MAPS_REQUEST_COOLDOWN_MS) {
+      lastMapsRequestByKey.delete(k);
+    }
+  }
+  while (lastMapsRequestByKey.size >= MAX_MAPS_REQUEST_COOLDOWN_ENTRIES) {
+    const oldestKey = lastMapsRequestByKey.keys().next().value;
+    if (!oldestKey) break;
+    lastMapsRequestByKey.delete(oldestKey);
+  }
+}
 
 export function shouldNotifyMapsRequest(
   key: string,
@@ -255,6 +270,7 @@ export function shouldNotifyMapsRequest(
   if (prev > 0 && nowMs - prev < MAPS_REQUEST_COOLDOWN_MS) {
     return false;
   }
+  pruneMapsRequestCooldown(nowMs);
   lastMapsRequestByKey.set(key, nowMs);
   return true;
 }

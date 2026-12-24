@@ -86,19 +86,19 @@ export function PublicProjectTopbar({
         >
           <a
             href="#galeri-foto"
-            className="py-1.5 border-b-2 border-[#144A35] text-[#144A35] dark:text-emerald-300 dark:border-emerald-400 font-semibold"
+            className="dp-pub-motion-btn dp-pub-no-ripple inline-flex items-center py-1.5 border-b-2 border-[#144A35] text-[#144A35] dark:text-emerald-300 dark:border-emerald-400 font-semibold"
           >
             Galeri
           </a>
           <a
             href="#tentang-perumahan"
-            className="py-1.5 hover:text-[#171412] dark:hover:text-white transition-colors"
+            className="dp-pub-motion-btn dp-pub-no-ripple inline-flex items-center py-1.5 hover:text-[#171412] dark:hover:text-white transition-colors"
           >
             Ringkasan
           </a>
           <a
             href="#daftar-unit"
-            className="py-1.5 hover:text-[#171412] dark:hover:text-white transition-colors"
+            className="dp-pub-motion-btn dp-pub-no-ripple inline-flex items-center py-1.5 hover:text-[#171412] dark:hover:text-white transition-colors"
           >
             Tipe Unit
           </a>
@@ -106,7 +106,7 @@ export function PublicProjectTopbar({
             <button
               type="button"
               onClick={onOpenSiteplan}
-              className="py-1.5 bg-transparent border-0 text-inherit hover:text-[#171412] dark:hover:text-white cursor-pointer font-medium transition-colors"
+              className="dp-pub-motion-btn dp-pub-no-ripple inline-flex items-center py-1.5 bg-transparent border-0 text-inherit hover:text-[#171412] dark:hover:text-white cursor-pointer font-medium"
             >
               Siteplan
             </button>
@@ -116,7 +116,7 @@ export function PublicProjectTopbar({
               href={mapsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="py-1.5 hover:text-[#171412] dark:hover:text-white transition-colors"
+              className="dp-pub-motion-btn dp-pub-no-ripple inline-flex items-center py-1.5 hover:text-[#171412] dark:hover:text-white"
             >
               Lokasi
             </a>
@@ -124,7 +124,7 @@ export function PublicProjectTopbar({
             <button
               type="button"
               onClick={onOpenHiddenMaps}
-              className="py-1.5 bg-transparent border-0 text-inherit hover:text-[#171412] dark:hover:text-white cursor-pointer font-medium transition-colors"
+              className="dp-pub-motion-btn dp-pub-no-ripple inline-flex items-center py-1.5 bg-transparent border-0 text-inherit hover:text-[#171412] dark:hover:text-white cursor-pointer font-medium"
             >
               Lokasi
             </button>
@@ -164,7 +164,7 @@ export function PublicProjectTopbar({
         {backToCatalogHref ? (
           <Link
             href={backToCatalogHref}
-            className="dp-pub-btn dp-pub-btn--sm !min-h-[40px] sm:!min-h-[36px] !px-2.5 shrink-0"
+            className="dp-pub-btn dp-pub-btn--sm dp-pub-icon-left !min-h-[40px] sm:!min-h-[36px] !px-2.5 shrink-0"
             aria-label="Kembali ke katalog publik"
           >
             <ArrowLeft size={15} aria-hidden="true" />
@@ -184,7 +184,7 @@ export function PublicProjectTopbar({
   }
 
   return (
-    <header className="sticky top-0 z-20 w-full bg-white/95 dark:bg-[#161513]/95 backdrop-blur-md border-b border-[#E6E3DC] dark:border-white/10">
+    <header className="sticky top-[var(--dp-pwa-bar-h,0px)] z-20 w-full bg-white/95 dark:bg-[#161513]/95 backdrop-blur-md border-b border-[#E6E3DC] dark:border-white/10">
       <div className="mx-auto w-full max-w-[1180px] px-4 sm:px-6 min-h-[58px] flex items-center justify-between gap-3">
         {innerContent}
       </div>

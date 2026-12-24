@@ -355,7 +355,7 @@ function LightboxStage({
           <button
             type="button"
             onClick={onPrev}
-            className="vk-btn !min-h-[36px] !px-2.5 sm:!px-3 shrink-0"
+            className="vk-btn dp-pub-motion-btn dp-pub-icon-left !min-h-[36px] !px-2.5 sm:!px-3 shrink-0"
             aria-label="Foto sebelumnya"
           >
             <ChevronLeft size={16} aria-hidden="true" />
@@ -368,7 +368,7 @@ function LightboxStage({
             type="button"
             onClick={() => handleZoomBy(-ZOOM_STEP)}
             disabled={zoom <= MIN_ZOOM}
-            className="inline-flex items-center justify-center w-8 h-8 rounded-md text-[#171412] dark:text-[#F5F2EC] hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-40 cursor-pointer border-0 bg-transparent"
+            className="dp-pub-motion-btn inline-flex items-center justify-center w-8 h-8 rounded-md text-[#171412] dark:text-[#F5F2EC] hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-40 cursor-pointer border-0 bg-transparent"
             aria-label="Perkecil foto"
           >
             <ZoomOut size={15} aria-hidden="true" />
@@ -377,7 +377,7 @@ function LightboxStage({
             type="button"
             onClick={handleReset}
             disabled={zoom <= MIN_ZOOM}
-            className="bento-num text-[12px] font-semibold px-1.5 min-w-[46px] h-8 rounded-md text-[#171412] dark:text-[#F5F2EC] hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-70 cursor-pointer border-0 bg-transparent"
+            className="bento-num dp-pub-motion-btn text-[12px] font-semibold px-1.5 min-w-[46px] h-8 rounded-md text-[#171412] dark:text-[#F5F2EC] hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-70 cursor-pointer border-0 bg-transparent"
             aria-label="Reset ukuran foto"
             title="Reset zoom (100%)"
           >
@@ -387,7 +387,7 @@ function LightboxStage({
             type="button"
             onClick={() => handleZoomBy(ZOOM_STEP)}
             disabled={zoom >= MAX_ZOOM}
-            className="inline-flex items-center justify-center w-8 h-8 rounded-md text-[#171412] dark:text-[#F5F2EC] hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-40 cursor-pointer border-0 bg-transparent"
+            className="dp-pub-motion-btn inline-flex items-center justify-center w-8 h-8 rounded-md text-[#171412] dark:text-[#F5F2EC] hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-40 cursor-pointer border-0 bg-transparent"
             aria-label="Perbesar foto"
           >
             <ZoomIn size={15} aria-hidden="true" />
@@ -396,7 +396,7 @@ function LightboxStage({
             <button
               type="button"
               onClick={handleReset}
-              className="hidden sm:inline-flex items-center justify-center w-8 h-8 rounded-md text-[#171412] dark:text-[#F5F2EC] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer border-0 bg-transparent"
+              className="hidden sm:inline-flex dp-pub-motion-btn items-center justify-center w-8 h-8 rounded-md text-[#171412] dark:text-[#F5F2EC] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer border-0 bg-transparent"
               aria-label="Kembalikan ke 100%"
               title="Kembalikan ke 100%"
             >
@@ -409,7 +409,7 @@ function LightboxStage({
           <button
             type="button"
             onClick={onNext}
-            className="vk-btn !min-h-[36px] !px-2.5 sm:!px-3 shrink-0"
+            className="vk-btn dp-pub-motion-btn dp-pub-icon-right !min-h-[36px] !px-2.5 sm:!px-3 shrink-0"
             aria-label="Foto berikutnya"
           >
             <span className="hidden sm:inline">Berikutnya</span>

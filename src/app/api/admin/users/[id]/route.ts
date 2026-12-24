@@ -2,7 +2,12 @@ import { and, eq, isNull } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db";
-import { mcpConnections, session as sessionTable, user } from "@/db/schema";
+import {
+  mcpConnections,
+  pushSubscriptions,
+  session as sessionTable,
+  user,
+} from "@/db/schema";
 import {
   isAdminEmail,
   resolveEffectiveApprovalStatus,
@@ -153,6 +158,9 @@ export async function PATCH(
           isNull(mcpConnections.revokedAt)
         )
       );
+    await db
+      .delete(pushSubscriptions)
+      .where(eq(pushSubscriptions.userId, targetUser.id));
   }
 
   return NextResponse.json(

@@ -16,6 +16,9 @@ vi.mock("@/lib/session", () => ({
 vi.mock("@/db", () => ({
   db: {
     select: mockSelect,
+    insert: () => ({
+      values: () => ({ returning: async () => [{ id: "notif-mock-1" }] }),
+    }),
     transaction: mockTransaction,
   },
 }));

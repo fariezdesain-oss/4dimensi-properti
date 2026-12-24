@@ -13,6 +13,7 @@ import {
   deleteCloudinaryAsset,
   extractOwnedCloudinaryPublicId,
   hashOwnerFolderSegment,
+  isSafeProjectAssetPublicId,
 } from "@/lib/cloudinary";
 import {
   parseStoredWatermarkConfig,
@@ -192,5 +193,52 @@ export async function discardUnreferencedCloudinaryAssets(
   }
 
   return { deleted: toDelete, skipped };
+}
+
+export async function deleteUnreferencedProjectCloudinaryAssets(
+  rawPublicIds: string[],
+  options?: { excludePublicIds?: string[] }
+): Promise<void> {
+  const excluded = new Set(
+    (options?.excludePublicIds ?? []).map((id) => id.trim()).filter(Boolean)
+  );
+  const candidates = Array.from(
+    new Set(rawPublicIds.map((id) => id.trim()).filter(Boolean))
+  ).filter((id) => !excluded.has(id) && isSafeProjectAssetPublicId(id));
+
+  if (candidates.length === 0) {
+    return;
+  }
+
+  const [photoRows, unitAssetRows, siteplanRows] = await Promise.all([
+    db
+      .select({ id: photos.cloudinaryPublicId })
+      .from(photos)
+      .where(inArray(photos.cloudinaryPublicId, candidates)),
+    db
+      .select({ id: projectUnitAssets.cloudinaryPublicId })
+      .from(projectUnitAssets)
+      .where(inArray(projectUnitAssets.cloudinaryPublicId, candidates)),
+    db
+      .select({ id: projects.siteplanPublicId })
+      .from(projects)
+      .where(inArray(projects.siteplanPublicId, candidates)),
+  ]);
+
+  const referenced = new Set<string>();
+  for (const row of photoRows) {
+    if (row.id) referenced.add(row.id);
+  }
+  for (const row of unitAssetRows) {
+    if (row.id) referenced.add(row.id);
+  }
+  for (const row of siteplanRows) {
+    if (row.id) referenced.add(row.id);
+  }
+
+  const toDelete = candidates.filter((id) => !referenced.has(id));
+  if (toDelete.length > 0) {
+    await Promise.allSettled(toDelete.map((id) => deleteCloudinaryAsset(id)));
+  }
 }
 

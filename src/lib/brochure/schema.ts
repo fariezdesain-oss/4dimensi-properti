@@ -49,7 +49,13 @@ const normalizeMultilineToNull = (val: unknown) => {
 
 const optionalUrlSchema = z.preprocess(
   emptyToNull,
-  z.string().url("URL gambar tidak valid.").nullable().optional().default(null)
+  z
+    .string()
+    .url("URL gambar tidak valid.")
+    .refine((u) => u.startsWith("https://"), "URL gambar wajib menggunakan HTTPS.")
+    .nullable()
+    .optional()
+    .default(null)
 );
 
 const optionalHexSchema = z.preprocess(
@@ -63,7 +69,13 @@ const optionalHexSchema = z.preprocess(
 );
 
 export const brochureGalleryItemSchema = z.object({
-  url: z.string().url("URL foto galeri tidak valid."),
+  url: z
+    .string()
+    .url("URL foto galeri tidak valid.")
+    .refine(
+      (u) => u.startsWith("https://"),
+      "URL foto galeri wajib menggunakan HTTPS."
+    ),
   label: z.preprocess(
     emptyToNull,
     z.string().trim().max(40, "Label foto maksimal 40 karakter.").nullable().optional().default(null)

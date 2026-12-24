@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, RefreshCw } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { HiddenMapsSalesPopup } from "@/components/public-project/HiddenMapsSalesPopup";
+import { PublicButtonRippleBridge } from "@/components/public-project/PublicButtonRippleBridge";
 import { PublicPhotoLightboxModal } from "@/components/public-project/PublicPhotoLightboxModal";
 import { PublicProjectRenderer } from "@/components/public-project/PublicProjectRenderer";
 import { PublicProjectTopbar } from "@/components/public-project/PublicProjectTopbar";
@@ -17,12 +18,13 @@ import {
   getPublicCanvasBgClass,
   type PublicProjectLayoutId,
 } from "@/lib/public-project-layouts";
+import {
+  openInExternalBrowser,
+  shouldPreopenBlankWindow,
+} from "@/lib/external-browser";
 import { sanitizeExternalHttpUrl } from "@/lib/url-safety";
 import { trackPublicVisit } from "@/lib/public-visit-client";
-import {
-  usePublicVersionSync,
-  useRealtimeSync,
-} from "@/lib/use-realtime-sync";
+import { usePublicVersionSync } from "@/lib/use-realtime-sync";
 
 interface PublicProjectDetailViewProps {
   isValidId: boolean;
@@ -133,11 +135,6 @@ export function PublicProjectDetailView({
     { enabled: isValidId && Boolean(fetchUrl), intervalMs: 5_000 }
   );
 
-  useRealtimeSync(
-    () => loadPublicProject({ silent: true }),
-    { enabled: isValidId && Boolean(fetchUrl), intervalMs: 45_000 }
-  );
-
   async function handleCopyLink() {
     setShareMsg(null);
     try {
@@ -198,6 +195,26 @@ export function PublicProjectDetailView({
     }
     if (mapsCheckingRef.current) return;
     mapsCheckingRef.current = true;
+
+    const isMobile =
+      /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+      window.matchMedia("(max-width: 767px)").matches;
+    const preopened =
+      !isMobile && !project?.mapsHidden && shouldPreopenBlankWindow()
+        ? window.open("", "_blank")
+        : null;
+    if (preopened) {
+      preopened.opener = null;
+    }
+    const closePreopened = () => {
+      if (!preopened) return;
+      try {
+        preopened.close();
+      } catch {
+        // Abaikan bila tab sudah tertutup
+      }
+    };
+
     try {
       const res = await fetch(mapsAccessUrl, {
         cache: "no-store",
@@ -210,28 +227,38 @@ export function PublicProjectDetailView({
       };
       const safeMapsUrl = sanitizeExternalHttpUrl(data.mapsUrl);
       if (res.ok && data.allowed && safeMapsUrl) {
-        const targetUrl = safeMapsUrl;
         setProject((prev) =>
-          prev ? { ...prev, mapsUrl: targetUrl, mapsHidden: false } : prev
+          prev ? { ...prev, mapsUrl: safeMapsUrl, mapsHidden: false } : prev
         );
-        const isMobile =
-          /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
-          window.matchMedia("(max-width: 767px)").matches;
         if (isMobile) {
-          window.location.href = targetUrl;
+          closePreopened();
+          window.location.href = safeMapsUrl;
           return;
         }
-        // Desktop: buka di tab baru; dengan noopener,noreferrer browser selalu
-        // mengembalikan null meskipun tab baru berhasil dibuka, jadi jangan redirect.
-        window.open(targetUrl, "_blank", "noopener,noreferrer");
+        const openResult = openInExternalBrowser(safeMapsUrl, {
+          preopenedWindow: preopened,
+        });
+        if (openResult === "blocked") {
+          window.location.href = safeMapsUrl;
+        }
         return;
       }
-      setProject((prev) =>
-        prev ? { ...prev, mapsUrl: null, mapsHidden: true } : prev
+      closePreopened();
+      if (res.ok && data.allowed === false) {
+        setProject((prev) =>
+          prev ? { ...prev, mapsUrl: null, mapsHidden: true } : prev
+        );
+        handleOpenHiddenMaps();
+        return;
+      }
+      setShareMsg(
+        "Gagal memeriksa tautan Google Maps. Silakan coba lagi sebentar."
       );
-      handleOpenHiddenMaps();
     } catch {
-      handleOpenHiddenMaps();
+      closePreopened();
+      setShareMsg(
+        "Gagal memeriksa tautan Google Maps. Periksa koneksi lalu coba lagi."
+      );
     } finally {
       mapsCheckingRef.current = false;
     }
@@ -260,6 +287,7 @@ export function PublicProjectDetailView({
         activeLayoutId
       )}`}
     >
+      <PublicButtonRippleBridge />
       {!isSheetLayout ? (
         displayedProject ? (
           <PublicProjectTopbar
@@ -278,7 +306,7 @@ export function PublicProjectDetailView({
             onShare={() => void handleShare()}
           />
         ) : (
-          <header className="sticky top-0 z-20 w-full bg-white/95 dark:bg-[#161513]/95 backdrop-blur-md border-b border-[#E6E3DC] dark:border-white/10">
+          <header className="sticky top-[var(--dp-pwa-bar-h,0px)] z-20 w-full bg-white/95 dark:bg-[#161513]/95 backdrop-blur-md border-b border-[#E6E3DC] dark:border-white/10">
             <div className="mx-auto w-full max-w-[1180px] px-4 sm:px-6 min-h-[58px] flex items-center justify-between gap-3">
               <div className="min-w-0 flex items-center gap-2.5">
                 <BrandLogo size={30} />
@@ -301,7 +329,7 @@ export function PublicProjectDetailView({
           <div className="mb-3 flex justify-end">
             <Link
               href={backToCatalogHref}
-              className="dp-pub-btn dp-pub-btn--sm !min-h-[38px] inline-flex"
+              className="dp-pub-btn dp-pub-btn--sm dp-pub-icon-left !min-h-[38px] inline-flex"
             >
               <ArrowLeft size={15} aria-hidden="true" />
               <span>Kembali ke Katalog</span>
@@ -345,7 +373,7 @@ export function PublicProjectDetailView({
                 <button
                   type="button"
                   onClick={() => void loadPublicProject()}
-                  className="dp-pub-btn"
+                  className="dp-pub-btn dp-pub-icon-spin"
                 >
                   <RefreshCw aria-hidden="true" />
                   <span>Muat Ulang</span>

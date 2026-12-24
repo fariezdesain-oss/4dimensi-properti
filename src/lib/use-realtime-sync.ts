@@ -179,6 +179,7 @@ export function usePublicVersionSync(
   const callbackRef = useRef(onChanged);
   const lastVersionRef = useRef<string | null>(null);
   const inFlightRef = useRef(false);
+  const backoffUntilRef = useRef(0);
 
   useEffect(() => {
     callbackRef.current = onChanged;
@@ -191,6 +192,7 @@ export function usePublicVersionSync(
 
     const checkVersion = async () => {
       if (cancelled || inFlightRef.current) return;
+      if (Date.now() < backoffUntilRef.current) return;
       if (document.visibilityState === "hidden") return;
       if (typeof navigator !== "undefined" && navigator.onLine === false) {
         return;
@@ -200,7 +202,21 @@ export function usePublicVersionSync(
         const res = await fetch("/api/public/sync-version", {
           cache: "no-store",
         });
+        if (res.status === 429) {
+          const retryAfterRaw = Number(res.headers.get("retry-after") ?? "");
+          const retrySec =
+            Number.isFinite(retryAfterRaw) && retryAfterRaw > 0
+              ? Math.min(120, Math.max(5, Math.ceil(retryAfterRaw)))
+              : 15;
+          backoffUntilRef.current = Date.now() + retrySec * 1000;
+          return;
+        }
+        if (res.status >= 500) {
+          backoffUntilRef.current = Date.now() + 10_000;
+          return;
+        }
         if (!res.ok) return;
+        backoffUntilRef.current = 0;
         const data = (await res.json()) as { version?: unknown };
         const nextVersion =
           typeof data.version === "string" ? data.version.trim() : "";
@@ -233,6 +249,20 @@ export function usePublicVersionSync(
       }
     };
 
+    const handleSyncChannel = () => {
+      void checkVersion();
+    };
+
+    let channel: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== "undefined") {
+      try {
+        channel = new BroadcastChannel(REALTIME_CHANNEL_NAME);
+        channel.addEventListener("message", handleSyncChannel);
+      } catch {
+        channel = null;
+      }
+    }
+
     document.addEventListener("visibilitychange", handleVisibility);
     window.addEventListener("focus", handleVisibility);
 
@@ -241,6 +271,10 @@ export function usePublicVersionSync(
       window.clearInterval(intervalId);
       document.removeEventListener("visibilitychange", handleVisibility);
       window.removeEventListener("focus", handleVisibility);
+      if (channel) {
+        channel.removeEventListener("message", handleSyncChannel);
+        channel.close();
+      }
     };
   }, [enabled, intervalMs]);
 }

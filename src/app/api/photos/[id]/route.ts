@@ -177,7 +177,11 @@ export async function DELETE(
         );
     }
 
-    await tx.delete(photos).where(eq(photos.id, photoId));
+    const [deletedRow] = await tx
+      .delete(photos)
+      .where(eq(photos.id, photoId))
+      .returning({ id: photos.id });
+    if (!deletedRow) return null;
 
     await logActivity(
       {

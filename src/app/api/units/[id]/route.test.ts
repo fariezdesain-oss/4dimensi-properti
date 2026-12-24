@@ -16,10 +16,19 @@ vi.mock("@/lib/session", () => ({
 
 vi.mock("@/lib/cloudinary", () => ({
   deleteCloudinaryAsset: mockDeleteCloudinaryAsset,
+  isSafeProjectAssetPublicId: () => true,
 }));
 
 vi.mock("@/db", () => ({
   db: {
+    select: () => ({
+      from: () => ({
+        where: async () => [],
+      }),
+    }),
+    insert: () => ({
+      values: () => ({ returning: async () => [{ id: "notif-mock-1" }] }),
+    }),
     transaction: mockTransaction,
   },
 }));
@@ -87,7 +96,9 @@ describe("DELETE /api/units/[id]", () => {
           };
         },
         delete: () => ({
-          where: async () => undefined,
+          where: () => ({
+            returning: async () => [{ id: UNIT_ID }],
+          }),
         }),
         update: () => ({
           set: () => ({

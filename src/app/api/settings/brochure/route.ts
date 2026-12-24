@@ -53,7 +53,7 @@ export async function PATCH(request: Request) {
     .returning({ id: appSettings.id });
 
   await logActivity({
-    entityType: "settings",
+    entityType: "brochure_feature",
     entityId: saved.id,
     action: "update",
     actorId: session.user.id,

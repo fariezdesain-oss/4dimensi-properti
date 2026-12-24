@@ -1,7 +1,8 @@
-import { eq, inArray, isNull, ne, or } from "drizzle-orm";
+import { eq, inArray, ne } from "drizzle-orm";
 import { sendNotification, setVapidDetails } from "web-push";
 import { db } from "@/db";
-import { pushSubscriptions } from "@/db/schema";
+import { pushSubscriptions, user } from "@/db/schema";
+import { resolveEffectiveApprovalStatus } from "@/lib/admin-auth";
 
 export interface WebPushPayload {
   title: string;
@@ -137,17 +138,23 @@ export async function sendWebPushToAllSubscribers(
         id: pushSubscriptions.id,
         endpoint: pushSubscriptions.endpoint,
         keys: pushSubscriptions.keys,
+        userEmail: user.email,
+        userApprovalStatus: user.approvalStatus,
       })
-      .from(pushSubscriptions);
+      .from(pushSubscriptions)
+      .innerJoin(user, eq(pushSubscriptions.userId, user.id));
 
-    const subs = excludeUserId
-      ? await baseQuery.where(
-          or(
-            isNull(pushSubscriptions.userId),
-            ne(pushSubscriptions.userId, excludeUserId)
-          )
-        )
+    const rows = excludeUserId
+      ? await baseQuery.where(ne(pushSubscriptions.userId, excludeUserId))
       : await baseQuery;
+
+    const subs = rows.filter(
+      (row) =>
+        resolveEffectiveApprovalStatus({
+          email: row.userEmail,
+          approvalStatus: row.userApprovalStatus,
+        }) === "approved"
+    );
 
     return await deliverToSubscriptions(subs, payload);
   } catch (err) {
@@ -165,14 +172,25 @@ export async function sendWebPushToUser(
   }
 
   try {
-    const subs = await db
+    const rows = await db
       .select({
         id: pushSubscriptions.id,
         endpoint: pushSubscriptions.endpoint,
         keys: pushSubscriptions.keys,
+        userEmail: user.email,
+        userApprovalStatus: user.approvalStatus,
       })
       .from(pushSubscriptions)
+      .innerJoin(user, eq(pushSubscriptions.userId, user.id))
       .where(eq(pushSubscriptions.userId, userId));
+
+    const subs = rows.filter(
+      (row) =>
+        resolveEffectiveApprovalStatus({
+          email: row.userEmail,
+          approvalStatus: row.userApprovalStatus,
+        }) === "approved"
+    );
 
     return await deliverToSubscriptions(subs, payload);
   } catch (err) {

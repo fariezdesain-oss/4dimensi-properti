@@ -321,6 +321,7 @@ export default function PerumahanBaruPage() {
       setNewDevContact("");
       setNewDevPhone("");
       setDevModalOpen(false);
+      emitRealtimeDataUpdate();
     } catch {
       setDevError(
         "Koneksi terputus saat menyimpan developer. Input Anda tetap terjaga, coba lagi."

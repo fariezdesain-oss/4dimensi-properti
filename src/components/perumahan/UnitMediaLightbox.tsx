@@ -178,12 +178,14 @@ function UnitMediaLightboxInner({
   useEffect(() => {
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    window.dispatchEvent(new CustomEvent("vk:modal-lock", { detail: true }));
+    window.dispatchEvent(
+      new CustomEvent("vk:modal-lock", { detail: { delta: 1 } })
+    );
 
     return () => {
       document.body.style.overflow = prevOverflow;
       window.dispatchEvent(
-        new CustomEvent("vk:modal-lock", { detail: false })
+        new CustomEvent("vk:modal-lock", { detail: { delta: -1 } })
       );
     };
   }, []);

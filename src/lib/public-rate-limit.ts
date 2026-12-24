@@ -23,14 +23,28 @@ function pruneStore(nowMs: number, maxWindowMs: number): void {
   }
 }
 
+function extractLastHop(headerValue: string | null): string | null {
+  if (!headerValue) return null;
+  const parts = headerValue
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const last = parts[parts.length - 1];
+  return last ? last.slice(0, 64) : null;
+}
+
 export function extractClientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const firstHop = forwarded.split(",")[0]?.trim();
-    if (firstHop) return firstHop.slice(0, 64);
-  }
+  const vercelForwarded = extractLastHop(
+    request.headers.get("x-vercel-forwarded-for")
+  );
+  if (vercelForwarded) return vercelForwarded;
+
   const realIp = request.headers.get("x-real-ip")?.trim();
   if (realIp) return realIp.slice(0, 64);
+
+  const forwarded = extractLastHop(request.headers.get("x-forwarded-for"));
+  if (forwarded) return forwarded;
+
   return "unknown";
 }
 

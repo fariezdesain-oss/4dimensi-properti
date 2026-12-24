@@ -137,7 +137,7 @@ function MobileStickyBottomBar({
             href={whatsappHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="dp-pub-btn dp-pub-btn--primary dp-pub-btn--sm !min-h-[40px] !px-3.5"
+            className="dp-pub-btn dp-pub-btn--primary dp-pub-btn--sm dp-pub-sheen !min-h-[40px] !px-3.5"
           >
             <MessageCircle size={16} aria-hidden="true" />
             <span>WhatsApp</span>
@@ -220,19 +220,19 @@ export function PublicProjectRenderer({
               <div className="flex flex-wrap items-center gap-5 text-[13.5px] font-medium text-[#575049] dark:text-[#B5AEA3]">
                 <a
                   href="#galeri-foto"
-                  className="pb-3 -mb-[13px] border-b-2 border-[#134E3A] text-[#134E3A] dark:text-[#6EE7B7] dark:border-[#6EE7B7] font-semibold"
+                  className="dp-pub-motion-btn dp-pub-no-ripple inline-flex items-center pb-3 -mb-[13px] border-b-2 border-[#134E3A] text-[#134E3A] dark:text-[#6EE7B7] dark:border-[#6EE7B7] font-semibold"
                 >
                   Ringkasan
                 </a>
                 <a
                   href="#tentang-perumahan"
-                  className="hover:text-[#171412] dark:hover:text-white transition-colors"
+                  className="dp-pub-motion-btn dp-pub-no-ripple inline-flex items-center hover:text-[#171412] dark:hover:text-white transition-colors"
                 >
                   Deskripsi
                 </a>
                 <a
                   href="#daftar-unit"
-                  className="hover:text-[#171412] dark:hover:text-white transition-colors"
+                  className="dp-pub-motion-btn dp-pub-no-ripple inline-flex items-center hover:text-[#171412] dark:hover:text-white transition-colors"
                 >
                   Tipe Unit ({project.units.length})
                 </a>
@@ -240,7 +240,7 @@ export function PublicProjectRenderer({
                   <button
                     type="button"
                     onClick={onOpenSiteplan}
-                    className="bg-transparent border-0 p-0 text-inherit hover:text-[#171412] dark:hover:text-white cursor-pointer font-medium transition-colors"
+                    className="dp-pub-motion-btn dp-pub-no-ripple inline-flex items-center bg-transparent border-0 p-0 text-inherit hover:text-[#171412] dark:hover:text-white cursor-pointer font-medium transition-colors"
                   >
                     Siteplan
                   </button>
@@ -250,7 +250,7 @@ export function PublicProjectRenderer({
                     href={project.mapsUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="hover:text-[#171412] dark:hover:text-white transition-colors"
+                    className="dp-pub-motion-btn dp-pub-no-ripple inline-flex items-center hover:text-[#171412] dark:hover:text-white transition-colors"
                   >
                     Lokasi
                   </a>
@@ -258,7 +258,7 @@ export function PublicProjectRenderer({
                   <button
                     type="button"
                     onClick={onOpenHiddenMaps}
-                    className="bg-transparent border-0 p-0 text-inherit hover:text-[#171412] dark:hover:text-white cursor-pointer font-medium transition-colors"
+                    className="dp-pub-motion-btn dp-pub-no-ripple inline-flex items-center bg-transparent border-0 p-0 text-inherit hover:text-[#171412] dark:hover:text-white cursor-pointer font-medium transition-colors"
                   >
                     Lokasi
                   </button>
@@ -315,7 +315,7 @@ export function PublicProjectRenderer({
                         href={project.mapsUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="font-semibold underline text-[#134E3A] dark:text-[#6EE7B7]"
+                        className="dp-pub-motion-btn dp-pub-no-ripple inline-flex items-center font-semibold underline text-[#134E3A] dark:text-[#6EE7B7]"
                       >
                         Buka Google Maps
                       </a>
@@ -323,7 +323,7 @@ export function PublicProjectRenderer({
                       <button
                         type="button"
                         onClick={onOpenHiddenMaps}
-                        className="bg-transparent border-0 p-0 cursor-pointer font-semibold underline text-[#134E3A] dark:text-[#6EE7B7]"
+                        className="dp-pub-motion-btn dp-pub-no-ripple inline-flex items-center bg-transparent border-0 p-0 cursor-pointer font-semibold underline text-[#134E3A] dark:text-[#6EE7B7]"
                       >
                         Buka Google Maps
                       </button>
@@ -378,7 +378,7 @@ export function PublicProjectRenderer({
                           href={stats.whatsappHref}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="dp-pub-btn dp-pub-btn--primary dp-pub-btn--lg w-full justify-center"
+                          className="dp-pub-btn dp-pub-btn--primary dp-pub-btn--lg dp-pub-sheen w-full justify-center"
                         >
                           <MessageCircle aria-hidden="true" />
                           <span>Hubungi via WhatsApp</span>
@@ -526,7 +526,7 @@ export function PublicProjectRenderer({
                         href={stats.whatsappHref}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="dp-pub-btn dp-pub-btn--emerald dp-pub-btn--lg w-full justify-center"
+                        className="dp-pub-btn dp-pub-btn--emerald dp-pub-btn--lg dp-pub-sheen w-full justify-center"
                       >
                         <MessageCircle aria-hidden="true" />
                         <span>Hubungi via WhatsApp</span>
@@ -555,7 +555,7 @@ export function PublicProjectRenderer({
                             href={project.mapsUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className={`dp-pub-btn dp-pub-btn--sm justify-center ${
+                            className={`dp-pub-btn dp-pub-btn--sm dp-pub-icon-diag justify-center ${
                               !brochureHref ? "!min-h-[40px]" : ""
                             }`}
                           >
@@ -566,7 +566,7 @@ export function PublicProjectRenderer({
                           <button
                             type="button"
                             onClick={onOpenHiddenMaps}
-                            className={`dp-pub-btn dp-pub-btn--sm justify-center ${
+                            className={`dp-pub-btn dp-pub-btn--sm dp-pub-icon-diag justify-center ${
                               !brochureHref ? "!min-h-[40px]" : ""
                             }`}
                           >
@@ -702,7 +702,7 @@ export function PublicProjectRenderer({
                       href={stats.whatsappHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="dp-pub-btn dp-pub-btn--primary dp-pub-btn--lg w-full justify-center"
+                      className="dp-pub-btn dp-pub-btn--primary dp-pub-btn--lg dp-pub-sheen w-full justify-center"
                     >
                       <MessageCircle aria-hidden="true" />
                       <span>Hubungi via WhatsApp</span>
@@ -730,7 +730,7 @@ export function PublicProjectRenderer({
                           href={project.mapsUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="dp-pub-btn justify-center"
+                          className="dp-pub-btn dp-pub-icon-diag justify-center"
                         >
                           <ExternalLink size={14} aria-hidden="true" />
                           <span>Google Maps</span>
@@ -739,7 +739,7 @@ export function PublicProjectRenderer({
                         <button
                           type="button"
                           onClick={onOpenHiddenMaps}
-                          className="dp-pub-btn justify-center"
+                          className="dp-pub-btn dp-pub-icon-diag justify-center"
                         >
                           <ExternalLink size={14} aria-hidden="true" />
                           <span>Google Maps</span>
@@ -781,7 +781,7 @@ export function PublicProjectRenderer({
                       href={project.mapsUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#134E3A] dark:text-[#6EE7B7] hover:underline"
+                      className="dp-pub-motion-btn dp-pub-no-ripple dp-pub-icon-right inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#134E3A] dark:text-[#6EE7B7] hover:underline"
                     >
                       <span>Lihat Rute Maps</span>
                       <ArrowRight size={13} aria-hidden="true" />
@@ -792,7 +792,7 @@ export function PublicProjectRenderer({
                     <button
                       type="button"
                       onClick={onOpenHiddenMaps}
-                      className="inline-flex cursor-pointer items-center gap-1 bg-transparent border-0 p-0 text-[12.5px] font-semibold text-[#134E3A] dark:text-[#6EE7B7] hover:underline"
+                      className="dp-pub-motion-btn dp-pub-no-ripple dp-pub-icon-right inline-flex cursor-pointer items-center gap-1 bg-transparent border-0 p-0 text-[12.5px] font-semibold text-[#134E3A] dark:text-[#6EE7B7] hover:underline"
                     >
                       <span>Lihat Rute Maps</span>
                       <ArrowRight size={13} aria-hidden="true" />
@@ -824,7 +824,7 @@ export function PublicProjectRenderer({
                     href={stats.whatsappHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="dp-pub-btn dp-pub-btn--primary dp-pub-btn--sm shrink-0"
+                    className="dp-pub-btn dp-pub-btn--primary dp-pub-btn--sm dp-pub-sheen shrink-0"
                   >
                     <span>Chat WA</span>
                   </a>
@@ -921,7 +921,7 @@ export function PublicProjectRenderer({
                         href={project.mapsUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 font-semibold text-[#144A35] dark:text-[#6EE7B7] hover:underline"
+                        className="dp-pub-motion-btn dp-pub-no-ripple dp-pub-icon-diag inline-flex items-center gap-1 font-semibold text-[#144A35] dark:text-[#6EE7B7] hover:underline"
                       >
                         <span>Buka Google Maps</span>
                         <ExternalLink size={13} aria-hidden="true" />
@@ -930,7 +930,7 @@ export function PublicProjectRenderer({
                       <button
                         type="button"
                         onClick={onOpenHiddenMaps}
-                        className="inline-flex cursor-pointer items-center gap-1 bg-transparent border-0 p-0 font-semibold text-[#144A35] dark:text-[#6EE7B7] hover:underline"
+                        className="dp-pub-motion-btn dp-pub-no-ripple dp-pub-icon-diag inline-flex cursor-pointer items-center gap-1 bg-transparent border-0 p-0 font-semibold text-[#144A35] dark:text-[#6EE7B7] hover:underline"
                       >
                         <span>Buka Google Maps</span>
                         <ExternalLink size={13} aria-hidden="true" />
@@ -1083,7 +1083,7 @@ export function PublicProjectRenderer({
                     href={project.mapsUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="dp-pub-btn dp-pub-btn--sm !min-h-[34px] !px-3 !text-[12px]"
+                    className="dp-pub-btn dp-pub-btn--sm dp-pub-icon-diag !min-h-[34px] !px-3 !text-[12px]"
                   >
                     <span>Buka di Google Maps</span>
                     <ExternalLink size={12} aria-hidden="true" />
@@ -1092,7 +1092,7 @@ export function PublicProjectRenderer({
                   <button
                     type="button"
                     onClick={onOpenHiddenMaps}
-                    className="dp-pub-btn dp-pub-btn--sm !min-h-[34px] !px-3 !text-[12px]"
+                    className="dp-pub-btn dp-pub-btn--sm dp-pub-icon-diag !min-h-[34px] !px-3 !text-[12px]"
                   >
                     <span>Buka di Google Maps</span>
                     <ExternalLink size={12} aria-hidden="true" />
@@ -1210,7 +1210,7 @@ export function PublicProjectRenderer({
                           href={stats.whatsappHref}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="dp-pub-btn dp-pub-btn--primary dp-pub-btn--lg w-full justify-center"
+                          className="dp-pub-btn dp-pub-btn--primary dp-pub-btn--lg dp-pub-sheen w-full justify-center"
                         >
                           <MessageCircle aria-hidden="true" />
                           <span>Chat WhatsApp Sekarang</span>
@@ -1284,7 +1284,7 @@ export function PublicProjectRenderer({
                     href={project.mapsUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-semibold text-[#134E3A] dark:text-[#6EE7B7] hover:underline"
+                    className="dp-pub-motion-btn dp-pub-no-ripple dp-pub-icon-diag inline-flex items-center gap-1 font-semibold text-[#134E3A] dark:text-[#6EE7B7] hover:underline"
                   >
                     <span>Buka Google Maps</span>
                     <ExternalLink size={13} aria-hidden="true" />
@@ -1293,7 +1293,7 @@ export function PublicProjectRenderer({
                   <button
                     type="button"
                     onClick={onOpenHiddenMaps}
-                    className="inline-flex cursor-pointer items-center gap-1 bg-transparent border-0 p-0 font-semibold text-[#134E3A] dark:text-[#6EE7B7] hover:underline"
+                    className="dp-pub-motion-btn dp-pub-no-ripple dp-pub-icon-diag inline-flex cursor-pointer items-center gap-1 bg-transparent border-0 p-0 font-semibold text-[#134E3A] dark:text-[#6EE7B7] hover:underline"
                   >
                     <span>Buka Google Maps</span>
                     <ExternalLink size={13} aria-hidden="true" />

@@ -219,7 +219,10 @@ export const unitListingSchema = z
     photo: z
       .object({
         cloudinaryPublicId: z.string().min(1),
-        url: z.string().url(),
+        url: z
+          .string()
+          .url()
+          .refine((u) => u.startsWith("https://"), "URL foto wajib menggunakan HTTPS."),
         width: z.number().int().positive().nullable().optional(),
         height: z.number().int().positive().nullable().optional(),
       })
@@ -248,7 +251,10 @@ export const projectUnitAssetCreateSchema = z.object({
     z.string().trim().max(100, "Label aset maksimal 100 karakter.").nullable().optional()
   ),
   cloudinaryPublicId: z.string().min(1, "Public ID aset wajib diisi."),
-  url: z.string().url("URL aset tidak valid."),
+  url: z
+    .string()
+    .url("URL aset tidak valid.")
+    .refine((u) => u.startsWith("https://"), "URL aset wajib menggunakan HTTPS."),
   width: z.number().int().positive().nullable().optional(),
   height: z.number().int().positive().nullable().optional(),
 });
@@ -358,7 +364,10 @@ const basePhotoObjectSchema = z.object({
   projectId: z.string().uuid().nullable().optional(),
   unitListingId: z.string().uuid().nullable().optional(),
   cloudinaryPublicId: z.string().min(1, "Public ID foto wajib diisi."),
-  url: z.string().url("URL foto tidak valid."),
+  url: z
+    .string()
+    .url("URL foto tidak valid.")
+    .refine((u) => u.startsWith("https://"), "URL foto wajib menggunakan HTTPS."),
   width: z.number().int().positive().nullable().optional(),
   height: z.number().int().positive().nullable().optional(),
   sortOrder: z.number().int().nonnegative().optional().default(0),
@@ -399,7 +408,10 @@ export const coverPhotoPayloadSchema = basePhotoObjectSchema
 export const siteplanPayloadSchema = z
   .object({
     cloudinaryPublicId: z.string().min(1, "Public ID siteplan wajib diisi."),
-    url: z.string().url("URL siteplan tidak valid."),
+    url: z
+      .string()
+      .url("URL siteplan tidak valid.")
+      .refine((u) => u.startsWith("https://"), "URL siteplan wajib menggunakan HTTPS."),
   })
   .nullable()
   .optional();

@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Copy, ExternalLink, Lock } from "lucide-react";
 import { isStandalonePwa, openInExternalBrowser } from "@/lib/external-browser";
 
@@ -19,6 +19,7 @@ export function PublicPwaAddressBar() {
     fullUrl: string;
   }>({ show: false, displayUrl: "", fullUrl: "" });
   const [copied, setCopied] = useState(false);
+  const barRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -30,6 +31,38 @@ export function PublicPwaAddressBar() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [pathname]);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const el = barRef.current;
+    if (!info.show || !el) {
+      document.documentElement.style.removeProperty("--dp-pwa-bar-h");
+      return;
+    }
+
+    const updateHeight = () => {
+      const height = Math.ceil(el.getBoundingClientRect().height);
+      if (height > 0) {
+        document.documentElement.style.setProperty(
+          "--dp-pwa-bar-h",
+          `${height}px`
+        );
+      }
+    };
+
+    updateHeight();
+
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      observer = new ResizeObserver(updateHeight);
+      observer.observe(el);
+    }
+
+    return () => {
+      observer?.disconnect();
+      document.documentElement.style.removeProperty("--dp-pwa-bar-h");
+    };
+  }, [info.show]);
 
   if (!info.show || !info.displayUrl) {
     return null;
@@ -47,6 +80,7 @@ export function PublicPwaAddressBar() {
 
   return (
     <div
+      ref={barRef}
       className="no-print sticky top-0 z-40 w-full border-b border-white/10 bg-[#182720] text-[#F5F2EC]"
       style={{ paddingTop: "env(safe-area-inset-top)" }}
       aria-label="Alamat web tautan publik"
@@ -66,7 +100,7 @@ export function PublicPwaAddressBar() {
         <button
           type="button"
           onClick={() => void handleCopy()}
-          className="inline-flex h-[32px] shrink-0 items-center gap-1 rounded-full bg-white/10 px-2.5 text-[11.5px] font-semibold text-[#F5F2EC] hover:bg-white/20 cursor-pointer"
+          className="dp-pub-motion-btn inline-flex h-[32px] shrink-0 items-center gap-1 rounded-full bg-white/10 px-2.5 text-[11.5px] font-semibold text-[#F5F2EC] hover:bg-white/20 cursor-pointer"
           aria-label="Salin alamat web"
         >
           {copied ? (
@@ -80,7 +114,7 @@ export function PublicPwaAddressBar() {
         <button
           type="button"
           onClick={() => openInExternalBrowser(window.location.href)}
-          className="inline-flex h-[32px] shrink-0 items-center gap-1 rounded-full bg-white/10 px-2.5 text-[11.5px] font-semibold text-[#F5F2EC] hover:bg-white/20 cursor-pointer"
+          className="dp-pub-motion-btn dp-pub-icon-diag inline-flex h-[32px] shrink-0 items-center gap-1 rounded-full bg-white/10 px-2.5 text-[11.5px] font-semibold text-[#F5F2EC] hover:bg-white/20 cursor-pointer"
           aria-label="Buka di browser perangkat"
         >
           <ExternalLink size={13} aria-hidden="true" />

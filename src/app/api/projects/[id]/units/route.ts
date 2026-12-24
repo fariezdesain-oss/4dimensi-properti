@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { photos, projects, unitListings } from "@/db/schema";
 import { logActivity } from "@/lib/activity";
 import { parseJsonBody, validateUuid, zodErrorResponse } from "@/lib/api-utils";
+import { isSafeProjectAssetPublicId } from "@/lib/cloudinary";
 import { getHighResUrl, getThumbnailUrl } from "@/lib/cloudinary-urls";
 import { createAndPushNotifications } from "@/lib/notifications";
 import { serializeUnitListing, syncProjectStatus } from "@/lib/project-status";
@@ -118,7 +119,16 @@ export async function POST(
 
   const data = parsed.data;
 
-  const result = await db.transaction(async (tx) => {
+  if (data.photo && !isSafeProjectAssetPublicId(data.photo.cloudinaryPublicId)) {
+    return NextResponse.json(
+      { error: "ID aset foto tidak diizinkan untuk unit." },
+      { status: 400 }
+    );
+  }
+
+  let result;
+  try {
+    result = await db.transaction(async (tx) => {
     const [project] = await tx
       .select({ id: projects.id, name: projects.name })
       .from(projects)
@@ -194,6 +204,16 @@ export async function POST(
       totalAvailable: statusSync.totalAvailable,
     };
   });
+  } catch (err) {
+    const pgErr = err as { code?: string; cause?: { code?: string } };
+    if (pgErr?.code === "23505" || pgErr?.cause?.code === "23505") {
+      return NextResponse.json(
+        { error: "Kode unit sudah digunakan pada blok ini. Gunakan kode unit lain." },
+        { status: 409 }
+      );
+    }
+    throw err;
+  }
 
   if (result.notFound) {
     return NextResponse.json(

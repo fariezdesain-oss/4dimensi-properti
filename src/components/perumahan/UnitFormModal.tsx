@@ -139,6 +139,27 @@ function UnitFormBody({
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(
     initialUnit?.photoUrl ?? null
   );
+  const photoPreviewBlobUrlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const nextBlob = photoPreviewUrl?.startsWith("blob:")
+      ? photoPreviewUrl
+      : null;
+    const prevBlob = photoPreviewBlobUrlRef.current;
+    if (prevBlob && prevBlob !== nextBlob) {
+      URL.revokeObjectURL(prevBlob);
+    }
+    photoPreviewBlobUrlRef.current = nextBlob;
+  }, [photoPreviewUrl]);
+
+  useEffect(() => {
+    return () => {
+      if (photoPreviewBlobUrlRef.current) {
+        URL.revokeObjectURL(photoPreviewBlobUrlRef.current);
+        photoPreviewBlobUrlRef.current = null;
+      }
+    };
+  }, []);
   const [photoCleared, setPhotoCleared] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [photoStatusMsg, setPhotoStatusMsg] = useState<string | null>(null);
@@ -468,7 +489,11 @@ function UnitFormBody({
     <>
       <AccessibleModal
         open={open}
-        onClose={onClose}
+        onClose={() => {
+          if (!submitting && !uploadingPhoto && !poolUploadingKind) {
+            onClose();
+          }
+        }}
         title={mode === "create" ? "Tambah Unit Perum" : "Ubah Data Unit Perum"}
         maxWidth="540px"
         closeOnBackdropClick={false}

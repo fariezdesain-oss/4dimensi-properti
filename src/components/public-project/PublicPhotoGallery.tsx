@@ -185,7 +185,7 @@ export function PublicPhotoGallery({
                   onClick={() =>
                     isLastWithMore ? onOpenLightbox(idx) : setSlideIdx(idx)
                   }
-                  className={`relative h-[64px] overflow-hidden rounded-lg p-0 bg-transparent cursor-pointer border-2 transition-opacity ${
+                  className={`dp-pub-motion-btn relative h-[64px] overflow-hidden rounded-lg p-0 bg-transparent cursor-pointer border-2 ${
                     selected
                       ? "border-[#268558] opacity-100"
                       : "border-transparent opacity-80 hover:opacity-100"
@@ -261,7 +261,7 @@ export function PublicPhotoGallery({
                   onClick={() =>
                     showMoreOverlay ? onOpenLightbox(idx) : setSlideIdx(idx)
                   }
-                  className={`relative h-[76px] overflow-hidden rounded-xl p-0 bg-transparent cursor-pointer border-2 transition-opacity ${
+                  className={`dp-pub-motion-btn relative h-[76px] overflow-hidden rounded-xl p-0 bg-transparent cursor-pointer border-2 ${
                     selected
                       ? "border-[#134E3A] opacity-100"
                       : "border-transparent opacity-80 hover:opacity-100"
@@ -333,7 +333,7 @@ export function PublicPhotoGallery({
                     (slideIdx - 1 + displayPhotos.length) % displayPhotos.length
                   )
                 }
-                className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/95 text-[#18342A] flex items-center justify-center shadow-md border border-black/10 cursor-pointer"
+                className="dp-pub-motion-btn dp-pub-icon-left absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/95 text-[#18342A] flex items-center justify-center shadow-md border border-black/10 cursor-pointer"
                 aria-label="Foto sebelumnya"
               >
                 <ChevronLeft size={18} aria-hidden="true" />
@@ -343,7 +343,7 @@ export function PublicPhotoGallery({
                 onClick={() =>
                   setSlideIdx((slideIdx + 1) % displayPhotos.length)
                 }
-                className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/95 text-[#18342A] flex items-center justify-center shadow-md border border-black/10 cursor-pointer"
+                className="dp-pub-motion-btn dp-pub-icon-right absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/95 text-[#18342A] flex items-center justify-center shadow-md border border-black/10 cursor-pointer"
                 aria-label="Foto berikutnya"
               >
                 <ChevronRight size={18} aria-hidden="true" />
@@ -355,7 +355,7 @@ export function PublicPhotoGallery({
             <button
               type="button"
               onClick={() => onOpenLightbox(slideIdx)}
-              className="absolute bottom-3 right-3 rounded-full bg-black/70 text-white px-3.5 py-1.5 text-[12px] font-medium backdrop-blur-sm border-0 cursor-pointer"
+              className="dp-pub-motion-btn absolute bottom-3 right-3 rounded-full bg-black/70 text-white px-3.5 py-1.5 text-[12px] font-medium backdrop-blur-sm border-0 cursor-pointer"
             >
               {slideIdx + 1} / {displayPhotos.length} Foto
             </button>
@@ -371,7 +371,7 @@ export function PublicPhotoGallery({
                   key={photo.id}
                   type="button"
                   onClick={() => setSlideIdx(idx)}
-                  className={`shrink-0 w-[112px] h-[70px] overflow-hidden rounded-xl p-0 bg-transparent cursor-pointer border-2 transition-all ${
+                  className={`dp-pub-motion-btn shrink-0 w-[112px] h-[70px] overflow-hidden rounded-xl p-0 bg-transparent cursor-pointer border-2 ${
                     selected
                       ? "border-[#134E3A] opacity-100 shadow-sm"
                       : "border-transparent opacity-70 hover:opacity-100"

@@ -123,19 +123,46 @@ export async function DELETE(
     );
   }
 
-  await db.transaction(async (tx) => {
-    await tx.delete(developers).where(eq(developers.id, developerId));
-    await logActivity(
-      {
-        entityType: "developer",
-        entityId: developerId,
-        action: "delete",
-        actorId: session.user.id,
-        summary: `Menghapus developer "${existing.name}"`,
-      },
-      tx
+  let deleted: { id: string } | null = null;
+  try {
+    deleted = await db.transaction(async (tx) => {
+      const [deletedRow] = await tx
+        .delete(developers)
+        .where(eq(developers.id, developerId))
+        .returning({ id: developers.id });
+      if (!deletedRow) return null;
+
+      await logActivity(
+        {
+          entityType: "developer",
+          entityId: developerId,
+          action: "delete",
+          actorId: session.user.id,
+          summary: `Menghapus developer "${existing.name}"`,
+        },
+        tx
+      );
+      return deletedRow;
+    });
+  } catch (err) {
+    const pgErr = err as { code?: string; cause?: { code?: string } };
+    if (pgErr?.code === "23503" || pgErr?.cause?.code === "23503") {
+      return NextResponse.json(
+        {
+          error: `Developer "${existing.name}" masih terhubung ke perumahan aktif. Hapus atau pindahkan perumahan terkait terlebih dahulu.`,
+        },
+        { status: 409 }
+      );
+    }
+    throw err;
+  }
+
+  if (!deleted) {
+    return NextResponse.json(
+      { error: "Developer tidak ditemukan." },
+      { status: 404 }
     );
-  });
+  }
 
   return NextResponse.json({ ok: true });
 }

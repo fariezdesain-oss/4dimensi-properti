@@ -8,6 +8,7 @@ import { getAvatarUrl } from "@/lib/cloudinary-urls";
 import { useDraftUploads } from "@/lib/draft-uploads";
 import { compressAndUploadPhoto } from "@/lib/image-upload";
 import { OFFLINE_MUTATION_MESSAGE, useOnlineStatus } from "@/lib/use-online-status";
+import { emitRealtimeDataUpdate } from "@/lib/use-realtime-sync";
 import { profileUpdateSchema } from "@/lib/validators";
 
 function getInitials(name: string) {
@@ -166,6 +167,7 @@ function ProfileEditModalBody({
 
       draftUploads.commit();
       draftPublicIdRef.current = null;
+      emitRealtimeDataUpdate();
       onSaved({
         name: data.user.name,
         phone: data.user.phone ?? null,
@@ -384,6 +386,7 @@ export function ProfileEditModal({
       onClose={onClose}
       title="Edit Profil Sales"
       maxWidth="460px"
+      closeOnBackdropClick={false}
     >
       {open ? (
         <ProfileEditModalBody

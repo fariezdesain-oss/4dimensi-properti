@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { mcpConnections, session as sessionTable, user } from "@/db/schema";
+import {
+  mcpConnections,
+  pushSubscriptions,
+  session as sessionTable,
+  user,
+} from "@/db/schema";
 
 const {
   mockSelect,
@@ -187,9 +192,9 @@ describe("API /api/admin/users", () => {
       }),
     });
 
-    let deletedTable: unknown = null;
-    mockDelete.mockImplementationOnce((table: unknown) => {
-      deletedTable = table;
+    const deletedTables: unknown[] = [];
+    mockDelete.mockImplementation((table: unknown) => {
+      deletedTables.push(table);
       return {
         where: async () => undefined,
       };
@@ -214,7 +219,8 @@ describe("API /api/admin/users", () => {
       { params: Promise.resolve({ id: "sales-1" }) }
     );
     expect(res.status).toBe(200);
-    expect(deletedTable).toBe(sessionTable);
+    expect(deletedTables).toContain(sessionTable);
+    expect(deletedTables).toContain(pushSubscriptions);
     expect(revokedTable).toBe(mcpConnections);
   });
 

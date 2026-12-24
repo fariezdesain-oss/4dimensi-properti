@@ -142,7 +142,7 @@ export function PublicSalesCard({
             href={whatsappHref}
             target="_blank"
             rel="noopener noreferrer"
-            className={`dp-pub-btn dp-pub-btn--lg w-full justify-center ${
+            className={`dp-pub-btn dp-pub-btn--lg dp-pub-sheen w-full justify-center ${
               isDark ? "dp-pub-btn--white" : "dp-pub-btn--primary"
             }`}
           >
@@ -179,7 +179,7 @@ export function PublicSalesCard({
                 href={mapsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`dp-pub-btn dp-pub-btn--sm justify-center ${
+                className={`dp-pub-btn dp-pub-btn--sm dp-pub-icon-diag justify-center ${
                   !hasBrochure ? "!min-h-[40px]" : ""
                 } ${isDark ? "dp-pub-btn--ghost-light" : ""}`}
               >
@@ -190,7 +190,7 @@ export function PublicSalesCard({
               <button
                 type="button"
                 onClick={onOpenHiddenMaps}
-                className={`dp-pub-btn dp-pub-btn--sm justify-center ${
+                className={`dp-pub-btn dp-pub-btn--sm dp-pub-icon-diag justify-center ${
                   !hasBrochure ? "!min-h-[40px]" : ""
                 } ${isDark ? "dp-pub-btn--ghost-light" : ""}`}
               >

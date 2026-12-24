@@ -2,6 +2,7 @@ import { and, desc, eq, gte, inArray, lte, notInArray, or, sql } from "drizzle-o
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { activityLog, unitListings, user } from "@/db/schema";
+import { isAdminUser } from "@/lib/admin-auth";
 import { buildWeeklyUnitMetrics } from "@/lib/history-metrics";
 import { parseHistoryDateRange } from "@/lib/history-range";
 import { requireApiSession } from "@/lib/session";
@@ -26,6 +27,8 @@ const PRIVATE_ACTIVITY_ENTITY_TYPES = [
   "public_catalog",
   "public_project",
   "settings",
+  "brochure_feature",
+  "sales_profile",
 ] as const;
 
 export async function GET(request: Request) {
@@ -42,7 +45,7 @@ export async function GET(request: Request) {
     : 100;
 
   const whereConditions = [];
-  if (session.user.role !== "admin") {
+  if (!isAdminUser(session.user)) {
     whereConditions.push(
       or(
         notInArray(activityLog.entityType, [...PRIVATE_ACTIVITY_ENTITY_TYPES]),

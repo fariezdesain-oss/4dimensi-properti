@@ -10,7 +10,7 @@ import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { exportBrochureElementToPng } from "@/lib/brochure/export-png";
 import { formatHousingType } from "@/lib/format";
 import type { PublicBrochureProject } from "@/lib/public-brochure";
-import { useRealtimeSync } from "@/lib/use-realtime-sync";
+import { usePublicVersionSync } from "@/lib/use-realtime-sync";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -86,7 +86,12 @@ export default function PublicBrosurPage() {
       };
 
       if (!res.ok || !data.project) {
-        if (!silent || res.status === 404 || res.status === 400) {
+        if (
+          !silent ||
+          res.status === 404 ||
+          res.status === 403 ||
+          res.status === 400
+        ) {
           setProject(null);
           setErrorMsg(
             data.error ?? "Brosur perumahan tidak ditemukan atau belum tersedia."
@@ -117,9 +122,9 @@ export default function PublicBrosurPage() {
     return () => window.clearTimeout(timer);
   }, [loadBrochure]);
 
-  useRealtimeSync(
+  usePublicVersionSync(
     () => loadBrochure({ silent: true }),
-    { enabled: isValidId && queryState.ready, intervalMs: 15_000 }
+    { enabled: isValidId && queryState.ready, intervalMs: 5_000 }
   );
 
   async function handleCopyLink() {
@@ -172,7 +177,7 @@ export default function PublicBrosurPage() {
 
   return (
     <div className="bento-shell">
-      <header className="bento-topbar !p-0">
+      <header className="bento-topbar !p-0 !top-[var(--dp-pwa-bar-h,0px)]">
         <div className="mx-auto w-full max-w-[1180px] px-4 sm:px-6 min-h-[58px] flex items-center justify-between gap-3">
           <div className="min-w-0 flex items-center gap-3">
             <BrandLogo size={30} />

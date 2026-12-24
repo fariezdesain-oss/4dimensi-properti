@@ -14,7 +14,11 @@ import {
   playNotificationChime,
   primeNotificationAudio,
 } from "@/lib/notification-sound";
-import { syncActivePushSubscriptionToCurrentUser } from "@/lib/push-client";
+import {
+  PUSH_SYNC_SESSION_KEY,
+  syncActivePushSubscriptionToCurrentUser,
+} from "@/lib/push-client";
+import { clearAppRuntimeCaches } from "@/lib/pwa-cache";
 import {
   emitRealtimeDataUpdate,
   REALTIME_SYNC_EVENT,
@@ -23,7 +27,6 @@ import {
 const POLL_INTERVAL_SSE_CONNECTED_MS = 12_000;
 const POLL_INTERVAL_FALLBACK_MS = 8_000;
 const MIN_CHECK_GAP_MS = 2_000;
-const PUSH_SYNC_SESSION_KEY = "dp_push_synced_v1";
 
 const NotificationUnreadContext = createContext<number>(0);
 
@@ -137,6 +140,7 @@ export function NotificationRealtimeBridge({
   const queuedSuppressToastRef = useRef(true);
   const lastCheckRef = useRef(0);
   const sseConnectedRef = useRef(false);
+  const selfEmittingRef = useRef(false);
   const lastPollAtRef = useRef(0);
   const onUnreadCountChangeRef = useRef(onUnreadCountChange);
   const currentUserIdRef = useRef(currentUserId ?? null);
@@ -152,7 +156,18 @@ export function NotificationRealtimeBridge({
   useEffect(() => {
     let cancelled = false;
     let eventSource: EventSource | null = null;
+    let sseReconnectTimer: number | null = null;
+    let sseReconnectAttempt = 0;
     let pollTimerId: number | null = null;
+
+    const emitDataUpdateFromBridge = () => {
+      selfEmittingRef.current = true;
+      try {
+        emitRealtimeDataUpdate();
+      } finally {
+        selfEmittingRef.current = false;
+      }
+    };
 
     const showToast = (nextToast: LiveToast) => {
       if (cancelled) return;
@@ -166,6 +181,10 @@ export function NotificationRealtimeBridge({
     };
 
     const closeEventSource = () => {
+      if (sseReconnectTimer !== null) {
+        window.clearTimeout(sseReconnectTimer);
+        sseReconnectTimer = null;
+      }
       sseConnectedRef.current = false;
       if (eventSource) {
         eventSource.close();
@@ -213,7 +232,9 @@ export function NotificationRealtimeBridge({
         });
         if (res.status === 401) {
           stopPolling();
-          window.location.replace("/masuk");
+          void clearAppRuntimeCaches().finally(() => {
+            window.location.replace("/masuk");
+          });
           return;
         }
         if (res.status === 403) {
@@ -222,7 +243,9 @@ export function NotificationRealtimeBridge({
           } | null;
           if (body?.code === "ACCOUNT_NOT_APPROVED") {
             stopPolling();
-            window.location.replace("/menunggu-persetujuan");
+            void clearAppRuntimeCaches().finally(() => {
+              window.location.replace("/menunggu-persetujuan");
+            });
           }
           return;
         }
@@ -251,7 +274,7 @@ export function NotificationRealtimeBridge({
           seenIdsRef.current.add(item.id);
         }
 
-        emitRealtimeDataUpdate();
+        emitDataUpdateFromBridge();
 
         if (options?.suppressToast) {
           return;
@@ -298,7 +321,11 @@ export function NotificationRealtimeBridge({
     };
 
     const connectEventSource = () => {
-      if (cancelled || eventSource) return;
+      if (cancelled) return;
+      if (eventSource && eventSource.readyState !== EventSource.CLOSED) return;
+      if (eventSource && eventSource.readyState === EventSource.CLOSED) {
+        closeEventSource();
+      }
       if (typeof EventSource === "undefined") return;
       if (document.visibilityState === "hidden") return;
       if (typeof navigator !== "undefined" && navigator.onLine === false) {
@@ -311,27 +338,48 @@ export function NotificationRealtimeBridge({
 
         es.addEventListener("open", () => {
           sseConnectedRef.current = true;
+          sseReconnectAttempt = 0;
         });
 
         es.addEventListener("connected", () => {
           sseConnectedRef.current = true;
+          sseReconnectAttempt = 0;
         });
 
         es.addEventListener("error", () => {
           sseConnectedRef.current = false;
+          if (es.readyState === EventSource.CLOSED) {
+            closeEventSource();
+            void checkUnread({ force: true });
+            if (
+              !cancelled &&
+              document.visibilityState === "visible" &&
+              (typeof navigator === "undefined" || navigator.onLine !== false)
+            ) {
+              const delayMs = Math.min(
+                30_000,
+                3_000 * Math.pow(2, sseReconnectAttempt)
+              );
+              sseReconnectAttempt = Math.min(sseReconnectAttempt + 1, 4);
+              sseReconnectTimer = window.setTimeout(() => {
+                sseReconnectTimer = null;
+                connectEventSource();
+              }, delayMs);
+            }
+          }
         });
 
         es.addEventListener("data_updated", () => {
-          emitRealtimeDataUpdate();
+          emitDataUpdateFromBridge();
         });
 
         es.addEventListener("notification", () => {
-          emitRealtimeDataUpdate();
+          emitDataUpdateFromBridge();
           void checkUnread({ force: true });
         });
 
         es.addEventListener("notification_sync", () => {
-          emitRealtimeDataUpdate();
+          emitDataUpdateFromBridge();
           void checkUnread({ force: true });
         });
       } catch {
@@ -343,10 +391,11 @@ export function NotificationRealtimeBridge({
     void checkUnread({ force: true });
     connectEventSource();
 
+    const syncMarker = currentUserIdRef.current || "1";
     let alreadySyncedPush = false;
     try {
       alreadySyncedPush =
-        window.sessionStorage.getItem(PUSH_SYNC_SESSION_KEY) === "1";
+        window.sessionStorage.getItem(PUSH_SYNC_SESSION_KEY) === syncMarker;
     } catch {
       alreadySyncedPush = false;
     }
@@ -354,7 +403,7 @@ export function NotificationRealtimeBridge({
       void syncActivePushSubscriptionToCurrentUser().then((synced) => {
         if (!synced) return;
         try {
-          window.sessionStorage.setItem(PUSH_SYNC_SESSION_KEY, "1");
+          window.sessionStorage.setItem(PUSH_SYNC_SESSION_KEY, syncMarker);
         } catch {
           // Abaikan pada mode privat yang membatasi sessionStorage
         }
@@ -397,6 +446,7 @@ export function NotificationRealtimeBridge({
     };
 
     const handleNotificationsUpdated = () => {
+      if (selfEmittingRef.current) return;
       void checkUnread();
     };
 
@@ -414,7 +464,7 @@ export function NotificationRealtimeBridge({
 
       const focusId = extractFocusIdFromUrl(msg.payload?.url);
       if (focusId && seenIdsRef.current.has(focusId)) {
-        emitRealtimeDataUpdate();
+        emitDataUpdateFromBridge();
         void checkUnread({ force: true, suppressToast: true });
         return;
       }
@@ -425,7 +475,7 @@ export function NotificationRealtimeBridge({
 
       const isLowStock = msg.payload?.notificationType === "low_stock";
       playNotificationChime(isLowStock ? "low_stock" : "default");
-      emitRealtimeDataUpdate();
+      emitDataUpdateFromBridge();
       void checkUnread({ force: true, suppressToast: true });
 
       showToast({

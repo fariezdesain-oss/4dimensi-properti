@@ -478,7 +478,9 @@ export function PublicProjectShareModal({
     <AccessibleModal
       open={open}
       onClose={() => {
-        if (!saving && !deletingId && !togglingId) onClose();
+        if (!saving && !deletingId && !togglingId && !savingRenameId) {
+          onClose();
+        }
       }}
       title={modalTitle}
       maxWidth="760px"
@@ -686,6 +688,8 @@ export function PublicProjectShareModal({
                               onKeyDown={(e) => {
                                 if (e.key === "Escape") {
                                   e.preventDefault();
+                                  e.stopPropagation();
+                                  e.nativeEvent.stopImmediatePropagation();
                                   cancelRename();
                                 }
                               }}

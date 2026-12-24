@@ -57,7 +57,7 @@ export function SiteplanMiniCard({
       <button
         type="button"
         onClick={onOpen}
-        className={`group relative block w-full overflow-hidden rounded-xl border p-0 cursor-zoom-in text-left ${
+        className={`dp-pub-motion-btn group relative block w-full overflow-hidden rounded-xl border p-0 cursor-zoom-in text-left ${
           isDark
             ? "border-white/20 bg-[#0F3A29]"
             : "border-[#EAE7DF] dark:border-white/12 bg-[#FAF9F6] dark:bg-white/[0.03]"

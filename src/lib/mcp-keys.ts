@@ -13,7 +13,22 @@ interface RateLimitBucket {
   resetAtMs: number;
 }
 
+const MAX_MCP_RATE_LIMIT_ENTRIES = 2_000;
 const rateLimitStore = new Map<string, RateLimitBucket>();
+
+function pruneMcpRateLimitStore(now: number): void {
+  if (rateLimitStore.size < MAX_MCP_RATE_LIMIT_ENTRIES) return;
+  for (const [key, bucket] of rateLimitStore.entries()) {
+    if (now >= bucket.resetAtMs) {
+      rateLimitStore.delete(key);
+    }
+  }
+  while (rateLimitStore.size >= MAX_MCP_RATE_LIMIT_ENTRIES) {
+    const oldestKey = rateLimitStore.keys().next().value;
+    if (!oldestKey) break;
+    rateLimitStore.delete(oldestKey);
+  }
+}
 
 export function resetMcpRateLimiterForTests() {
   rateLimitStore.clear();
@@ -96,6 +111,7 @@ export function checkMcpRateLimit(
   const existing = rateLimitStore.get(bucketKey);
 
   if (!existing || now >= existing.resetAtMs) {
+    pruneMcpRateLimitStore(now);
     const nextBucket: RateLimitBucket = {
       count: 1,
       resetAtMs: now + windowMs,
@@ -163,21 +179,6 @@ export async function authenticateMcpRequest(params: {
     return { ok: false, status: 401, error: "Jalur MCP tidak valid." };
   }
 
-  const rate = checkMcpRateLimit(
-    `mcp-slug:${slug}`,
-    MCP_RATE_LIMIT_MAX_REQUESTS,
-    MCP_RATE_LIMIT_WINDOW_MS,
-    now
-  );
-  if (!rate.allowed) {
-    return {
-      ok: false,
-      status: 429,
-      error:
-        "Terlalu banyak permintaan ke jalur MCP ini. Tunggu beberapa saat lalu coba lagi.",
-    };
-  }
-
   const bearerToken = extractBearerToken(params.authorizationHeader);
   if (!bearerToken) {
     return {
@@ -230,6 +231,21 @@ export async function authenticateMcpRequest(params: {
       ok: false,
       status: 401,
       error: "API key MCP tidak cocok untuk jalur ini.",
+    };
+  }
+
+  const rate = checkMcpRateLimit(
+    `mcp-slug:${slug}`,
+    MCP_RATE_LIMIT_MAX_REQUESTS,
+    MCP_RATE_LIMIT_WINDOW_MS,
+    now
+  );
+  if (!rate.allowed) {
+    return {
+      ok: false,
+      status: 429,
+      error:
+        "Terlalu banyak permintaan ke jalur MCP ini. Tunggu beberapa saat lalu coba lagi.",
     };
   }
 

@@ -6,6 +6,7 @@ import {
   photos,
   projectBrochures,
   projects,
+  publicCatalogShares,
   publicProjectShares,
   unitListings,
 } from "@/db/schema";
@@ -34,6 +35,8 @@ function setupBrochureMocks(params: {
   showMapsQr?: boolean;
   brochureFeatureEnabled?: boolean;
   share?: { projectId?: string; hideMaps: boolean | null; isActive: boolean } | null;
+  lockedShares?: Array<{ id: string }>;
+  lockedCatalogs?: Array<{ selectedProjectIds: string[] }>;
 }) {
   const defaultState = buildDefaultBrochureState({
     coverPhotoUrl: null,
@@ -76,15 +79,24 @@ function setupBrochureMocks(params: {
         return {
           where: () => ({
             limit: async () =>
-              params.share
-                ? [
-                    {
-                      projectId: params.share.projectId ?? PROJECT_ID,
-                      hideMaps: params.share.hideMaps,
-                      isActive: params.share.isActive,
-                    },
-                  ]
-                : [],
+              params.share !== undefined
+                ? params.share
+                  ? [
+                      {
+                        projectId: params.share.projectId ?? PROJECT_ID,
+                        hideMaps: params.share.hideMaps,
+                        isActive: params.share.isActive,
+                      },
+                    ]
+                  : []
+                : (params.lockedShares ?? []),
+          }),
+        };
+      }
+      if (table === publicCatalogShares) {
+        return {
+          where: () => ({
+            limit: async () => params.lockedCatalogs ?? [],
           }),
         };
       }
@@ -296,5 +308,35 @@ describe("getPublicBrochureById keamanan & penguncian Maps", () => {
     expect(
       await getPublicBrochureById(BROCHURE_ID, { fromShareId: SHARE_ID })
     ).toEqual({ status: "disabled" });
+  });
+
+  it("menghapus mapsUrl pada akses brosur langsung bila pemilik punya share proyek aktif yang mengunci Maps", async () => {
+    setupBrochureMocks({
+      hasSavedBrochure: true,
+      hideMaps: false,
+      showMapsQr: true,
+      mapsUrl: "https://maps.app.goo.gl/real",
+      lockedShares: [{ id: SHARE_ID }],
+    });
+    const result = await getPublicBrochureById(BROCHURE_ID);
+    expect(result.status).toBe("ok");
+    if (result.status === "ok") {
+      expect(result.project.mapsUrl).toBeNull();
+    }
+  });
+
+  it("menghapus mapsUrl pada akses brosur langsung bila pemilik punya katalog terkunci yang memuat proyek ini", async () => {
+    setupBrochureMocks({
+      hasSavedBrochure: true,
+      hideMaps: false,
+      showMapsQr: true,
+      mapsUrl: "https://maps.app.goo.gl/real",
+      lockedCatalogs: [{ selectedProjectIds: [PROJECT_ID] }],
+    });
+    const result = await getPublicBrochureById(BROCHURE_ID);
+    expect(result.status).toBe("ok");
+    if (result.status === "ok") {
+      expect(result.project.mapsUrl).toBeNull();
+    }
   });
 });

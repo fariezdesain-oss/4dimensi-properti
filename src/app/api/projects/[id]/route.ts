@@ -507,21 +507,26 @@ export async function DELETE(
   const idsToDelete = new Set<string>();
 
   if (deleted.candidateMediaIds.length > 0) {
-    const [remainingPhotos, remainingUnitAssets] = await Promise.all([
-      db
-        .select({ cloudinaryPublicId: photos.cloudinaryPublicId })
-        .from(photos)
-        .where(inArray(photos.cloudinaryPublicId, deleted.candidateMediaIds)),
-      db
-        .select({ cloudinaryPublicId: projectUnitAssets.cloudinaryPublicId })
-        .from(projectUnitAssets)
-        .where(
-          inArray(
-            projectUnitAssets.cloudinaryPublicId,
-            deleted.candidateMediaIds
-          )
-        ),
-    ]);
+    const [remainingPhotos, remainingUnitAssets, remainingSiteplans] =
+      await Promise.all([
+        db
+          .select({ cloudinaryPublicId: photos.cloudinaryPublicId })
+          .from(photos)
+          .where(inArray(photos.cloudinaryPublicId, deleted.candidateMediaIds)),
+        db
+          .select({ cloudinaryPublicId: projectUnitAssets.cloudinaryPublicId })
+          .from(projectUnitAssets)
+          .where(
+            inArray(
+              projectUnitAssets.cloudinaryPublicId,
+              deleted.candidateMediaIds
+            )
+          ),
+        db
+          .select({ cloudinaryPublicId: projects.siteplanPublicId })
+          .from(projects)
+          .where(inArray(projects.siteplanPublicId, deleted.candidateMediaIds)),
+      ]);
 
     const stillReferenced = new Set<string>();
     for (const row of remainingPhotos) {
@@ -530,9 +535,14 @@ export async function DELETE(
     for (const row of remainingUnitAssets) {
       stillReferenced.add(row.cloudinaryPublicId);
     }
+    for (const row of remainingSiteplans) {
+      if (row.cloudinaryPublicId) {
+        stillReferenced.add(row.cloudinaryPublicId);
+      }
+    }
 
     for (const publicId of deleted.candidateMediaIds) {
-      if (!stillReferenced.has(publicId)) {
+      if (!stillReferenced.has(publicId) && isSafeProjectAssetPublicId(publicId)) {
         idsToDelete.add(publicId);
       }
     }

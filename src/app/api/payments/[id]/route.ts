@@ -33,7 +33,11 @@ export async function DELETE(
 
     if (!existing) return null;
 
-    await tx.delete(paymentOptions).where(eq(paymentOptions.id, paymentId));
+    const [deletedRow] = await tx
+      .delete(paymentOptions)
+      .where(eq(paymentOptions.id, paymentId))
+      .returning({ id: paymentOptions.id });
+    if (!deletedRow) return null;
 
     await logActivity(
       {
