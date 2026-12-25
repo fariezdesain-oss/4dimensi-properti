@@ -301,7 +301,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               </button>
             );
           })}
-          {areas.length > 1 ? (
+          {areas.length > 0 ? (
             <select
               aria-label="Filter daerah"
               value={areaFilter}
@@ -477,19 +477,19 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
             ) : null}
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <div className="flex w-full md:w-auto items-center justify-between gap-3 shrink-0">
             {catalog.salesContact?.salesName ? (
-              <div className="flex items-center gap-2.5">
+              <div className="flex min-w-0 items-center gap-2.5">
                 <SalesAvatar
                   name={catalog.salesContact.salesName}
                   avatarUrl={catalog.salesContact.salesAvatarUrl}
                   className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#D9A85B]/60 bg-[#25211B] text-[13px] font-bold text-[#E8C07A]"
                 />
-                <div>
-                  <p className="text-[13.5px] font-semibold text-[#F5F2EC]">
+                <div className="min-w-0">
+                  <p className="truncate text-[13.5px] font-semibold text-[#F5F2EC]">
                     {catalog.salesContact.salesName}
                   </p>
-                  <p className="text-[11.5px] text-[#C7BEB0] tabular-nums">
+                  <p className="truncate text-[11.5px] text-[#C7BEB0] tabular-nums">
                     {formatIndonesianPhoneDisplay(
                       catalog.salesContact.whatsappNumber
                     ) ?? "Kontak Sales"}
@@ -502,10 +502,10 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                 href={contactWaHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#D9A85B] px-4 text-[13.5px] font-bold text-[#12110F] hover:bg-[#E5B86E]"
+                className="dp-pub-motion-btn dp-pub-sheen inline-flex shrink-0 min-h-[42px] items-center gap-2 rounded-xl bg-[#D9A85B] px-3.5 sm:px-4 text-[13.5px] font-bold text-[#12110F] hover:bg-[#E5B86E]"
               >
                 <MessageCircle size={15} aria-hidden="true" />
-                <span>Hubungi WhatsApp</span>
+                <span>WhatsApp</span>
               </a>
             ) : null}
           </div>
@@ -663,7 +663,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                 href={contactWaHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#0F5132] px-4 text-[13px] font-semibold text-white hover:bg-[#14532D]"
+                className="dp-pub-motion-btn dp-pub-sheen ml-auto sm:ml-0 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#0F5132] px-4 text-[13px] font-semibold text-white hover:bg-[#14532D]"
               >
                 <MessageCircle size={14} aria-hidden="true" />
                 <span>Tanya {catalog.salesContact?.salesName ?? "Sales"}</span>
@@ -878,7 +878,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
           ) : null}
           </PublicHeroItem>
 
-          <PublicHeroItem className="flex flex-wrap items-center justify-center gap-2">
+          <PublicHeroItem className="flex flex-nowrap sm:flex-wrap items-center justify-center gap-1.5 sm:gap-2 overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {(["", "subsidi", "komersil"] as const).map((t) => {
             const active = t === "" ? !hasFilter : selectedTypes.includes(t);
             return (
@@ -895,13 +895,20 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                     );
                   }
                 }}
-                className={`dp-pub-motion-btn min-h-[38px] rounded-full border px-4 text-[13px] font-semibold cursor-pointer ${
+                className={`dp-pub-motion-btn shrink-0 whitespace-nowrap min-h-[34px] sm:min-h-[38px] rounded-full border px-2.5 sm:px-4 text-[11.5px] sm:text-[13px] font-semibold cursor-pointer ${
                   active
                     ? "border-[#171412] bg-[#171412] text-[#FAF8F5] dark:border-[#E6BC73] dark:bg-[#E6BC73] dark:text-[#11100E]"
                     : "border-[#CFC4B1] dark:border-white/15 text-[#171412] dark:text-[#F5F2EC]"
                 }`}
               >
-                {t === "" ? "Semua Koleksi" : formatHousingType(t)}
+                {t === "" ? (
+                  <>
+                    <span className="sm:hidden">Semua</span>
+                    <span className="hidden sm:inline">Semua Koleksi</span>
+                  </>
+                ) : (
+                  formatHousingType(t)
+                )}
               </button>
             );
           })}
@@ -910,10 +917,10 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               href={contactWaHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#0F5132] px-4 text-[13px] font-semibold text-white hover:bg-[#14532D]"
+              className="dp-pub-motion-btn dp-pub-sheen shrink-0 whitespace-nowrap inline-flex min-h-[34px] sm:min-h-[38px] items-center gap-1.5 rounded-full bg-[#0F5132] px-2.5 sm:px-4 text-[11.5px] sm:text-[13px] font-semibold text-white hover:bg-[#14532D]"
             >
               <MessageCircle size={14} aria-hidden="true" />
-              <span>Hubungi Sales</span>
+              <span>WhatsApp</span>
             </a>
           ) : null}
           </PublicHeroItem>
@@ -1032,19 +1039,19 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                 </p>
               ) : null}
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center justify-between gap-3">
               {catalog.salesContact ? (
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 items-center gap-3">
                   <SalesAvatar
                     name={catalog.salesContact.salesName ?? "Sales"}
                     avatarUrl={catalog.salesContact.salesAvatarUrl}
                     className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/30 bg-[#14532D] text-[13px] font-bold text-white"
                   />
-                  <div>
-                    <p className="text-[14px] font-semibold text-white">
+                  <div className="min-w-0">
+                    <p className="truncate text-[14px] font-semibold text-white">
                       {catalog.salesContact.salesName ?? "Tim Sales"}
                     </p>
-                    <p className="text-[12px] text-[#D1FAE5]">
+                    <p className="truncate text-[12px] text-[#D1FAE5]">
                       Kontak resmi katalog
                     </p>
                   </div>
@@ -1055,10 +1062,10 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                   href={contactWaHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-white px-4 text-[13.5px] font-bold text-[#0F5132] hover:bg-[#ECFDF5]"
+                  className="dp-pub-motion-btn dp-pub-sheen inline-flex shrink-0 min-h-[42px] items-center gap-2 rounded-xl bg-white px-3.5 sm:px-4 text-[13.5px] font-bold text-[#0F5132] hover:bg-[#ECFDF5]"
                 >
                   <MessageCircle size={15} aria-hidden="true" />
-                  <span>Chat WhatsApp</span>
+                  <span>WhatsApp</span>
                 </a>
               ) : null}
             </div>
@@ -1254,6 +1261,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
             className="min-h-[42px] w-full rounded-full border border-[#E0D5C2] dark:border-white/15 bg-white dark:bg-[#1A1815] pl-10 pr-4 text-[13.5px] text-[#171412] dark:text-[#F5F2EC] placeholder:text-[#786D5F] dark:placeholder:text-[#A39A8C]"
           />
         </div>
+        <div className="flex w-full sm:w-auto flex-nowrap sm:flex-wrap items-center gap-1 sm:gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {(["", "subsidi", "komersil"] as const).map((t) => {
           const active = t === "" ? !hasFilter : selectedTypes.includes(t);
           return (
@@ -1270,7 +1278,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                   );
                 }
               }}
-              className={`dp-pub-motion-btn min-h-[42px] rounded-full border px-4 text-[13px] font-semibold cursor-pointer ${
+              className={`dp-pub-motion-btn shrink-0 whitespace-nowrap min-h-[32px] sm:min-h-[42px] rounded-full border px-2 sm:px-4 text-[11px] sm:text-[13px] font-semibold cursor-pointer ${
                 active
                   ? "border-[#8A5A1E] bg-[#8A5A1E] text-white"
                   : "border-[#E0D5C2] dark:border-white/15 bg-white dark:bg-[#1A1815] text-[#171412] dark:text-[#F5F2EC] hover:border-[#8A5A1E]/60"
@@ -1285,7 +1293,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
             aria-label="Filter daerah"
             value={areaFilter}
             onChange={(e) => setAreaFilter(e.target.value)}
-            className="min-h-[42px] rounded-full border border-[#E0D5C2] dark:border-white/15 bg-white dark:bg-[#1A1815] px-4 text-[13px] font-semibold text-[#171412] dark:text-[#F5F2EC] cursor-pointer"
+            className="min-w-0 flex-1 sm:flex-none min-h-[32px] sm:min-h-[42px] rounded-full border border-[#E0D5C2] dark:border-white/15 bg-white dark:bg-[#1A1815] px-2 sm:px-4 text-[11px] sm:text-[13px] font-semibold text-[#171412] dark:text-[#F5F2EC] cursor-pointer"
           >
             <option value="">Semua Daerah</option>
             {areas.map((a) => (
@@ -1295,6 +1303,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
             ))}
           </select>
         ) : null}
+        </div>
         </PublicHeroItem>
       </PublicHeroStagger>
 
@@ -1355,7 +1364,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                   <div className="mt-auto flex flex-row-reverse sm:flex-row flex-nowrap items-center gap-2 pt-1">
                     <Link
                       href={getDetailHref(item, catalog.catalogId)}
-                      className="dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[42px] flex-1 items-center justify-center rounded-xl bg-[#0F5132] px-3.5 text-[13.5px] font-semibold text-white hover:bg-[#14532D]"
+                      className="dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[42px] flex-1 items-center justify-center rounded-xl bg-[#8A5A1E] px-3.5 text-[13.5px] font-semibold text-white hover:bg-[#734A17]"
                     >
                       Detail
                     </Link>
@@ -1374,7 +1383,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                         target="_blank"
                         rel="noopener noreferrer"
                         aria-label={`Tanya ${item.name} lewat WhatsApp`}
-                        className="dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl bg-[#8A5A1E] px-3 text-white hover:bg-[#734A17]"
+                        className="dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl bg-[#0F5132] px-3 text-white hover:bg-[#14532D]"
                       >
                         <MessageCircle size={16} aria-hidden="true" />
                       </a>

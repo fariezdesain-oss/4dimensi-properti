@@ -4,14 +4,14 @@ import { db } from "@/db";
 import { appSettings } from "@/db/schema";
 import {
   extractOwnedCloudinaryPublicId,
+  getUserWatermarkCloudinaryFolder,
   isOwnedCloudinaryUrl,
 } from "@/lib/cloudinary";
 import { requireApiSession } from "@/lib/session";
 import {
+  getUserWatermarkSettingKey,
   isValidWatermarkLogoUrl,
   parseStoredWatermarkConfig,
-  WATERMARK_CLOUDINARY_FOLDER,
-  WATERMARK_SETTING_KEY,
 } from "@/lib/watermark-config";
 
 export const dynamic = "force-dynamic";
@@ -31,7 +31,7 @@ export async function GET(request: Request) {
   const [row] = await db
     .select({ value: appSettings.value })
     .from(appSettings)
-    .where(eq(appSettings.key, WATERMARK_SETTING_KEY))
+    .where(eq(appSettings.key, getUserWatermarkSettingKey(session.user.id)))
     .limit(1);
 
   const config = parseStoredWatermarkConfig(row?.value ?? null);
@@ -52,7 +52,7 @@ export async function GET(request: Request) {
 
   const ownedId = extractOwnedCloudinaryPublicId(
     logoUrl,
-    WATERMARK_CLOUDINARY_FOLDER
+    getUserWatermarkCloudinaryFolder(session.user.id)
   );
   if (!ownedId) {
     return NextResponse.json(
@@ -89,7 +89,7 @@ export async function GET(request: Request) {
       headers: {
         "Content-Type": mimeType,
         "X-Content-Type-Options": "nosniff",
-        "Cache-Control": "private, max-age=300",
+        "Cache-Control": "private, no-store, must-revalidate",
         Vary: "Cookie",
       },
     });

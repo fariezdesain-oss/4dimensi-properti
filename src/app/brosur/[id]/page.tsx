@@ -31,7 +31,8 @@ export default function PublicBrosurPage() {
     ready: boolean;
     fromCatalogId: string | null;
     fromShareId: string | null;
-  }>({ ready: false, fromCatalogId: null, fromShareId: null });
+    fromDetail: boolean;
+  }>({ ready: false, fromCatalogId: null, fromShareId: null, fromDetail: false });
   const canvasRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -42,11 +43,13 @@ export default function PublicBrosurPage() {
     const validCatalogId =
       rawCatalog && UUID_RE.test(rawCatalog) ? rawCatalog : null;
     const validShareId = rawShare && UUID_RE.test(rawShare) ? rawShare : null;
+    const fromDetail = sp.get("fromDetail") === "1";
     const timer = window.setTimeout(() => {
       setQueryState({
         ready: true,
         fromCatalogId: validCatalogId,
         fromShareId: validShareId,
+        fromDetail,
       });
     }, 0);
     return () => window.clearTimeout(timer);
@@ -54,6 +57,7 @@ export default function PublicBrosurPage() {
 
   const fromCatalogId = queryState.fromCatalogId;
   const fromShareId = queryState.fromShareId;
+  const fromDetail = queryState.fromDetail;
 
   const loadBrochure = useCallback(async (options?: { silent?: boolean }) => {
     const silent = options?.silent ?? false;
@@ -175,6 +179,27 @@ export default function PublicBrosurPage() {
     }
   }
 
+  const backTarget =
+    fromCatalogId && fromDetail && project?.id
+      ? {
+          href: `/katalog/${fromCatalogId}/perumahan/${project.id}`,
+          label: "Detail",
+          ariaLabel: "Kembali ke detail perumahan",
+        }
+      : fromShareId
+        ? {
+            href: `/publik/${fromShareId}`,
+            label: "Detail",
+            ariaLabel: "Kembali ke detail perumahan",
+          }
+        : fromCatalogId
+          ? {
+              href: `/katalog/${fromCatalogId}`,
+              label: "Katalog",
+              ariaLabel: "Kembali ke katalog publik",
+            }
+          : null;
+
   return (
     <div className="bento-shell">
       <header className="bento-topbar !p-0 !top-[var(--dp-pwa-bar-h,0px)]">
@@ -228,14 +253,14 @@ export default function PublicBrosurPage() {
               <span>Cetak / PDF A4</span>
             </button>
           </div>
-          {fromCatalogId ? (
+          {backTarget ? (
             <Link
-              href={`/katalog/${fromCatalogId}`}
-              className="vk-btn !min-h-[36px] !px-2.5 shrink-0 no-print"
-              aria-label="Kembali ke katalog publik"
+              href={backTarget.href}
+              className="vk-btn !min-h-[36px] !px-2.5 !text-[12.5px] shrink-0 no-print"
+              aria-label={backTarget.ariaLabel}
             >
               <ArrowLeft size={15} aria-hidden="true" />
-              <span className="hidden sm:inline">Katalog</span>
+              <span>{backTarget.label}</span>
             </Link>
           ) : null}
           </div>
@@ -244,38 +269,38 @@ export default function PublicBrosurPage() {
 
       <main className="bento-main !pb-10">
         {project ? (
-          <div className="bento-page-actions no-print lg:hidden">
+          <div className="grid grid-cols-2 gap-2 w-full mb-3 no-print lg:hidden">
             <button
               type="button"
               onClick={handleCopyLink}
-              className="vk-btn"
+              className="vk-btn w-full justify-center !min-h-[42px] !px-3 !text-[13px]"
             >
-              <Copy aria-hidden="true" />
+              <Copy size={15} aria-hidden="true" />
               <span>Salin Tautan</span>
             </button>
             <button
               type="button"
               onClick={handleShare}
-              className="vk-btn"
+              className="vk-btn w-full justify-center !min-h-[42px] !px-3 !text-[13px]"
             >
-              <Share2 aria-hidden="true" />
+              <Share2 size={15} aria-hidden="true" />
               <span>Bagikan</span>
             </button>
             <button
               type="button"
               onClick={() => void handleDownloadPng()}
               disabled={exportingPng}
-              className="vk-btn"
+              className="vk-btn w-full justify-center !min-h-[42px] !px-3 !text-[13px]"
             >
-              <Download aria-hidden="true" />
-              <span>{exportingPng ? "Ekspor..." : "PNG"}</span>
+              <Download size={15} aria-hidden="true" />
+              <span>{exportingPng ? "Ekspor..." : "Unduh PNG"}</span>
             </button>
             <button
               type="button"
               onClick={() => window.print()}
-              className="vk-btn vk-btn--primary"
+              className="vk-btn vk-btn--primary w-full justify-center !min-h-[42px] !px-3 !text-[13px]"
             >
-              <Printer aria-hidden="true" />
+              <Printer size={15} aria-hidden="true" />
               <span>Cetak PDF</span>
             </button>
           </div>

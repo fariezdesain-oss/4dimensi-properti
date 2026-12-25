@@ -250,7 +250,7 @@ export default function PengaturanWatermarkPage() {
   return (
     <AppShell
       title="Pengaturan Watermark"
-      subtitle="Atur logo, posisi, ukuran, opacity, dan mode watermark yang diterapkan otomatis saat mengunggah foto perumahan, siteplan, dan denah"
+      subtitle="Atur logo, posisi, ukuran, opacity, dan mode watermark khusus untuk akun Anda (tidak memengaruhi akun sales lain)"
       backHref="/pengaturan"
     >
       {loading ? (
@@ -261,7 +261,7 @@ export default function PengaturanWatermarkPage() {
         >
           <h2 className="bento-tile-title">Memuat Pengaturan Watermark</h2>
           <p className="bento-muted">
-            Mengambil konfigurasi logo dan gaya watermark tim terbaru...
+            Mengambil konfigurasi logo dan gaya watermark pribadi akun Anda...
           </p>
         </section>
       ) : null}

@@ -96,6 +96,14 @@ export function PublicPhotoGallery({
           </div>
         )}
 
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 p-4 sm:hidden">
+          <ProjectStatusBadges
+            layoutId="editorial_luxury"
+            housingType={housingType}
+            status={status}
+          />
+        </div>
+
         <div
           className="pointer-events-none absolute inset-x-0 bottom-0 p-5 sm:p-8 flex flex-wrap items-end justify-between gap-4"
           style={{
@@ -104,12 +112,13 @@ export function PublicPhotoGallery({
           }}
         >
           <div className="min-w-0">
-            <ProjectStatusBadges
-              layoutId="editorial_luxury"
-              housingType={housingType}
-              status={status}
-              className="mb-2.5"
-            />
+            <div className="hidden sm:block mb-2.5">
+              <ProjectStatusBadges
+                layoutId="editorial_luxury"
+                housingType={housingType}
+                status={status}
+              />
+            </div>
             <h2 className="font-serif text-[28px] sm:text-[38px] font-bold leading-tight text-white">
               {projectName}
             </h2>
@@ -531,7 +540,7 @@ export function PublicPhotoGallery({
           <Link
             href={
               brochureCatalogId
-                ? `/brosur/${brochureId}?fromCatalog=${brochureCatalogId}`
+                ? `/brosur/${brochureId}?fromCatalog=${brochureCatalogId}&fromDetail=1`
                 : brochureShareId
                   ? `/brosur/${brochureId}?fromShare=${brochureShareId}`
                   : `/brosur/${brochureId}`

@@ -12,13 +12,14 @@ import { extractOwnedBrochureCloudinaryPublicIds } from "@/lib/brochure/cloudina
 import {
   deleteCloudinaryAsset,
   extractOwnedCloudinaryPublicId,
+  getUserWatermarkCloudinaryFolder,
   hashOwnerFolderSegment,
   isSafeProjectAssetPublicId,
 } from "@/lib/cloudinary";
 import {
+  getUserWatermarkSettingKey,
   parseStoredWatermarkConfig,
   WATERMARK_CLOUDINARY_FOLDER,
-  WATERMARK_SETTING_KEY,
 } from "@/lib/watermark-config";
 
 const PUBLIC_ID_PREFIX = "data-properti/";
@@ -50,6 +51,11 @@ export function isAllowedDiscardPublicId(
 
   if (trimmed.startsWith(PRIVATE_BROCHURE_PREFIX)) {
     const ownedPrefix = `${PRIVATE_BROCHURE_PREFIX}${hashOwnerFolderSegment(userId)}/`;
+    return trimmed.startsWith(ownedPrefix) && trimmed.length > ownedPrefix.length;
+  }
+
+  if (trimmed.startsWith(WATERMARK_PREFIX)) {
+    const ownedPrefix = `${getUserWatermarkCloudinaryFolder(userId)}/`;
     return trimmed.startsWith(ownedPrefix) && trimmed.length > ownedPrefix.length;
   }
 
@@ -117,7 +123,7 @@ export async function discardUnreferencedCloudinaryAssets(
       ? db
           .select({ value: appSettings.value })
           .from(appSettings)
-          .where(eq(appSettings.key, WATERMARK_SETTING_KEY))
+          .where(eq(appSettings.key, getUserWatermarkSettingKey(userId)))
           .limit(1)
       : Promise.resolve([]),
     checkBrochures
@@ -155,6 +161,7 @@ export async function discardUnreferencedCloudinaryAssets(
   }
 
   if (checkWatermark) {
+    const ownedWatermarkFolder = getUserWatermarkCloudinaryFolder(userId);
     const config = parseStoredWatermarkConfig(
       watermarkSettingRows[0]?.value ?? null
     );
@@ -163,7 +170,7 @@ export async function discardUnreferencedCloudinaryAssets(
     }
     const extracted = extractOwnedCloudinaryPublicId(
       config.logoUrl,
-      WATERMARK_CLOUDINARY_FOLDER
+      ownedWatermarkFolder
     );
     if (extracted) referenced.add(extracted);
   }

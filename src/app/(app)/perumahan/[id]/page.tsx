@@ -22,7 +22,6 @@ import {
   Loader2,
   Map as MapIcon,
   Trash2,
-  X,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { ProjectUnitsPanel } from "@/components/perumahan/ProjectUnitsPanel";
@@ -1198,8 +1197,8 @@ export default function DetailPerumahanPage() {
           <span className="min-w-0 flex-1 text-[12.5px] leading-snug">
             {statusMsg}
           </span>
-          <div className="flex items-center gap-1.5 shrink-0">
-            {readyDownloadFiles.length > 0 ? (
+          {readyDownloadFiles.length > 0 ? (
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={() => {
@@ -1212,16 +1211,8 @@ export default function DetailPerumahanPage() {
                 <Download size={14} aria-hidden="true" />
                 <span>Lihat File ({readyDownloadFiles.length})</span>
               </button>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => setStatusMsg(null)}
-              aria-label="Tutup notifikasi"
-              className="vk-btn vk-btn--ghost shrink-0 !min-h-[30px] !w-[30px] !p-0"
-            >
-              <X size={14} aria-hidden="true" />
-            </button>
-          </div>
+            </div>
+          ) : null}
         </div>
       ) : null}
 

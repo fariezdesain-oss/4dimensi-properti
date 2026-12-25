@@ -161,7 +161,7 @@ export function PublicSalesCard({
               <Link
                 href={
                   brochureCatalogId
-                    ? `/brosur/${brochureId}?fromCatalog=${brochureCatalogId}`
+                    ? `/brosur/${brochureId}?fromCatalog=${brochureCatalogId}&fromDetail=1`
                     : brochureShareId
                       ? `/brosur/${brochureId}?fromShare=${brochureShareId}`
                       : `/brosur/${brochureId}`

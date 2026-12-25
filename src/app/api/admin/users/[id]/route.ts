@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db";
 import {
+  appSettings,
   mcpConnections,
   pushSubscriptions,
   session as sessionTable,
@@ -13,7 +14,16 @@ import {
   resolveEffectiveApprovalStatus,
   USER_APPROVAL_STATUSES,
 } from "@/lib/admin-auth";
+import {
+  deleteCloudinaryAsset,
+  extractOwnedCloudinaryPublicId,
+  getUserWatermarkCloudinaryFolder,
+} from "@/lib/cloudinary";
 import { requireAdminApiSession } from "@/lib/session";
+import {
+  getUserWatermarkSettingKey,
+  parseStoredWatermarkConfig,
+} from "@/lib/watermark-config";
 
 export const dynamic = "force-dynamic";
 
@@ -237,7 +247,34 @@ export async function DELETE(
     );
   }
 
+  const watermarkSettingKey = getUserWatermarkSettingKey(targetUser.id);
+  const ownedWatermarkFolder = getUserWatermarkCloudinaryFolder(targetUser.id);
+  const [watermarkRow] = await db
+    .select({ value: appSettings.value })
+    .from(appSettings)
+    .where(eq(appSettings.key, watermarkSettingKey))
+    .limit(1);
+
+  await db
+    .delete(appSettings)
+    .where(eq(appSettings.key, watermarkSettingKey));
+
   await db.delete(user).where(eq(user.id, targetUser.id));
+
+  if (watermarkRow?.value) {
+    const wmConfig = parseStoredWatermarkConfig(watermarkRow.value);
+    const ownedLogoPublicId =
+      extractOwnedCloudinaryPublicId(wmConfig.logoUrl, ownedWatermarkFolder) ??
+      (wmConfig.logoPublicId?.startsWith(`${ownedWatermarkFolder}/`)
+        ? wmConfig.logoPublicId
+        : null);
+    if (
+      ownedLogoPublicId &&
+      ownedLogoPublicId.startsWith(`${ownedWatermarkFolder}/`)
+    ) {
+      await deleteCloudinaryAsset(ownedLogoPublicId).catch(() => false);
+    }
+  }
 
   return NextResponse.json(
     { ok: true, deletedId: targetUser.id },

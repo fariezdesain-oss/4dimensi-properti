@@ -2,6 +2,10 @@ import { z } from "zod";
 
 export const WATERMARK_SETTING_KEY = "watermark_config";
 
+export function getUserWatermarkSettingKey(userId: string): string {
+  return `${WATERMARK_SETTING_KEY}:${userId.trim()}`;
+}
+
 export const WATERMARK_CLOUDINARY_FOLDER = "data-properti/watermark";
 
 export const DEFAULT_WATERMARK_LOGO_URL = "/icons/logo-mark.png";

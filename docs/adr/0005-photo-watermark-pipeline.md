@@ -16,7 +16,7 @@ Tim sales membutuhkan fitur pengaturan watermark di menu Pengaturan agar setiap 
    - Seluruh komposit watermark dilakukan langsung di browser pada resolusi piksel asli sebelum diunggah ke Cloudinary, sehingga tidak pernah ada file bersih di URL publik.
 
 2. **Proxy Logo Same-Origin (`/api/settings/watermark/logo`)**:
-   - Logo watermark aktif diambil lewat proxy same-origin terautentikasi agar `<canvas>` tidak terkena *CORS tainted canvas* di Safari iOS, Chrome Android PWA, maupun desktop saat mengekspor hasil komposit.
+   - Logo watermark aktif milik akun yang sedang login diambil lewat proxy same-origin terautentikasi dengan header `Cache-Control: private, no-store, must-revalidate` dan `Vary: Cookie` agar `<canvas>` tidak terkena *CORS tainted canvas* di Safari iOS, Chrome Android PWA, maupun desktop saat mengekspor hasil komposit serta tidak nyangkut di cache saat ganti akun.
 
 3. **Strategi Kualitas Setara Asli (Zero Double Compression)**:
    - Saat watermark aktif, file asli didekode langsung pada resolusi penuh 100% (`createImageBitmap` dengan `imageOrientation: "from-image"`) dan di-encode hanya satu kali.
@@ -29,8 +29,10 @@ Tim sales membutuhkan fitur pengaturan watermark di menu Pengaturan agar setiap 
    - Mode **Tiling** memakai pola bata terseling (staggered brick) dengan micro-jitter posisi/rotasi deterministik (`+-2°`) agar tidak membentuk pola periodik kaku.
    - Mode **Single** mendukung 9 posisi presisi dan opsi **Pengaman Latar Mikro** (~4% opacity) di seluruh bidang gambar.
 
-5. **Penyimpanan Tanpa Migrasi Tabel Baru**:
-   - Konfigurasi disimpan secara global tim pada tabel `app_settings` dengan `key = "watermark_config"` tervalidasi Zod.
+5. **Penyimpanan Terisolasi Per Akun Tanpa Migrasi Tabel Baru** *(diperbarui 2026-12-25)*:
+   - Konfigurasi disimpan terisolasi per akun pada tabel `app_settings` dengan `key = "watermark_config:<userId>"` tervalidasi Zod (tanpa fallback ke key global lama).
+   - File logo watermark disimpan pada sub-folder Cloudinary privat `data-properti/watermark/<hash-userId>/` dan divalidasi di `/api/upload-sign`, `/api/settings/watermark`, `/api/settings/watermark/logo`, serta `/api/uploads/discard`.
+   - Saat Super Admin menghapus akun secara permanen (`DELETE /api/admin/users/[id]`), baris `watermark_config:<userId>` dan file logo watermark pribadi akun tersebut di Cloudinary ikut dihapus otomatis tanpa menyentuh foto perumahan maupun unit tim.
 
 ## Konsekuensi
 

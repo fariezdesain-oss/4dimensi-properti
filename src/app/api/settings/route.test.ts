@@ -117,5 +117,53 @@ describe("API Pengaturan Ambang Stok (T-039)", () => {
     const data = await res.json();
     expect(data.brochureFeatureEnabled).toBe(false);
   });
+
+  it("mengembalikan ringkasan watermark sesuai akun masing-masing dan mengabaikan key global lama", async () => {
+    const birdLogo =
+      "https://res.cloudinary.com/demo/image/upload/v1/data-properti/watermark/hash-sales-1/burung.png";
+    mockRequireApiSession.mockResolvedValueOnce({
+      session: { user: { id: "sales-1", name: "Budi" } },
+      errorResponse: null,
+    });
+    mockSelect.mockReturnValueOnce({
+      from: async () => [
+        {
+          key: "watermark_config",
+          value: JSON.stringify({ enabled: true, mode: "tiling", logoUrl: birdLogo }),
+        },
+        {
+          key: "watermark_config:sales-1",
+          value: JSON.stringify({ enabled: true, mode: "tiling", logoUrl: birdLogo }),
+        },
+      ],
+    });
+    const resA = await GET(new Request("http://localhost/api/settings"));
+    const dataA = await resA.json();
+    expect(dataA.watermark.enabled).toBe(true);
+    expect(dataA.watermark.mode).toBe("tiling");
+    expect(dataA.watermark.logoUrl).toBe(birdLogo);
+
+    mockRequireApiSession.mockResolvedValueOnce({
+      session: { user: { id: "sales-2", name: "Siti" } },
+      errorResponse: null,
+    });
+    mockSelect.mockReturnValueOnce({
+      from: async () => [
+        {
+          key: "watermark_config",
+          value: JSON.stringify({ enabled: true, mode: "tiling", logoUrl: birdLogo }),
+        },
+        {
+          key: "watermark_config:sales-1",
+          value: JSON.stringify({ enabled: true, mode: "tiling", logoUrl: birdLogo }),
+        },
+      ],
+    });
+    const resB = await GET(new Request("http://localhost/api/settings"));
+    const dataB = await resB.json();
+    expect(dataB.watermark.enabled).toBe(false);
+    expect(dataB.watermark.mode).toBe("single");
+    expect(dataB.watermark.logoUrl).toBe("/icons/logo-mark.png");
+  });
 });
 

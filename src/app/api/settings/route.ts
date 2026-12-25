@@ -17,9 +17,9 @@ import {
 import { requireApiSession } from "@/lib/session";
 import { lowStockThresholdSchema } from "@/lib/validators";
 import {
+  getUserWatermarkSettingKey,
   parseStoredWatermarkConfig,
   toWatermarkSummary,
-  WATERMARK_SETTING_KEY,
 } from "@/lib/watermark-config";
 
 export const dynamic = "force-dynamic";
@@ -47,7 +47,7 @@ async function readSettingsSummary(userId: string) {
   );
 
   const watermarkConfig = parseStoredWatermarkConfig(
-    map.get(WATERMARK_SETTING_KEY) ?? null
+    map.get(getUserWatermarkSettingKey(userId)) ?? null
   );
   const googleSheetId = map.get(getUserGoogleSheetKey(userId))?.trim() || null;
   const brochureFeatureEnabled = parseBrochureFeatureEnabled(

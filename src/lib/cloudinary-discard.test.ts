@@ -8,7 +8,9 @@ import {
   user,
 } from "@/db/schema";
 import { hashOwnerFolderSegment } from "@/lib/cloudinary";
-import { WATERMARK_SETTING_KEY } from "@/lib/watermark-config";
+import {
+  getUserWatermarkSettingKey,
+} from "@/lib/watermark-config";
 
 const { mockSelect, mockDeleteCloudinaryAsset } = vi.hoisted(() => ({
   mockSelect: vi.fn(),
@@ -92,9 +94,9 @@ describe("isAllowedDiscardPublicId", () => {
     expect(isAllowedDiscardPublicId("data-properti/units/u1", USER_A)).toBe(
       true
     );
-    expect(isAllowedDiscardPublicId("data-properti/watermark/w1", USER_A)).toBe(
-      true
-    );
+    expect(
+      isAllowedDiscardPublicId(`data-properti/watermark/${HASH_A}/w1`, USER_A)
+    ).toBe(true);
     expect(
       isAllowedDiscardPublicId(`data-properti/profil/${HASH_A}/p1`, USER_A)
     ).toBe(true);
@@ -121,6 +123,12 @@ describe("isAllowedDiscardPublicId", () => {
     expect(
       isAllowedDiscardPublicId(`data-properti/brosur/${HASH_B}/b1`, USER_A)
     ).toBe(false);
+    expect(
+      isAllowedDiscardPublicId(`data-properti/watermark/${HASH_B}/w1`, USER_A)
+    ).toBe(false);
+    expect(isAllowedDiscardPublicId("data-properti/watermark/w1", USER_A)).toBe(
+      false
+    );
   });
 });
 
@@ -166,7 +174,7 @@ describe("discardUnreferencedCloudinaryAssets", () => {
     const inProjects = "data-properti/siteplans/in-projects";
     const inUnitAssets = "data-properti/projects/p1/unit-assets/in-unit-assets";
     const inProfile = `data-properti/profil/${HASH_A}/in-profile`;
-    const inWatermark = "data-properti/watermark/in-watermark";
+    const inWatermark = `data-properti/watermark/${HASH_A}/in-watermark`;
     const inBrochure = `data-properti/brosur/${HASH_A}/in-brochure`;
     const orphan = "data-properti/covers/true-orphan";
 
@@ -178,7 +186,7 @@ describe("discardUnreferencedCloudinaryAssets", () => {
       settingsRows: [
         {
           value: JSON.stringify({
-            key: WATERMARK_SETTING_KEY,
+            key: getUserWatermarkSettingKey(USER_A),
             enabled: true,
             logoUrl: urlFor(inWatermark),
             logoPublicId: inWatermark,

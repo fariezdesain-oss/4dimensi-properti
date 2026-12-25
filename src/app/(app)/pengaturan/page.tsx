@@ -639,8 +639,9 @@ export default function PengaturanPage() {
                   </span>
                 </div>
                 <p className="bento-muted" style={{ margin: 0 }}>
-                  Tanam logo permanen ke setiap foto perumahan, siteplan, foto
-                  unit, dan denah baru tanpa mengurangi kejernihan gambar.
+                  Pengaturan logo dan watermark pribadi khusus untuk akun Anda
+                  (tidak memengaruhi akun sales lain). Diterapkan permanen pada
+                  foto baru yang Anda unggah.
                 </p>
               </div>
             </div>

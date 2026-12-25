@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { HiddenMapsSalesPopup } from "@/components/public-project/HiddenMapsSalesPopup";
 import { PublicButtonRippleBridge } from "@/components/public-project/PublicButtonRippleBridge";
@@ -277,9 +276,6 @@ export function PublicProjectDetailView({
         mapsHidden: mapsAccessUrl ? hasAnyMapsEntry : project.mapsHidden,
       }
     : null;
-  const isSheetLayout = Boolean(
-    displayedProject && activeLayoutId === "compact_split"
-  );
 
   return (
     <div
@@ -288,55 +284,38 @@ export function PublicProjectDetailView({
       )}`}
     >
       <PublicButtonRippleBridge />
-      {!isSheetLayout ? (
-        displayedProject ? (
-          <PublicProjectTopbar
-            layoutId={activeLayoutId}
-            projectName={displayedProject.name}
-            brochureId={displayedProject.brochureId}
-            brochureCatalogId={brochureCatalogId}
-            brochureShareId={brochureCatalogId ? null : displayedProject.shareId}
-            backToCatalogHref={backToCatalogHref}
-            siteplanUrl={displayedProject.siteplanUrl}
-            mapsUrl={displayedProject.mapsUrl}
-            mapsHidden={displayedProject.mapsHidden}
-            onOpenHiddenMaps={() => void handleMapsAction()}
-            onOpenSiteplan={() => setSiteplanOpen(true)}
-            onCopyLink={() => void handleCopyLink()}
-            onShare={() => void handleShare()}
-          />
-        ) : (
-          <header className="sticky top-[var(--dp-pwa-bar-h,0px)] z-20 w-full bg-white/95 dark:bg-[#161513]/95 backdrop-blur-md border-b border-[#E6E3DC] dark:border-white/10">
-            <div className="mx-auto w-full max-w-[1180px] px-4 sm:px-6 min-h-[58px] flex items-center justify-between gap-3">
-              <div className="min-w-0 flex items-center gap-2.5">
-                <BrandLogo size={30} />
-                <h1 className="sr-only">Detail Perumahan Publik</h1>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <ThemeToggle />
-              </div>
+      {displayedProject ? (
+        <PublicProjectTopbar
+          layoutId={activeLayoutId}
+          projectName={displayedProject.name}
+          brochureId={displayedProject.brochureId}
+          brochureCatalogId={brochureCatalogId}
+          brochureShareId={brochureCatalogId ? null : displayedProject.shareId}
+          backToCatalogHref={backToCatalogHref}
+          siteplanUrl={displayedProject.siteplanUrl}
+          mapsUrl={displayedProject.mapsUrl}
+          mapsHidden={displayedProject.mapsHidden}
+          onOpenHiddenMaps={() => void handleMapsAction()}
+          onOpenSiteplan={() => setSiteplanOpen(true)}
+          onCopyLink={() => void handleCopyLink()}
+          onShare={() => void handleShare()}
+        />
+      ) : (
+        <header className="sticky top-[var(--dp-pwa-bar-h,0px)] z-20 w-full bg-white/95 dark:bg-[#161513]/95 backdrop-blur-md border-b border-[#E6E3DC] dark:border-white/10">
+          <div className="mx-auto w-full max-w-[1180px] px-4 sm:px-6 min-h-[58px] flex items-center justify-between gap-3">
+            <div className="min-w-0 flex items-center gap-2.5">
+              <BrandLogo size={30} />
+              <h1 className="sr-only">Detail Perumahan Publik</h1>
             </div>
-          </header>
-        )
-      ) : null}
-
-      <main
-        className={`mx-auto w-full max-w-[1180px] px-4 sm:px-6 pb-24 lg:pb-14 ${
-          isSheetLayout ? "pt-5 sm:pt-7" : "pt-5 sm:pt-6"
-        }`}
-      >
-        {isSheetLayout && backToCatalogHref ? (
-          <div className="mb-3 flex justify-end">
-            <Link
-              href={backToCatalogHref}
-              className="dp-pub-btn dp-pub-btn--sm dp-pub-icon-left !min-h-[38px] inline-flex"
-            >
-              <ArrowLeft size={15} aria-hidden="true" />
-              <span>Kembali ke Katalog</span>
-            </Link>
+            <div className="flex items-center gap-2 shrink-0">
+              <ThemeToggle />
+            </div>
           </div>
-        ) : null}
-        {!isSheetLayout && shareMsg ? (
+        </header>
+      )}
+
+      <main className="mx-auto w-full max-w-[1180px] px-4 sm:px-6 pt-5 sm:pt-6 pb-24 lg:pb-14">
+        {shareMsg ? (
           <div className="bento-banner bento-banner--ok mb-4" role="status">
             <span>{shareMsg}</span>
           </div>

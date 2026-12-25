@@ -29,12 +29,12 @@ const ALLOWED_STATIC_FOLDERS = new Set([
   "data-properti/siteplan",
   "data-properti/units",
   "data-properti/unit",
-  "data-properti/watermark",
 ]);
 
 const USER_SCOPED_FOLDERS = new Set([
   "data-properti/brosur",
   "data-properti/profil",
+  "data-properti/watermark",
 ]);
 
 const PROJECT_FOLDER_RE =

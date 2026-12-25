@@ -47,7 +47,7 @@ export function PublicProjectTopbar({
   const brochureLabel = "Cek Brosur";
   const brochureHref = brochureId
     ? brochureCatalogId
-      ? `/brosur/${brochureId}?fromCatalog=${brochureCatalogId}`
+      ? `/brosur/${brochureId}?fromCatalog=${brochureCatalogId}&fromDetail=1`
       : brochureShareId
         ? `/brosur/${brochureId}?fromShare=${brochureShareId}`
         : `/brosur/${brochureId}`
@@ -55,28 +55,41 @@ export function PublicProjectTopbar({
 
   const innerContent = (
     <>
-      <div className="min-w-0 flex items-center gap-2.5">
-        <BrandLogo size={30} />
+      <div className="flex w-full sm:w-auto items-center justify-between gap-2 min-w-0">
+        <div className="min-w-0 flex items-center gap-2.5">
+          <BrandLogo size={30} />
 
-        {layoutId === "portal_modern" ? (
-          <span className="hidden sm:inline-flex items-center rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold bg-[#E6F4EE] text-[#134E3A] dark:bg-emerald-950/70 dark:text-emerald-200">
-            Katalog Publik
-          </span>
+          {layoutId === "portal_modern" ? (
+            <span className="hidden sm:inline-flex items-center rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold bg-[#E6F4EE] text-[#134E3A] dark:bg-emerald-950/70 dark:text-emerald-200">
+              Katalog Publik
+            </span>
+          ) : null}
+
+          {layoutId === "compact_split" ? (
+            <span className="hidden sm:inline text-[13px] font-medium text-[#575049] dark:text-[#B5AEA3]">
+              · Katalog Publik
+            </span>
+          ) : null}
+
+          {layoutId === "architectural_bento" ? (
+            <span className="hidden sm:inline-flex items-center rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold bg-[#E6EFEA] text-[#1B4D3E] dark:bg-emerald-950/70 dark:text-emerald-200">
+              Tampilan Publik
+            </span>
+          ) : null}
+
+          <h1 className="sr-only">{projectName || "Detail Perumahan Publik"}</h1>
+        </div>
+
+        {backToCatalogHref ? (
+          <Link
+            href={backToCatalogHref}
+            className="sm:hidden dp-pub-btn dp-pub-btn--sm dp-pub-icon-left !min-h-[34px] !px-2.5 !text-[12px] shrink-0"
+            aria-label="Kembali ke katalog publik"
+          >
+            <ArrowLeft size={14} aria-hidden="true" />
+            <span>Katalog</span>
+          </Link>
         ) : null}
-
-        {layoutId === "compact_split" ? (
-          <span className="hidden sm:inline text-[13px] font-medium text-[#575049] dark:text-[#B5AEA3]">
-            · Katalog Publik
-          </span>
-        ) : null}
-
-        {layoutId === "architectural_bento" ? (
-          <span className="hidden sm:inline-flex items-center rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold bg-[#E6EFEA] text-[#1B4D3E] dark:bg-emerald-950/70 dark:text-emerald-200">
-            Tampilan Publik
-          </span>
-        ) : null}
-
-        <h1 className="sr-only">{projectName || "Detail Perumahan Publik"}</h1>
       </div>
 
       {layoutId === "zillow_premier" ? (
@@ -132,12 +145,12 @@ export function PublicProjectTopbar({
         </nav>
       ) : null}
 
-      <div className="flex items-center gap-2 shrink-0">
-        <ThemeToggle className="dp-pub-btn dp-pub-btn--sm !w-[40px] sm:!w-[36px] !min-h-[40px] sm:!min-h-[36px] !px-0 no-print" />
+      <div className="flex w-full sm:w-auto items-center justify-start sm:justify-end gap-1.5 sm:gap-2 shrink-0">
+        <ThemeToggle className="dp-pub-btn dp-pub-btn--sm !w-[34px] sm:!w-[36px] !min-h-[34px] sm:!min-h-[36px] !px-0 no-print" />
         {showTopbarBrochure && brochureHref ? (
           <Link
             href={brochureHref}
-            className="dp-pub-btn dp-pub-btn--sm !min-h-[40px] sm:!min-h-[36px] hidden md:inline-flex"
+            className="dp-pub-btn dp-pub-btn--sm !min-h-[34px] sm:!min-h-[36px] hidden md:inline-flex"
           >
             <FileText size={15} aria-hidden="true" />
             <span>{brochureLabel}</span>
@@ -147,28 +160,30 @@ export function PublicProjectTopbar({
           type="button"
           onClick={onCopyLink}
           disabled={disabled}
-          className="dp-pub-btn dp-pub-btn--sm !min-h-[40px] sm:!min-h-[36px]"
+          className="dp-pub-btn dp-pub-btn--sm !w-[34px] sm:!w-auto !min-h-[34px] sm:!min-h-[36px] !px-0 sm:!px-3"
+          aria-label="Salin tautan"
         >
-          <Copy aria-hidden="true" />
+          <Copy size={15} aria-hidden="true" />
           <span className="hidden sm:inline">Salin Tautan</span>
         </button>
         <button
           type="button"
           onClick={onShare}
           disabled={disabled}
-          className="dp-pub-btn dp-pub-btn--sm !min-h-[40px] sm:!min-h-[36px]"
+          className="dp-pub-btn dp-pub-btn--sm !w-[34px] sm:!w-auto !min-h-[34px] sm:!min-h-[36px] !px-0 sm:!px-3"
+          aria-label="Bagikan"
         >
-          <Share2 aria-hidden="true" />
+          <Share2 size={15} aria-hidden="true" />
           <span className="hidden sm:inline">Bagikan</span>
         </button>
         {backToCatalogHref ? (
           <Link
             href={backToCatalogHref}
-            className="dp-pub-btn dp-pub-btn--sm dp-pub-icon-left !min-h-[40px] sm:!min-h-[36px] !px-2.5 shrink-0"
+            className="hidden sm:inline-flex dp-pub-btn dp-pub-btn--sm dp-pub-icon-left !min-h-[36px] !px-2.5 shrink-0"
             aria-label="Kembali ke katalog publik"
           >
             <ArrowLeft size={15} aria-hidden="true" />
-            <span className="hidden sm:inline">Katalog</span>
+            <span>Katalog</span>
           </Link>
         ) : null}
       </div>
@@ -177,7 +192,7 @@ export function PublicProjectTopbar({
 
   if (insideSheet) {
     return (
-      <header className="flex flex-wrap items-center justify-between gap-3 px-5 sm:px-6 py-3.5 bg-white dark:bg-[#1A1815] border-b border-[#E6E3DC] dark:border-white/10">
+      <header className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5 sm:gap-3 px-5 sm:px-6 py-3 sm:py-3.5 bg-white dark:bg-[#1A1815] border-b border-[#E6E3DC] dark:border-white/10">
         {innerContent}
       </header>
     );
@@ -185,7 +200,7 @@ export function PublicProjectTopbar({
 
   return (
     <header className="sticky top-[var(--dp-pwa-bar-h,0px)] z-20 w-full bg-white/95 dark:bg-[#161513]/95 backdrop-blur-md border-b border-[#E6E3DC] dark:border-white/10">
-      <div className="mx-auto w-full max-w-[1180px] px-4 sm:px-6 min-h-[58px] flex items-center justify-between gap-3">
+      <div className="mx-auto w-full max-w-[1180px] px-4 sm:px-6 py-2.5 sm:py-0 sm:min-h-[58px] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
         {innerContent}
       </div>
     </header>

@@ -1,4 +1,5 @@
 import { clearPushSyncSessionFlag } from "@/lib/push-client";
+import { invalidateWatermarkConfigCache } from "@/lib/watermark-client";
 
 export const SENSITIVE_RUNTIME_CACHES = [
   "catalog-read-apis",
@@ -14,6 +15,7 @@ export const SENSITIVE_RUNTIME_CACHES = [
 export async function clearAppRuntimeCaches(): Promise<void> {
   if (typeof window === "undefined") return;
   clearPushSyncSessionFlag();
+  invalidateWatermarkConfigCache();
   if (!("caches" in window)) return;
   try {
     const keys = await window.caches.keys();

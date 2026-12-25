@@ -7,12 +7,12 @@ import { parseJsonBody, zodErrorResponse } from "@/lib/api-utils";
 import {
   deleteCloudinaryAsset,
   extractOwnedCloudinaryPublicId,
+  getUserWatermarkCloudinaryFolder,
 } from "@/lib/cloudinary";
 import { requireApiSession } from "@/lib/session";
 import {
+  getUserWatermarkSettingKey,
   parseStoredWatermarkConfig,
-  WATERMARK_CLOUDINARY_FOLDER,
-  WATERMARK_SETTING_KEY,
   watermarkConfigSchema,
   type WatermarkConfig,
 } from "@/lib/watermark-config";
@@ -24,11 +24,13 @@ const PRIVATE_NO_STORE_HEADERS = {
   Vary: "Cookie",
 } as const;
 
-async function readCurrentWatermarkConfig(): Promise<WatermarkConfig> {
+async function readCurrentWatermarkConfig(
+  userId: string
+): Promise<WatermarkConfig> {
   const [row] = await db
     .select({ value: appSettings.value })
     .from(appSettings)
-    .where(eq(appSettings.key, WATERMARK_SETTING_KEY))
+    .where(eq(appSettings.key, getUserWatermarkSettingKey(userId)))
     .limit(1);
 
   return parseStoredWatermarkConfig(row?.value ?? null);
@@ -38,7 +40,7 @@ export async function GET(request: Request) {
   const { session, errorResponse } = await requireApiSession(request.headers);
   if (errorResponse || !session) return errorResponse;
 
-  const watermark = await readCurrentWatermarkConfig();
+  const watermark = await readCurrentWatermarkConfig(session.user.id);
   return NextResponse.json({ watermark }, { headers: PRIVATE_NO_STORE_HEADERS });
 }
 
@@ -52,19 +54,21 @@ export async function PATCH(request: Request) {
   const parsed = watermarkConfigSchema.safeParse(body.data);
   if (!parsed.success) return zodErrorResponse(parsed.error);
 
-  const previous = await readCurrentWatermarkConfig();
+  const settingKey = getUserWatermarkSettingKey(session.user.id);
+  const ownedFolder = getUserWatermarkCloudinaryFolder(session.user.id);
+  const previous = await readCurrentWatermarkConfig(session.user.id);
 
   let normalizedPublicId: string | null = null;
   if (parsed.data.logoUrl) {
     normalizedPublicId = extractOwnedCloudinaryPublicId(
       parsed.data.logoUrl,
-      WATERMARK_CLOUDINARY_FOLDER
+      ownedFolder
     );
     if (!normalizedPublicId) {
       return NextResponse.json(
         {
           error:
-            "URL logo watermark harus berasal dari folder unggahan watermark resmi.",
+            "URL logo watermark harus berasal dari folder unggahan watermark akun Anda.",
         },
         { status: 400, headers: PRIVATE_NO_STORE_HEADERS }
       );
@@ -81,7 +85,7 @@ export async function PATCH(request: Request) {
   const [saved] = await db
     .insert(appSettings)
     .values({
-      key: WATERMARK_SETTING_KEY,
+      key: settingKey,
       value: JSON.stringify(nextConfig),
     })
     .onConflictDoUpdate({
@@ -93,19 +97,16 @@ export async function PATCH(request: Request) {
     })
     .returning({ id: appSettings.id });
 
-  // Hapus aset logo lama di Cloudinary jika diganti atau dihapus.
+  // Hapus aset logo lama milik akun ini di Cloudinary jika diganti atau dihapus.
   const oldPublicId =
-    extractOwnedCloudinaryPublicId(
-      previous.logoUrl,
-      WATERMARK_CLOUDINARY_FOLDER
-    ) ??
-    (previous.logoPublicId?.startsWith(`${WATERMARK_CLOUDINARY_FOLDER}/`)
+    extractOwnedCloudinaryPublicId(previous.logoUrl, ownedFolder) ??
+    (previous.logoPublicId?.startsWith(`${ownedFolder}/`)
       ? previous.logoPublicId
       : null);
   if (
     oldPublicId &&
     oldPublicId !== nextConfig.logoPublicId &&
-    oldPublicId.startsWith(`${WATERMARK_CLOUDINARY_FOLDER}/`)
+    oldPublicId.startsWith(`${ownedFolder}/`)
   ) {
     await deleteCloudinaryAsset(oldPublicId).catch(() => false);
   }
@@ -117,7 +118,7 @@ export async function PATCH(request: Request) {
     entityId: saved.id,
     action: "update",
     actorId: session.user.id,
-    summary: `Memperbarui pengaturan watermark foto (${statusLabel}, Mode ${modeLabel}, opacity ${Math.round(
+    summary: `Memperbarui pengaturan watermark pribadi (${statusLabel}, Mode ${modeLabel}, opacity ${Math.round(
       nextConfig.opacity * 100
     )}%).`,
   });

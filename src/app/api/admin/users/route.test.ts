@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  appSettings,
   mcpConnections,
   pushSubscriptions,
   session as sessionTable,
@@ -12,11 +13,13 @@ const {
   mockUpdate,
   mockDelete,
   mockRequireAdminApiSession,
+  mockDeleteCloudinaryAsset,
 } = vi.hoisted(() => ({
   mockSelect: vi.fn(),
   mockUpdate: vi.fn(),
   mockDelete: vi.fn(),
   mockRequireAdminApiSession: vi.fn(),
+  mockDeleteCloudinaryAsset: vi.fn(),
 }));
 
 vi.mock("@/db", () => ({
@@ -29,6 +32,18 @@ vi.mock("@/db", () => ({
 
 vi.mock("@/lib/session", () => ({
   requireAdminApiSession: mockRequireAdminApiSession,
+}));
+
+vi.mock("@/lib/cloudinary", () => ({
+  deleteCloudinaryAsset: mockDeleteCloudinaryAsset,
+  getUserWatermarkCloudinaryFolder: (userId: string) =>
+    `data-properti/watermark/hash-${userId}`,
+  extractOwnedCloudinaryPublicId: (url: string | null | undefined, prefix: string) => {
+    if (!url || !url.includes(prefix)) return null;
+    const escaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const match = url.match(new RegExp(`(${escaped}/[^.]+)`));
+    return match ? match[1] : null;
+  },
 }));
 
 import { GET } from "./route";
@@ -418,23 +433,46 @@ describe("API /api/admin/users", () => {
   });
 
   it("DELETE menghapus permanen akun disabled/rejected dan menolak akun aktif atau Admin Utama", async () => {
-    // 1. Akun disabled -> 200
-    mockSelect.mockReturnValueOnce({
-      from: () => ({
-        where: () => ({
-          limit: async () => [
-            {
-              id: "sales-disabled",
-              name: "Lama",
-              email: "lama@sales.id",
-              role: "sales",
-              approvalStatus: "disabled",
-            },
-          ],
+    // 1. Akun disabled -> 200 (beserta pembersihan watermark pribadi & logo Cloudinary)
+    mockSelect
+      .mockReturnValueOnce({
+        from: () => ({
+          where: () => ({
+            limit: async () => [
+              {
+                id: "sales-disabled",
+                name: "Lama",
+                email: "lama@sales.id",
+                role: "sales",
+                approvalStatus: "disabled",
+              },
+            ],
+          }),
         }),
-      }),
+      })
+      .mockReturnValueOnce({
+        from: () => ({
+          where: () => ({
+            limit: async () => [
+              {
+                value: JSON.stringify({
+                  enabled: true,
+                  logoUrl:
+                    "https://res.cloudinary.com/demo/image/upload/v1/data-properti/watermark/hash-sales-disabled/old-wm.png",
+                  logoPublicId:
+                    "data-properti/watermark/hash-sales-disabled/old-wm",
+                }),
+              },
+            ],
+          }),
+        }),
+      });
+    const deletedTablesDisabled: unknown[] = [];
+    mockDelete.mockImplementation((table: unknown) => {
+      deletedTablesDisabled.push(table);
+      return { where: async () => undefined };
     });
-    mockDelete.mockReturnValueOnce({ where: async () => undefined });
+    mockDeleteCloudinaryAsset.mockResolvedValueOnce(true);
     const delDisabled = await DELETE(
       new Request("http://localhost/api/admin/users/sales-disabled", {
         method: "DELETE",
@@ -446,23 +484,37 @@ describe("API /api/admin/users", () => {
       ok: true,
       deletedId: "sales-disabled",
     });
+    expect(deletedTablesDisabled).toContain(appSettings);
+    expect(deletedTablesDisabled).toContain(user);
+    expect(mockDeleteCloudinaryAsset).toHaveBeenCalledWith(
+      "data-properti/watermark/hash-sales-disabled/old-wm"
+    );
 
     // 2. Akun rejected -> 200
-    mockSelect.mockReturnValueOnce({
-      from: () => ({
-        where: () => ({
-          limit: async () => [
-            {
-              id: "sales-rejected",
-              name: "Ditolak",
-              email: "ditolak@sales.id",
-              role: "sales",
-              approvalStatus: "rejected",
-            },
-          ],
+    mockSelect
+      .mockReturnValueOnce({
+        from: () => ({
+          where: () => ({
+            limit: async () => [
+              {
+                id: "sales-rejected",
+                name: "Ditolak",
+                email: "ditolak@sales.id",
+                role: "sales",
+                approvalStatus: "rejected",
+              },
+            ],
+          }),
         }),
-      }),
-    });
+      })
+      .mockReturnValueOnce({
+        from: () => ({
+          where: () => ({
+            limit: async () => [],
+          }),
+        }),
+      });
+    mockDelete.mockReturnValueOnce({ where: async () => undefined });
     mockDelete.mockReturnValueOnce({ where: async () => undefined });
     const delRejected = await DELETE(
       new Request("http://localhost/api/admin/users/sales-rejected", {

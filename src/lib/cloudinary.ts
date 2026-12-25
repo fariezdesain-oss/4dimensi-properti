@@ -137,6 +137,10 @@ export function hashOwnerFolderSegment(userId: string): string {
   return crypto.createHash("sha256").update(userId).digest("hex").slice(0, 12);
 }
 
+export function getUserWatermarkCloudinaryFolder(userId: string): string {
+  return `data-properti/watermark/${hashOwnerFolderSegment(userId)}`;
+}
+
 export function extractOwnedCloudinaryPublicId(
   url: string | null | undefined,
   expectedFolderPrefix: string

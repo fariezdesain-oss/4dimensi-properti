@@ -24,7 +24,6 @@ import {
 } from "@/components/motion";
 import { ProjectStatusBadges } from "@/components/public-project/ProjectStatusBadges";
 import { PublicPhotoGallery } from "@/components/public-project/PublicPhotoGallery";
-import { PublicProjectTopbar } from "@/components/public-project/PublicProjectTopbar";
 import { PublicSalesCard } from "@/components/public-project/PublicSalesCard";
 import { SalesAvatar } from "@/components/public-project/SalesAvatar";
 import {
@@ -139,11 +138,7 @@ export function PublicProjectRenderer({
   onOpenPhotoUrl,
   onOpenSiteplan,
   onOpenHiddenMaps,
-  onCopyLink,
-  onShare,
-  shareBanner,
   renderUnits,
-  hideInsideSheetTopbar = false,
   hideMobileStickyBar = false,
   compact = false,
   brochureCatalogId = null,
@@ -153,7 +148,7 @@ export function PublicProjectRenderer({
   const brochureShareId = brochureCatalogId ? null : project.shareId;
   const brochureHref = project.brochureId
     ? brochureCatalogId
-      ? `/brosur/${project.brochureId}?fromCatalog=${brochureCatalogId}`
+      ? `/brosur/${project.brochureId}?fromCatalog=${brochureCatalogId}&fromDetail=1`
       : brochureShareId
         ? `/brosur/${project.brochureId}?fromShare=${brochureShareId}`
         : `/brosur/${project.brochureId}`
@@ -410,25 +405,7 @@ export function PublicProjectRenderer({
 
       case "compact_split":
         return (
-          <div className="mx-auto max-w-[1140px] rounded-2xl border border-[#DFDCD3] dark:border-white/12 bg-[#F8F7F4] dark:bg-[#161513] shadow-[0_12px_36px_rgba(23,20,18,0.06)] overflow-hidden">
-            {!hideInsideSheetTopbar && onCopyLink && onShare ? (
-              <PublicProjectTopbar
-                layoutId="compact_split"
-                projectName={project.name}
-                brochureCatalogId={brochureCatalogId}
-                onCopyLink={onCopyLink}
-                onShare={onShare}
-                insideSheet
-              />
-            ) : null}
-
-            <div className="p-4 sm:p-6 flex flex-col gap-5">
-              {shareBanner ? (
-                <div className="bento-banner bento-banner--ok" role="status">
-                  <span>{shareBanner}</span>
-                </div>
-              ) : null}
-
+          <div className="flex flex-col gap-5">
               {/* Baris Atas 50/50 (Persis Ref C) */}
               <PublicHeroStagger className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
                 <PublicHeroItem className="min-w-0">
@@ -609,7 +586,6 @@ export function PublicProjectRenderer({
                 mode: "wide",
                 cardStyle: "compact_row",
               })}
-            </div>
           </div>
         );
 

@@ -631,7 +631,7 @@ export async function applyWatermarkToFile(
       const logoSrc =
         options?.logoProxyUrl ??
         (isCustomWatermarkLogo(config.logoUrl)
-          ? "/api/settings/watermark/logo"
+          ? `/api/settings/watermark/logo?v=${encodeURIComponent(config.updatedAt ?? "0")}`
           : DEFAULT_WATERMARK_LOGO_URL);
       const decodedLogo = await loadWatermarkLogoBitmap(logoSrc);
       logoSource = decodedLogo.source;
