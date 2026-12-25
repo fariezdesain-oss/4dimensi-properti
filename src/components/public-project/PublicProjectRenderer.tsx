@@ -100,16 +100,14 @@ function getProjectStats(project: PublicProjectDetailData) {
 
 function MobileStickyBottomBar({
   minPrice,
-  whatsappHref,
   siteplanUrl,
   onOpenSiteplan,
 }: {
   minPrice: number | null;
-  whatsappHref: string | null;
   siteplanUrl: string | null;
   onOpenSiteplan: () => void;
 }) {
-  if (!whatsappHref && !siteplanUrl) return null;
+  if (!siteplanUrl) return null;
 
   return (
     <div className="fixed bottom-0 inset-x-0 z-30 lg:hidden px-4 py-2.5 bg-white/95 dark:bg-[#161513]/95 border-t border-[#E6E3DC] dark:border-white/12 backdrop-blur-md flex items-center justify-between gap-2.5 shadow-[0_-6px_24px_rgba(15,23,20,0.08)]">
@@ -122,27 +120,14 @@ function MobileStickyBottomBar({
         </span>
       </div>
       <div className="flex items-center gap-2 shrink-0">
-        {siteplanUrl ? (
-          <button
-            type="button"
-            onClick={onOpenSiteplan}
-            className="dp-pub-btn dp-pub-btn--sm !min-h-[40px] !px-3"
-          >
-            <Map size={15} aria-hidden="true" />
-            <span>Siteplan</span>
-          </button>
-        ) : null}
-        {whatsappHref ? (
-          <a
-            href={whatsappHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="dp-pub-btn dp-pub-btn--primary dp-pub-btn--sm dp-pub-sheen !min-h-[40px] !px-3.5"
-          >
-            <MessageCircle size={16} aria-hidden="true" />
-            <span>WhatsApp</span>
-          </a>
-        ) : null}
+        <button
+          type="button"
+          onClick={onOpenSiteplan}
+          className="dp-pub-btn dp-pub-btn--sm !min-h-[40px] !px-3"
+        >
+          <Map size={15} aria-hidden="true" />
+          <span>Siteplan</span>
+        </button>
       </div>
     </div>
   );
@@ -1428,7 +1413,6 @@ export function PublicProjectRenderer({
       {!hideMobileStickyBar ? (
         <MobileStickyBottomBar
           minPrice={stats.minPrice}
-          whatsappHref={stats.whatsappHref}
           siteplanUrl={project.siteplanUrl}
           onOpenSiteplan={onOpenSiteplan}
         />

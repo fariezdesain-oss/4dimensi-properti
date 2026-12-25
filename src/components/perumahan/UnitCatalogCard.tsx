@@ -1,10 +1,18 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { Home } from "lucide-react";
-import { RevealCard } from "@/components/motion";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { ChevronDown, Home } from "lucide-react";
+import { CollapsibleMotion, RevealCard } from "@/components/motion";
 import { formatBuildingStatus, formatRupiah } from "@/lib/format";
 import type { UnitMediaItem } from "@/lib/unit-assets";
+
+export const UNIT_NOTE_COLLAPSE_THRESHOLD = 42;
+
+export function isLongUnitNote(rawNotes: string | null | undefined): boolean {
+  const trimmed = rawNotes?.trim() ?? "";
+  if (!trimmed) return false;
+  return trimmed.includes("\n") || trimmed.length > UNIT_NOTE_COLLAPSE_THRESHOLD;
+}
 
 export interface UnitCatalogCardData {
   id: string;
@@ -87,8 +95,40 @@ export function UnitCatalogCard({
   if (soldCount > 0) multiMetaParts.push(`Terjual ${soldCount}`);
   multiMetaParts.push(`Total ${unit.unitsTotal} unit`);
 
-  const metaLine = unit.notes?.trim()
-    ? unit.notes.trim()
+  const trimmedNotes = unit.notes?.trim() ?? "";
+  const isLongNote = isLongUnitNote(trimmedNotes);
+  const firstLineNote = trimmedNotes.split(/\r?\n/)[0]?.trim() ?? "";
+  const [noteExpanded, setNoteExpanded] = useState(false);
+  const [isOverflowing, setIsOverflowing] = useState(false);
+  const previewRef = useRef<HTMLElement | null>(null);
+  const notePanelId = useId();
+
+  useEffect(() => {
+    if (!trimmedNotes || isLongNote || noteExpanded) return;
+    const el = previewRef.current;
+    if (!el) return;
+
+    const measure = () => {
+      setIsOverflowing(el.scrollWidth > el.clientWidth + 1);
+    };
+
+    const rafId = window.requestAnimationFrame(measure);
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      observer = new ResizeObserver(measure);
+      observer.observe(el);
+    }
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      observer?.disconnect();
+    };
+  }, [trimmedNotes, isLongNote, noteExpanded]);
+
+  const isExpandableNote = Boolean(trimmedNotes) && (isLongNote || isOverflowing);
+
+  const metaLine = trimmedNotes
+    ? trimmedNotes
     : mediaSummary
       ? mediaSummary
       : isSingle
@@ -212,9 +252,62 @@ export function UnitCatalogCard({
           )}
         </div>
 
-        <p className="bento-muted !text-[11.5px] truncate" title={metaLine}>
-          {metaLine}
-        </p>
+        {isExpandableNote ? (
+          <div className="flex flex-col min-w-0">
+            <button
+              type="button"
+              onClick={() => setNoteExpanded((prev) => !prev)}
+              aria-expanded={noteExpanded}
+              aria-controls={notePanelId}
+              aria-label={
+                noteExpanded
+                  ? `Tutup keterangan ${title}`
+                  : `Lihat keterangan lengkap ${title}`
+              }
+              className="group flex w-full min-h-[24px] items-center justify-between gap-2 rounded bg-transparent border-0 p-0 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--vk-focus-ring)]"
+            >
+              <span
+                ref={(node) => {
+                  previewRef.current = node;
+                }}
+                className="bento-muted !text-[11.5px] truncate min-w-0 flex-1 transition-colors group-hover:text-[var(--vk-color-text)]"
+                title={noteExpanded ? undefined : trimmedNotes}
+              >
+                {noteExpanded ? "Keterangan" : firstLineNote}
+              </span>
+              <ChevronDown
+                size={14}
+                aria-hidden="true"
+                className={`shrink-0 text-[var(--vk-color-muted)] transition-transform duration-300 group-hover:text-[var(--vk-color-text)] motion-reduce:transition-none ${
+                  noteExpanded ? "rotate-180" : "rotate-0"
+                }`}
+              />
+            </button>
+            <CollapsibleMotion
+              open={noteExpanded}
+              id={notePanelId}
+              innerClassName="pt-1"
+            >
+              <p className="whitespace-pre-wrap break-words text-[11.5px] leading-[1.55] text-[var(--vk-color-muted)]">
+                {trimmedNotes}
+              </p>
+            </CollapsibleMotion>
+          </div>
+        ) : (
+          <p
+            ref={
+              trimmedNotes
+                ? (node) => {
+                    previewRef.current = node;
+                  }
+                : undefined
+            }
+            className="bento-muted !text-[11.5px] truncate"
+            title={metaLine}
+          >
+            {metaLine}
+          </p>
+        )}
 
         {actions ? (
           <div className="dp-catalog-actions mt-auto pt-1 min-w-0">
@@ -227,7 +320,12 @@ export function UnitCatalogCard({
 
   if (animate) {
     return (
-      <RevealCard className={cardClassName} spotlight>
+      <RevealCard
+        className={cardClassName}
+        hoverY={isExpandableNote ? 0 : -2}
+        hoverScale={isExpandableNote ? 1 : 1.005}
+        spotlight
+      >
         {content}
       </RevealCard>
     );
