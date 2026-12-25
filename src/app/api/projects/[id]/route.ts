@@ -285,6 +285,9 @@ export async function PATCH(
     ) {
       updateSet.siteplanUrl = nextSiteplanUrl;
       updateSet.siteplanPublicId = nextSiteplanPublicId;
+      updateSet.siteplanWatermarked = incomingSiteplan
+        ? Boolean(incomingSiteplan.isWatermarked)
+        : false;
     }
 
     const [row] = await tx

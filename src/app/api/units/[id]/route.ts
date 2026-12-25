@@ -340,6 +340,7 @@ export async function PATCH(
           height: data.photo.height ?? null,
           sortOrder: 0,
           isCover: true,
+          isWatermarked: Boolean(data.photo.isWatermarked),
           uploadedBy: session.user.id,
         });
         resultingPhotoUrl = getThumbnailUrl(data.photo.url);

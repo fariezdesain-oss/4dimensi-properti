@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Globe, Plus, RotateCcw, Search } from "lucide-react";
+import { ExternalLink, Globe, Plus, RotateCcw, Search } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { RevealCard, RevealSection, StaggerGroup } from "@/components/motion";
 import { ProjectCoverArtwork } from "@/components/perumahan/ProjectCoverArtwork";
@@ -245,7 +245,7 @@ export default function BerandaPage() {
           <button
             type="button"
             onClick={() => setPublicCatalogOpen(true)}
-            className="vk-btn vk-btn--primary col-span-2 w-full justify-center !text-[13px] lg:col-span-1 lg:w-auto"
+            className="vk-btn vk-btn--primary hidden lg:inline-flex justify-center !text-[13px] lg:w-auto"
           >
             <Globe size={16} aria-hidden="true" />
             <span>Tampilkan Publik</span>
@@ -684,14 +684,27 @@ export default function BerandaPage() {
         ) : null}
       </RevealSection>
 
-      <Link
-        href="/perumahan/baru"
-        className="vk-btn vk-mobile-fab"
-        aria-label="Tambah Perumahan Baru"
+      <div
+        className="vk-mobile-quickbar no-print"
+        role="region"
+        aria-label="Aksi cepat katalog perumahan"
       >
-        <Plus aria-hidden="true" />
-        <span>Perumahan</span>
-      </Link>
+        <button
+          type="button"
+          onClick={() => setPublicCatalogOpen(true)}
+          className="vk-btn vk-btn--primary w-full justify-center !min-h-[44px] !px-3 !text-[13px]"
+        >
+          <ExternalLink size={15} className="shrink-0" aria-hidden="true" />
+          <span>Tampilkan Publik</span>
+        </button>
+        <Link
+          href="/perumahan/baru"
+          className="vk-btn w-full justify-center !min-h-[44px] !px-3 !text-[13px] !border-[#633E15] !bg-[#7A4E1D] !text-white hover:!bg-[#633E15] dark:!border-[#A1682B] dark:!bg-[#8C5A23] dark:hover:!bg-[#754918]"
+        >
+          <Plus size={15} className="shrink-0" aria-hidden="true" />
+          <span>Perumahan</span>
+        </Link>
+      </div>
 
       <PublicCatalogShareModal
         open={publicCatalogOpen}

@@ -137,6 +137,7 @@ export async function POST(request: Request) {
         height: data.height ?? null,
         sortOrder: data.sortOrder,
         isCover: data.isCover,
+        isWatermarked: Boolean(data.isWatermarked),
         uploadedBy: session.user.id,
       })
       .returning();

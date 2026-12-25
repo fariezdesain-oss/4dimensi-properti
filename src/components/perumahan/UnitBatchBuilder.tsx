@@ -367,6 +367,7 @@ export function UnitBatchBuilder({
                 url: uploaded.url,
                 width: uploaded.width,
                 height: uploaded.height,
+                isWatermarked: Boolean(uploaded.watermarked),
               }),
             }
           );

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { RotateCcw, Save, ShieldCheck, Trash2, Upload } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { RetroactiveWatermarkPanel } from "@/components/settings/RetroactiveWatermarkPanel";
 import { WatermarkPreviewCanvas } from "@/components/settings/WatermarkPreviewCanvas";
 import { useDraftUploads } from "@/lib/draft-uploads";
 import {
@@ -53,6 +54,7 @@ export default function PengaturanWatermarkPage() {
   const [localLogoPreviewUrl, setLocalLogoPreviewUrl] = useState<string | null>(
     null
   );
+  const [savedConfigSnapshot, setSavedConfigSnapshot] = useState<string>("");
 
   useEffect(() => {
     let cancelled = false;
@@ -78,6 +80,7 @@ export default function PengaturanWatermarkPage() {
         }
         if (!cancelled) {
           setConfig(data.watermark);
+          setSavedConfigSnapshot(JSON.stringify(data.watermark));
           setCachedWatermarkConfig(data.watermark);
           setLogoVersion((v) => v + 1);
         }
@@ -219,6 +222,7 @@ export default function PengaturanWatermarkPage() {
       draftUploads.commit();
       draftLogoPublicIdRef.current = null;
       setConfig(data.watermark);
+      setSavedConfigSnapshot(JSON.stringify(data.watermark));
       setCachedWatermarkConfig(data.watermark);
       if (localLogoPreviewUrl) {
         URL.revokeObjectURL(localLogoPreviewUrl);
@@ -287,7 +291,8 @@ export default function PengaturanWatermarkPage() {
       ) : null}
 
       {!loading && !loadErr ? (
-        <div className="grid grid-cols-1 gap-4 pb-20 lg:grid-cols-12 lg:items-start lg:pb-6">
+        <div className="flex flex-col gap-4 pb-20 lg:pb-6">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
           <section className="bento-tile sticky top-[56px] z-10 !p-2 sm:!p-3 lg:!p-4 !gap-1.5 lg:!gap-3 shadow-md lg:top-[68px] lg:col-span-7 lg:self-start lg:shadow-none">
             <div className="bento-tile-head hidden lg:flex flex-wrap items-center gap-2">
               <div>
@@ -843,6 +848,18 @@ export default function PengaturanWatermarkPage() {
                 </div>
               </div>
             </div>
+          </section>
+          </div>
+
+          <section className="bento-tile">
+            <RetroactiveWatermarkPanel
+              showHeader
+              watermarkConfig={config}
+              hasUnsavedWatermarkChanges={
+                Boolean(savedConfigSnapshot) &&
+                JSON.stringify(config) !== savedConfigSnapshot
+              }
+            />
           </section>
         </div>
       ) : null}

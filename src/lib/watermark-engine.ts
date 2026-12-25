@@ -177,9 +177,12 @@ export function computeSingleWatermarkBox(
       y = canvasH - size.height - marginY;
       break;
     case "bottom-right":
-    default:
       x = canvasW - size.width - marginX;
       y = canvasH - size.height - marginY;
+      break;
+    default:
+      x = (canvasW - size.width) / 2;
+      y = (canvasH - size.height) / 2;
       break;
   }
 

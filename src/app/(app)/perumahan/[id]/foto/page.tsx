@@ -14,6 +14,7 @@ import {
   Camera,
   CheckCircle2,
   ImagePlus,
+  Stamp,
   Star,
   Trash2,
 } from "lucide-react";
@@ -21,6 +22,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { CameraCaptureModal } from "@/components/media/CameraCaptureModal";
 import { RevealCard, RevealSection } from "@/components/motion";
 import { ProjectCoverArtwork } from "@/components/perumahan/ProjectCoverArtwork";
+import { RetroactiveWatermarkPanel } from "@/components/settings/RetroactiveWatermarkPanel";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
 import { discardDraftUploads } from "@/lib/draft-uploads";
 import { compressAndUploadPhoto } from "@/lib/image-upload";
@@ -90,6 +92,9 @@ export default function FotoPerumahanPage() {
   const [statusError, setStatusError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<PhotoItem | null>(null);
+  const [retroWatermarkOpen, setRetroWatermarkOpen] = useState(false);
+  const [retroWatermarkProcessing, setRetroWatermarkProcessing] =
+    useState(false);
 
   const loadData = useCallback(async (options?: { silent?: boolean }) => {
     const silent = options?.silent ?? false;
@@ -280,6 +285,7 @@ export default function FotoPerumahanPage() {
             height: uploaded.height,
             sortOrder: nextOrder,
             isCover: makeCover,
+            isWatermarked: Boolean(uploaded.watermarked),
           }),
         });
 
@@ -709,6 +715,16 @@ export default function FotoPerumahanPage() {
       subtitle={`${projectName} · Kompresi otomatis di browser dan upload aman Cloudinary`}
       backHref={`/perumahan/${projectId}`}
       backLabel="Kembali ke Detail Perumahan"
+      actions={
+        <button
+          type="button"
+          onClick={() => setRetroWatermarkOpen(true)}
+          className="vk-btn"
+        >
+          <Stamp size={15} aria-hidden="true" />
+          <span>Watermark Foto Lama</span>
+        </button>
+      }
     >
       <div className="bento-grid">
         <RevealSection className="bento-span-7">
@@ -1073,6 +1089,27 @@ export default function FotoPerumahanPage() {
         }}
         title="Ambil Foto Galeri"
       />
+
+      <AccessibleModal
+        open={retroWatermarkOpen}
+        onClose={() => {
+          if (!retroWatermarkProcessing) {
+            setRetroWatermarkOpen(false);
+          }
+        }}
+        title="Watermark Foto Lama"
+        maxWidth="780px"
+        closeOnBackdropClick={false}
+      >
+        <RetroactiveWatermarkPanel
+          projectId={projectId}
+          projectName={projectName}
+          onProcessingChange={setRetroWatermarkProcessing}
+          onCompleted={() => {
+            void loadData({ silent: true });
+          }}
+        />
+      </AccessibleModal>
     </AppShell>
   );
 }

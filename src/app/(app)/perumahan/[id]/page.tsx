@@ -21,9 +21,11 @@ import {
   Link2,
   Loader2,
   Map as MapIcon,
+  Stamp,
   Trash2,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { RetroactiveWatermarkPanel } from "@/components/settings/RetroactiveWatermarkPanel";
 import { ProjectUnitsPanel } from "@/components/perumahan/ProjectUnitsPanel";
 import {
   ProjectImageDownloadModal,
@@ -196,6 +198,9 @@ export default function DetailPerumahanPage() {
   const [shareError, setShareError] = useState<string | null>(null);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
   const [siteplanPreviewOpen, setSiteplanPreviewOpen] = useState(false);
+  const [retroWatermarkOpen, setRetroWatermarkOpen] = useState(false);
+  const [retroWatermarkProcessing, setRetroWatermarkProcessing] =
+    useState(false);
   const [hiddenMapsPopupKey, setHiddenMapsPopupKey] = useState(0);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
@@ -219,6 +224,7 @@ export default function DetailPerumahanPage() {
     cloudinaryPublicId: string;
     url: string;
     previewUrl?: string;
+    isWatermarked?: boolean;
   } | null>(null);
   const [editRemoveSiteplan, setEditRemoveSiteplan] = useState(false);
   const [uploadingSiteplan, setUploadingSiteplan] = useState(false);
@@ -503,6 +509,7 @@ export default function DetailPerumahanPage() {
         cloudinaryPublicId: uploaded.cloudinaryPublicId,
         url: uploaded.url,
         previewUrl: uploaded.previewBlobUrl ?? previewUrl,
+        isWatermarked: Boolean(uploaded.watermarked),
       });
       setSiteplanUploadMsg(
         uploaded.watermarked
@@ -545,6 +552,7 @@ export default function DetailPerumahanPage() {
         ? {
             cloudinaryPublicId: editSiteplan.cloudinaryPublicId,
             url: editSiteplan.url,
+            isWatermarked: Boolean(editSiteplan.isWatermarked),
           }
         : undefined;
 
@@ -1240,8 +1248,8 @@ export default function DetailPerumahanPage() {
             <div
               className={
                 brochureFeatureEnabled
-                  ? "grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center lg:flex-nowrap lg:shrink-0"
-                  : "grid grid-cols-6 gap-1.5 sm:flex sm:flex-wrap sm:items-center lg:flex-nowrap lg:shrink-0"
+                  ? "grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center"
+                  : "grid grid-cols-6 gap-1.5 sm:flex sm:flex-wrap sm:items-center"
               }
             >
               <Link
@@ -1253,6 +1261,22 @@ export default function DetailPerumahanPage() {
                 <Images size={14} aria-hidden="true" />
                 <span>Foto ({photos.length})</span>
               </Link>
+              {hasDownloadableImages ? (
+                <button
+                  type="button"
+                  onClick={() => setRetroWatermarkOpen(true)}
+                  className={`${
+                    brochureFeatureEnabled
+                      ? "order-7 col-span-3"
+                      : "order-6 col-span-6"
+                  } sm:order-none vk-btn !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center`}
+                  title="Terapkan watermark ke foto sampul, galeri, siteplan, foto unit, atau denah yang sudah terunggah"
+                >
+                  <Stamp size={14} aria-hidden="true" />
+                  <span className="sm:hidden">Watermark Foto Lama</span>
+                  <span className="hidden sm:inline">Watermark</span>
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={() => void handleDownloadAllImages()}
@@ -1791,6 +1815,27 @@ export default function DetailPerumahanPage() {
         siteplanUrl={detail?.siteplanUrl ?? null}
         projectName={detail?.name ?? "Perumahan"}
       />
+
+      <AccessibleModal
+        open={retroWatermarkOpen}
+        onClose={() => {
+          if (!retroWatermarkProcessing) {
+            setRetroWatermarkOpen(false);
+          }
+        }}
+        title="Watermark Foto Lama"
+        maxWidth="780px"
+        closeOnBackdropClick={false}
+      >
+        <RetroactiveWatermarkPanel
+          projectId={projectId}
+          projectName={detail?.name ?? "Perumahan"}
+          onProcessingChange={setRetroWatermarkProcessing}
+          onCompleted={() => {
+            void loadDetail({ silent: true });
+          }}
+        />
+      </AccessibleModal>
 
       <PublicPhotoLightboxModal
         photos={photos}

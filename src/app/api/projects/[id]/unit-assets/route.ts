@@ -166,6 +166,7 @@ export async function POST(
       url: parsed.data.url,
       width: parsed.data.width ?? null,
       height: parsed.data.height ?? null,
+      isWatermarked: Boolean(parsed.data.isWatermarked),
       uploadedBy: session.user.id,
     })
     .returning();

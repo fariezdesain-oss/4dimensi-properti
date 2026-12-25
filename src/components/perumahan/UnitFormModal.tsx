@@ -53,6 +53,7 @@ interface UploadedUnitPhoto {
   url: string;
   width?: number | null;
   height?: number | null;
+  isWatermarked?: boolean;
 }
 
 export interface UnitFormModalProps {
@@ -234,6 +235,7 @@ function UnitFormBody({
                 url: uploaded.url,
                 width: uploaded.width,
                 height: uploaded.height,
+                isWatermarked: Boolean(uploaded.watermarked),
               }),
             }
           );
@@ -311,6 +313,7 @@ function UnitFormBody({
         url: uploaded.url,
         width: uploaded.width,
         height: uploaded.height,
+        isWatermarked: Boolean(uploaded.watermarked),
       });
       setPhotoStatusMsg(
         uploaded.watermarked

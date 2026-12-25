@@ -104,6 +104,7 @@ export const projects = pgTable(
     ),
     siteplanUrl: text("siteplan_url"),
     siteplanPublicId: text("siteplan_public_id"),
+    siteplanWatermarked: boolean("siteplan_watermarked").default(false).notNull(),
     createdBy: text("created_by").references(() => user.id, {
       onDelete: "set null",
     }),
@@ -217,6 +218,7 @@ export const photos = pgTable(
     height: integer("height"),
     sortOrder: integer("sort_order").default(0).notNull(),
     isCover: boolean("is_cover").default(false).notNull(),
+    isWatermarked: boolean("is_watermarked").default(false).notNull(),
     uploadedBy: text("uploaded_by").references(() => user.id, {
       onDelete: "set null",
     }),
@@ -487,6 +489,7 @@ export const projectUnitAssets = pgTable(
     url: text("url").notNull(),
     width: integer("width"),
     height: integer("height"),
+    isWatermarked: boolean("is_watermarked").default(false).notNull(),
     uploadedBy: text("uploaded_by").references(() => user.id, {
       onDelete: "set null",
     }),

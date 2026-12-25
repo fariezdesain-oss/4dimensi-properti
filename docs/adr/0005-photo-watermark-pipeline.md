@@ -27,16 +27,21 @@ Tim sales membutuhkan fitur pengaturan watermark di menu Pengaturan agar setiap 
 4. **Komposit Optik Anti-Hapus**:
    - Setiap logo digambar dengan 3 sub-lapisan saat `antiTamperBlend` aktif: bayangan kontras tepi mikro, modulasi luminansi non-linear (`soft-light`), dan logo utama (`source-over`).
    - Mode **Tiling** memakai pola bata terseling (staggered brick) dengan micro-jitter posisi/rotasi deterministik (`+-2°`) agar tidak membentuk pola periodik kaku.
-   - Mode **Single** mendukung 9 posisi presisi dan opsi **Pengaman Latar Mikro** (~4% opacity) di seluruh bidang gambar.
+   - Mode **Single** mendukung 9 posisi presisi (default **Tengah** / `center`) dan opsi **Pengaman Latar Mikro** (~4% opacity) di seluruh bidang gambar.
 
 5. **Penyimpanan Terisolasi Per Akun Tanpa Migrasi Tabel Baru** *(diperbarui 2026-12-25)*:
    - Konfigurasi disimpan terisolasi per akun pada tabel `app_settings` dengan `key = "watermark_config:<userId>"` tervalidasi Zod (tanpa fallback ke key global lama).
    - File logo watermark disimpan pada sub-folder Cloudinary privat `data-properti/watermark/<hash-userId>/` dan divalidasi di `/api/upload-sign`, `/api/settings/watermark`, `/api/settings/watermark/logo`, serta `/api/uploads/discard`.
    - Saat Super Admin menghapus akun secara permanen (`DELETE /api/admin/users/[id]`), baris `watermark_config:<userId>` dan file logo watermark pribadi akun tersebut di Cloudinary ikut dihapus otomatis tanpa menyentuh foto perumahan maupun unit tim.
 
+6. **Watermark Susulan & Tracking Anti Double Watermark** *(ditambahkan 2026-12-26)*:
+   - Kolom `is_watermarked` pada `photos` dan `project_unit_assets`, serta `siteplan_watermarked` pada `projects` (migrasi `0004_photo_watermark_tracking.sql`) menandai foto yang sudah diberi watermark agar tidak mudah tercentang ganda.
+   - Endpoint `GET/POST /api/projects/[id]/watermark-assets` menyediakan proxy baca same-origin bebas CORS dan transaksi penggantian atomik lintas `photos`, `projects.siteplan*`, `project_unit_assets`, serta sinkronisasi URL pada `project_brochures.config`.
+   - File lama di Cloudinary dihapus hanya setelah tidak lagi direferensikan di baris lain, dengan konfirmasi tegas kepada sales karena penggantian berdampak ke seluruh tim & link publik.
+
 ## Konsekuensi
 
-- Tidak memerlukan migrasi schema database baru.
 - Unggahan foto profil (`profile`), logo watermark (`watermark_logo`), dan aset logo brosur (`brochure`) dikecualikan dari watermark.
-- Pengaturan berlaku untuk unggahan baru setelah fitur diaktifkan; foto lama tidak dimodifikasi ulang.
+- Pengaturan default untuk akun baru maupun tombol Reset menggunakan posisi `center` (Tengah); konfigurasi akun lama yang sudah tersimpan tidak dipaksa berubah.
+- Watermark Susulan dapat dijalankan oleh seluruh akun sales aktif dengan konfirmasi eksplisit dan tercatat di `activity_log`.
 - Mesin gambar `drawWatermarkOnContext` dipakai bersama oleh upload pipeline dan studio pratinjau agar hasil pratinjau 100% konsisten dengan file yang tersimpan.

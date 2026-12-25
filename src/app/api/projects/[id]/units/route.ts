@@ -170,6 +170,7 @@ export async function POST(
         height: data.photo.height ?? null,
         sortOrder: 0,
         isCover: true,
+        isWatermarked: Boolean(data.photo.isWatermarked),
         uploadedBy: session.user.id,
       });
       photoUrl = getThumbnailUrl(data.photo.url);

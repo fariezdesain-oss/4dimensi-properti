@@ -69,73 +69,76 @@ export function PublicPhotoGallery({
     return (
       <div
         id={sectionId}
-        className="relative overflow-hidden rounded-2xl border border-[#E6E3DC] dark:border-white/12 bg-black/[0.04]"
+        className="relative overflow-hidden rounded-2xl border border-[#E6E3DC] dark:border-white/12 bg-[#142A22] sm:bg-black/[0.04]"
       >
-        {heroSrc ? (
-          <button
-            type="button"
-            onClick={() => onOpenLightbox(0)}
-            className="block w-full p-0 border-0 bg-transparent cursor-zoom-in text-left"
-            aria-label={`Perbesar foto ${projectName}`}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={heroSrc}
-              alt={projectName}
-              className="w-full h-[260px] sm:h-[350px] lg:h-[420px] object-cover"
-            />
-          </button>
-        ) : (
-          <div className="h-[260px] sm:h-[340px]">
-            <ProjectCoverArtwork
-              housingType={housingType}
-              status={status}
-              name={projectName}
-              coverUrl={null}
-            />
-          </div>
-        )}
+        <div className="relative">
+          {heroSrc ? (
+            <button
+              type="button"
+              onClick={() => onOpenLightbox(0)}
+              className="block w-full p-0 border-0 bg-transparent cursor-zoom-in text-left"
+              aria-label={`Perbesar foto ${projectName}`}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={heroSrc}
+                alt={projectName}
+                className="w-full h-[220px] sm:h-[350px] lg:h-[420px] object-cover"
+              />
+            </button>
+          ) : (
+            <div className="h-[220px] sm:h-[340px] [&_.bento-media]:h-full">
+              <ProjectCoverArtwork
+                housingType={housingType}
+                status={status}
+                name={projectName}
+                coverUrl={null}
+              />
+            </div>
+          )}
 
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 p-4 sm:hidden">
-          <ProjectStatusBadges
-            layoutId="editorial_luxury"
-            housingType={housingType}
-            status={status}
-          />
+          {displayPhotos.length > 0 ? (
+            <div className="sm:hidden absolute bottom-2.5 right-2.5 z-10">
+              <button
+                type="button"
+                onClick={() => onOpenLightbox(0)}
+                className="dp-pub-btn dp-pub-btn--sm !min-h-[32px] !px-2.5 !text-[11.5px] !bg-white/95 !text-[#18342A] !border-white shadow-md"
+              >
+                <Images size={13} aria-hidden="true" />
+                <span>Lihat Foto ({displayPhotos.length})</span>
+              </button>
+            </div>
+          ) : null}
         </div>
 
-        <div
-          className="pointer-events-none absolute inset-x-0 bottom-0 p-5 sm:p-8 flex flex-wrap items-end justify-between gap-4"
-          style={{
-            background:
-              "linear-gradient(180deg, rgba(16, 32, 24, 0) 0%, rgba(16, 32, 24, 0.82) 100%)",
-          }}
-        >
+        <div className="p-4 bg-[#142A22] sm:bg-transparent sm:pointer-events-none sm:absolute sm:inset-x-0 sm:bottom-0 sm:p-8 flex flex-wrap items-end justify-between gap-4 sm:bg-[linear-gradient(180deg,rgba(16,32,24,0)_0%,rgba(16,32,24,0.82)_100%)]">
           <div className="min-w-0">
-            <div className="hidden sm:block mb-2.5">
+            <div className="mb-2 sm:mb-2.5">
               <ProjectStatusBadges
                 layoutId="editorial_luxury"
                 housingType={housingType}
                 status={status}
               />
             </div>
-            <h2 className="font-serif text-[28px] sm:text-[38px] font-bold leading-tight text-white">
+            <h2 className="font-serif text-[21px] sm:text-[38px] font-bold leading-[1.24] sm:leading-tight text-white break-words">
               {projectName}
             </h2>
-            <p className="text-[13.5px] text-white/90 mt-1">
+            <p className="text-[13px] sm:text-[13.5px] text-white/85 sm:text-white/90 mt-1.5 sm:mt-1 break-words">
               {address ? `${area} · ${address}` : area}
             </p>
           </div>
 
           {displayPhotos.length > 0 ? (
-            <button
-              type="button"
-              onClick={() => onOpenLightbox(0)}
-              className="pointer-events-auto dp-pub-btn dp-pub-btn--sm !bg-white !text-[#18342A] !border-white/90 shadow-md"
-            >
-              <Images size={15} aria-hidden="true" />
-              <span>Lihat Semua Foto ({displayPhotos.length})</span>
-            </button>
+            <div className="hidden sm:block">
+              <button
+                type="button"
+                onClick={() => onOpenLightbox(0)}
+                className="pointer-events-auto dp-pub-btn dp-pub-btn--sm !bg-white !text-[#18342A] !border-white/90 shadow-md"
+              >
+                <Images size={15} aria-hidden="true" />
+                <span>Lihat Semua Foto ({displayPhotos.length})</span>
+              </button>
+            </div>
           ) : null}
         </div>
       </div>

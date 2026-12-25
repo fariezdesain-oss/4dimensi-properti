@@ -120,7 +120,7 @@ export const watermarkConfigSchema = z.object({
     .nullable()
     .default(null),
   mode: z.enum(WATERMARK_MODES).default("single"),
-  position: z.enum(WATERMARK_POSITIONS).default("bottom-right"),
+  position: z.enum(WATERMARK_POSITIONS).default("center"),
   customX: z.number().min(0).max(1).nullable().optional().default(null),
   customY: z.number().min(0).max(1).nullable().optional().default(null),
   opacity: z
@@ -169,7 +169,7 @@ export const DEFAULT_WATERMARK_CONFIG: WatermarkConfig = {
   logoUrl: null,
   logoPublicId: null,
   mode: "single",
-  position: "bottom-right",
+  position: "center",
   customX: null,
   customY: null,
   opacity: 0.38,

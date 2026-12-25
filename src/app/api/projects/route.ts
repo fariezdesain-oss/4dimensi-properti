@@ -406,6 +406,7 @@ export async function POST(request: Request) {
         description: parsed.data.description ?? null,
         siteplanUrl: parsed.data.siteplan?.url ?? null,
         siteplanPublicId: parsed.data.siteplan?.cloudinaryPublicId ?? null,
+        siteplanWatermarked: Boolean(parsed.data.siteplan?.isWatermarked),
         createdBy: session.user.id,
         updatedBy: session.user.id,
       })
@@ -424,6 +425,7 @@ export async function POST(request: Request) {
           height: parsed.data.coverPhoto.height ?? null,
           sortOrder: parsed.data.coverPhoto.sortOrder ?? 0,
           isCover: true,
+          isWatermarked: Boolean(parsed.data.coverPhoto.isWatermarked),
           uploadedBy: session.user.id,
         })
         .returning({ id: photos.id });

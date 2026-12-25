@@ -37,6 +37,7 @@ interface CoverPhotoDraft {
   width?: number | null;
   height?: number | null;
   previewUrl?: string;
+  isWatermarked?: boolean;
 }
 
 type PaymentMethodKey = "kpr" | "cash" | "tempo";
@@ -178,6 +179,7 @@ export default function PerumahanBaruPage() {
         width: uploaded.width,
         height: uploaded.height,
         previewUrl: uploaded.previewBlobUrl ?? previewUrl,
+        isWatermarked: Boolean(uploaded.watermarked),
       });
       setPhotoStatusMsg(
         uploaded.watermarked
@@ -249,6 +251,7 @@ export default function PerumahanBaruPage() {
         width: uploaded.width,
         height: uploaded.height,
         previewUrl: uploaded.previewBlobUrl ?? previewUrl,
+        isWatermarked: Boolean(uploaded.watermarked),
       });
       setSiteplanStatusMsg(
         uploaded.watermarked
@@ -354,6 +357,7 @@ export default function PerumahanBaruPage() {
             height: coverPhoto.height ?? null,
             sortOrder: 0,
             isCover: true,
+            isWatermarked: Boolean(coverPhoto.isWatermarked),
           }
         : null;
 
@@ -362,6 +366,7 @@ export default function PerumahanBaruPage() {
         ? {
             cloudinaryPublicId: siteplanDraft.cloudinaryPublicId,
             url: siteplanDraft.url,
+            isWatermarked: Boolean(siteplanDraft.isWatermarked),
           }
         : null;
 

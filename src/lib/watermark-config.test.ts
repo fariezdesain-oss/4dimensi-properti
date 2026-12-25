@@ -87,4 +87,9 @@ describe("Konfigurasi & Validasi Watermark", () => {
     expect(summary.hasLogo).toBe(true);
     expect(summary.logoUrl).toBe("/icons/logo-mark.png");
   });
+
+  it("menggunakan posisi tengah (center) sebagai default baru", () => {
+    expect(DEFAULT_WATERMARK_CONFIG.position).toBe("center");
+    expect(watermarkConfigSchema.parse({}).position).toBe("center");
+  });
 });

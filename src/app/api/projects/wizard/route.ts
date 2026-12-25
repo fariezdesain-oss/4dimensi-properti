@@ -160,6 +160,7 @@ export async function POST(request: Request) {
           height: coverPhoto.height ?? null,
           sortOrder: 0,
           isCover: true,
+          isWatermarked: Boolean(coverPhoto.isWatermarked),
           uploadedBy: session.user.id,
         })
         .returning();
@@ -186,6 +187,7 @@ export async function POST(request: Request) {
           height: u.photo.height ?? null,
           sortOrder: idx + 1,
           isCover: true,
+          isWatermarked: Boolean(u.photo.isWatermarked),
           uploadedBy: session.user.id,
         };
       })

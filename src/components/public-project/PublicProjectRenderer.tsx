@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -145,6 +145,9 @@ export function PublicProjectRenderer({
   enableEntranceMotion = false,
 }: PublicProjectRendererProps) {
   const stats = getProjectStats(project);
+  const [activeEditorialTab, setActiveEditorialTab] = useState<
+    "ringkasan" | "deskripsi" | "unit"
+  >("ringkasan");
   const brochureShareId = brochureCatalogId ? null : project.shareId;
   const brochureHref = project.brochureId
     ? brochureCatalogId
@@ -195,24 +198,48 @@ export function PublicProjectRenderer({
               <PublicHeroItem>
                 <nav
                   aria-label="Navigasi bagian halaman"
-                  className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6E3DC] dark:border-white/12 pb-3"
+                  className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 border-b border-[#E6E3DC] dark:border-white/12 pb-3"
                 >
-              <div className="flex flex-wrap items-center gap-5 text-[13.5px] font-medium text-[#575049] dark:text-[#B5AEA3]">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13.5px] font-medium text-[#575049] dark:text-[#B5AEA3]">
                 <a
                   href="#galeri-foto"
-                  className="dp-pub-motion-btn dp-pub-no-ripple inline-flex items-center pb-3 -mb-[13px] border-b-2 border-[#134E3A] text-[#134E3A] dark:text-[#6EE7B7] dark:border-[#6EE7B7] font-semibold"
+                  onClick={() => setActiveEditorialTab("ringkasan")}
+                  aria-current={
+                    activeEditorialTab === "ringkasan" ? "location" : undefined
+                  }
+                  className={`dp-pub-motion-btn dp-pub-no-ripple inline-flex items-center pb-1 lg:pb-3 lg:-mb-[13px] border-b-2 transition-colors ${
+                    activeEditorialTab === "ringkasan"
+                      ? "border-[#134E3A] text-[#134E3A] dark:text-[#6EE7B7] dark:border-[#6EE7B7] font-semibold"
+                      : "border-transparent hover:text-[#171412] dark:hover:text-white"
+                  }`}
                 >
                   Ringkasan
                 </a>
                 <a
                   href="#tentang-perumahan"
-                  className="dp-pub-motion-btn dp-pub-no-ripple inline-flex items-center hover:text-[#171412] dark:hover:text-white transition-colors"
+                  onClick={() => setActiveEditorialTab("deskripsi")}
+                  aria-current={
+                    activeEditorialTab === "deskripsi" ? "location" : undefined
+                  }
+                  className={`dp-pub-motion-btn dp-pub-no-ripple inline-flex items-center pb-1 lg:pb-3 lg:-mb-[13px] border-b-2 transition-colors ${
+                    activeEditorialTab === "deskripsi"
+                      ? "border-[#134E3A] text-[#134E3A] dark:text-[#6EE7B7] dark:border-[#6EE7B7] font-semibold"
+                      : "border-transparent hover:text-[#171412] dark:hover:text-white"
+                  }`}
                 >
                   Deskripsi
                 </a>
                 <a
                   href="#daftar-unit"
-                  className="dp-pub-motion-btn dp-pub-no-ripple inline-flex items-center hover:text-[#171412] dark:hover:text-white transition-colors"
+                  onClick={() => setActiveEditorialTab("unit")}
+                  aria-current={
+                    activeEditorialTab === "unit" ? "location" : undefined
+                  }
+                  className={`dp-pub-motion-btn dp-pub-no-ripple inline-flex items-center pb-1 lg:pb-3 lg:-mb-[13px] border-b-2 transition-colors ${
+                    activeEditorialTab === "unit"
+                      ? "border-[#134E3A] text-[#134E3A] dark:text-[#6EE7B7] dark:border-[#6EE7B7] font-semibold"
+                      : "border-transparent hover:text-[#171412] dark:hover:text-white"
+                  }`}
                 >
                   Tipe Unit ({project.units.length})
                 </a>
@@ -220,7 +247,7 @@ export function PublicProjectRenderer({
                   <button
                     type="button"
                     onClick={onOpenSiteplan}
-                    className="dp-pub-motion-btn dp-pub-no-ripple inline-flex items-center bg-transparent border-0 p-0 text-inherit hover:text-[#171412] dark:hover:text-white cursor-pointer font-medium transition-colors"
+                    className="dp-pub-motion-btn dp-pub-no-ripple inline-flex items-center pb-1 lg:pb-3 lg:-mb-[13px] border-b-2 border-transparent bg-transparent p-0 text-inherit hover:text-[#171412] dark:hover:text-white cursor-pointer font-medium transition-colors"
                   >
                     Siteplan
                   </button>
@@ -230,7 +257,7 @@ export function PublicProjectRenderer({
                     href={project.mapsUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="dp-pub-motion-btn dp-pub-no-ripple inline-flex items-center hover:text-[#171412] dark:hover:text-white transition-colors"
+                    className="dp-pub-motion-btn dp-pub-no-ripple inline-flex items-center pb-1 lg:pb-3 lg:-mb-[13px] border-b-2 border-transparent hover:text-[#171412] dark:hover:text-white transition-colors"
                   >
                     Lokasi
                   </a>
@@ -238,7 +265,7 @@ export function PublicProjectRenderer({
                   <button
                     type="button"
                     onClick={onOpenHiddenMaps}
-                    className="dp-pub-motion-btn dp-pub-no-ripple inline-flex items-center bg-transparent border-0 p-0 text-inherit hover:text-[#171412] dark:hover:text-white cursor-pointer font-medium transition-colors"
+                    className="dp-pub-motion-btn dp-pub-no-ripple inline-flex items-center pb-1 lg:pb-3 lg:-mb-[13px] border-b-2 border-transparent bg-transparent p-0 text-inherit hover:text-[#171412] dark:hover:text-white cursor-pointer font-medium transition-colors"
                   >
                     Lokasi
                   </button>

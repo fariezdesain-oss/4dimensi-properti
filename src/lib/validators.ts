@@ -225,6 +225,7 @@ export const unitListingSchema = z
           .refine((u) => u.startsWith("https://"), "URL foto wajib menggunakan HTTPS."),
         width: z.number().int().positive().nullable().optional(),
         height: z.number().int().positive().nullable().optional(),
+        isWatermarked: z.boolean().optional(),
       })
       .nullable()
       .optional(),
@@ -257,6 +258,7 @@ export const projectUnitAssetCreateSchema = z.object({
     .refine((u) => u.startsWith("https://"), "URL aset wajib menggunakan HTTPS."),
   width: z.number().int().positive().nullable().optional(),
   height: z.number().int().positive().nullable().optional(),
+  isWatermarked: z.boolean().optional(),
 });
 
 export const batchUnitItemSchema = z.object({
@@ -372,6 +374,7 @@ const basePhotoObjectSchema = z.object({
   height: z.number().int().positive().nullable().optional(),
   sortOrder: z.number().int().nonnegative().optional().default(0),
   isCover: z.boolean().optional().default(false),
+  isWatermarked: z.boolean().optional(),
 });
 
 export const photoInputSchema = basePhotoObjectSchema.refine(
@@ -412,6 +415,7 @@ export const siteplanPayloadSchema = z
       .string()
       .url("URL siteplan tidak valid.")
       .refine((u) => u.startsWith("https://"), "URL siteplan wajib menggunakan HTTPS."),
+    isWatermarked: z.boolean().optional(),
   })
   .nullable()
   .optional();

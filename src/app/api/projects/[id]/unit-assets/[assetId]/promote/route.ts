@@ -86,6 +86,7 @@ export async function POST(
         .set({
           ...(isCover !== undefined ? { isCover } : {}),
           ...(sortOrder !== undefined ? { sortOrder } : {}),
+          ...(asset.isWatermarked ? { isWatermarked: true } : {}),
           updatedAt: new Date(),
         })
         .where(eq(photos.id, existingPhoto.id))
@@ -103,6 +104,7 @@ export async function POST(
           height: asset.height ?? null,
           sortOrder: sortOrder ?? 0,
           isCover: Boolean(isCover),
+          isWatermarked: asset.isWatermarked,
           uploadedBy: session.user.id,
         })
         .returning();
