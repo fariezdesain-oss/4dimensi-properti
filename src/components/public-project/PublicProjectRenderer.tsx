@@ -337,14 +337,6 @@ export function PublicProjectRenderer({
                     ) : null}
                   </div>
                 </PublicScrollReveal>
-
-                {project.units.length < 4
-                  ? renderUnitSection({
-                      mode: "column",
-                      cardStyle: "editorial",
-                      headingSerif: true,
-                    })
-                  : null}
               </div>
 
               {/* Kartu Kontak Sales putih minimalis TANPA mengulang harga (Persis Ref B) */}
@@ -420,13 +412,11 @@ export function PublicProjectRenderer({
               </div>
             </div>
 
-            {project.units.length >= 4
-              ? renderUnitSection({
-                  mode: "wide",
-                  cardStyle: "editorial",
-                  headingSerif: true,
-                })
-              : null}
+            {renderUnitSection({
+              mode: "wide",
+              cardStyle: "editorial",
+              headingSerif: true,
+            })}
           </div>
         );
 
@@ -990,13 +980,6 @@ export function PublicProjectRenderer({
                     </p>
                   ) : null}
                 </PublicScrollReveal>
-
-                {project.units.length < 4
-                  ? renderUnitSection({
-                      mode: "column",
-                      cardStyle: "outlined_cta",
-                    })
-                  : null}
               </div>
 
               <div className="min-w-0 lg:col-span-4 flex flex-col gap-3.5 lg:sticky lg:top-20">
@@ -1032,12 +1015,10 @@ export function PublicProjectRenderer({
               </div>
             </div>
 
-            {project.units.length >= 4
-              ? renderUnitSection({
-                  mode: "wide",
-                  cardStyle: "outlined_cta",
-                })
-              : null}
+            {renderUnitSection({
+              mode: "wide",
+              cardStyle: "outlined_cta",
+            })}
           </div>
         );
 
@@ -1191,7 +1172,10 @@ export function PublicProjectRenderer({
                     </div>
                   ) : null}
 
-                  {stats.whatsappHref || brochureHref ? (
+                  {stats.whatsappHref ||
+                  brochureHref ||
+                  project.mapsUrl ||
+                  (project.mapsHidden && onOpenHiddenMaps) ? (
                     <div className="flex flex-col gap-2">
                       {stats.whatsappHref ? (
                         <a
@@ -1204,14 +1188,57 @@ export function PublicProjectRenderer({
                           <span>Chat WhatsApp Sekarang</span>
                         </a>
                       ) : null}
-                      {brochureHref ? (
-                        <Link
-                          href={brochureHref}
-                          className="dp-pub-btn w-full justify-center"
+                      {brochureHref ||
+                      project.mapsUrl ||
+                      (project.mapsHidden && onOpenHiddenMaps) ? (
+                        <div
+                          className={`grid gap-2 ${
+                            brochureHref &&
+                            (project.mapsUrl ||
+                              (project.mapsHidden && onOpenHiddenMaps))
+                              ? "grid-cols-2"
+                              : "grid-cols-1"
+                          }`}
                         >
-                          <FileText size={15} aria-hidden="true" />
-                          <span>Cek Brosur</span>
-                        </Link>
+                          {brochureHref ? (
+                            <Link
+                              href={brochureHref}
+                              className={`dp-pub-btn dp-pub-btn--sm justify-center ${
+                                !project.mapsUrl &&
+                                !(project.mapsHidden && onOpenHiddenMaps)
+                                  ? "!min-h-[40px]"
+                                  : ""
+                              }`}
+                            >
+                              <FileText size={15} aria-hidden="true" />
+                              <span>Cek Brosur</span>
+                            </Link>
+                          ) : null}
+                          {project.mapsUrl ? (
+                            <a
+                              href={project.mapsUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={`dp-pub-btn dp-pub-btn--sm dp-pub-icon-diag justify-center ${
+                                !brochureHref ? "!min-h-[40px]" : ""
+                              }`}
+                            >
+                              <ExternalLink size={15} aria-hidden="true" />
+                              <span>Google Maps</span>
+                            </a>
+                          ) : project.mapsHidden && onOpenHiddenMaps ? (
+                            <button
+                              type="button"
+                              onClick={onOpenHiddenMaps}
+                              className={`dp-pub-btn dp-pub-btn--sm dp-pub-icon-diag justify-center ${
+                                !brochureHref ? "!min-h-[40px]" : ""
+                              }`}
+                            >
+                              <ExternalLink size={15} aria-hidden="true" />
+                              <span>Google Maps</span>
+                            </button>
+                          ) : null}
+                        </div>
                       ) : null}
                     </div>
                   ) : null}
@@ -1358,13 +1385,6 @@ export function PublicProjectRenderer({
                     </p>
                   ) : null}
                 </PublicScrollReveal>
-
-                {project.units.length < 4
-                  ? renderUnitSection({
-                      mode: "column",
-                      cardStyle: "portal",
-                    })
-                  : null}
               </div>
 
               <div className="min-w-0 lg:col-span-4 flex flex-col gap-3.5 lg:sticky lg:top-20">
@@ -1399,12 +1419,10 @@ export function PublicProjectRenderer({
               </div>
             </div>
 
-            {project.units.length >= 4
-              ? renderUnitSection({
-                  mode: "wide",
-                  cardStyle: "portal",
-                })
-              : null}
+            {renderUnitSection({
+              mode: "wide",
+              cardStyle: "portal",
+            })}
           </div>
         );
     }

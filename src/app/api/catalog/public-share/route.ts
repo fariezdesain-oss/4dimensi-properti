@@ -1,10 +1,11 @@
-import { inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { projects, publicCatalogShares } from "@/db/schema";
+import { projectBrochures, projects, publicCatalogShares } from "@/db/schema";
 import { logActivity } from "@/lib/activity";
 import { parseJsonBody, zodErrorResponse } from "@/lib/api-utils";
 import {
+  computeShareMissingAssets,
   ensureProjectSharesForCatalog,
   listUserCatalogShares,
   type UserCatalogShareItem,
@@ -27,7 +28,7 @@ export async function GET(request: Request) {
   const { session, errorResponse } = await requireApiSession(request.headers);
   if (errorResponse || !session) return errorResponse;
 
-  const { shares, defaults } = await listUserCatalogShares(
+  const { shares, projectReadiness, defaults } = await listUserCatalogShares(
     session.user.id,
     session.user.name ?? null
   );
@@ -35,6 +36,7 @@ export async function GET(request: Request) {
   return NextResponse.json(
     {
       shares,
+      projectReadiness,
       defaults,
       currentUserName: session.user.name ?? null,
     },
@@ -64,12 +66,21 @@ export async function POST(request: Request) {
   }
 
   const existingProjects = await db
-    .select({ id: projects.id, name: projects.name })
+    .select({
+      id: projects.id,
+      name: projects.name,
+      mapsUrl: projects.mapsUrl,
+    })
     .from(projects)
     .where(inArray(projects.id, dedupedIds));
 
-  const projectNameById = new Map(existingProjects.map((row) => [row.id, row.name]));
-  const verifiedIds = dedupedIds.filter((id) => projectNameById.has(id));
+  const projectInfoById = new Map(
+    existingProjects.map((row) => [
+      row.id,
+      { name: row.name, mapsUrl: row.mapsUrl ?? null },
+    ])
+  );
+  const verifiedIds = dedupedIds.filter((id) => projectInfoById.has(id));
 
   if (verifiedIds.length === 0) {
     return NextResponse.json(
@@ -84,6 +95,7 @@ export async function POST(request: Request) {
   const layoutId = normalizePublicCatalogLayoutId(parsed.data.layoutId);
   const detailLayoutId = normalizePublicLayoutId(parsed.data.detailLayoutId);
   const hideMaps = parsed.data.hideMaps !== false;
+  const showBrochure = parsed.data.showBrochure === true;
   const label = parsed.data.label?.trim() || null;
   const title = parsed.data.title?.trim() || null;
   const subtitle = parsed.data.subtitle?.trim() || null;
@@ -102,6 +114,7 @@ export async function POST(request: Request) {
         layoutId,
         detailLayoutId,
         hideMaps,
+        showBrochure,
         selectedProjectIds: selectedProjectIdsJson,
         title,
         subtitle,
@@ -114,6 +127,7 @@ export async function POST(request: Request) {
         layoutId: publicCatalogShares.layoutId,
         detailLayoutId: publicCatalogShares.detailLayoutId,
         hideMaps: publicCatalogShares.hideMaps,
+        showBrochure: publicCatalogShares.showBrochure,
         selectedProjectIds: publicCatalogShares.selectedProjectIds,
         title: publicCatalogShares.title,
         subtitle: publicCatalogShares.subtitle,
@@ -135,12 +149,25 @@ export async function POST(request: Request) {
       entityId: saved.id,
       action: "create",
       actorId: session.user.id,
-      summary: `Membuat tautan katalog publik baru${label ? ` "${label}"` : ""} (${verifiedIds.length} perumahan, katalog ${layoutId}, detail ${detailLayoutId}, maps ${hideMaps ? "terkunci" : "terbuka"}).`,
+      summary: `Membuat tautan katalog publik baru${label ? ` "${label}"` : ""} (${verifiedIds.length} perumahan, katalog ${layoutId}, detail ${detailLayoutId}, maps ${hideMaps ? "terkunci" : "terbuka"}, brosur ${showBrochure ? "aktif" : "nonaktif"}).`,
     });
+
+    const brochureRows = await db
+      .select({ projectId: projectBrochures.projectId })
+      .from(projectBrochures)
+      .where(
+        and(
+          eq(projectBrochures.ownerId, session.user.id),
+          inArray(projectBrochures.projectId, verifiedIds)
+        )
+      );
+    const brochureProjectIds = new Set(brochureRows.map((row) => row.projectId));
 
     const finalIds = Array.isArray(saved.selectedProjectIds)
       ? saved.selectedProjectIds
       : verifiedIds;
+    const { missingMapsProjects, missingBrochureProjects } =
+      computeShareMissingAssets(finalIds, projectInfoById, brochureProjectIds);
 
     const item: UserCatalogShareItem = {
       catalogId: saved.id,
@@ -150,10 +177,13 @@ export async function POST(request: Request) {
         ? normalizePublicLayoutId(saved.detailLayoutId)
         : null,
       hideMaps: saved.hideMaps !== false,
+      showBrochure: Boolean(saved.showBrochure),
       selectedProjectIds: finalIds,
       selectedProjectNames: finalIds
-        .map((id) => projectNameById.get(id))
+        .map((id) => projectInfoById.get(id)?.name)
         .filter((name): name is string => Boolean(name)),
+      missingMapsProjects,
+      missingBrochureProjects,
       title: saved.title ?? null,
       subtitle: saved.subtitle ?? null,
       salesName: saved.salesName ?? null,

@@ -98,7 +98,7 @@ describe("API Pengaturan Ambang Stok (T-039)", () => {
     expect(mockLogActivity).toHaveBeenCalledTimes(1);
   });
 
-  it("mengembalikan brochureFeatureEnabled sesuai pengaturan per akun masing-masing", async () => {
+  it("selalu mengembalikan brochureFeatureEnabled true untuk internal karena kontrol dipindah ke per-link", async () => {
     mockRequireApiSession.mockResolvedValue({
       session: { user: { id: "sales-1", name: "Budi" } },
       errorResponse: null,
@@ -115,7 +115,7 @@ describe("API Pengaturan Ambang Stok (T-039)", () => {
     expect(res.headers.get("Cache-Control")).toContain("private");
     expect(res.headers.get("Vary")).toBe("Cookie");
     const data = await res.json();
-    expect(data.brochureFeatureEnabled).toBe(false);
+    expect(data.brochureFeatureEnabled).toBe(true);
   });
 
   it("mengembalikan ringkasan watermark sesuai akun masing-masing dan mengabaikan key global lama", async () => {

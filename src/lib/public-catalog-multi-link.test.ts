@@ -40,6 +40,7 @@ vi.mock("@/lib/unit-assets-db", () => ({
   loadUnitAssetsMapForProject: vi.fn(async () => new Map()),
 }));
 
+import { computeShareMissingAssets } from "@/lib/public-catalog";
 import { getPublicCatalogProjectDetail } from "@/lib/public-project";
 import {
   DELETE as deleteCatalogShare,
@@ -150,6 +151,7 @@ describe("getPublicCatalogProjectDetail (kunci Google Maps katalog)", () => {
         {
           id: CATALOG_ID,
           ownerId: "user-1",
+          showBrochure: true,
           selectedProjectIds: [PROJECT_ID],
           salesName: "Fariz Katalog",
           whatsappNumber: "083110396009",
@@ -334,5 +336,34 @@ describe("PATCH /api/catalog/public-share/[id] (quick rename)", () => {
     );
     expect(res.status).toBe(404);
     expect(mockLogActivity).not.toHaveBeenCalled();
+  });
+});
+
+describe("computeShareMissingAssets", () => {
+  it("mengelompokkan perumahan tanpa Google Maps dan tanpa brosur sesuai set ownerId", () => {
+    const projectMap = new Map<
+      string,
+      { name: string; mapsUrl: string | null }
+    >([
+      [
+        PROJECT_ID,
+        { name: "Griya Asri", mapsUrl: "https://maps.app.goo.gl/abc" },
+      ],
+      [OTHER_PROJECT_ID, { name: "Pesona Mertoyudan", mapsUrl: "   " }],
+    ]);
+    const ownerBrochures = new Set<string>([OTHER_PROJECT_ID]);
+
+    const result = computeShareMissingAssets(
+      [PROJECT_ID, OTHER_PROJECT_ID],
+      projectMap,
+      ownerBrochures
+    );
+
+    expect(result.missingMapsProjects).toEqual([
+      { id: OTHER_PROJECT_ID, name: "Pesona Mertoyudan" },
+    ]);
+    expect(result.missingBrochureProjects).toEqual([
+      { id: PROJECT_ID, name: "Griya Asri" },
+    ]);
   });
 });

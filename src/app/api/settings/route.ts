@@ -4,10 +4,6 @@ import { appSettings } from "@/db/schema";
 import { logActivity } from "@/lib/activity";
 import { parseJsonBody, zodErrorResponse } from "@/lib/api-utils";
 import {
-  getUserBrochureFeatureKey,
-  parseBrochureFeatureEnabled,
-} from "@/lib/brochure-feature";
-import {
   getGoogleServiceAccountEmail,
   getUserGoogleSheetKey,
   getUserLastExportKey,
@@ -50,9 +46,6 @@ async function readSettingsSummary(userId: string) {
     map.get(getUserWatermarkSettingKey(userId)) ?? null
   );
   const googleSheetId = map.get(getUserGoogleSheetKey(userId))?.trim() || null;
-  const brochureFeatureEnabled = parseBrochureFeatureEnabled(
-    map.get(getUserBrochureFeatureKey(userId)) ?? null
-  );
 
   return {
     lowStockThreshold,
@@ -64,7 +57,7 @@ async function readSettingsSummary(userId: string) {
     googleSheetServiceAccountReady: isGoogleServiceAccountConfigured(),
     googleSheetConfigured: isGoogleSheetConfigured(googleSheetId),
     watermark: toWatermarkSummary(watermarkConfig),
-    brochureFeatureEnabled,
+    brochureFeatureEnabled: true,
   };
 }
 

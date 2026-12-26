@@ -14,6 +14,10 @@ import { Camera, ImagePlus, Map as MapIcon, Plus, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { CameraCaptureModal } from "@/components/media/CameraCaptureModal";
 import { RevealCard, RevealSection } from "@/components/motion";
+import {
+  useWatermarkReminder,
+  WatermarkReminderModal,
+} from "@/components/settings/WatermarkReminderModal";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
 import {
   hasHousingType,
@@ -52,6 +56,10 @@ export default function PerumahanBaruPage() {
   const router = useRouter();
   const isOnline = useOnlineStatus();
   const draftUploads = useDraftUploads();
+  const watermarkReminder = useWatermarkReminder({
+    autoPromptOnOpen: true,
+    contextLabel: "Tambah Perumahan",
+  });
 
   const [developers, setDevelopers] = useState<DevOption[]>([]);
   const [loadingDevs, setLoadingDevs] = useState(true);
@@ -138,7 +146,7 @@ export default function PerumahanBaruPage() {
     return () => window.clearTimeout(timer);
   }, [loadDevelopers]);
 
-  async function processCoverFile(file: File) {
+  async function runProcessCoverFile(file: File) {
     if (!isOnline) {
       setErrorMsg(OFFLINE_MUTATION_MESSAGE);
       return;
@@ -200,6 +208,10 @@ export default function PerumahanBaruPage() {
     }
   }
 
+  async function processCoverFile(file: File) {
+    await watermarkReminder.guardPhotoUpload(() => runProcessCoverFile(file));
+  }
+
   async function handlePhotoSelect(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -207,10 +219,7 @@ export default function PerumahanBaruPage() {
     await processCoverFile(file);
   }
 
-  async function handleSiteplanSelect(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
+  async function runProcessSiteplanFile(file: File) {
 
     if (!isOnline) {
       setErrorMsg(OFFLINE_MUTATION_MESSAGE);
@@ -270,6 +279,13 @@ export default function PerumahanBaruPage() {
     } finally {
       setUploadingSiteplan(false);
     }
+  }
+
+  async function handleSiteplanSelect(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    await watermarkReminder.guardPhotoUpload(() => runProcessSiteplanFile(file));
   }
 
   function togglePaymentMethod(method: PaymentMethodKey) {
@@ -970,6 +986,8 @@ export default function PerumahanBaruPage() {
         }}
         title="Ambil Foto Sampul"
       />
+
+      <WatermarkReminderModal {...watermarkReminder.modalProps} />
     </AppShell>
   );
 }

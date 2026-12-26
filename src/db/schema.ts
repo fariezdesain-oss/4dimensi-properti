@@ -430,6 +430,7 @@ export const publicProjectShares = pgTable(
     salesName: text("sales_name"),
     whatsappNumber: text("whatsapp_number"),
     hideMaps: boolean("hide_maps"),
+    showBrochure: boolean("show_brochure").default(false).notNull(),
     layoutId: text("layout_id").default("portal_modern").notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")
@@ -535,6 +536,7 @@ export const publicCatalogShares = pgTable(
     layoutId: text("layout_id").default("signature_gallery").notNull(),
     detailLayoutId: text("detail_layout_id"),
     hideMaps: boolean("hide_maps").default(true).notNull(),
+    showBrochure: boolean("show_brochure").default(false).notNull(),
     selectedProjectIds: jsonb("selected_project_ids")
       .$type<string[]>()
       .notNull(),

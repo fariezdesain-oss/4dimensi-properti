@@ -41,6 +41,7 @@ const patchShareSchema = z
       .nullable()
       .optional(),
     hideMaps: z.boolean().nullable().optional(),
+    showBrochure: z.boolean().optional(),
     isActive: z.boolean().optional(),
   })
   .refine(
@@ -50,6 +51,7 @@ const patchShareSchema = z
       data.salesName !== undefined ||
       data.whatsappNumber !== undefined ||
       data.hideMaps !== undefined ||
+      data.showBrochure !== undefined ||
       data.isActive !== undefined,
     { message: "Tidak ada perubahan yang dikirim." }
   );
@@ -98,6 +100,9 @@ export async function PATCH(
   if (parsed.data.hideMaps !== undefined) {
     updateSet.hideMaps = parsed.data.hideMaps;
   }
+  if (parsed.data.showBrochure !== undefined) {
+    updateSet.showBrochure = parsed.data.showBrochure;
+  }
   if (parsed.data.isActive !== undefined) {
     updateSet.isActive = parsed.data.isActive;
   }
@@ -120,6 +125,7 @@ export async function PATCH(
       salesName: publicProjectShares.salesName,
       whatsappNumber: publicProjectShares.whatsappNumber,
       hideMaps: publicProjectShares.hideMaps,
+      showBrochure: publicProjectShares.showBrochure,
       createdAt: publicProjectShares.createdAt,
       updatedAt: publicProjectShares.updatedAt,
     });
@@ -137,7 +143,7 @@ export async function PATCH(
     entityId: updated.id,
     action: "update",
     actorId: session.user.id,
-    summary: `Memperbarui tautan detail publik${displayName ? ` "${displayName}"` : ""}${parsed.data.isActive !== undefined ? ` (status: ${updated.isActive ? "aktif" : "nonaktif"})` : ""}.`,
+    summary: `Memperbarui tautan detail publik${displayName ? ` "${displayName}"` : ""}${parsed.data.isActive !== undefined ? ` (status: ${updated.isActive ? "aktif" : "nonaktif"})` : ""}${parsed.data.showBrochure !== undefined ? ` (brosur: ${updated.showBrochure ? "aktif" : "nonaktif"})` : ""}.`,
   });
 
   const item: UserProjectShareItem = {
@@ -147,6 +153,7 @@ export async function PATCH(
     salesName: updated.salesName ?? null,
     whatsappNumber: updated.whatsappNumber ?? null,
     hideMaps: typeof updated.hideMaps === "boolean" ? updated.hideMaps : null,
+    showBrochure: Boolean(updated.showBrochure),
     isActive: updated.isActive !== false,
     createdAt: updated.createdAt.toISOString(),
     updatedAt: updated.updatedAt.toISOString(),

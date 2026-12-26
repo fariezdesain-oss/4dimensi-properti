@@ -48,6 +48,7 @@ const createShareSchema = z.object({
     .nullable()
     .optional(),
   hideMaps: z.boolean().nullable().optional(),
+  showBrochure: z.boolean().optional(),
   isActive: z.boolean().optional(),
 });
 
@@ -177,6 +178,8 @@ export async function POST(
     parsed.data.hideMaps !== undefined && parsed.data.hideMaps !== null
       ? parsed.data.hideMaps
       : true;
+  // Default aman saat membuat link baru: brosur nonaktif (Opsi 1B)
+  const showBrochure = parsed.data.showBrochure === true;
   const isActive = parsed.data.isActive ?? true;
 
   const [created] = await db
@@ -190,6 +193,7 @@ export async function POST(
       salesName,
       whatsappNumber,
       hideMaps,
+      showBrochure,
     })
     .returning({
       id: publicProjectShares.id,
@@ -199,6 +203,7 @@ export async function POST(
       salesName: publicProjectShares.salesName,
       whatsappNumber: publicProjectShares.whatsappNumber,
       hideMaps: publicProjectShares.hideMaps,
+      showBrochure: publicProjectShares.showBrochure,
       createdAt: publicProjectShares.createdAt,
       updatedAt: publicProjectShares.updatedAt,
     });
@@ -208,7 +213,7 @@ export async function POST(
     entityId: created.id,
     action: "create",
     actorId: session.user.id,
-    summary: `Membuat tautan detail publik baru${label ? ` "${label}"` : ""} (gaya ${layoutId}, maps ${hideMaps ? "terkunci" : "terbuka"}).`,
+    summary: `Membuat tautan detail publik baru${label ? ` "${label}"` : ""} (gaya ${layoutId}, maps ${hideMaps ? "terkunci" : "terbuka"}, brosur ${showBrochure ? "aktif" : "nonaktif"}).`,
   });
 
   const item: UserProjectShareItem = {
@@ -218,6 +223,7 @@ export async function POST(
     salesName: created.salesName ?? null,
     whatsappNumber: created.whatsappNumber ?? null,
     hideMaps: typeof created.hideMaps === "boolean" ? created.hideMaps : null,
+    showBrochure: Boolean(created.showBrochure),
     isActive: created.isActive !== false,
     createdAt: created.createdAt.toISOString(),
     updatedAt: created.updatedAt.toISOString(),

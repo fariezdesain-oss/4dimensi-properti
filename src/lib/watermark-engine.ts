@@ -394,7 +394,7 @@ function drawOpticalLogoPlacement(
   antiTamperBlend: boolean
 ) {
   const effectiveOpacity = Math.min(
-    0.92,
+    1,
     Math.max(0.02, baseOpacity * box.opacityMultiplier)
   );
   const cx = box.x + box.width / 2;

@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import {
+  AlertTriangle,
   ArrowLeft,
   Check,
   Copy,
   ExternalLink,
+  FileText,
   Info,
   Link2,
   MapPin,
@@ -33,6 +36,7 @@ import {
   OFFLINE_MUTATION_MESSAGE,
   useOnlineStatus,
 } from "@/lib/use-online-status";
+import { emitRealtimeDataUpdate } from "@/lib/use-realtime-sync";
 
 interface PublicProjectShareModalProps {
   open: boolean;
@@ -40,6 +44,14 @@ interface PublicProjectShareModalProps {
   projectId: string;
   projectName: string;
   hasMapsUrl: boolean;
+  onOpenEditProject?: () => void;
+}
+
+interface DetailReadinessPopupState {
+  title: string;
+  description: string;
+  missingMaps: boolean;
+  missingBrochure: boolean;
 }
 
 interface ListProjectSharesPayload {
@@ -84,6 +96,7 @@ export function PublicProjectShareModal({
   projectId,
   projectName,
   hasMapsUrl,
+  onOpenEditProject,
 }: PublicProjectShareModalProps) {
   const isOnline = useOnlineStatus();
 
@@ -98,15 +111,18 @@ export function PublicProjectShareModal({
     salesName: string | null;
     whatsappNumber: string | null;
     projectHideMaps: boolean;
+    brochureId: string | null;
   }>({
     layoutId: DEFAULT_PUBLIC_LAYOUT_ID,
     salesName: null,
     whatsappNumber: null,
     projectHideMaps: true,
+    brochureId: null,
   });
 
   const [saving, setSaving] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [togglingBrochureId, setTogglingBrochureId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState("");
   const [savingRenameId, setSavingRenameId] = useState<string | null>(null);
@@ -116,6 +132,8 @@ export function PublicProjectShareModal({
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [readinessPopup, setReadinessPopup] =
+    useState<DetailReadinessPopupState | null>(null);
 
   // State form buat / ubah link
   const [label, setLabel] = useState("");
@@ -125,12 +143,14 @@ export function PublicProjectShareModal({
   const [salesName, setSalesName] = useState("");
   const [whatsappNumber, setWhatsappNumber] = useState("");
   const [hideMaps, setHideMaps] = useState(true);
+  const [showBrochure, setShowBrochure] = useState(false);
 
   useEffect(() => {
     if (!open || !projectId) {
       const resetTimer = window.setTimeout(() => {
         setShares([]);
         setOwnerName(null);
+        setReadinessPopup(null);
       }, 0);
       return () => {
         window.clearTimeout(resetTimer);
@@ -164,6 +184,7 @@ export function PublicProjectShareModal({
                 data.defaults?.salesName ?? data.currentUserName ?? null,
               whatsappNumber: data.defaults?.whatsappNumber ?? null,
               projectHideMaps: Boolean(data.defaults?.projectHideMaps),
+              brochureId: data.defaults?.brochureId ?? null,
             });
           } else if (!cancelled) {
             setErrorMsg(
@@ -198,8 +219,9 @@ export function PublicProjectShareModal({
     setLayoutId(defaults.layoutId);
     setSalesName(defaults.salesName ?? "");
     setWhatsappNumber(defaults.whatsappNumber ?? "");
-    // Default aman: sembunyikan Maps (pop-up sales) sampai user membuka manual per link
+    // Default aman: sembunyikan Maps (pop-up sales) dan nonaktifkan brosur per link
     setHideMaps(true);
+    setShowBrochure(false);
     setViewMode("form");
   }
 
@@ -214,10 +236,13 @@ export function PublicProjectShareModal({
     setSalesName(item.salesName ?? defaults.salesName ?? "");
     setWhatsappNumber(item.whatsappNumber ?? defaults.whatsappNumber ?? "");
     setHideMaps(
-      typeof item.hideMaps === "boolean"
-        ? item.hideMaps
-        : defaults.projectHideMaps
+      !hasMapsUrl
+        ? true
+        : typeof item.hideMaps === "boolean"
+          ? item.hideMaps
+          : defaults.projectHideMaps
     );
+    setShowBrochure(Boolean(item.showBrochure));
     setViewMode("form");
   }
 
@@ -288,12 +313,60 @@ export function PublicProjectShareModal({
     }
   }
 
+  function openReadinessPopup(missingMaps: boolean, missingBrochure: boolean) {
+    if (missingMaps && missingBrochure) {
+      setReadinessPopup({
+        title: "Google Maps & Brosur Belum Lengkap",
+        description: `Link Google Maps dan brosur untuk ${projectName} belum tersedia pada akun Anda. Lengkapi terlebih dahulu sebelum mengaktifkan keduanya.`,
+        missingMaps: true,
+        missingBrochure: true,
+      });
+      return;
+    }
+    if (missingMaps) {
+      setReadinessPopup({
+        title: "Google Maps Belum Diinput",
+        description: `Link Google Maps untuk ${projectName} belum diinput. Silakan tambahkan tautan Maps di menu Ubah Data Perumahan terlebih dahulu.`,
+        missingMaps: true,
+        missingBrochure: false,
+      });
+      return;
+    }
+    setReadinessPopup({
+      title: "Brosur Belum Dibuat",
+      description: `Brosur untuk ${projectName} belum dibuat pada akun Anda. Silakan susun dan simpan brosur di Studio Brosur terlebih dahulu.`,
+      missingMaps: false,
+      missingBrochure: true,
+    });
+  }
+
+  function handleSelectShowMaps() {
+    if (!hasMapsUrl) {
+      openReadinessPopup(true, false);
+      return;
+    }
+    setHideMaps(false);
+  }
+
+  function handleSelectShowBrochure() {
+    if (!defaults.brochureId) {
+      openReadinessPopup(false, true);
+      return;
+    }
+    setShowBrochure(true);
+  }
+
   async function handleToggleMaps(item: UserProjectShareItem) {
     setErrorMsg(null);
     setStatusMsg(null);
 
     if (!isOnline) {
       setErrorMsg(OFFLINE_MUTATION_MESSAGE);
+      return;
+    }
+
+    if (!hasMapsUrl) {
+      openReadinessPopup(true, false);
       return;
     }
 
@@ -329,10 +402,60 @@ export function PublicProjectShareModal({
           ? `Google Maps pada "${displayName}" disembunyikan (pop-up sales).`
           : `Google Maps pada "${displayName}" ditampilkan langsung ke klien.`
       );
+      emitRealtimeDataUpdate();
     } catch {
       setErrorMsg("Koneksi terputus saat mengubah pengaturan Google Maps.");
     } finally {
       setTogglingId(null);
+    }
+  }
+
+  async function handleToggleBrochure(item: UserProjectShareItem) {
+    setErrorMsg(null);
+    setStatusMsg(null);
+
+    if (!isOnline) {
+      setErrorMsg(OFFLINE_MUTATION_MESSAGE);
+      return;
+    }
+
+    const nextShowBrochure = !Boolean(item.showBrochure);
+    if (nextShowBrochure && !defaults.brochureId) {
+      openReadinessPopup(false, true);
+      return;
+    }
+    setTogglingBrochureId(item.shareId);
+    try {
+      const res = await fetch(
+        `/api/projects/${projectId}/public-share/${item.shareId}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ showBrochure: nextShowBrochure }),
+        }
+      );
+      const data = (await res.json().catch(() => ({}))) as SingleProjectSharePayload;
+      if (!res.ok || !data.share) {
+        setErrorMsg(data.error ?? "Gagal mengubah pengaturan brosur.");
+        return;
+      }
+
+      setShares((prev) =>
+        prev.map((row) =>
+          row.shareId === item.shareId ? data.share! : row
+        )
+      );
+      const displayName = item.label?.trim() || "Detail Publik";
+      setStatusMsg(
+        nextShowBrochure
+          ? `Fitur brosur pada "${displayName}" diaktifkan untuk link ini.`
+          : `Fitur brosur pada "${displayName}" disembunyikan dari link ini.`
+      );
+      emitRealtimeDataUpdate();
+    } catch {
+      setErrorMsg("Koneksi terputus saat mengubah pengaturan brosur.");
+    } finally {
+      setTogglingBrochureId(null);
     }
   }
 
@@ -342,6 +465,13 @@ export function PublicProjectShareModal({
 
     if (!isOnline) {
       setErrorMsg(OFFLINE_MUTATION_MESSAGE);
+      return;
+    }
+
+    const missingMaps = !hideMaps && !hasMapsUrl;
+    const missingBrochure = showBrochure && !defaults.brochureId;
+    if (missingMaps || missingBrochure) {
+      openReadinessPopup(missingMaps, missingBrochure);
       return;
     }
 
@@ -366,6 +496,7 @@ export function PublicProjectShareModal({
           salesName: salesName.trim() || null,
           whatsappNumber: whatsappNumber.trim() || null,
           hideMaps,
+          showBrochure,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as SingleProjectSharePayload;
@@ -399,6 +530,7 @@ export function PublicProjectShareModal({
       );
       setEditingShareId(null);
       setViewMode("list");
+      emitRealtimeDataUpdate();
 
       if (openAfterSave && saved.isActive) {
         openInExternalBrowser(getPublicDetailShareUrl(saved.shareId), {
@@ -475,10 +607,18 @@ export function PublicProjectShareModal({
         : "Buat Link Detail Baru";
 
   return (
+    <>
     <AccessibleModal
       open={open}
       onClose={() => {
-        if (!saving && !deletingId && !togglingId && !savingRenameId) {
+        if (
+          !readinessPopup &&
+          !saving &&
+          !deletingId &&
+          !togglingId &&
+          !togglingBrochureId &&
+          !savingRenameId
+        ) {
           onClose();
         }
       }}
@@ -574,9 +714,10 @@ export function PublicProjectShareModal({
                 aria-hidden="true"
               />
               <p className="m-0">
-                Setiap link berdiri sendiri: gaya tampilan dan akses{" "}
-                <strong>Google Maps</strong> tidak saling memengaruhi antar link
-                maupun tampilan internal Anda.
+                Setiap link berdiri sendiri: gaya tampilan, akses{" "}
+                <strong>Google Maps</strong>, dan tombol <strong>Brosur</strong>{" "}
+                tidak saling memengaruhi antar link maupun tampilan internal
+                Anda.
               </p>
             </div>
 
@@ -647,9 +788,12 @@ export function PublicProjectShareModal({
                     typeof item.hideMaps === "boolean"
                       ? item.hideMaps
                       : defaults.projectHideMaps;
+                  const itemShowBrochure = Boolean(item.showBrochure);
                   const isConfirmingDelete = confirmDeleteId === item.shareId;
                   const isDeleting = deletingId === item.shareId;
                   const isToggling = togglingId === item.shareId;
+                  const isTogglingBrochure =
+                    togglingBrochureId === item.shareId;
                   const isRenaming = renamingId === item.shareId;
                   const isSavingRename = savingRenameId === item.shareId;
                   const isCopied = copiedId === item.shareId;
@@ -725,22 +869,39 @@ export function PublicProjectShareModal({
                             >
                               {displayName}
                             </h3>
-                            <button
-                              type="button"
-                              onClick={() => startRename(item)}
-                              className={
-                                item.label?.trim()
-                                  ? "inline-flex shrink-0 min-h-[28px] items-center gap-1 rounded-full border border-black/15 dark:border-white/20 bg-transparent px-2.5 text-[11.5px] font-medium text-[#4A4640] dark:text-[#D5CFC6] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
-                                  : "inline-flex shrink-0 min-h-[28px] items-center gap-1 rounded-full border border-[#D9B866] dark:border-amber-700/70 bg-[#FEF3C7] dark:bg-[#3B2A0C] px-2.5 text-[11.5px] font-semibold text-[#7C4A03] dark:text-[#FDE68A] hover:brightness-95 cursor-pointer"
-                              }
-                            >
-                              <Pencil size={11.5} aria-hidden="true" />
-                              <span>
-                                {item.label?.trim()
-                                  ? "Ganti Nama"
-                                  : "+ Beri Nama"}
-                              </span>
-                            </button>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => startRename(item)}
+                                className={
+                                  item.label?.trim()
+                                    ? "inline-flex shrink-0 min-h-[28px] items-center gap-1 rounded-full border border-black/15 dark:border-white/20 bg-transparent px-2.5 text-[11.5px] font-medium text-[#4A4640] dark:text-[#D5CFC6] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                                    : "inline-flex shrink-0 min-h-[28px] items-center gap-1 rounded-full border border-[#D9B866] dark:border-amber-700/70 bg-[#FEF3C7] dark:bg-[#3B2A0C] px-2.5 text-[11.5px] font-semibold text-[#7C4A03] dark:text-[#FDE68A] hover:brightness-95 cursor-pointer"
+                                }
+                              >
+                                <Pencil size={11.5} aria-hidden="true" />
+                                <span>
+                                  {item.label?.trim()
+                                    ? "Ganti Nama"
+                                    : "+ Beri Nama"}
+                                </span>
+                              </button>
+                              {!isConfirmingDelete ? (
+                                <button
+                                  type="button"
+                                  aria-label={`Hapus link ${displayName}`}
+                                  onClick={() => {
+                                    setErrorMsg(null);
+                                    setStatusMsg(null);
+                                    setConfirmDeleteId(item.shareId);
+                                  }}
+                                  className="inline-flex sm:hidden shrink-0 min-h-[28px] items-center gap-1 rounded-full border border-red-200 dark:border-red-900/70 bg-[#FEF2F2] dark:bg-[#2A1414] px-2.5 text-[11.5px] font-medium text-[#991B1B] dark:text-[#FCA5A5] hover:brightness-95 cursor-pointer"
+                                >
+                                  <Trash2 size={11.5} aria-hidden="true" />
+                                  <span>Hapus</span>
+                                </button>
+                              ) : null}
+                            </div>
                           </div>
                         )}
 
@@ -749,19 +910,33 @@ export function PublicProjectShareModal({
                             Gaya {layoutMeta?.code ?? "A"}
                             {layoutMeta ? ` · ${layoutMeta.name}` : ""}
                           </span>
-                          {hasMapsUrl ? (
-                            effectiveHideMaps ? (
-                              <span className="bento-badge !min-h-[20px] !px-2 !py-0 !text-[11px] inline-flex items-center gap-1">
-                                <MapPinOff size={11} aria-hidden="true" />
-                                <span>Maps Terkunci</span>
-                              </span>
-                            ) : (
-                              <span className="inline-flex min-h-[20px] items-center gap-1 rounded-full border border-[#D9B866] dark:border-amber-700/70 bg-[#FEF3C7] dark:bg-[#3B2A0C] px-2 text-[11px] font-semibold text-[#7C4A03] dark:text-[#FDE68A]">
-                                <MapPin size={11} aria-hidden="true" />
-                                <span>Maps Terbuka</span>
-                              </span>
-                            )
-                          ) : null}
+                          {!hasMapsUrl ? (
+                            <span className="bento-badge bento-badge--warn !min-h-[20px] !px-2 !py-0 !text-[11px] inline-flex items-center gap-1">
+                              <MapPinOff size={11} aria-hidden="true" />
+                              <span>Maps Belum Diinput</span>
+                            </span>
+                          ) : effectiveHideMaps ? (
+                            <span className="bento-badge !min-h-[20px] !px-2 !py-0 !text-[11px] inline-flex items-center gap-1">
+                              <MapPinOff size={11} aria-hidden="true" />
+                              <span>Maps Terkunci</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex min-h-[20px] items-center gap-1 rounded-full border border-[#D9B866] dark:border-amber-700/70 bg-[#FEF3C7] dark:bg-[#3B2A0C] px-2 text-[11px] font-semibold text-[#7C4A03] dark:text-[#FDE68A]">
+                              <MapPin size={11} aria-hidden="true" />
+                              <span>Maps Terbuka</span>
+                            </span>
+                          )}
+                          <span
+                            className={`bento-badge !min-h-[20px] !px-2 !py-0 !text-[11px] ${
+                              itemShowBrochure
+                                ? "bento-badge--ok"
+                                : "bento-badge--warn"
+                            }`}
+                          >
+                            {itemShowBrochure
+                              ? "Brosur Aktif"
+                              : "Brosur Nonaktif"}
+                          </span>
                         </div>
 
                         {item.updatedAt ? (
@@ -831,11 +1006,7 @@ export function PublicProjectShareModal({
                           <button
                             type="button"
                             onClick={() => void handleCopyUrl(item.shareId)}
-                            className={`${
-                              hasMapsUrl
-                                ? "col-span-2 order-5 sm:col-span-1"
-                                : "order-4"
-                            } sm:order-none vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] justify-center`}
+                            className="order-5 col-span-2 sm:col-span-1 sm:order-none vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] justify-center"
                           >
                             {isCopied ? (
                               <Check size={14} aria-hidden="true" />
@@ -847,34 +1018,45 @@ export function PublicProjectShareModal({
                           <button
                             type="button"
                             onClick={() => openEditForm(item)}
-                            className={`${
-                              hasMapsUrl ? "order-4" : "order-1"
-                            } sm:order-none vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] justify-center`}
+                            className="order-4 sm:order-none vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] justify-center"
                           >
                             <Pencil size={14} aria-hidden="true" />
                             <span>Ubah</span>
                           </button>
-                          {hasMapsUrl ? (
-                            <button
-                              type="button"
-                              disabled={isToggling}
-                              onClick={() => void handleToggleMaps(item)}
-                              className="order-1 sm:order-none vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] justify-center"
-                            >
-                              {effectiveHideMaps ? (
-                                <MapPin size={14} aria-hidden="true" />
-                              ) : (
-                                <MapPinOff size={14} aria-hidden="true" />
-                              )}
-                              <span>
-                                {isToggling
-                                  ? "Memproses..."
-                                  : effectiveHideMaps
-                                    ? "Buka Maps"
-                                    : "Kunci Maps"}
-                              </span>
-                            </button>
-                          ) : null}
+                          <button
+                            type="button"
+                            disabled={isToggling}
+                            onClick={() => void handleToggleMaps(item)}
+                            className="order-1 sm:order-none vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] justify-center"
+                          >
+                            {!hasMapsUrl || effectiveHideMaps ? (
+                              <MapPin size={14} aria-hidden="true" />
+                            ) : (
+                              <MapPinOff size={14} aria-hidden="true" />
+                            )}
+                            <span>
+                              {isToggling
+                                ? "Memproses..."
+                                : hasMapsUrl && !effectiveHideMaps
+                                  ? "Kunci Maps"
+                                  : "Buka Maps"}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isTogglingBrochure}
+                            onClick={() => void handleToggleBrochure(item)}
+                            className="order-3 sm:order-none vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] justify-center"
+                          >
+                            <FileText size={14} aria-hidden="true" />
+                            <span>
+                              {isTogglingBrochure
+                                ? "Memproses..."
+                                : itemShowBrochure
+                                  ? "Tutup Brosur"
+                                  : "Buka Brosur"}
+                            </span>
+                          </button>
                           <button
                             type="button"
                             onClick={() => {
@@ -882,7 +1064,7 @@ export function PublicProjectShareModal({
                               setStatusMsg(null);
                               setConfirmDeleteId(item.shareId);
                             }}
-                            className="order-3 sm:order-none vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] !text-[#991B1B] dark:!text-[#FCA5A5] justify-center sm:ml-auto"
+                            className="hidden sm:inline-flex sm:order-none vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] !text-[#991B1B] dark:!text-[#FCA5A5] justify-center sm:ml-auto"
                           >
                             <Trash2 size={14} aria-hidden="true" />
                             <span>Hapus</span>
@@ -958,47 +1140,84 @@ export function PublicProjectShareModal({
               </div>
             </div>
 
-            {hasMapsUrl ? (
-              <div className="bento-field">
-                <span className="bento-label">
-                  3. Tampilan Google Maps (Khusus Link Ini)
-                </span>
-                <div
-                  className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2"
-                  role="group"
-                  aria-label="Pengaturan visibilitas Google Maps untuk link ini"
+            <div className="bento-field">
+              <span className="bento-label">
+                3. Tampilan Google Maps (Khusus Link Ini)
+              </span>
+              <div
+                className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2"
+                role="group"
+                aria-label="Pengaturan visibilitas Google Maps untuk link ini"
+              >
+                <button
+                  type="button"
+                  className="bento-chip justify-center !min-h-[40px]"
+                  aria-pressed={hideMaps}
+                  onClick={() => setHideMaps(true)}
                 >
-                  <button
-                    type="button"
-                    className="bento-chip justify-center !min-h-[40px]"
-                    aria-pressed={hideMaps}
-                    onClick={() => setHideMaps(true)}
-                  >
-                    <MapPinOff size={14} aria-hidden="true" />
-                    <span>Sembunyikan (Pop-up Sales)</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="bento-chip justify-center !min-h-[40px]"
-                    aria-pressed={!hideMaps}
-                    onClick={() => setHideMaps(false)}
-                  >
-                    <MapPin size={14} aria-hidden="true" />
-                    <span>Tampilkan Langsung</span>
-                  </button>
-                </div>
-                <span className="bento-hint !text-[11.5px]" style={{ margin: 0 }}>
-                  {hideMaps
+                  <MapPinOff size={14} aria-hidden="true" />
+                  <span>Sembunyikan (Pop-up Sales)</span>
+                </button>
+                <button
+                  type="button"
+                  className="bento-chip justify-center !min-h-[40px]"
+                  aria-pressed={!hideMaps}
+                  onClick={handleSelectShowMaps}
+                >
+                  <MapPin size={14} aria-hidden="true" />
+                  <span>Tampilkan Langsung</span>
+                </button>
+              </div>
+              <span className="bento-hint !text-[11.5px]" style={{ margin: 0 }}>
+                {!hasMapsUrl
+                  ? "Link Google Maps belum diinput untuk perumahan ini. Tambahkan tautan di Ubah Data Perumahan sebelum mengaktifkan."
+                  : hideMaps
                     ? "Aman untuk promosi umum: klik tombol Maps memunculkan pop-up kontak Anda."
                     : "Khusus klien survei: klik tombol Maps langsung membuka Google Maps. Anda bisa menonaktifkan link ini kapan saja."}
-                </span>
+              </span>
+            </div>
+
+            <div className="bento-field">
+              <span className="bento-label">
+                4. Tampilan Brosur (Khusus Link Ini)
+              </span>
+              <div
+                className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2"
+                role="group"
+                aria-label="Pengaturan visibilitas brosur untuk link detail ini"
+              >
+                <button
+                  type="button"
+                  className="bento-chip justify-center !min-h-[40px]"
+                  aria-pressed={!showBrochure}
+                  onClick={() => setShowBrochure(false)}
+                >
+                  <FileText size={14} aria-hidden="true" />
+                  <span>Sembunyikan Brosur</span>
+                </button>
+                <button
+                  type="button"
+                  className="bento-chip justify-center !min-h-[40px]"
+                  aria-pressed={showBrochure}
+                  onClick={handleSelectShowBrochure}
+                >
+                  <FileText size={14} aria-hidden="true" />
+                  <span>Tampilkan Brosur</span>
+                </button>
               </div>
-            ) : null}
+              <span className="bento-hint !text-[11.5px]" style={{ margin: 0 }}>
+                {!defaults.brochureId
+                  ? "Anda belum membuat brosur untuk perumahan ini pada akun Anda. Susun dan simpan di Studio Brosur terlebih dahulu."
+                  : showBrochure
+                    ? "Tombol Brosur tampil dan dapat dibuka oleh klien dari link ini."
+                    : "Default nonaktif: tombol Brosur disembunyikan dari link ini dan tautan brosur dari link ini diblokir. Tidak memengaruhi link lain."}
+              </span>
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div className="bento-field">
                 <label className="bento-label" htmlFor="proj-share-sales-name">
-                  {hasMapsUrl ? "4. Nama Sales" : "3. Nama Sales"}
+                  5. Nama Sales
                 </label>
                 <input
                   id="proj-share-sales-name"
@@ -1029,5 +1248,119 @@ export function PublicProjectShareModal({
         )}
       </div>
     </AccessibleModal>
+
+    <AccessibleModal
+      open={Boolean(readinessPopup)}
+      onClose={() => setReadinessPopup(null)}
+      title={readinessPopup?.title ?? "Perlu Dilengkapi"}
+      maxWidth="520px"
+      compactMobile
+      closeOnBackdropClick={false}
+      footer={
+        <div className="flex w-full justify-end">
+          <button
+            type="button"
+            onClick={() => setReadinessPopup(null)}
+            className="vk-btn vk-btn--primary vk-btn--lg w-full sm:w-auto justify-center"
+          >
+            Mengerti
+          </button>
+        </div>
+      }
+    >
+      {readinessPopup ? (
+        <div className="flex flex-col gap-3.5">
+          <div className="rounded-xl border border-[#D9B866] bg-[#FEF3C7] px-3 py-2.5 text-[#7C4A03] dark:border-amber-700/70 dark:bg-[#3B2A0C] dark:text-[#FDE68A] flex items-start gap-2.5">
+            <AlertTriangle
+              size={17}
+              className="mt-0.5 shrink-0"
+              aria-hidden="true"
+            />
+            <p className="m-0 text-[12.5px] sm:text-[13px] leading-relaxed">
+              {readinessPopup.description}
+            </p>
+          </div>
+
+          <ul className="m-0 list-none p-0 flex flex-col gap-1.5">
+            {readinessPopup.missingMaps ? (
+              <li className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-[#E6E1D8] bg-[#FAF8F5] px-3 py-2 dark:border-white/12 dark:bg-white/[0.04]">
+                <div className="flex flex-col gap-0.5 min-w-0">
+                  <span
+                    className="text-[12px] font-semibold inline-flex items-center gap-1"
+                    style={{ color: "var(--vk-color-muted)" }}
+                  >
+                    <MapPinOff size={12.5} aria-hidden="true" />
+                    <span>Google Maps Belum Diinput</span>
+                  </span>
+                  <span
+                    className="text-[13px] font-medium leading-snug break-words"
+                    style={{ color: "var(--vk-color-text)" }}
+                  >
+                    {projectName}
+                  </span>
+                </div>
+                {onOpenEditProject ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReadinessPopup(null);
+                      onOpenEditProject();
+                    }}
+                    className="vk-btn shrink-0 !min-h-[44px] sm:!min-h-[34px] !px-3 !text-[12.5px] justify-center"
+                  >
+                    <MapPin size={14} aria-hidden="true" />
+                    <span>Input Maps</span>
+                  </button>
+                ) : (
+                  <Link
+                    href={`/perumahan/${projectId}`}
+                    onClick={() => {
+                      setReadinessPopup(null);
+                      onClose();
+                    }}
+                    className="vk-btn shrink-0 !min-h-[44px] sm:!min-h-[34px] !px-3 !text-[12.5px] justify-center"
+                  >
+                    <MapPin size={14} aria-hidden="true" />
+                    <span>Input Maps</span>
+                  </Link>
+                )}
+              </li>
+            ) : null}
+
+            {readinessPopup.missingBrochure ? (
+              <li className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-[#E6E1D8] bg-[#FAF8F5] px-3 py-2 dark:border-white/12 dark:bg-white/[0.04]">
+                <div className="flex flex-col gap-0.5 min-w-0">
+                  <span
+                    className="text-[12px] font-semibold inline-flex items-center gap-1"
+                    style={{ color: "var(--vk-color-muted)" }}
+                  >
+                    <FileText size={12.5} aria-hidden="true" />
+                    <span>Brosur Belum Diset pada Akun Anda</span>
+                  </span>
+                  <span
+                    className="text-[13px] font-medium leading-snug break-words"
+                    style={{ color: "var(--vk-color-text)" }}
+                  >
+                    {projectName}
+                  </span>
+                </div>
+                <Link
+                  href={`/perumahan/${projectId}/brosur`}
+                  onClick={() => {
+                    setReadinessPopup(null);
+                    onClose();
+                  }}
+                  className="vk-btn shrink-0 !min-h-[44px] sm:!min-h-[34px] !px-3 !text-[12.5px] justify-center"
+                >
+                  <FileText size={14} aria-hidden="true" />
+                  <span>Atur Brosur</span>
+                </Link>
+              </li>
+            ) : null}
+          </ul>
+        </div>
+      ) : null}
+    </AccessibleModal>
+    </>
   );
 }

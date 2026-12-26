@@ -111,6 +111,7 @@ export const upsertCatalogShareSchema = z.object({
     .enum(PUBLIC_PROJECT_LAYOUT_IDS)
     .default(DEFAULT_PUBLIC_LAYOUT_ID),
   hideMaps: z.boolean().default(true),
+  showBrochure: z.boolean().default(false),
   selectedProjectIds: z
     .array(z.string().uuid("ID perumahan tidak valid."))
     .min(1, "Pilih minimal 1 perumahan untuk ditampilkan ke publik.")
@@ -157,6 +158,10 @@ export const renameCatalogShareSchema = z.object({
 
 export const toggleCatalogMapsSchema = z.object({
   hideMaps: z.boolean(),
+});
+
+export const toggleCatalogBrochureSchema = z.object({
+  showBrochure: z.boolean(),
 });
 
 export function normalizePublicCatalogLayoutId(

@@ -9,6 +9,10 @@ import {
 } from "react";
 import { Camera, Check, ImagePlus, LayoutGrid, Trash2 } from "lucide-react";
 import { CameraCaptureModal } from "@/components/media/CameraCaptureModal";
+import {
+  useWatermarkReminder,
+  WatermarkReminderModal,
+} from "@/components/settings/WatermarkReminderModal";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
 import {
   discardDraftUploads,
@@ -91,6 +95,10 @@ function UnitFormBody({
 }: UnitFormBodyProps) {
   const isOnline = useOnlineStatus();
   const draftUploads = useDraftUploads();
+  const watermarkReminder = useWatermarkReminder({
+    autoPromptOnOpen: open,
+    contextLabel: "Form Unit",
+  });
   const cameraFallbackInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -200,7 +208,7 @@ function UnitFormBody({
     };
   }, [open, mode, activeProjectId]);
 
-  async function uploadPoolFiles(files: File[], kind: UnitAssetKind) {
+  async function runUploadPoolFiles(files: File[], kind: UnitAssetKind) {
     if (!activeProjectId || files.length === 0) return;
     if (!isOnline) {
       setFormError(OFFLINE_MUTATION_MESSAGE);
@@ -275,7 +283,14 @@ function UnitFormBody({
     }
   }
 
-  async function processUnitFile(file: File) {
+  async function uploadPoolFiles(files: File[], kind: UnitAssetKind) {
+    if (!activeProjectId || files.length === 0) return;
+    await watermarkReminder.guardPhotoUpload(() =>
+      runUploadPoolFiles(files, kind)
+    );
+  }
+
+  async function runProcessUnitFile(file: File) {
     if (!isOnline) {
       setFormError(OFFLINE_MUTATION_MESSAGE);
       return;
@@ -333,6 +348,10 @@ function UnitFormBody({
     } finally {
       setUploadingPhoto(false);
     }
+  }
+
+  async function processUnitFile(file: File) {
+    await watermarkReminder.guardPhotoUpload(() => runProcessUnitFile(file));
   }
 
   async function handleFileInputChange(event: ChangeEvent<HTMLInputElement>) {
@@ -1028,6 +1047,8 @@ function UnitFormBody({
               : "Ambil Foto Tipe Unit"
         }
       />
+
+      <WatermarkReminderModal {...watermarkReminder.modalProps} />
     </>
   );
 }

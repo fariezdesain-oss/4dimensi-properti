@@ -13,7 +13,6 @@ import {
   userProjectLayoutPreferences,
 } from "@/db/schema";
 import { validateUuid } from "@/lib/api-utils";
-import { isUserBrochureFeatureEnabled } from "@/lib/brochure-feature";
 import { brochurePayloadSchema } from "@/lib/brochure/schema";
 import {
   getAvatarUrl,
@@ -75,14 +74,28 @@ export interface UserCatalogShareDraft {
   whatsappNumber: string | null;
 }
 
+export interface MissingAssetProjectRef {
+  id: string;
+  name: string;
+}
+
+export interface ProjectShareReadiness {
+  name: string;
+  hasMaps: boolean;
+  hasBrochure: boolean;
+}
+
 export interface UserCatalogShareItem {
   catalogId: string;
   label: string | null;
   layoutId: PublicCatalogLayoutId;
   detailLayoutId: PublicProjectLayoutId | null;
   hideMaps: boolean;
+  showBrochure: boolean;
   selectedProjectIds: string[];
   selectedProjectNames: string[];
+  missingMapsProjects: MissingAssetProjectRef[];
+  missingBrochureProjects: MissingAssetProjectRef[];
   title: string | null;
   subtitle: string | null;
   salesName: string | null;
@@ -93,10 +106,36 @@ export interface UserCatalogShareItem {
 
 export interface UserCatalogSharesList {
   shares: UserCatalogShareItem[];
+  projectReadiness: Record<string, ProjectShareReadiness>;
   defaults: {
     salesName: string | null;
     whatsappNumber: string | null;
   };
+}
+
+export function computeShareMissingAssets(
+  projectIds: string[],
+  projectInfoById: Map<string, { name: string; mapsUrl: string | null }>,
+  brochureProjectIds: Set<string>
+): {
+  missingMapsProjects: MissingAssetProjectRef[];
+  missingBrochureProjects: MissingAssetProjectRef[];
+} {
+  const missingMapsProjects: MissingAssetProjectRef[] = [];
+  const missingBrochureProjects: MissingAssetProjectRef[] = [];
+
+  for (const id of projectIds) {
+    const info = projectInfoById.get(id);
+    if (!info) continue;
+    if (!info.mapsUrl?.trim()) {
+      missingMapsProjects.push({ id, name: info.name });
+    }
+    if (!brochureProjectIds.has(id)) {
+      missingBrochureProjects.push({ id, name: info.name });
+    }
+  }
+
+  return { missingMapsProjects, missingBrochureProjects };
 }
 
 export type PublicCatalogResult =
@@ -116,6 +155,7 @@ export async function listUserCatalogShares(
         layoutId: publicCatalogShares.layoutId,
         detailLayoutId: publicCatalogShares.detailLayoutId,
         hideMaps: publicCatalogShares.hideMaps,
+        showBrochure: publicCatalogShares.showBrochure,
         selectedProjectIds: publicCatalogShares.selectedProjectIds,
         title: publicCatalogShares.title,
         subtitle: publicCatalogShares.subtitle,
@@ -141,27 +181,36 @@ export async function listUserCatalogShares(
     ownerRows[0]?.name?.trim() || fallbackSalesName?.trim() || null;
   const profilePhone = ownerRows[0]?.phone?.trim() || null;
 
-  const uniqueIds = new Set<string>();
-  for (const row of rows) {
-    const rawList = Array.isArray(row.selectedProjectIds)
-      ? row.selectedProjectIds
-      : [];
-    for (const id of rawList) {
-      if (typeof id === "string" && validateUuid(id)) {
-        uniqueIds.add(id);
-      }
-    }
-  }
+  const [allProjectRows, ownerBrochureRows] = await Promise.all([
+    db
+      .select({
+        id: projects.id,
+        name: projects.name,
+        mapsUrl: projects.mapsUrl,
+      })
+      .from(projects),
+    db
+      .select({ projectId: projectBrochures.projectId })
+      .from(projectBrochures)
+      .where(eq(projectBrochures.ownerId, ownerId)),
+  ]);
 
-  const projectNameById = new Map<string, string>();
-  if (uniqueIds.size > 0) {
-    const projectRows = await db
-      .select({ id: projects.id, name: projects.name })
-      .from(projects)
-      .where(inArray(projects.id, Array.from(uniqueIds)));
-    for (const p of projectRows) {
-      projectNameById.set(p.id, p.name);
-    }
+  const projectInfoById = new Map<
+    string,
+    { name: string; mapsUrl: string | null }
+  >();
+  const brochureProjectIds = new Set(
+    ownerBrochureRows.map((row) => row.projectId)
+  );
+  const projectReadiness: Record<string, ProjectShareReadiness> = {};
+
+  for (const p of allProjectRows) {
+    projectInfoById.set(p.id, { name: p.name, mapsUrl: p.mapsUrl ?? null });
+    projectReadiness[p.id] = {
+      name: p.name,
+      hasMaps: Boolean(p.mapsUrl?.trim()),
+      hasBrochure: brochureProjectIds.has(p.id),
+    };
   }
 
   const shares: UserCatalogShareItem[] = rows.map((row) => {
@@ -179,8 +228,14 @@ export async function listUserCatalogShares(
       }
     }
     const selectedProjectNames = dedupedIds
-      .map((id) => projectNameById.get(id))
+      .map((id) => projectInfoById.get(id)?.name)
       .filter((name): name is string => Boolean(name));
+    const { missingMapsProjects, missingBrochureProjects } =
+      computeShareMissingAssets(
+        dedupedIds,
+        projectInfoById,
+        brochureProjectIds
+      );
 
     return {
       catalogId: row.id,
@@ -190,8 +245,11 @@ export async function listUserCatalogShares(
         ? normalizePublicLayoutId(row.detailLayoutId)
         : null,
       hideMaps: row.hideMaps !== false,
+      showBrochure: Boolean(row.showBrochure),
       selectedProjectIds: dedupedIds,
       selectedProjectNames,
+      missingMapsProjects,
+      missingBrochureProjects,
       title: row.title ?? null,
       subtitle: row.subtitle ?? null,
       salesName: row.salesName?.trim() || null,
@@ -212,6 +270,7 @@ export async function listUserCatalogShares(
     const latest = shares[0];
     return {
       shares,
+      projectReadiness,
       defaults: {
         salesName: profileName || latest.salesName || null,
         whatsappNumber: profilePhone || latestWithPhone?.whatsappNumber || null,
@@ -260,6 +319,7 @@ export async function listUserCatalogShares(
 
   return {
     shares,
+    projectReadiness,
     defaults: {
       salesName: inheritedSalesName,
       whatsappNumber: inheritedWhatsapp,
@@ -434,6 +494,7 @@ export async function getPublicCatalogById(
       id: publicCatalogShares.id,
       ownerId: publicCatalogShares.ownerId,
       layoutId: publicCatalogShares.layoutId,
+      showBrochure: publicCatalogShares.showBrochure,
       selectedProjectIds: publicCatalogShares.selectedProjectIds,
       title: publicCatalogShares.title,
       subtitle: publicCatalogShares.subtitle,
@@ -461,14 +522,14 @@ export async function getPublicCatalogById(
     }
   }
 
-  const [ownerRows, brochureEnabled] = await Promise.all([
+  const [ownerRows] = await Promise.all([
     db
       .select({ name: user.name, image: user.image, phone: user.phone })
       .from(user)
       .where(eq(user.id, catalogRow.ownerId))
       .limit(1),
-    isUserBrochureFeatureEnabled(catalogRow.ownerId),
   ]);
+  const brochureEnabled = Boolean(catalogRow.showBrochure);
 
   const resolvedSalesName =
     ownerRows[0]?.name?.trim() || catalogRow.salesName?.trim() || null;

@@ -49,6 +49,7 @@ export default function PengaturanWatermarkPage() {
   const [loadErr, setLoadErr] = useState<string | null>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [togglingEnabled, setTogglingEnabled] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [localLogoPreviewUrl, setLocalLogoPreviewUrl] = useState<string | null>(
@@ -192,21 +193,29 @@ export default function PengaturanWatermarkPage() {
     );
   }
 
-  async function handleSave() {
+  async function persistWatermarkConfig(
+    nextPayload: WatermarkConfig,
+    source: "toggle" | "save"
+  ): Promise<boolean> {
     setStatusMsg(null);
     setErrorMsg(null);
 
     if (!isOnline) {
       setErrorMsg(OFFLINE_MUTATION_MESSAGE);
-      return;
+      return false;
     }
 
-    setSaving(true);
+    if (source === "toggle") {
+      setTogglingEnabled(true);
+    } else {
+      setSaving(true);
+    }
+
     try {
       const res = await fetch("/api/settings/watermark", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(config),
+        body: JSON.stringify(nextPayload),
       });
       const data = (await res.json()) as {
         watermark?: WatermarkConfig;
@@ -216,7 +225,7 @@ export default function PengaturanWatermarkPage() {
         setErrorMsg(
           data.error ?? "Gagal menyimpan pengaturan watermark. Coba lagi."
         );
-        return;
+        return false;
       }
 
       draftUploads.commit();
@@ -230,20 +239,50 @@ export default function PengaturanWatermarkPage() {
       }
       setLogoVersion((v) => v + 1);
       emitRealtimeDataUpdate();
-      setStatusMsg(
-        data.watermark.enabled
-          ? `Pengaturan watermark disimpan (Aktif, Mode ${
-              data.watermark.mode === "tiling" ? "Tiling" : "Single"
-            }).`
-          : "Pengaturan watermark disimpan (Nonaktif)."
-      );
+      if (source === "toggle") {
+        setStatusMsg(
+          data.watermark.enabled
+            ? "Watermark otomatis aktif untuk akun Anda."
+            : "Watermark otomatis dinonaktifkan untuk akun Anda."
+        );
+      } else {
+        setStatusMsg(
+          `Pengaturan watermark disimpan dan langsung aktif (Mode ${
+            data.watermark.mode === "tiling" ? "Tiling" : "Single"
+          }).`
+        );
+      }
+      return true;
     } catch {
       setErrorMsg(
         "Koneksi terputus saat menyimpan pengaturan watermark. Perubahan Anda masih aman."
       );
+      return false;
     } finally {
-      setSaving(false);
+      if (source === "toggle") {
+        setTogglingEnabled(false);
+      } else {
+        setSaving(false);
+      }
     }
+  }
+
+  async function handleToggleEnabled() {
+    if (saving || togglingEnabled || uploadingLogo) return;
+    const previousEnabled = config.enabled;
+    const nextEnabled = !previousEnabled;
+    setConfig((prev) => ({ ...prev, enabled: nextEnabled }));
+    const ok = await persistWatermarkConfig(
+      { ...config, enabled: nextEnabled },
+      "toggle"
+    );
+    if (!ok) {
+      setConfig((prev) => ({ ...prev, enabled: previousEnabled }));
+    }
+  }
+
+  async function handleSave() {
+    await persistWatermarkConfig({ ...config, enabled: true }, "save");
   }
 
   const hasCustomLogo =
@@ -361,8 +400,8 @@ export default function PengaturanWatermarkPage() {
                     Aktifkan Watermark Otomatis
                   </span>
                   <span className="bento-hint !text-[12px]" style={{ margin: 0 }}>
-                    Berlaku untuk seluruh upload foto, siteplan, dan denah baru
-                    tim sales.
+                    Berlaku otomatis untuk seluruh upload foto, siteplan, dan
+                    denah baru pada akun Anda.
                   </span>
                 </div>
                 <button
@@ -370,12 +409,9 @@ export default function PengaturanWatermarkPage() {
                   role="switch"
                   aria-checked={config.enabled}
                   aria-label="Aktifkan watermark otomatis"
-                  onClick={() => {
-                    setStatusMsg(null);
-                    setErrorMsg(null);
-                    setConfig((prev) => ({ ...prev, enabled: !prev.enabled }));
-                  }}
-                  className="relative inline-flex h-[32px] w-[56px] shrink-0 items-center rounded-full border transition-colors cursor-pointer"
+                  disabled={saving || togglingEnabled || uploadingLogo}
+                  onClick={() => void handleToggleEnabled()}
+                  className="relative inline-flex h-[32px] w-[56px] shrink-0 items-center rounded-full border transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                   style={{
                     borderColor: config.enabled
                       ? "var(--vk-color-primary)"
@@ -531,8 +567,8 @@ export default function PengaturanWatermarkPage() {
                   <input
                     id="wm-opacity"
                     type="range"
-                    min={10}
-                    max={85}
+                    min={5}
+                    max={100}
                     step={1}
                     value={Math.round(config.opacity * 100)}
                     onChange={(e) =>
@@ -807,7 +843,7 @@ export default function PengaturanWatermarkPage() {
               <div className="flex flex-wrap gap-2 pt-1">
                 <button
                   type="button"
-                  disabled={saving || uploadingLogo}
+                  disabled={saving || togglingEnabled || uploadingLogo}
                   onClick={() => void handleSave()}
                   className="vk-btn vk-btn--primary vk-btn--lg flex-1"
                 >
@@ -818,7 +854,7 @@ export default function PengaturanWatermarkPage() {
                 </button>
                 <button
                   type="button"
-                  disabled={saving || uploadingLogo}
+                  disabled={saving || togglingEnabled || uploadingLogo}
                   onClick={handleResetDefaults}
                   className="vk-btn vk-btn--lg"
                 >

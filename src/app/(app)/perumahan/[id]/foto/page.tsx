@@ -23,6 +23,10 @@ import { CameraCaptureModal } from "@/components/media/CameraCaptureModal";
 import { RevealCard, RevealSection } from "@/components/motion";
 import { ProjectCoverArtwork } from "@/components/perumahan/ProjectCoverArtwork";
 import { RetroactiveWatermarkPanel } from "@/components/settings/RetroactiveWatermarkPanel";
+import {
+  useWatermarkReminder,
+  WatermarkReminderModal,
+} from "@/components/settings/WatermarkReminderModal";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
 import { discardDraftUploads } from "@/lib/draft-uploads";
 import { compressAndUploadPhoto } from "@/lib/image-upload";
@@ -63,6 +67,10 @@ export default function FotoPerumahanPage() {
   const params = useParams<{ id: string }>();
   const projectId = params?.id ?? "";
   const isOnline = useOnlineStatus();
+  const watermarkReminder = useWatermarkReminder({
+    autoPromptOnOpen: true,
+    contextLabel: "Kelola Foto Perumahan",
+  });
 
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
@@ -378,7 +386,7 @@ export default function FotoPerumahanPage() {
     }
   }
 
-  async function enqueueFiles(files: File[]) {
+  async function runEnqueueFiles(files: File[]) {
     if (files.length === 0) return;
 
     setStatusError(null);
@@ -459,6 +467,11 @@ export default function FotoPerumahanPage() {
         `${skippedDuplicateCount} foto duplikat dilewati otomatis.`
       );
     }
+  }
+
+  async function enqueueFiles(files: File[]) {
+    if (files.length === 0) return;
+    await watermarkReminder.guardPhotoUpload(() => runEnqueueFiles(files));
   }
 
   async function handleSelectFiles(event: ChangeEvent<HTMLInputElement>) {
@@ -1110,6 +1123,8 @@ export default function FotoPerumahanPage() {
           }}
         />
       </AccessibleModal>
+
+      <WatermarkReminderModal {...watermarkReminder.modalProps} />
     </AppShell>
   );
 }

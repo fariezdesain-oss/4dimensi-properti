@@ -35,15 +35,21 @@ export async function GET(
   const { searchParams } = new URL(request.url);
   const rawFromCatalog = searchParams.get("fromCatalog");
   const rawFromShare = searchParams.get("fromShare");
-  const hasInvalidShareParam = Boolean(rawFromShare && !validateUuid(rawFromShare));
-  const forceHideMaps =
-    Boolean(rawFromCatalog && validateUuid(rawFromCatalog)) ||
-    hasInvalidShareParam;
+  const fromCatalogId =
+    rawFromCatalog && validateUuid(rawFromCatalog) ? rawFromCatalog : null;
   const fromShareId =
     rawFromShare && validateUuid(rawFromShare) ? rawFromShare : null;
+  if ((rawFromCatalog && !fromCatalogId) || (rawFromShare && !fromShareId)) {
+    return NextResponse.json(
+      { error: "Brosur perumahan sedang dinonaktifkan oleh sales." },
+      { status: 404, headers: NO_STORE_HEADERS }
+    );
+  }
+  const forceHideMaps = Boolean(fromCatalogId);
   const result = await getPublicBrochureById(id, {
     forceHideMaps,
     fromShareId,
+    fromCatalogId,
   });
 
   if (result.status === "invalid_id") {

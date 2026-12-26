@@ -35,9 +35,15 @@ describe("Konfigurasi & Validasi Watermark", () => {
 
     expect(
       watermarkConfigSchema.safeParse({ opacity: 0.05 }).success
+    ).toBe(true);
+    expect(
+      watermarkConfigSchema.safeParse({ opacity: 1 }).success
+    ).toBe(true);
+    expect(
+      watermarkConfigSchema.safeParse({ opacity: 0.04 }).success
     ).toBe(false);
     expect(
-      watermarkConfigSchema.safeParse({ opacity: 0.95 }).success
+      watermarkConfigSchema.safeParse({ opacity: 1.05 }).success
     ).toBe(false);
     expect(
       watermarkConfigSchema.safeParse({ scale: 0.02 }).success
@@ -88,8 +94,16 @@ describe("Konfigurasi & Validasi Watermark", () => {
     expect(summary.logoUrl).toBe("/icons/logo-mark.png");
   });
 
-  it("menggunakan posisi tengah (center) sebagai default baru", () => {
+  it("menggunakan default Mode Single, posisi tengah, opacity 15%, dan ukuran 25%", () => {
+    const parsedDefaults = watermarkConfigSchema.parse({});
+    expect(DEFAULT_WATERMARK_CONFIG.mode).toBe("single");
     expect(DEFAULT_WATERMARK_CONFIG.position).toBe("center");
-    expect(watermarkConfigSchema.parse({}).position).toBe("center");
+    expect(DEFAULT_WATERMARK_CONFIG.opacity).toBe(0.15);
+    expect(DEFAULT_WATERMARK_CONFIG.scale).toBe(0.25);
+
+    expect(parsedDefaults.mode).toBe("single");
+    expect(parsedDefaults.position).toBe("center");
+    expect(parsedDefaults.opacity).toBe(0.15);
+    expect(parsedDefaults.scale).toBe(0.25);
   });
 });

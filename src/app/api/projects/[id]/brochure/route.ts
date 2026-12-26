@@ -4,7 +4,6 @@ import { db } from "@/db";
 import { photos, projectBrochures, projects } from "@/db/schema";
 import { logActivity } from "@/lib/activity";
 import { parseJsonBody, validateUuid, zodErrorResponse } from "@/lib/api-utils";
-import { isUserBrochureFeatureEnabled } from "@/lib/brochure-feature";
 import {
   extractOwnedBrochureCloudinaryPublicIds,
   findUnusedBrochureCloudinaryPublicIds,
@@ -42,11 +41,6 @@ export async function GET(
 ) {
   const { session, errorResponse } = await requireApiSession(request.headers);
   if (errorResponse || !session) return errorResponse;
-
-  const brochureEnabled = await isUserBrochureFeatureEnabled(session.user.id);
-  if (!brochureEnabled) {
-    return brochureDisabledResponse();
-  }
 
   const { id } = await context.params;
   const projectId = validateUuid(id);
@@ -115,11 +109,6 @@ export async function PUT(
 ) {
   const { session, errorResponse } = await requireApiSession(request.headers);
   if (errorResponse || !session) return errorResponse;
-
-  const brochureEnabled = await isUserBrochureFeatureEnabled(session.user.id);
-  if (!brochureEnabled) {
-    return brochureDisabledResponse();
-  }
 
   const { id } = await context.params;
   const projectId = validateUuid(id);

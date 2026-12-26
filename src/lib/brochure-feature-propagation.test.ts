@@ -43,7 +43,7 @@ const CATALOG_ID = "33333333-3333-4333-8333-333333333333";
 const BROCHURE_A_ID = "44444444-4444-4444-8444-444444444444";
 const BROCHURE_B_ID = "55555555-5555-4555-8555-555555555555";
 
-function setupMocks(ownerId: string, brochureId: string) {
+function setupMocks(ownerId: string, brochureId: string, showBrochure: boolean) {
   mockSelect.mockImplementation(() => ({
     from: (table: unknown) => {
       if (table === publicProjectShares) {
@@ -59,6 +59,7 @@ function setupMocks(ownerId: string, brochureId: string) {
                 salesName: "Sales",
                 whatsappNumber: "081234567890",
                 hideMaps: false,
+                showBrochure,
               },
             ],
             orderBy: () => ({
@@ -80,6 +81,7 @@ function setupMocks(ownerId: string, brochureId: string) {
                 subtitle: null,
                 salesName: "Sales",
                 whatsappNumber: "081234567890",
+                showBrochure,
               },
             ],
           }),
@@ -162,16 +164,14 @@ function setupMocks(ownerId: string, brochureId: string) {
   }));
 }
 
-describe("Propagasi & isolasi fitur brosur per akun pada link publik", () => {
+describe("Propagasi & isolasi kontrol brosur per link publik", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockIsUserBrochureFeatureEnabled.mockImplementation(
-      async (uid: string) => uid !== "sales-off"
-    );
+    mockIsUserBrochureFeatureEnabled.mockResolvedValue(true);
   });
 
-  it("menyembunyikan brochureId/publicBrochureId untuk sales yang menonaktifkan fitur brosur", async () => {
-    setupMocks("sales-off", BROCHURE_A_ID);
+  it("menyembunyikan brochureId/publicBrochureId saat showBrochure link bernilai false", async () => {
+    setupMocks("sales-off", BROCHURE_A_ID, false);
 
     const detailRes = await getPublicProjectById(SHARE_ID);
     expect(detailRes.status).toBe("ok");
@@ -195,8 +195,8 @@ describe("Propagasi & isolasi fitur brosur per akun pada link publik", () => {
     }
   });
 
-  it("tetap menampilkan brochureId/publicBrochureId untuk sales lain yang fiturnya aktif", async () => {
-    setupMocks("sales-on", BROCHURE_B_ID);
+  it("menampilkan brochureId/publicBrochureId saat showBrochure link bernilai true", async () => {
+    setupMocks("sales-on", BROCHURE_B_ID, true);
 
     const detailRes = await getPublicProjectById(SHARE_ID);
     expect(detailRes.status).toBe("ok");

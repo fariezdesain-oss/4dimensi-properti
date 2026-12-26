@@ -125,14 +125,14 @@ export const watermarkConfigSchema = z.object({
   customY: z.number().min(0).max(1).nullable().optional().default(null),
   opacity: z
     .number()
-    .min(0.1, "Opacity minimal 10%.")
-    .max(0.85, "Opacity maksimal 85%.")
-    .default(0.38),
+    .min(0.05, "Opacity minimal 5%.")
+    .max(1, "Opacity maksimal 100%.")
+    .default(0.15),
   scale: z
     .number()
     .min(WATERMARK_MIN_SCALE, "Ukuran logo minimal 5%.")
     .max(WATERMARK_MAX_SCALE, "Ukuran logo maksimal 80%.")
-    .default(0.2),
+    .default(0.25),
   marginPercent: z
     .number()
     .min(0.01, "Jarak tepi minimal 1%.")
@@ -172,8 +172,8 @@ export const DEFAULT_WATERMARK_CONFIG: WatermarkConfig = {
   position: "center",
   customX: null,
   customY: null,
-  opacity: 0.38,
-  scale: 0.2,
+  opacity: 0.15,
+  scale: 0.25,
   marginPercent: 0.04,
   tileAngle: -28,
   tileSpacing: 1.5,

@@ -32,10 +32,14 @@ vi.mock("@/lib/activity", () => ({
   logActivity: mockLogActivity,
 }));
 
-vi.mock("@/lib/public-catalog", () => ({
-  ensureProjectSharesForCatalog: mockEnsureProjectSharesForCatalog,
-  listUserCatalogShares: mockListUserCatalogShares,
-}));
+vi.mock("@/lib/public-catalog", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/public-catalog")>();
+  return {
+    ...actual,
+    ensureProjectSharesForCatalog: mockEnsureProjectSharesForCatalog,
+    listUserCatalogShares: mockListUserCatalogShares,
+  };
+});
 
 import { GET, POST } from "./route";
 
@@ -82,6 +86,8 @@ describe("API Manajemen Multi-Link Katalog Publik (/api/catalog/public-share)", 
           layoutId: "signature_gallery",
           selectedProjectIds: [PROJ_1],
           selectedProjectNames: ["Griya Asri"],
+          missingMapsProjects: [],
+          missingBrochureProjects: [{ id: PROJ_1, name: "Griya Asri" }],
           title: "Katalog 1",
           subtitle: null,
           salesName: "Fariz",
@@ -95,6 +101,8 @@ describe("API Manajemen Multi-Link Katalog Publik (/api/catalog/public-share)", 
           layoutId: "obsidian_prestige",
           selectedProjectIds: [PROJ_1, PROJ_2],
           selectedProjectNames: ["Griya Asri", "Pesona Mertoyudan"],
+          missingMapsProjects: [{ id: PROJ_2, name: "Pesona Mertoyudan" }],
+          missingBrochureProjects: [],
           title: "Katalog 2",
           subtitle: null,
           salesName: "Fariz",
@@ -103,6 +111,14 @@ describe("API Manajemen Multi-Link Katalog Publik (/api/catalog/public-share)", 
           updatedAt: "2026-12-21T01:05:00.000Z",
         },
       ],
+      projectReadiness: {
+        [PROJ_1]: { name: "Griya Asri", hasMaps: true, hasBrochure: false },
+        [PROJ_2]: {
+          name: "Pesona Mertoyudan",
+          hasMaps: false,
+          hasBrochure: true,
+        },
+      },
       defaults: { salesName: "Fariz", whatsappNumber: "083110396009" },
     });
 
@@ -113,6 +129,16 @@ describe("API Manajemen Multi-Link Katalog Publik (/api/catalog/public-share)", 
     expect(res.headers.get("Cache-Control")).toContain("private, no-store");
     const data = await res.json();
     expect(data.shares).toHaveLength(2);
+    expect(data.projectReadiness[PROJ_1]).toEqual({
+      name: "Griya Asri",
+      hasMaps: true,
+      hasBrochure: false,
+    });
+    expect(data.projectReadiness[PROJ_2]).toEqual({
+      name: "Pesona Mertoyudan",
+      hasMaps: false,
+      hasBrochure: true,
+    });
     expect(data.defaults.whatsappNumber).toBe("083110396009");
   });
 
@@ -142,14 +168,24 @@ describe("API Manajemen Multi-Link Katalog Publik (/api/catalog/public-share)", 
       errorResponse: null,
     });
 
-    mockSelect.mockReturnValueOnce({
-      from: () => ({
-        where: async () => [
-          { id: PROJ_1, name: "Griya Asri" },
-          { id: PROJ_2, name: "Pesona Mertoyudan" },
-        ],
-      }),
-    });
+    mockSelect
+      .mockReturnValueOnce({
+        from: () => ({
+          where: async () => [
+            {
+              id: PROJ_1,
+              name: "Griya Asri",
+              mapsUrl: "https://maps.app.goo.gl/griya",
+            },
+            { id: PROJ_2, name: "Pesona Mertoyudan", mapsUrl: null },
+          ],
+        }),
+      })
+      .mockReturnValueOnce({
+        from: () => ({
+          where: async () => [{ projectId: PROJ_1 }],
+        }),
+      });
 
     const now = new Date("2026-12-21T02:00:00.000Z");
     mockInsert.mockReturnValueOnce({
@@ -200,6 +236,12 @@ describe("API Manajemen Multi-Link Katalog Publik (/api/catalog/public-share)", 
     expect(data.share.selectedProjectNames).toEqual([
       "Griya Asri",
       "Pesona Mertoyudan",
+    ]);
+    expect(data.share.missingMapsProjects).toEqual([
+      { id: PROJ_2, name: "Pesona Mertoyudan" },
+    ]);
+    expect(data.share.missingBrochureProjects).toEqual([
+      { id: PROJ_2, name: "Pesona Mertoyudan" },
     ]);
     expect(mockEnsureProjectSharesForCatalog).toHaveBeenCalledWith({
       ownerId: "sales-a",

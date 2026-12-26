@@ -11,7 +11,6 @@ import {
 } from "@/db/schema";
 import { logActivity } from "@/lib/activity";
 import { parseJsonBody, zodErrorResponse } from "@/lib/api-utils";
-import { isUserBrochureFeatureEnabled } from "@/lib/brochure-feature";
 import { isSafeProjectAssetPublicId } from "@/lib/cloudinary";
 import { getThumbnailUrl } from "@/lib/cloudinary-urls";
 import { clearMcpReadCache } from "@/lib/mcp-cache";
@@ -146,29 +145,27 @@ export async function GET(request: Request) {
     if (searchCond) conditions.push(searchCond);
   }
 
-  const [projectRows, brochureFeatureEnabled] = await Promise.all([
-    db
-      .select({
-        id: projects.id,
-        name: projects.name,
-        developerId: projects.developerId,
-        developerName: developers.name,
-        area: projects.area,
-        address: projects.address,
-        mapsUrl: projects.mapsUrl,
-        hideMaps: projects.hideMaps,
-        housingType: projects.housingType,
-        status: projects.status,
-        description: projects.description,
-        coverPhotoId: projects.coverPhotoId,
-        updatedAt: projects.updatedAt,
-      })
-      .from(projects)
-      .leftJoin(developers, eq(projects.developerId, developers.id))
-      .where(conditions.length > 0 ? and(...conditions) : undefined)
-      .orderBy(desc(projects.updatedAt)),
-    isUserBrochureFeatureEnabled(session.user.id),
-  ]);
+  const projectRows = await db
+    .select({
+      id: projects.id,
+      name: projects.name,
+      developerId: projects.developerId,
+      developerName: developers.name,
+      area: projects.area,
+      address: projects.address,
+      mapsUrl: projects.mapsUrl,
+      hideMaps: projects.hideMaps,
+      housingType: projects.housingType,
+      status: projects.status,
+      description: projects.description,
+      coverPhotoId: projects.coverPhotoId,
+      updatedAt: projects.updatedAt,
+    })
+    .from(projects)
+    .leftJoin(developers, eq(projects.developerId, developers.id))
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
+    .orderBy(desc(projects.updatedAt));
+  const brochureFeatureEnabled = true;
 
   if (projectRows.length === 0) {
     return NextResponse.json(

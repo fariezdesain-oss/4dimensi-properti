@@ -24,6 +24,10 @@ import {
 } from "lucide-react";
 import { CameraCaptureModal } from "@/components/media/CameraCaptureModal";
 import { UnitMediaLightbox } from "@/components/perumahan/UnitMediaLightbox";
+import {
+  useWatermarkReminder,
+  WatermarkReminderModal,
+} from "@/components/settings/WatermarkReminderModal";
 import { discardDraftUploads } from "@/lib/draft-uploads";
 import { formatThousandDots, parseThousandDots } from "@/lib/format";
 import { compressAndUploadPhoto } from "@/lib/image-upload";
@@ -87,6 +91,10 @@ export function UnitBatchBuilder({
 }: UnitBatchBuilderProps) {
   const router = useRouter();
   const isOnline = useOnlineStatus();
+  const watermarkReminder = useWatermarkReminder({
+    autoPromptOnOpen: true,
+    contextLabel: "Tambah Unit",
+  });
 
   const [selectedProjectId, setSelectedProjectId] = useState(
     fixedProject?.id ?? projects[0]?.id ?? ""
@@ -324,7 +332,7 @@ export function UnitBatchBuilder({
     clearAutoFilledUnitCodes();
   }
 
-  async function uploadAssetFiles(files: File[], kind: UnitAssetKind) {
+  async function runUploadAssetFiles(files: File[], kind: UnitAssetKind) {
     if (!activeProject?.id || files.length === 0) return;
     if (!isOnline) {
       setSubmitError(OFFLINE_MUTATION_MESSAGE);
@@ -410,6 +418,13 @@ export function UnitBatchBuilder({
     } finally {
       setUploadingKind(null);
     }
+  }
+
+  async function uploadAssetFiles(files: File[], kind: UnitAssetKind) {
+    if (!activeProject?.id || files.length === 0) return;
+    await watermarkReminder.guardPhotoUpload(() =>
+      runUploadAssetFiles(files, kind)
+    );
   }
 
   function handleFileInputChange(
@@ -1524,6 +1539,8 @@ export function UnitBatchBuilder({
         initialTab={previewLightbox?.tab ?? "unit_photo"}
         initialIndex={previewLightbox?.index ?? 0}
       />
+
+      <WatermarkReminderModal {...watermarkReminder.modalProps} />
     </div>
   );
 }

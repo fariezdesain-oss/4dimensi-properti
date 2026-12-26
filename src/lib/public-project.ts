@@ -13,7 +13,6 @@ import {
   userProjectLayoutPreferences,
 } from "@/db/schema";
 import { validateUuid } from "@/lib/api-utils";
-import { isUserBrochureFeatureEnabled } from "@/lib/brochure-feature";
 import { brochurePayloadSchema } from "@/lib/brochure/schema";
 import { sanitizeExternalHttpUrl } from "@/lib/url-safety";
 import type { HousingType } from "@/lib/format";
@@ -135,6 +134,7 @@ export interface UserProjectShareItem {
   salesName: string | null;
   whatsappNumber: string | null;
   hideMaps: boolean | null;
+  showBrochure: boolean;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -340,7 +340,7 @@ export async function getUserProjectShareDraft(
     return { status: "invalid_id" };
   }
 
-  const [projectRows, existingShareRows, brochureRows, ownerRows, brochureEnabled] =
+  const [projectRows, existingShareRows, brochureRows, ownerRows] =
     await Promise.all([
       db
         .select({ id: projects.id, hideMaps: projects.hideMaps })
@@ -378,14 +378,14 @@ export async function getUserProjectShareDraft(
         .from(user)
         .where(eq(user.id, ownerId))
         .limit(1),
-      isUserBrochureFeatureEnabled(ownerId),
     ]);
 
   if (!projectRows[0]) {
     return { status: "not_found" };
   }
 
-  const brochureId = brochureEnabled ? (brochureRows[0]?.id ?? null) : null;
+  const brochureEnabled = true;
+  const brochureId = brochureRows[0]?.id ?? null;
   const existingShare = existingShareRows[0] ?? null;
   const projectHideMaps = Boolean(projectRows[0].hideMaps);
   const profileName =
@@ -494,7 +494,6 @@ export async function listUserProjectShares(
     latestPrefRows,
     brochureRows,
     ownerRows,
-    brochureEnabled,
   ] = await Promise.all([
     db
       .select({ id: projects.id, hideMaps: projects.hideMaps })
@@ -510,6 +509,7 @@ export async function listUserProjectShares(
         salesName: publicProjectShares.salesName,
         whatsappNumber: publicProjectShares.whatsappNumber,
         hideMaps: publicProjectShares.hideMaps,
+        showBrochure: publicProjectShares.showBrochure,
         createdAt: publicProjectShares.createdAt,
         updatedAt: publicProjectShares.updatedAt,
       })
@@ -555,12 +555,13 @@ export async function listUserProjectShares(
       .from(user)
       .where(eq(user.id, ownerId))
       .limit(1),
-    isUserBrochureFeatureEnabled(ownerId),
   ]);
 
   if (!projectRows[0]) {
     return { status: "not_found" };
   }
+
+  const brochureEnabled = true;
 
   const shares: UserProjectShareItem[] = shareRows.map((row) => ({
     shareId: row.id,
@@ -569,6 +570,7 @@ export async function listUserProjectShares(
     salesName: row.salesName?.trim() || null,
     whatsappNumber: row.whatsappNumber?.trim() || null,
     hideMaps: typeof row.hideMaps === "boolean" ? row.hideMaps : null,
+    showBrochure: Boolean(row.showBrochure),
     isActive: row.isActive !== false,
     createdAt:
       row.createdAt instanceof Date
@@ -661,6 +663,7 @@ export async function getPublicProjectById(
       salesName: publicProjectShares.salesName,
       whatsappNumber: publicProjectShares.whatsappNumber,
       hideMaps: publicProjectShares.hideMaps,
+      showBrochure: publicProjectShares.showBrochure,
     })
     .from(publicProjectShares)
     .where(eq(publicProjectShares.id, id))
@@ -671,7 +674,7 @@ export async function getPublicProjectById(
       return { status: "inactive" };
     }
 
-    const [base, brochureRows, ownerRows, brochureEnabled] = await Promise.all([
+    const [base, brochureRows, ownerRows] = await Promise.all([
       loadProjectPublicBase(shareRow.projectId),
       db
         .select({ id: projectBrochures.id })
@@ -688,8 +691,9 @@ export async function getPublicProjectById(
         .from(user)
         .where(eq(user.id, shareRow.ownerId))
         .limit(1),
-      isUserBrochureFeatureEnabled(shareRow.ownerId),
     ]);
+
+    const brochureEnabled = Boolean(shareRow.showBrochure);
 
     if (!base) {
       return { status: "not_found" };
@@ -753,6 +757,7 @@ export async function getPublicCatalogProjectDetail(
       ownerId: publicCatalogShares.ownerId,
       detailLayoutId: publicCatalogShares.detailLayoutId,
       hideMaps: publicCatalogShares.hideMaps,
+      showBrochure: publicCatalogShares.showBrochure,
       selectedProjectIds: publicCatalogShares.selectedProjectIds,
       salesName: publicCatalogShares.salesName,
       whatsappNumber: publicCatalogShares.whatsappNumber,
@@ -772,7 +777,7 @@ export async function getPublicCatalogProjectDetail(
     return { status: "not_found" };
   }
 
-  const [base, prefRows, shareRows, brochureRows, ownerRows, brochureEnabled] = await Promise.all([
+  const [base, prefRows, shareRows, brochureRows, ownerRows] = await Promise.all([
     loadProjectPublicBase(projectId),
     db
       .select({ layoutId: userProjectLayoutPreferences.layoutId })
@@ -815,8 +820,8 @@ export async function getPublicCatalogProjectDetail(
       .from(user)
       .where(eq(user.id, catalogRow.ownerId))
       .limit(1),
-    isUserBrochureFeatureEnabled(catalogRow.ownerId),
   ]);
+  const brochureEnabled = Boolean(catalogRow.showBrochure);
 
   if (!base) {
     return { status: "not_found" };

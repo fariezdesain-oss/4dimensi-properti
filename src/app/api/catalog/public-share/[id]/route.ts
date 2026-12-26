@@ -1,16 +1,18 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { projects, publicCatalogShares } from "@/db/schema";
+import { projectBrochures, projects, publicCatalogShares } from "@/db/schema";
 import { logActivity } from "@/lib/activity";
 import { parseJsonBody, validateUuid, zodErrorResponse } from "@/lib/api-utils";
 import {
+  computeShareMissingAssets,
   ensureProjectSharesForCatalog,
   type UserCatalogShareItem,
 } from "@/lib/public-catalog";
 import {
   normalizePublicCatalogLayoutId,
   renameCatalogShareSchema,
+  toggleCatalogBrochureSchema,
   toggleCatalogMapsSchema,
   upsertCatalogShareSchema,
 } from "@/lib/public-catalog-layouts";
@@ -54,7 +56,8 @@ export async function PATCH(
     !("selectedProjectIds" in rawBody) &&
     !("layoutId" in rawBody) &&
     !("detailLayoutId" in rawBody) &&
-    !("hideMaps" in rawBody);
+    !("hideMaps" in rawBody) &&
+    !("showBrochure" in rawBody);
 
   const isToggleMapsOnly =
     rawBody !== null &&
@@ -62,7 +65,17 @@ export async function PATCH(
     !("selectedProjectIds" in rawBody) &&
     !("layoutId" in rawBody) &&
     !("detailLayoutId" in rawBody) &&
-    !("label" in rawBody);
+    !("label" in rawBody) &&
+    !("showBrochure" in rawBody);
+
+  const isToggleBrochureOnly =
+    rawBody !== null &&
+    "showBrochure" in rawBody &&
+    !("selectedProjectIds" in rawBody) &&
+    !("layoutId" in rawBody) &&
+    !("detailLayoutId" in rawBody) &&
+    !("label" in rawBody) &&
+    !("hideMaps" in rawBody);
 
   if (isRenameOnly) {
     const parsedRename = renameCatalogShareSchema.safeParse(rawBody);
@@ -194,6 +207,71 @@ export async function PATCH(
     }
   }
 
+  if (isToggleBrochureOnly) {
+    const parsedToggle = toggleCatalogBrochureSchema.safeParse(rawBody);
+    if (!parsedToggle.success) {
+      return zodErrorResponse(parsedToggle.error);
+    }
+
+    const nextShowBrochure = parsedToggle.data.showBrochure;
+
+    try {
+      const [updated] = await db
+        .update(publicCatalogShares)
+        .set({
+          showBrochure: nextShowBrochure,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(publicCatalogShares.id, catalogId),
+            eq(publicCatalogShares.ownerId, session.user.id)
+          )
+        )
+        .returning({
+          id: publicCatalogShares.id,
+          label: publicCatalogShares.label,
+          showBrochure: publicCatalogShares.showBrochure,
+          updatedAt: publicCatalogShares.updatedAt,
+        });
+
+      if (!updated) {
+        return NextResponse.json(
+          { error: "Tautan katalog publik tidak ditemukan." },
+          { status: 404, headers: PRIVATE_NO_STORE_HEADERS }
+        );
+      }
+
+      const displayName = updated.label?.trim() || "";
+      await logActivity({
+        entityType: "public_catalog",
+        entityId: updated.id,
+        action: "update",
+        actorId: session.user.id,
+        summary: `${nextShowBrochure ? "Mengaktifkan" : "Menonaktifkan"} fitur brosur pada tautan katalog publik${displayName ? ` "${displayName}"` : ""}.`,
+      });
+
+      return NextResponse.json(
+        {
+          ok: true,
+          catalogId: updated.id,
+          showBrochure: Boolean(updated.showBrochure),
+          updatedAt: updated.updatedAt.toISOString(),
+        },
+        { headers: PRIVATE_NO_STORE_HEADERS }
+      );
+    } catch (err) {
+      console.error("[PATCH /api/catalog/public-share/[id] toggle-brochure] gagal:", err);
+      return NextResponse.json(
+        {
+          error:
+            "Terjadi kesalahan saat mengubah status brosur katalog. Silakan coba lagi.",
+        },
+        { status: 500, headers: PRIVATE_NO_STORE_HEADERS }
+      );
+    }
+  }
+
   const parsed = upsertCatalogShareSchema.safeParse(body.data);
   if (!parsed.success) {
     return zodErrorResponse(parsed.error);
@@ -209,12 +287,21 @@ export async function PATCH(
   }
 
   const existingProjects = await db
-    .select({ id: projects.id, name: projects.name })
+    .select({
+      id: projects.id,
+      name: projects.name,
+      mapsUrl: projects.mapsUrl,
+    })
     .from(projects)
     .where(inArray(projects.id, dedupedIds));
 
-  const projectNameById = new Map(existingProjects.map((row) => [row.id, row.name]));
-  const verifiedIds = dedupedIds.filter((pid) => projectNameById.has(pid));
+  const projectInfoById = new Map(
+    existingProjects.map((row) => [
+      row.id,
+      { name: row.name, mapsUrl: row.mapsUrl ?? null },
+    ])
+  );
+  const verifiedIds = dedupedIds.filter((pid) => projectInfoById.has(pid));
 
   if (verifiedIds.length === 0) {
     return NextResponse.json(
@@ -229,6 +316,7 @@ export async function PATCH(
   const layoutId = normalizePublicCatalogLayoutId(parsed.data.layoutId);
   const detailLayoutId = normalizePublicLayoutId(parsed.data.detailLayoutId);
   const hideMaps = parsed.data.hideMaps !== false;
+  const showBrochure = parsed.data.showBrochure === true;
   const label = parsed.data.label?.trim() || null;
   const title = parsed.data.title?.trim() || null;
   const subtitle = parsed.data.subtitle?.trim() || null;
@@ -245,6 +333,7 @@ export async function PATCH(
         layoutId,
         detailLayoutId,
         hideMaps,
+        showBrochure,
         selectedProjectIds: selectedProjectIdsJson,
         title,
         subtitle,
@@ -264,6 +353,7 @@ export async function PATCH(
         layoutId: publicCatalogShares.layoutId,
         detailLayoutId: publicCatalogShares.detailLayoutId,
         hideMaps: publicCatalogShares.hideMaps,
+        showBrochure: publicCatalogShares.showBrochure,
         selectedProjectIds: publicCatalogShares.selectedProjectIds,
         title: publicCatalogShares.title,
         subtitle: publicCatalogShares.subtitle,
@@ -292,12 +382,25 @@ export async function PATCH(
       entityId: updated.id,
       action: "update",
       actorId: session.user.id,
-      summary: `Memperbarui tautan katalog publik${label ? ` "${label}"` : ""} (${verifiedIds.length} perumahan, katalog ${layoutId}, detail ${detailLayoutId}, maps ${hideMaps ? "terkunci" : "terbuka"}).`,
+      summary: `Memperbarui tautan katalog publik${label ? ` "${label}"` : ""} (${verifiedIds.length} perumahan, katalog ${layoutId}, detail ${detailLayoutId}, maps ${hideMaps ? "terkunci" : "terbuka"}, brosur ${showBrochure ? "aktif" : "nonaktif"}).`,
     });
+
+    const brochureRows = await db
+      .select({ projectId: projectBrochures.projectId })
+      .from(projectBrochures)
+      .where(
+        and(
+          eq(projectBrochures.ownerId, session.user.id),
+          inArray(projectBrochures.projectId, verifiedIds)
+        )
+      );
+    const brochureProjectIds = new Set(brochureRows.map((row) => row.projectId));
 
     const finalIds = Array.isArray(updated.selectedProjectIds)
       ? updated.selectedProjectIds
       : verifiedIds;
+    const { missingMapsProjects, missingBrochureProjects } =
+      computeShareMissingAssets(finalIds, projectInfoById, brochureProjectIds);
 
     const item: UserCatalogShareItem = {
       catalogId: updated.id,
@@ -307,10 +410,13 @@ export async function PATCH(
         ? normalizePublicLayoutId(updated.detailLayoutId)
         : null,
       hideMaps: updated.hideMaps !== false,
+      showBrochure: Boolean(updated.showBrochure),
       selectedProjectIds: finalIds,
       selectedProjectNames: finalIds
-        .map((pid) => projectNameById.get(pid))
+        .map((pid) => projectInfoById.get(pid)?.name)
         .filter((name): name is string => Boolean(name)),
+      missingMapsProjects,
+      missingBrochureProjects,
       title: updated.title ?? null,
       subtitle: updated.subtitle ?? null,
       salesName: updated.salesName ?? null,

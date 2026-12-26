@@ -90,7 +90,7 @@ export default function BerandaPage() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [publicCatalogOpen, setPublicCatalogOpen] = useState(false);
-  const [brochureFeatureEnabled, setBrochureFeatureEnabled] = useState(true);
+  const brochureFeatureEnabled = true;
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -166,9 +166,6 @@ export default function BerandaPage() {
           return;
         }
         setProjects(data.projects ?? []);
-        if (typeof data.brochureFeatureEnabled === "boolean") {
-          setBrochureFeatureEnabled(data.brochureFeatureEnabled);
-        }
       } catch (err) {
         if (err instanceof DOMException && err.name === "AbortError") {
           return;

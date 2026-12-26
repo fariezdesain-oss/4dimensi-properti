@@ -390,32 +390,34 @@ describe("Isolasi Brosur Per Akun (GET/PUT & Upload Sign)", () => {
     );
   });
 
-  it("menolak GET dan PUT dengan HTTP 403 BROCHURE_DISABLED saat fitur brosur akun dinonaktifkan", async () => {
+  it("tetap mengizinkan GET Studio Brosur internal meskipun key global lama dinonaktifkan", async () => {
     mockRequireApiSession.mockResolvedValue({
       session: { user: { id: "user-a", name: "Sales A" } },
       errorResponse: null,
     });
     mockIsUserBrochureFeatureEnabled.mockResolvedValue(false);
+    mockGetUserProjectBrochure.mockResolvedValue({
+      status: "ok",
+      project: {
+        id: PROJ_ID,
+        brochureId: "br-a",
+        name: "Griya A",
+      },
+    });
+    mockSelect.mockImplementation(() => ({
+      from: () => ({
+        where: () => ({
+          orderBy: async () => [],
+        }),
+      }),
+    }));
 
     const getRes = await GET(
       new Request(`http://localhost/api/projects/${PROJ_ID}/brochure`),
       { params: Promise.resolve({ id: PROJ_ID }) }
     );
-    expect(getRes.status).toBe(403);
-    expect(await getRes.json()).toMatchObject({ code: "BROCHURE_DISABLED" });
-
-    const payload = buildDefaultBrochureState({}, "Sales A");
-    const putRes = await PUT(
-      new Request(`http://localhost/api/projects/${PROJ_ID}/brochure`, {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(payload),
-      }),
-      { params: Promise.resolve({ id: PROJ_ID }) }
-    );
-    expect(putRes.status).toBe(403);
-    expect(await putRes.json()).toMatchObject({ code: "BROCHURE_DISABLED" });
-    expect(mockTransaction).not.toHaveBeenCalled();
-    expect(mockDeleteCloudinaryAsset).not.toHaveBeenCalled();
+    expect(getRes.status).toBe(200);
+    const json = (await getRes.json()) as { brochureId: string };
+    expect(json.brochureId).toBe("br-a");
   });
 });

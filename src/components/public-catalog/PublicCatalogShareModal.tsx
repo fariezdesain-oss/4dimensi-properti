@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
+  AlertTriangle,
   ArrowLeft,
   Check,
   Copy,
   ExternalLink,
+  FileText,
   Info,
   Link2,
   MapPin,
@@ -24,7 +27,11 @@ import {
   shouldPreopenBlankWindow,
 } from "@/lib/external-browser";
 import { formatHousingType, type HousingType } from "@/lib/format";
-import type { UserCatalogShareItem } from "@/lib/public-catalog";
+import type {
+  MissingAssetProjectRef,
+  ProjectShareReadiness,
+  UserCatalogShareItem,
+} from "@/lib/public-catalog";
 import {
   buildWhatsappCatalogUrl,
   DEFAULT_PUBLIC_CATALOG_LAYOUT_ID,
@@ -43,6 +50,7 @@ import {
   OFFLINE_MUTATION_MESSAGE,
   useOnlineStatus,
 } from "@/lib/use-online-status";
+import { emitRealtimeDataUpdate } from "@/lib/use-realtime-sync";
 
 export interface CatalogModalProjectOption {
   id: string;
@@ -63,12 +71,23 @@ interface PublicCatalogShareModalProps {
 
 interface ListSharesApiPayload {
   shares?: UserCatalogShareItem[];
+  projectReadiness?: Record<string, ProjectShareReadiness>;
   defaults?: {
     salesName: string | null;
     whatsappNumber: string | null;
   };
   currentUserName?: string | null;
   error?: string;
+}
+
+interface ReadinessPopupState {
+  title: string;
+  description: string;
+  missingMaps: MissingAssetProjectRef[];
+  missingBrochure: MissingAssetProjectRef[];
+  canProceed: boolean;
+  proceedLabel?: string;
+  onProceed?: () => void;
 }
 
 interface SingleShareApiPayload {
@@ -126,6 +145,11 @@ export function PublicCatalogShareModal({
 
   const [loadingList, setLoadingList] = useState(false);
   const [shares, setShares] = useState<UserCatalogShareItem[]>([]);
+  const [projectReadiness, setProjectReadiness] = useState<
+    Record<string, ProjectShareReadiness>
+  >({});
+  const [readinessPopup, setReadinessPopup] =
+    useState<ReadinessPopupState | null>(null);
   const [ownerName, setOwnerName] = useState<string | null>(null);
   const [defaults, setDefaults] = useState<{
     salesName: string | null;
@@ -144,6 +168,7 @@ export function PublicCatalogShareModal({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [togglingMapsId, setTogglingMapsId] = useState<string | null>(null);
+  const [togglingBrochureId, setTogglingBrochureId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -157,6 +182,7 @@ export function PublicCatalogShareModal({
     DEFAULT_PUBLIC_LAYOUT_ID
   );
   const [hideMaps, setHideMaps] = useState<boolean>(true);
+  const [showBrochure, setShowBrochure] = useState<boolean>(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [label, setLabel] = useState("");
   const [title, setTitle] = useState("");
@@ -169,6 +195,8 @@ export function PublicCatalogShareModal({
     if (!open) {
       const resetTimer = window.setTimeout(() => {
         setShares([]);
+        setProjectReadiness({});
+        setReadinessPopup(null);
         setOwnerName(null);
       }, 0);
       return () => {
@@ -212,6 +240,11 @@ export function PublicCatalogShareModal({
           if (!cancelled && listRes.ok) {
             const data = (await listRes.json()) as ListSharesApiPayload;
             setShares(Array.isArray(data.shares) ? data.shares : []);
+            setProjectReadiness(
+              data.projectReadiness && typeof data.projectReadiness === "object"
+                ? data.projectReadiness
+                : {}
+            );
             setOwnerName(data.currentUserName ?? data.defaults?.salesName ?? null);
             setDefaults({
               salesName:
@@ -260,10 +293,155 @@ export function PublicCatalogShareModal({
   }, [projectOptions, searchQuery]);
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
-  const validSelectedCount = useMemo(
-    () => projectOptions.filter((p) => selectedSet.has(p.id)).length,
-    [projectOptions, selectedSet]
+  const validSelectedIds = useMemo(
+    () => selectedIds.filter((id) => projectOptions.some((p) => p.id === id)),
+    [projectOptions, selectedIds]
   );
+  const validSelectedCount = validSelectedIds.length;
+
+  function evaluateReadiness(
+    projectIds: string[],
+    checkMaps: boolean,
+    checkBrochure: boolean,
+    fallbackItem?: UserCatalogShareItem
+  ) {
+    const missingMaps: MissingAssetProjectRef[] = [];
+    const missingBrochure: MissingAssetProjectRef[] = [];
+    const seen = new Set<string>();
+    const uniqueIds: string[] = [];
+    for (const id of projectIds) {
+      if (!seen.has(id)) {
+        seen.add(id);
+        uniqueIds.push(id);
+      }
+    }
+
+    const fallbackMissingMaps = new Set(
+      (fallbackItem?.missingMapsProjects ?? []).map((p) => p.id)
+    );
+    const fallbackMissingBrochure = new Set(
+      (fallbackItem?.missingBrochureProjects ?? []).map((p) => p.id)
+    );
+
+    let evaluatedCount = 0;
+
+    for (const id of uniqueIds) {
+      const readiness = projectReadiness[id];
+      const fallbackName =
+        readiness?.name ||
+        projectOptions.find((p) => p.id === id)?.name ||
+        fallbackItem?.missingMapsProjects?.find((p) => p.id === id)?.name ||
+        fallbackItem?.missingBrochureProjects?.find((p) => p.id === id)?.name;
+      if (!fallbackName) continue;
+      evaluatedCount += 1;
+
+      if (checkMaps) {
+        const hasMaps = readiness
+          ? readiness.hasMaps
+          : fallbackItem
+            ? !fallbackMissingMaps.has(id)
+            : true;
+        if (!hasMaps) {
+          missingMaps.push({ id, name: fallbackName });
+        }
+      }
+
+      if (checkBrochure) {
+        const hasBrochure = readiness
+          ? readiness.hasBrochure
+          : fallbackItem
+            ? !fallbackMissingBrochure.has(id)
+            : true;
+        if (!hasBrochure) {
+          missingBrochure.push({ id, name: fallbackName });
+        }
+      }
+    }
+
+    const totalCount = evaluatedCount;
+    return {
+      totalCount,
+      missingMaps,
+      missingBrochure,
+      readyMapsCount: Math.max(0, totalCount - missingMaps.length),
+      readyBrochureCount: Math.max(0, totalCount - missingBrochure.length),
+    };
+  }
+
+  function buildReadinessTitle(
+    hasMissingMaps: boolean,
+    hasMissingBrochure: boolean
+  ): string {
+    if (hasMissingMaps && hasMissingBrochure) {
+      return "Perlu Dilengkapi: Google Maps & Brosur";
+    }
+    if (hasMissingMaps) {
+      return "Google Maps Belum Lengkap";
+    }
+    return "Brosur Belum Diset";
+  }
+
+  function handleSelectShowMaps() {
+    if (validSelectedCount === 0) {
+      setHideMaps(false);
+      return;
+    }
+    const check = evaluateReadiness(validSelectedIds, true, false);
+    if (check.missingMaps.length === 0) {
+      setHideMaps(false);
+      return;
+    }
+    const canProceed = check.readyMapsCount > 0;
+    setReadinessPopup({
+      title: "Google Maps Belum Lengkap",
+      description: canProceed
+        ? `${check.missingMaps.length} dari ${check.totalCount} perumahan belum diinput tautan Google Maps. Hanya ${check.readyMapsCount} perumahan yang siap membuka Maps.`
+        : `Semua perumahan terpilih (${check.totalCount}) belum diinput tautan Google Maps. Lengkapi minimal 1 perumahan terlebih dahulu sebelum membuka akses Maps.`,
+      missingMaps: check.missingMaps,
+      missingBrochure: [],
+      canProceed,
+      proceedLabel: canProceed
+        ? `Tetap Aktifkan (${check.readyMapsCount} Siap)`
+        : undefined,
+      onProceed: canProceed
+        ? () => {
+            setReadinessPopup(null);
+            setHideMaps(false);
+          }
+        : undefined,
+    });
+  }
+
+  function handleSelectShowBrochure() {
+    if (validSelectedCount === 0) {
+      setShowBrochure(true);
+      return;
+    }
+    const check = evaluateReadiness(validSelectedIds, false, true);
+    if (check.missingBrochure.length === 0) {
+      setShowBrochure(true);
+      return;
+    }
+    const canProceed = check.readyBrochureCount > 0;
+    setReadinessPopup({
+      title: "Brosur Belum Diset",
+      description: canProceed
+        ? `${check.missingBrochure.length} dari ${check.totalCount} perumahan belum memiliki desain brosur pada akun Anda. Hanya ${check.readyBrochureCount} perumahan yang akan menampilkan tombol Brosur.`
+        : `Semua perumahan terpilih (${check.totalCount}) belum memiliki desain brosur pada akun Anda. Susun dan simpan minimal 1 brosur di Studio Brosur terlebih dahulu.`,
+      missingMaps: [],
+      missingBrochure: check.missingBrochure,
+      canProceed,
+      proceedLabel: canProceed
+        ? `Tetap Aktifkan (${check.readyBrochureCount} Siap)`
+        : undefined,
+      onProceed: canProceed
+        ? () => {
+            setReadinessPopup(null);
+            setShowBrochure(true);
+          }
+        : undefined,
+    });
+  }
 
   function openCreateForm() {
     setErrorMsg(null);
@@ -274,6 +452,7 @@ export function PublicCatalogShareModal({
     setLayoutId(DEFAULT_PUBLIC_CATALOG_LAYOUT_ID);
     setDetailLayoutId(DEFAULT_PUBLIC_LAYOUT_ID);
     setHideMaps(true);
+    setShowBrochure(false);
     setSelectedIds([]);
     setLabel("");
     setTitle("");
@@ -297,6 +476,7 @@ export function PublicCatalogShareModal({
         : DEFAULT_PUBLIC_LAYOUT_ID
     );
     setHideMaps(item.hideMaps !== false);
+    setShowBrochure(Boolean(item.showBrochure));
     setSelectedIds(item.selectedProjectIds ?? []);
     setLabel(item.label ?? "");
     setTitle(item.title ?? "");
@@ -337,7 +517,77 @@ export function PublicCatalogShareModal({
     setSelectedIds([]);
   }
 
-  async function saveCatalog(openAfterSave: boolean) {
+  function saveCatalog(openAfterSave: boolean) {
+    setErrorMsg(null);
+    setStatusMsg(null);
+
+    if (!isOnline) {
+      setErrorMsg(OFFLINE_MUTATION_MESSAGE);
+      return;
+    }
+
+    if (validSelectedCount === 0) {
+      setErrorMsg(
+        "Pilih minimal 1 perumahan terlebih dahulu sebelum menyimpan tautan katalog."
+      );
+      return;
+    }
+
+    const checkMaps = !hideMaps;
+    const checkBrochure = showBrochure;
+    if (checkMaps || checkBrochure) {
+      const check = evaluateReadiness(
+        validSelectedIds,
+        checkMaps,
+        checkBrochure
+      );
+      const hasMissingMaps = check.missingMaps.length > 0;
+      const hasMissingBrochure = check.missingBrochure.length > 0;
+      if (hasMissingMaps || hasMissingBrochure) {
+        const mapsBlocked = checkMaps && check.readyMapsCount === 0;
+        const brochureBlocked = checkBrochure && check.readyBrochureCount === 0;
+        const canProceed = !mapsBlocked && !brochureBlocked;
+
+        const parts: string[] = [];
+        if (hasMissingMaps) {
+          parts.push(
+            mapsBlocked
+              ? `semua ${check.totalCount} perumahan belum memiliki Google Maps`
+              : `${check.missingMaps.length} perumahan belum memiliki Google Maps (${check.readyMapsCount} siap)`
+          );
+        }
+        if (hasMissingBrochure) {
+          parts.push(
+            brochureBlocked
+              ? `semua ${check.totalCount} perumahan belum memiliki brosur di akun Anda`
+              : `${check.missingBrochure.length} perumahan belum memiliki brosur di akun Anda (${check.readyBrochureCount} siap)`
+          );
+        }
+
+        setReadinessPopup({
+          title: buildReadinessTitle(hasMissingMaps, hasMissingBrochure),
+          description: canProceed
+            ? `Sebagian perumahan terpilih belum lengkap: ${parts.join(" dan ")}. Anda tetap dapat menyimpan dan mengaktifkan untuk perumahan yang sudah siap.`
+            : `Aktivasi ditahan karena ${parts.join(" dan ")}. Lengkapi terlebih dahulu atau ubah pengaturan ke Sembunyikan sebelum menyimpan.`,
+          missingMaps: check.missingMaps,
+          missingBrochure: check.missingBrochure,
+          canProceed,
+          proceedLabel: canProceed ? "Tetap Simpan & Aktifkan" : undefined,
+          onProceed: canProceed
+            ? () => {
+                setReadinessPopup(null);
+                void executeSaveCatalog(openAfterSave);
+              }
+            : undefined,
+        });
+        return;
+      }
+    }
+
+    void executeSaveCatalog(openAfterSave);
+  }
+
+  async function executeSaveCatalog(openAfterSave: boolean) {
     setErrorMsg(null);
     setStatusMsg(null);
 
@@ -373,6 +623,7 @@ export function PublicCatalogShareModal({
           layoutId,
           detailLayoutId,
           hideMaps,
+          showBrochure,
           selectedProjectIds: cleanIds,
           label: label.trim() || null,
           title: title.trim() || null,
@@ -416,6 +667,7 @@ export function PublicCatalogShareModal({
       );
       setEditingCatalogId(null);
       setViewMode("list");
+      emitRealtimeDataUpdate();
 
       if (openAfterSave) {
         openInExternalBrowser(getPublicCatalogShareUrl(saved.catalogId), {
@@ -546,7 +798,7 @@ export function PublicCatalogShareModal({
     }
   }
 
-  async function handleToggleMaps(item: UserCatalogShareItem) {
+  function handleToggleMaps(item: UserCatalogShareItem) {
     setErrorMsg(null);
     setStatusMsg(null);
 
@@ -556,6 +808,44 @@ export function PublicCatalogShareModal({
     }
 
     const nextHideMaps = !(item.hideMaps !== false);
+    if (!nextHideMaps) {
+      const check = evaluateReadiness(
+        item.selectedProjectIds,
+        true,
+        false,
+        item
+      );
+      if (check.missingMaps.length > 0) {
+        const canProceed = check.readyMapsCount > 0;
+        setReadinessPopup({
+          title: "Google Maps Belum Lengkap",
+          description: canProceed
+            ? `${check.missingMaps.length} dari ${check.totalCount} perumahan pada link ini belum diinput Google Maps. Hanya ${check.readyMapsCount} perumahan yang siap membuka Maps.`
+            : `Semua perumahan (${check.totalCount}) pada link ini belum diinput tautan Google Maps. Lengkapi minimal 1 perumahan terlebih dahulu.`,
+          missingMaps: check.missingMaps,
+          missingBrochure: [],
+          canProceed,
+          proceedLabel: canProceed
+            ? `Tetap Aktifkan (${check.readyMapsCount} Siap)`
+            : undefined,
+          onProceed: canProceed
+            ? () => {
+                setReadinessPopup(null);
+                void executeToggleMaps(item, false);
+              }
+            : undefined,
+        });
+        return;
+      }
+    }
+
+    void executeToggleMaps(item, nextHideMaps);
+  }
+
+  async function executeToggleMaps(
+    item: UserCatalogShareItem,
+    nextHideMaps: boolean
+  ) {
     setTogglingMapsId(item.catalogId);
     try {
       const res = await fetch(`/api/catalog/public-share/${item.catalogId}`, {
@@ -595,12 +885,112 @@ export function PublicCatalogShareModal({
           ? `Google Maps pada "${displayName}" dikunci (muncul pop-up hubungi Anda).`
           : `Google Maps pada "${displayName}" dibuka langsung untuk link katalog ini.`
       );
+      emitRealtimeDataUpdate();
     } catch {
       setErrorMsg(
         "Koneksi terputus saat mengubah status Google Maps. Coba lagi saat online."
       );
     } finally {
       setTogglingMapsId(null);
+    }
+  }
+
+  function handleToggleBrochure(item: UserCatalogShareItem) {
+    setErrorMsg(null);
+    setStatusMsg(null);
+
+    if (!isOnline) {
+      setErrorMsg(OFFLINE_MUTATION_MESSAGE);
+      return;
+    }
+
+    const nextShowBrochure = !Boolean(item.showBrochure);
+    if (nextShowBrochure) {
+      const check = evaluateReadiness(
+        item.selectedProjectIds,
+        false,
+        true,
+        item
+      );
+      if (check.missingBrochure.length > 0) {
+        const canProceed = check.readyBrochureCount > 0;
+        setReadinessPopup({
+          title: "Brosur Belum Diset",
+          description: canProceed
+            ? `${check.missingBrochure.length} dari ${check.totalCount} perumahan pada link ini belum memiliki desain brosur di akun Anda. Hanya ${check.readyBrochureCount} perumahan yang akan menampilkan tombol Brosur.`
+            : `Semua perumahan (${check.totalCount}) pada link ini belum memiliki desain brosur di akun Anda. Susun dan simpan minimal 1 brosur di Studio Brosur terlebih dahulu.`,
+          missingMaps: [],
+          missingBrochure: check.missingBrochure,
+          canProceed,
+          proceedLabel: canProceed
+            ? `Tetap Aktifkan (${check.readyBrochureCount} Siap)`
+            : undefined,
+          onProceed: canProceed
+            ? () => {
+                setReadinessPopup(null);
+                void executeToggleBrochure(item, true);
+              }
+            : undefined,
+        });
+        return;
+      }
+    }
+
+    void executeToggleBrochure(item, nextShowBrochure);
+  }
+
+  async function executeToggleBrochure(
+    item: UserCatalogShareItem,
+    nextShowBrochure: boolean
+  ) {
+    setTogglingBrochureId(item.catalogId);
+    try {
+      const res = await fetch(`/api/catalog/public-share/${item.catalogId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ showBrochure: nextShowBrochure }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        showBrochure?: boolean;
+        updatedAt?: string;
+        error?: string;
+      };
+      if (!res.ok) {
+        setErrorMsg(
+          data.error ?? "Gagal mengubah status brosur katalog. Coba lagi."
+        );
+        return;
+      }
+
+      const resolvedShowBrochure =
+        typeof data.showBrochure === "boolean"
+          ? data.showBrochure
+          : nextShowBrochure;
+      setShares((prev) =>
+        prev.map((row) =>
+          row.catalogId === item.catalogId
+            ? {
+                ...row,
+                showBrochure: resolvedShowBrochure,
+                updatedAt: data.updatedAt ?? row.updatedAt,
+              }
+            : row
+        )
+      );
+      const displayName =
+        item.label?.trim() || item.title?.trim() || "Katalog Perumahan";
+      setStatusMsg(
+        resolvedShowBrochure
+          ? `Fitur brosur pada "${displayName}" diaktifkan untuk link katalog ini.`
+          : `Fitur brosur pada "${displayName}" disembunyikan dari link katalog ini.`
+      );
+      emitRealtimeDataUpdate();
+    } catch {
+      setErrorMsg(
+        "Koneksi terputus saat mengubah status brosur. Coba lagi saat online."
+      );
+    } finally {
+      setTogglingBrochureId(null);
     }
   }
 
@@ -633,10 +1023,18 @@ export function PublicCatalogShareModal({
         : "Buat Link Katalog Baru";
 
   return (
+    <>
     <AccessibleModal
       open={open}
       onClose={() => {
-        if (!saving && !deletingId && !savingRenameId && !togglingMapsId) {
+        if (
+          !readinessPopup &&
+          !saving &&
+          !deletingId &&
+          !savingRenameId &&
+          !togglingMapsId &&
+          !togglingBrochureId
+        ) {
           onClose();
         }
       }}
@@ -735,9 +1133,9 @@ export function PublicCatalogShareModal({
               />
               <p className="m-0">
                 Setiap link bersifat mandiri: gaya katalog, gaya detail
-                perumahan, dan status <strong>Google Maps</strong> dapat diatur
-                terpisah per link tanpa mengubah link lain maupun link detail
-                perumahan mandiri.
+                perumahan, status <strong>Google Maps</strong>, dan tombol{" "}
+                <strong>Brosur</strong> dapat diatur terpisah per link tanpa
+                mengubah link lain maupun link detail perumahan mandiri.
               </p>
             </div>
 
@@ -809,7 +1207,10 @@ export function PublicCatalogShareModal({
                     ? DETAIL_LAYOUT_META_BY_ID.get(item.detailLayoutId)
                     : null;
                   const itemHideMaps = item.hideMaps !== false;
+                  const itemShowBrochure = Boolean(item.showBrochure);
                   const isTogglingMaps = togglingMapsId === item.catalogId;
+                  const isTogglingBrochure =
+                    togglingBrochureId === item.catalogId;
                   const shareUrl = getPublicCatalogShareUrl(item.catalogId);
                   const displayName =
                     item.label?.trim() ||
@@ -892,22 +1293,39 @@ export function PublicCatalogShareModal({
                             >
                               {displayName}
                             </h3>
-                            <button
-                              type="button"
-                              onClick={() => startRename(item)}
-                              className={
-                                item.label?.trim()
-                                  ? "inline-flex shrink-0 min-h-[28px] items-center gap-1 rounded-full border border-black/15 dark:border-white/20 bg-transparent px-2.5 text-[11.5px] font-medium text-[#4A4640] dark:text-[#D5CFC6] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
-                                  : "inline-flex shrink-0 min-h-[28px] items-center gap-1 rounded-full border border-[#D9B866] dark:border-amber-700/70 bg-[#FEF3C7] dark:bg-[#3B2A0C] px-2.5 text-[11.5px] font-semibold text-[#7C4A03] dark:text-[#FDE68A] hover:brightness-95 cursor-pointer"
-                              }
-                            >
-                              <Pencil size={11.5} aria-hidden="true" />
-                              <span>
-                                {item.label?.trim()
-                                  ? "Ganti Nama"
-                                  : "+ Beri Nama"}
-                              </span>
-                            </button>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => startRename(item)}
+                                className={
+                                  item.label?.trim()
+                                    ? "inline-flex shrink-0 min-h-[28px] items-center gap-1 rounded-full border border-black/15 dark:border-white/20 bg-transparent px-2.5 text-[11.5px] font-medium text-[#4A4640] dark:text-[#D5CFC6] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                                    : "inline-flex shrink-0 min-h-[28px] items-center gap-1 rounded-full border border-[#D9B866] dark:border-amber-700/70 bg-[#FEF3C7] dark:bg-[#3B2A0C] px-2.5 text-[11.5px] font-semibold text-[#7C4A03] dark:text-[#FDE68A] hover:brightness-95 cursor-pointer"
+                                }
+                              >
+                                <Pencil size={11.5} aria-hidden="true" />
+                                <span>
+                                  {item.label?.trim()
+                                    ? "Ganti Nama"
+                                    : "+ Beri Nama"}
+                                </span>
+                              </button>
+                              {!isConfirmingDelete ? (
+                                <button
+                                  type="button"
+                                  aria-label={`Hapus link ${displayName}`}
+                                  onClick={() => {
+                                    setErrorMsg(null);
+                                    setStatusMsg(null);
+                                    setConfirmDeleteId(item.catalogId);
+                                  }}
+                                  className="inline-flex sm:hidden shrink-0 min-h-[28px] items-center gap-1 rounded-full border border-red-200 dark:border-red-900/70 bg-[#FEF2F2] dark:bg-[#2A1414] px-2.5 text-[11.5px] font-medium text-[#991B1B] dark:text-[#FCA5A5] hover:brightness-95 cursor-pointer"
+                                >
+                                  <Trash2 size={11.5} aria-hidden="true" />
+                                  <span>Hapus</span>
+                                </button>
+                              ) : null}
+                            </div>
                           </div>
                         )}
 
@@ -932,6 +1350,17 @@ export function PublicCatalogShareModal({
                             }`}
                           >
                             {itemHideMaps ? "Maps Terkunci" : "Maps Terbuka"}
+                          </span>
+                          <span
+                            className={`bento-badge !min-h-[20px] !px-2 !py-0 !text-[11px] ${
+                              itemShowBrochure
+                                ? "bento-badge--ok"
+                                : "bento-badge--warn"
+                            }`}
+                          >
+                            {itemShowBrochure
+                              ? "Brosur Aktif"
+                              : "Brosur Nonaktif"}
                           </span>
                         </div>
 
@@ -1015,7 +1444,7 @@ export function PublicCatalogShareModal({
                           <button
                             type="button"
                             onClick={() => void handleCopyUrl(item.catalogId)}
-                            className="col-span-2 order-5 sm:col-span-1 sm:order-none vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] justify-center"
+                            className="order-5 col-span-2 sm:col-span-1 sm:order-none vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] justify-center"
                           >
                             {isCopied ? (
                               <Check size={14} aria-hidden="true" />
@@ -1053,12 +1482,27 @@ export function PublicCatalogShareModal({
                           </button>
                           <button
                             type="button"
+                            disabled={isTogglingBrochure}
+                            onClick={() => void handleToggleBrochure(item)}
+                            className="order-3 sm:order-none vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] justify-center"
+                          >
+                            <FileText size={14} aria-hidden="true" />
+                            <span>
+                              {isTogglingBrochure
+                                ? "Memproses..."
+                                : itemShowBrochure
+                                  ? "Tutup Brosur"
+                                  : "Buka Brosur"}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => {
                               setErrorMsg(null);
                               setStatusMsg(null);
                               setConfirmDeleteId(item.catalogId);
                             }}
-                            className="order-3 sm:order-none vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] !text-[#991B1B] dark:!text-[#FCA5A5] justify-center sm:ml-auto"
+                            className="hidden sm:inline-flex sm:order-none vk-btn !min-h-[38px] sm:!min-h-[40px] !px-3 !text-[12.5px] !text-[#991B1B] dark:!text-[#FCA5A5] justify-center sm:ml-auto"
                           >
                             <Trash2 size={14} aria-hidden="true" />
                             <span>Hapus</span>
@@ -1458,7 +1902,7 @@ export function PublicCatalogShareModal({
                     type="button"
                     className="bento-chip justify-center !min-h-[40px]"
                     aria-pressed={!hideMaps}
-                    onClick={() => setHideMaps(false)}
+                    onClick={handleSelectShowMaps}
                   >
                     <MapPin size={14} aria-hidden="true" />
                     <span>Tampilkan Langsung</span>
@@ -1473,6 +1917,47 @@ export function PublicCatalogShareModal({
                   ? "Aman untuk promosi umum: klik tombol Maps di dalam katalog ini memunculkan pop-up kontak Anda dan mengirim notifikasi ke akun Anda."
                   : "Khusus klien survei: klik tombol Maps pada perumahan di dalam katalog ini langsung membuka Google Maps (bila perumahan memiliki tautan Maps). Tidak memengaruhi link detail mandiri maupun link katalog lain."}
               </p>
+
+              <div className="pt-2 border-t" style={{ borderColor: "var(--vk-color-border)" }}>
+                <h4
+                  className="font-semibold text-[13px] sm:text-[13.5px]"
+                  style={{ color: "var(--vk-color-text)", margin: 0 }}
+                >
+                  Tampilan Brosur (Khusus Link Katalog Ini)
+                </h4>
+                <div
+                  className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2 mt-2"
+                  role="group"
+                  aria-label="Pengaturan visibilitas brosur untuk link katalog ini"
+                >
+                  <button
+                    type="button"
+                    className="bento-chip justify-center !min-h-[40px]"
+                    aria-pressed={!showBrochure}
+                    onClick={() => setShowBrochure(false)}
+                  >
+                    <FileText size={14} aria-hidden="true" />
+                    <span>Sembunyikan Brosur</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="bento-chip justify-center !min-h-[40px]"
+                    aria-pressed={showBrochure}
+                    onClick={handleSelectShowBrochure}
+                  >
+                    <FileText size={14} aria-hidden="true" />
+                    <span>Tampilkan Brosur</span>
+                  </button>
+                </div>
+                <p
+                  className="bento-hint !text-[11.5px] sm:!text-[12px] !leading-snug mt-1.5"
+                  style={{ marginBottom: 0 }}
+                >
+                  {showBrochure
+                    ? "Tombol Brosur tampil pada perumahan yang sudah memiliki desain brosur milik akun Anda di dalam katalog ini."
+                    : "Default nonaktif: tombol Brosur disembunyikan dari link katalog ini dan tautan brosur dari katalog diblokir. Tidak memengaruhi link lain maupun desain brosur Anda."}
+                </p>
+              </div>
             </section>
 
             {/* Langkah 6: Judul Publik & Kontak Sales */}
@@ -1555,5 +2040,142 @@ export function PublicCatalogShareModal({
         )}
       </div>
     </AccessibleModal>
+
+    <AccessibleModal
+      open={Boolean(readinessPopup)}
+      onClose={() => setReadinessPopup(null)}
+      title={readinessPopup?.title ?? "Perlu Dilengkapi"}
+      maxWidth="540px"
+      compactMobile
+      closeOnBackdropClick={false}
+      footer={
+        readinessPopup?.canProceed ? (
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center sm:justify-end">
+            <button
+              type="button"
+              onClick={() => setReadinessPopup(null)}
+              className="vk-btn vk-btn--lg justify-center"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={() => readinessPopup.onProceed?.()}
+              className="vk-btn vk-btn--primary vk-btn--lg justify-center"
+            >
+              {readinessPopup.proceedLabel ?? "Tetap Aktifkan"}
+            </button>
+          </div>
+        ) : (
+          <div className="flex w-full justify-end">
+            <button
+              type="button"
+              onClick={() => setReadinessPopup(null)}
+              className="vk-btn vk-btn--primary vk-btn--lg w-full sm:w-auto justify-center"
+            >
+              Mengerti
+            </button>
+          </div>
+        )
+      }
+    >
+      {readinessPopup ? (
+        <div className="flex flex-col gap-3.5">
+          <div className="rounded-xl border border-[#D9B866] bg-[#FEF3C7] px-3 py-2.5 text-[#7C4A03] dark:border-amber-700/70 dark:bg-[#3B2A0C] dark:text-[#FDE68A] flex items-start gap-2.5">
+            <AlertTriangle
+              size={17}
+              className="mt-0.5 shrink-0"
+              aria-hidden="true"
+            />
+            <p className="m-0 text-[12.5px] sm:text-[13px] leading-relaxed">
+              {readinessPopup.description}
+            </p>
+          </div>
+
+          {readinessPopup.missingMaps.length > 0 ? (
+            <section className="flex flex-col gap-2">
+              <h4
+                className="m-0 text-[13px] font-semibold flex items-center gap-1.5"
+                style={{ color: "var(--vk-color-text)" }}
+              >
+                <MapPinOff size={14} aria-hidden="true" />
+                <span>
+                  Belum Diinput Google Maps ({readinessPopup.missingMaps.length}{" "}
+                  perumahan)
+                </span>
+              </h4>
+              <ul className="m-0 list-none p-0 flex flex-col gap-1.5">
+                {readinessPopup.missingMaps.map((proj) => (
+                  <li
+                    key={`maps-${proj.id}`}
+                    className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-[#E6E1D8] bg-[#FAF8F5] px-3 py-2 dark:border-white/12 dark:bg-white/[0.04]"
+                  >
+                    <span
+                      className="text-[13px] font-medium leading-snug break-words min-w-0"
+                      style={{ color: "var(--vk-color-text)" }}
+                    >
+                      {proj.name}
+                    </span>
+                    <Link
+                      href={`/perumahan/${proj.id}`}
+                      onClick={() => {
+                        setReadinessPopup(null);
+                        onClose();
+                      }}
+                      className="vk-btn shrink-0 !min-h-[44px] sm:!min-h-[34px] !px-3 !text-[12.5px] justify-center"
+                    >
+                      <MapPin size={14} aria-hidden="true" />
+                      <span>Input Maps</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          {readinessPopup.missingBrochure.length > 0 ? (
+            <section className="flex flex-col gap-2">
+              <h4
+                className="m-0 text-[13px] font-semibold flex items-center gap-1.5"
+                style={{ color: "var(--vk-color-text)" }}
+              >
+                <FileText size={14} aria-hidden="true" />
+                <span>
+                  Belum Diset Brosur pada Akun Anda (
+                  {readinessPopup.missingBrochure.length} perumahan)
+                </span>
+              </h4>
+              <ul className="m-0 list-none p-0 flex flex-col gap-1.5">
+                {readinessPopup.missingBrochure.map((proj) => (
+                  <li
+                    key={`brochure-${proj.id}`}
+                    className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-[#E6E1D8] bg-[#FAF8F5] px-3 py-2 dark:border-white/12 dark:bg-white/[0.04]"
+                  >
+                    <span
+                      className="text-[13px] font-medium leading-snug break-words min-w-0"
+                      style={{ color: "var(--vk-color-text)" }}
+                    >
+                      {proj.name}
+                    </span>
+                    <Link
+                      href={`/perumahan/${proj.id}/brosur`}
+                      onClick={() => {
+                        setReadinessPopup(null);
+                        onClose();
+                      }}
+                      className="vk-btn shrink-0 !min-h-[44px] sm:!min-h-[34px] !px-3 !text-[12.5px] justify-center"
+                    >
+                      <FileText size={14} aria-hidden="true" />
+                      <span>Atur Brosur</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        </div>
+      ) : null}
+    </AccessibleModal>
+    </>
   );
 }

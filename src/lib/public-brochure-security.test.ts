@@ -27,6 +27,7 @@ import { getPublicBrochureById } from "@/lib/public-brochure";
 const BROCHURE_ID = "bbbbbbbb-1111-4111-8111-bbbbbbbbbbbb";
 const PROJECT_ID = "22222222-2222-4222-8222-222222222222";
 const SHARE_ID = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa";
+const CATALOG_ID = "cccccccc-1111-4111-8111-cccccccccccc";
 
 function setupBrochureMocks(params: {
   hasSavedBrochure: boolean;
@@ -34,7 +35,18 @@ function setupBrochureMocks(params: {
   mapsUrl?: string | null;
   showMapsQr?: boolean;
   brochureFeatureEnabled?: boolean;
-  share?: { projectId?: string; hideMaps: boolean | null; isActive: boolean } | null;
+  share?: {
+    projectId?: string;
+    hideMaps: boolean | null;
+    showBrochure?: boolean;
+    isActive: boolean;
+  } | null;
+  catalog?: {
+    ownerId?: string;
+    hideMaps?: boolean;
+    showBrochure: boolean;
+    selectedProjectIds?: string[];
+  } | null;
   lockedShares?: Array<{ id: string }>;
   lockedCatalogs?: Array<{ selectedProjectIds: string[] }>;
 }) {
@@ -85,6 +97,7 @@ function setupBrochureMocks(params: {
                       {
                         projectId: params.share.projectId ?? PROJECT_ID,
                         hideMaps: params.share.hideMaps,
+                        showBrochure: params.share.showBrochure ?? true,
                         isActive: params.share.isActive,
                       },
                     ]
@@ -96,7 +109,20 @@ function setupBrochureMocks(params: {
       if (table === publicCatalogShares) {
         return {
           where: () => ({
-            limit: async () => params.lockedCatalogs ?? [],
+            limit: async () =>
+              params.catalog !== undefined
+                ? params.catalog
+                  ? [
+                      {
+                        ownerId: params.catalog.ownerId ?? "user-1",
+                        hideMaps: params.catalog.hideMaps ?? true,
+                        showBrochure: params.catalog.showBrochure,
+                        selectedProjectIds:
+                          params.catalog.selectedProjectIds ?? [PROJECT_ID],
+                      },
+                    ]
+                  : []
+                : (params.lockedCatalogs ?? []),
           }),
         };
       }
@@ -260,7 +286,7 @@ describe("getPublicBrochureById keamanan & penguncian Maps", () => {
     }
   });
 
-  it("menghapus mapsUrl saat dibuka dari share mandiri yang sudah dinonaktifkan (isActive: false)", async () => {
+  it("mengembalikan disabled saat dibuka dari share mandiri nonaktif (isActive: false)", async () => {
     setupBrochureMocks({
       hasSavedBrochure: true,
       hideMaps: false,
@@ -271,13 +297,10 @@ describe("getPublicBrochureById keamanan & penguncian Maps", () => {
     const result = await getPublicBrochureById(BROCHURE_ID, {
       fromShareId: SHARE_ID,
     });
-    expect(result.status).toBe("ok");
-    if (result.status === "ok") {
-      expect(result.project.mapsUrl).toBeNull();
-    }
+    expect(result).toEqual({ status: "disabled" });
   });
 
-  it("menghapus mapsUrl saat fromShareId tidak ditemukan di database (fail-closed)", async () => {
+  it("mengembalikan disabled saat fromShareId tidak ditemukan di database (fail-closed)", async () => {
     setupBrochureMocks({
       hasSavedBrochure: true,
       hideMaps: false,
@@ -288,26 +311,38 @@ describe("getPublicBrochureById keamanan & penguncian Maps", () => {
     const result = await getPublicBrochureById(BROCHURE_ID, {
       fromShareId: SHARE_ID,
     });
-    expect(result.status).toBe("ok");
-    if (result.status === "ok") {
-      expect(result.project.mapsUrl).toBeNull();
-    }
+    expect(result).toEqual({ status: "disabled" });
   });
 
-  it("mengembalikan status disabled saat pemilik menonaktifkan fitur brosur (langsung, dari katalog, maupun dari share)", async () => {
+  it("memblokir brosur via fromCatalog/fromShare saat showBrochure false, namun mengizinkan tautan langsung (Opsi 2A)", async () => {
     setupBrochureMocks({
       hasSavedBrochure: true,
-      brochureFeatureEnabled: false,
+      share: { hideMaps: true, showBrochure: false, isActive: true },
+      catalog: { hideMaps: true, showBrochure: false },
     });
-    expect(await getPublicBrochureById(BROCHURE_ID)).toEqual({
-      status: "disabled",
-    });
+    expect((await getPublicBrochureById(BROCHURE_ID)).status).toBe("ok");
     expect(
-      await getPublicBrochureById(BROCHURE_ID, { forceHideMaps: true })
+      await getPublicBrochureById(BROCHURE_ID, { fromCatalogId: CATALOG_ID })
     ).toEqual({ status: "disabled" });
     expect(
       await getPublicBrochureById(BROCHURE_ID, { fromShareId: SHARE_ID })
     ).toEqual({ status: "disabled" });
+  });
+
+  it("mengizinkan brosur via fromCatalog saat showBrochure true dan tetap mengunci Maps", async () => {
+    setupBrochureMocks({
+      hasSavedBrochure: true,
+      hideMaps: false,
+      mapsUrl: "https://maps.app.goo.gl/real",
+      catalog: { hideMaps: true, showBrochure: true },
+    });
+    const result = await getPublicBrochureById(BROCHURE_ID, {
+      fromCatalogId: CATALOG_ID,
+    });
+    expect(result.status).toBe("ok");
+    if (result.status === "ok") {
+      expect(result.project.mapsUrl).toBeNull();
+    }
   });
 
   it("menghapus mapsUrl pada akses brosur langsung bila pemilik punya share proyek aktif yang mengunci Maps", async () => {

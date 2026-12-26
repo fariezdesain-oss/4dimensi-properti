@@ -12,7 +12,6 @@ import {
   user,
 } from "@/db/schema";
 import { validateUuid } from "@/lib/api-utils";
-import { isUserBrochureFeatureEnabled } from "@/lib/brochure-feature";
 import { sanitizeExternalHttpUrl } from "@/lib/url-safety";
 import {
   type BrochureOwnerDefaults,
@@ -387,7 +386,11 @@ export async function getUserProjectBrochure(
  */
 export async function getPublicBrochureById(
   rawId: string,
-  options?: { forceHideMaps?: boolean; fromShareId?: string | null }
+  options?: {
+    forceHideMaps?: boolean;
+    fromShareId?: string | null;
+    fromCatalogId?: string | null;
+  }
 ): Promise<PublicBrochureResult> {
   const id = validateUuid(rawId);
   if (!id) {
@@ -411,22 +414,49 @@ export async function getPublicBrochureById(
     return { status: "not_found" };
   }
 
-  if (savedRow.ownerId) {
-    const brochureEnabled = await isUserBrochureFeatureEnabled(savedRow.ownerId);
-    if (!brochureEnabled) {
-      return { status: "disabled" };
-    }
-  }
-
   let effectiveForceHideMaps = Boolean(options?.forceHideMaps);
+  const validCatalogId = options?.fromCatalogId
+    ? validateUuid(options.fromCatalogId)
+    : null;
   const validShareId = options?.fromShareId
     ? validateUuid(options.fromShareId)
     : null;
-  if (!effectiveForceHideMaps && validShareId) {
+
+  if (validCatalogId) {
+    const [catalogRow] = await db
+      .select({
+        ownerId: publicCatalogShares.ownerId,
+        showBrochure: publicCatalogShares.showBrochure,
+        hideMaps: publicCatalogShares.hideMaps,
+        selectedProjectIds: publicCatalogShares.selectedProjectIds,
+      })
+      .from(publicCatalogShares)
+      .where(eq(publicCatalogShares.id, validCatalogId))
+      .limit(1);
+
+    const includesProject =
+      Boolean(catalogRow) &&
+      Array.isArray(catalogRow.selectedProjectIds) &&
+      catalogRow.selectedProjectIds.includes(savedRow.projectId);
+
+    if (
+      !catalogRow ||
+      catalogRow.ownerId !== savedRow.ownerId ||
+      !includesProject ||
+      catalogRow.showBrochure !== true
+    ) {
+      return { status: "disabled" };
+    }
+
+    if (catalogRow.hideMaps !== false) {
+      effectiveForceHideMaps = true;
+    }
+  } else if (validShareId) {
     const [shareRow] = await db
       .select({
         projectId: publicProjectShares.projectId,
         hideMaps: publicProjectShares.hideMaps,
+        showBrochure: publicProjectShares.showBrochure,
         isActive: publicProjectShares.isActive,
       })
       .from(publicProjectShares)
@@ -435,9 +465,12 @@ export async function getPublicBrochureById(
     if (
       !shareRow ||
       shareRow.projectId !== savedRow.projectId ||
-      shareRow.hideMaps === true ||
-      shareRow.isActive === false
+      shareRow.isActive === false ||
+      shareRow.showBrochure !== true
     ) {
+      return { status: "disabled" };
+    }
+    if (shareRow.hideMaps === true) {
       effectiveForceHideMaps = true;
     }
   } else if (!effectiveForceHideMaps && !validShareId && savedRow.ownerId) {

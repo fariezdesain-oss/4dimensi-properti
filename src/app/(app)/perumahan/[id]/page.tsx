@@ -26,6 +26,10 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { RetroactiveWatermarkPanel } from "@/components/settings/RetroactiveWatermarkPanel";
+import {
+  useWatermarkReminder,
+  WatermarkReminderModal,
+} from "@/components/settings/WatermarkReminderModal";
 import { ProjectUnitsPanel } from "@/components/perumahan/ProjectUnitsPanel";
 import {
   ProjectImageDownloadModal,
@@ -187,7 +191,7 @@ export default function DetailPerumahanPage() {
   const [shareSaving, setShareSaving] = useState(false);
   const [shareId, setShareId] = useState<string | null>(null);
   const [shareBrochureId, setShareBrochureId] = useState<string | null>(null);
-  const [brochureFeatureEnabled, setBrochureFeatureEnabled] = useState(true);
+  const brochureFeatureEnabled = true;
   const [currentUserName, setCurrentUserName] = useState<string | null>(null);
   const [shareLayoutId, setShareLayoutId] = useState<PublicProjectLayoutId>(
     DEFAULT_PUBLIC_LAYOUT_ID
@@ -233,6 +237,11 @@ export default function DetailPerumahanPage() {
   );
   const editDraftUploads = useDraftUploads();
   const editSiteplanBlobUrlRef = useRef<string | null>(null);
+  const watermarkReminder = useWatermarkReminder({
+    autoPromptOnOpen: editOpen,
+    contextLabel: "Ubah Data Perumahan",
+    sessionKey: editOpen,
+  });
   const [editError, setEditError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -334,15 +343,6 @@ export default function DetailPerumahanPage() {
           };
           currentUserName?: string | null;
         };
-        if (res.ok) {
-          const nextBrochureEnabled =
-            data.brochureFeatureEnabled ??
-            data.defaults?.brochureFeatureEnabled ??
-            data.share?.brochureFeatureEnabled;
-          if (typeof nextBrochureEnabled === "boolean") {
-            setBrochureFeatureEnabled(nextBrochureEnabled);
-          }
-        }
         if (res.ok && data.share) {
           setShareId(data.share.shareId);
           setShareBrochureId(data.share.brochureId ?? null);
@@ -468,10 +468,7 @@ export default function DetailPerumahanPage() {
     );
   }
 
-  async function handleEditSiteplanSelect(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
+  async function runEditSiteplanUpload(file: File) {
     if (!isOnline) {
       setEditError(OFFLINE_MUTATION_MESSAGE);
       return;
@@ -528,6 +525,13 @@ export default function DetailPerumahanPage() {
     } finally {
       setUploadingSiteplan(false);
     }
+  }
+
+  async function handleEditSiteplanSelect(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    await watermarkReminder.guardPhotoUpload(() => runEditSiteplanUpload(file));
   }
 
   async function handleSaveEdit(event: FormEvent) {
@@ -1129,30 +1133,30 @@ export default function DetailPerumahanPage() {
       hasMobileFab
       actions={
         detail ? (
-          <div className="grid w-full grid-cols-2 gap-2 lg:flex lg:w-auto lg:items-center lg:gap-1.5">
+          <div className="grid w-full grid-cols-2 gap-2 lg:flex lg:w-auto lg:flex-wrap lg:items-center lg:gap-1.5">
             <button
               type="button"
               onClick={() => {
                 setShareError(null);
                 setLayoutPickerOpen(true);
               }}
-              className="vk-btn !min-h-[42px] !px-3 !text-[12.5px] lg:!min-h-[40px] lg:!px-3 lg:!text-[13px] justify-center whitespace-nowrap"
+              className="vk-btn w-full justify-center !text-[13px] whitespace-nowrap lg:w-auto"
             >
-              <LayoutTemplate size={14} className="shrink-0" aria-hidden="true" />
+              <LayoutTemplate size={16} className="shrink-0" aria-hidden="true" />
               <span>Ganti Gaya</span>
             </button>
             <button
               type="button"
               onClick={() => void openShareModal()}
-              className="vk-btn vk-btn--primary hidden lg:inline-flex lg:!min-h-[40px] lg:!px-3 lg:!text-[13px] justify-center whitespace-nowrap"
+              className="vk-btn vk-btn--primary hidden lg:inline-flex justify-center !text-[13px] whitespace-nowrap lg:w-auto"
             >
-              <ExternalLink size={14} className="shrink-0" aria-hidden="true" />
+              <ExternalLink size={16} className="shrink-0" aria-hidden="true" />
               <span>Tampilkan Publik</span>
             </button>
             <button
               type="button"
               onClick={openEditModal}
-              className="vk-btn !min-h-[42px] !px-3 !text-[12.5px] lg:!min-h-[40px] lg:!px-3 lg:!text-[13px] justify-center whitespace-nowrap !bg-[#7C4A1D] !border-[#7C4A1D] !text-white hover:!bg-[#643A15]"
+              className="vk-btn w-full justify-center !text-[13px] whitespace-nowrap lg:w-auto !border-[#633E15] !bg-[#7A4E1D] !text-white hover:!bg-[#633E15] dark:!border-[#A1682B] dark:!bg-[#8C5A23] dark:hover:!bg-[#754918]"
             >
               <span>Ubah Data</span>
             </button>
@@ -1233,7 +1237,7 @@ export default function DetailPerumahanPage() {
       {detail && renderProjectPayload ? (
         <div className="flex flex-col gap-3 pb-14 lg:pb-6 min-w-0">
           <div className="bento-tile !py-2 !px-3 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 lg:flex-col lg:items-start lg:gap-0.5 min-w-0">
               <span className="bento-badge bento-badge--ok !text-[11.5px] !py-0.5 !px-2 whitespace-nowrap">
                 Gaya {activeLayoutMeta.code} · {activeLayoutMeta.name}
               </span>
@@ -1248,8 +1252,8 @@ export default function DetailPerumahanPage() {
             <div
               className={
                 brochureFeatureEnabled
-                  ? "grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center"
-                  : "grid grid-cols-6 gap-1.5 sm:flex sm:flex-wrap sm:items-center"
+                  ? "grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:justify-end lg:flex-nowrap lg:shrink-0"
+                  : "grid grid-cols-6 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:justify-end lg:flex-nowrap lg:shrink-0"
               }
             >
               <Link
@@ -1265,16 +1269,13 @@ export default function DetailPerumahanPage() {
                 <button
                   type="button"
                   onClick={() => setRetroWatermarkOpen(true)}
-                  className={`${
-                    brochureFeatureEnabled
-                      ? "order-7 col-span-3"
-                      : "order-6 col-span-6"
+                  className={`order-2 ${
+                    brochureFeatureEnabled ? "" : "col-span-3"
                   } sm:order-none vk-btn !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center`}
                   title="Terapkan watermark ke foto sampul, galeri, siteplan, foto unit, atau denah yang sudah terunggah"
                 >
                   <Stamp size={14} aria-hidden="true" />
-                  <span className="sm:hidden">Watermark Foto Lama</span>
-                  <span className="hidden sm:inline">Watermark</span>
+                  <span>Watermark</span>
                 </button>
               ) : null}
               <button
@@ -1283,8 +1284,8 @@ export default function DetailPerumahanPage() {
                 disabled={downloadingImages || !hasDownloadableImages}
                 className={`${
                   brochureFeatureEnabled
-                    ? "order-3"
-                    : "order-2 col-span-3"
+                    ? "order-7 col-span-3"
+                    : "order-6 col-span-6"
                 } sm:order-none vk-btn min-w-0 max-w-full overflow-hidden !gap-1 sm:!gap-1.5 !min-h-[30px] !px-1.5 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center`}
                 aria-label="Unduh semua gambar perumahan"
                 title={
@@ -1308,8 +1309,8 @@ export default function DetailPerumahanPage() {
                   </span>
                 ) : brochureFeatureEnabled ? (
                   <>
-                    <span className="truncate sm:hidden">Unduh</span>
-                    <span className="hidden sm:inline">Unduh Gambar</span>
+                    <span className="truncate sm:hidden xl:inline">Unduh Gambar</span>
+                    <span className="hidden sm:inline xl:hidden">Unduh</span>
                   </>
                 ) : (
                   <span className="truncate">Unduh Gambar</span>
@@ -1318,7 +1319,7 @@ export default function DetailPerumahanPage() {
               {brochureFeatureEnabled ? (
                 <Link
                   href={`/perumahan/${projectId}/brosur`}
-                  className="order-2 sm:order-none vk-btn !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center"
+                  className="order-3 sm:order-none vk-btn !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center"
                 >
                   <FileText size={14} aria-hidden="true" />
                   <span>Brosur</span>
@@ -1347,6 +1348,10 @@ export default function DetailPerumahanPage() {
                 <Clock size={14} aria-hidden="true" />
                 <span>Riwayat</span>
               </Link>
+              <span
+                className="hidden lg:inline-block h-4 w-px bg-[#E6E1D8] dark:bg-white/15 mx-0.5 shrink-0"
+                aria-hidden="true"
+              />
               <button
                 type="button"
                 onClick={() => {
@@ -1781,7 +1786,11 @@ export default function DetailPerumahanPage() {
         }}
         projectId={projectId}
         projectName={detail?.name ?? "Perumahan"}
-        hasMapsUrl={Boolean(detail?.mapsUrl)}
+        hasMapsUrl={Boolean(detail?.mapsUrl?.trim())}
+        onOpenEditProject={() => {
+          setShareOpen(false);
+          openEditModal();
+        }}
       />
 
       <ProjectImageDownloadModal
@@ -1897,6 +1906,8 @@ export default function DetailPerumahanPage() {
           </Link>
         </div>
       ) : null}
+
+      <WatermarkReminderModal {...watermarkReminder.modalProps} />
     </AppShell>
   );
 }
