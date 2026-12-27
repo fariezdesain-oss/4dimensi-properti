@@ -13,7 +13,7 @@ import {
 import { Camera, ImagePlus, Map as MapIcon, Plus, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { CameraCaptureModal } from "@/components/media/CameraCaptureModal";
-import { RevealCard, RevealSection } from "@/components/motion";
+import { RevealCard } from "@/components/motion";
 import {
   useWatermarkReminder,
   WatermarkReminderModal,
@@ -853,7 +853,7 @@ export default function PerumahanBaruPage() {
             )}
           </div>
 
-          <RevealSection>
+          <div>
             {saving ? (
               <div
                 className="bento-banner bento-banner--info"
@@ -872,7 +872,7 @@ export default function PerumahanBaruPage() {
                 <span>{errorMsg}</span>
               </div>
             ) : null}
-          </RevealSection>
+          </div>
         </RevealCard>
 
         <div className="bento-actionbar">

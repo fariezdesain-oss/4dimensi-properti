@@ -25,6 +25,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { ScrollReveal } from "@/components/motion";
 import { RetroactiveWatermarkPanel } from "@/components/settings/RetroactiveWatermarkPanel";
 import {
   useWatermarkReminder,
@@ -1165,7 +1166,8 @@ export default function DetailPerumahanPage() {
       }
     >
       {loading ? (
-        <section
+        <ScrollReveal
+          as="section"
           className="bento-tile bento-tile--soft mb-4"
           data-state="loading"
           role="status"
@@ -1174,11 +1176,12 @@ export default function DetailPerumahanPage() {
           <p className="bento-muted">
             Mengambil data perumahan dan daftar unit terbaru dari server...
           </p>
-        </section>
+        </ScrollReveal>
       ) : null}
 
       {errorMsg ? (
-        <section
+        <ScrollReveal
+          as="section"
           className="bento-tile bento-tile--warm mb-4"
           data-state="error"
           role="alert"
@@ -1197,7 +1200,7 @@ export default function DetailPerumahanPage() {
               Kembali ke Beranda
             </Link>
           </div>
-        </section>
+        </ScrollReveal>
       ) : null}
 
       {statusMsg ? (
@@ -1236,7 +1239,7 @@ export default function DetailPerumahanPage() {
 
       {detail && renderProjectPayload ? (
         <div className="flex flex-col gap-3 pb-14 lg:pb-6 min-w-0">
-          <div className="bento-tile !py-2 !px-3 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+          <ScrollReveal className="bento-tile !py-2 !px-3 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 lg:flex-col lg:items-start lg:gap-0.5 min-w-0">
               <span className="bento-badge bento-badge--ok !text-[11.5px] !py-0.5 !px-2 whitespace-nowrap">
                 Gaya {activeLayoutMeta.code} · {activeLayoutMeta.name}
@@ -1369,7 +1372,7 @@ export default function DetailPerumahanPage() {
                 <span>Hapus</span>
               </button>
             </div>
-          </div>
+          </ScrollReveal>
 
           <div
             className={`min-w-0 w-full max-w-full overflow-x-clip rounded-2xl border border-[#E6E3DC] dark:border-white/12 p-2.5 sm:p-4 shadow-[0_2px_10px_rgba(23,20,18,0.03)] transition-colors ${getPublicCanvasBgClass(
@@ -1378,6 +1381,7 @@ export default function DetailPerumahanPage() {
           >
             <PublicProjectRenderer
               project={renderProjectPayload}
+              enableEntranceMotion
               onOpenLightbox={(idx) => setLightboxIndex(idx)}
               onOpenPhotoUrl={openLightboxByUrl}
               onOpenSiteplan={() => setSiteplanPreviewOpen(true)}

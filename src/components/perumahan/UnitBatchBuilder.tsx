@@ -23,6 +23,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { CameraCaptureModal } from "@/components/media/CameraCaptureModal";
+import { ScrollReveal } from "@/components/motion";
 import { UnitMediaLightbox } from "@/components/perumahan/UnitMediaLightbox";
 import {
   useWatermarkReminder,
@@ -703,7 +704,7 @@ export function UnitBatchBuilder({
   return (
     <div className="flex flex-col gap-4 pb-44 lg:pb-24">
       {/* Bagian 1: Identitas Perumahan & Blok Bawaan Sesi */}
-      <section className="bento-tile flex flex-col gap-3">
+      <ScrollReveal as="section" className="bento-tile flex flex-col gap-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <h2 className="bento-tile-title">
@@ -843,12 +844,12 @@ export function UnitBatchBuilder({
             dari blok pertama (misal Blok A).
           </p>
         ) : null}
-      </section>
+      </ScrollReveal>
 
       {/* Bagian 2: Pustaka Foto Unit & Denah (Upload Sekali, Pilih Berulang) */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Pustaka Foto Unit */}
-        <div className="bento-tile flex flex-col gap-3 h-full">
+        <ScrollReveal className="bento-tile flex flex-col gap-3 h-full">
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5">
             <div className="min-w-0 flex-1">
               <h2 className="bento-tile-title">
@@ -945,10 +946,10 @@ export function UnitBatchBuilder({
               ))}
             </div>
           )}
-        </div>
+        </ScrollReveal>
 
         {/* Pustaka Denah */}
-        <div className="bento-tile flex flex-col gap-3 h-full">
+        <ScrollReveal className="bento-tile flex flex-col gap-3 h-full">
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5">
             <div className="min-w-0 flex-1">
               <h2 className="bento-tile-title">
@@ -1045,7 +1046,7 @@ export function UnitBatchBuilder({
               ))}
             </div>
           )}
-        </div>
+        </ScrollReveal>
       </section>
 
       {uploadStatusMsg ? (
@@ -1064,7 +1065,7 @@ export function UnitBatchBuilder({
 
       {/* Bagian 3: Antrean Input Unit 1-per-1 */}
       <section className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <ScrollReveal className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-serif text-[19px] font-bold">
               3. Daftar Unit Baru ({rows.length} Unit)
@@ -1095,7 +1096,7 @@ export function UnitBatchBuilder({
               <span>Tambah Unit</span>
             </button>
           </div>
-        </div>
+        </ScrollReveal>
 
         <div className="flex flex-col gap-3">
           {rows.map((row, idx) => {
@@ -1103,8 +1104,9 @@ export function UnitBatchBuilder({
             const unitCodeErr = mergedUnitCodeErrors[idx];
 
             return (
-              <article
+              <ScrollReveal
                 key={row.localId}
+                as="article"
                 className={`bento-tile flex flex-col gap-3 ${
                   typeErr || unitCodeErr ? "!border-[#B91C1C]" : ""
                 }`}
@@ -1402,7 +1404,7 @@ export function UnitBatchBuilder({
                     )}
                   </div>
                 </div>
-              </article>
+              </ScrollReveal>
             );
           })}
         </div>

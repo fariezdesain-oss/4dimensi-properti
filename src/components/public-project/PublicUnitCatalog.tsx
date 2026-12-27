@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { getStaggerDelay, PublicScrollReveal } from "@/components/motion";
+import { PublicScrollReveal } from "@/components/motion";
 import {
   UnitCatalogCard,
   getUnitCatalogGridClass,
@@ -140,66 +140,68 @@ export function PublicUnitCatalog({
 
   return (
     <section id={sectionId} className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h2 className={headingClass}>{headingLabel}</h2>
-          <p className="text-[13px] text-[#575049] dark:text-[#B5AEA3] mt-0.5">
-            {units.length === 0
-              ? "Belum ada tipe unit yang dipublikasikan."
-              : `${totalAvailable} tersedia dari ${totalUnits} unit${
-                  blockGroups.length > 1 ? ` · ${blockGroups.length} blok` : ""
-                }`}
-          </p>
+      <PublicScrollReveal className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 className={headingClass}>{headingLabel}</h2>
+            <p className="text-[13px] text-[#575049] dark:text-[#B5AEA3] mt-0.5">
+              {units.length === 0
+                ? "Belum ada tipe unit yang dipublikasikan."
+                : `${totalAvailable} tersedia dari ${totalUnits} unit${
+                    blockGroups.length > 1 ? ` · ${blockGroups.length} blok` : ""
+                  }`}
+            </p>
+          </div>
+
+          {showControls ? (
+            <div className="flex items-center gap-2">
+              <label htmlFor="pub-unit-sort" className="sr-only">
+                Urutkan unit
+              </label>
+              <select
+                id="pub-unit-sort"
+                className="bento-select !w-auto !min-h-[34px] !py-1 !text-[12.5px]"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as UnitCatalogSortKey)}
+              >
+                {UNIT_CATALOG_SORT_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
         </div>
 
         {showControls ? (
-          <div className="flex items-center gap-2">
-            <label htmlFor="pub-unit-sort" className="sr-only">
-              Urutkan unit
-            </label>
-            <select
-              id="pub-unit-sort"
-              className="bento-select !w-auto !min-h-[34px] !py-1 !text-[12.5px]"
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as UnitCatalogSortKey)}
-            >
-              {UNIT_CATALOG_SORT_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+          <div
+            className="flex flex-wrap gap-1.5"
+            role="group"
+            aria-label="Filter tipe unit"
+          >
+            {filterChoices.map((choice) => {
+              const active = filter === choice.id;
+              return (
+                <button
+                  key={choice.id}
+                  type="button"
+                  onClick={() => setFilter(choice.id)}
+                  className={`bento-chip dp-pub-motion-btn !min-h-[32px] !px-3 !text-[12px] ${
+                    active ? "!font-semibold" : ""
+                  }`}
+                  aria-pressed={active}
+                >
+                  {choice.label}
+                </button>
+              );
+            })}
           </div>
         ) : null}
-      </div>
-
-      {showControls ? (
-        <div
-          className="flex flex-wrap gap-1.5"
-          role="group"
-          aria-label="Filter tipe unit"
-        >
-          {filterChoices.map((choice) => {
-            const active = filter === choice.id;
-            return (
-              <button
-                key={choice.id}
-                type="button"
-                onClick={() => setFilter(choice.id)}
-                className={`bento-chip dp-pub-motion-btn !min-h-[32px] !px-3 !text-[12px] ${
-                  active ? "!font-semibold" : ""
-                }`}
-                aria-pressed={active}
-              >
-                {choice.label}
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
+      </PublicScrollReveal>
 
       {units.length === 0 ? null : visibleUnits.length === 0 ? (
-        <div className="rounded-2xl border border-[#E6E3DC] dark:border-white/12 bg-white dark:bg-[#1A1815] p-5 flex flex-col gap-3">
+        <PublicScrollReveal className="rounded-2xl border border-[#E6E3DC] dark:border-white/12 bg-white dark:bg-[#1A1815] p-5 flex flex-col gap-3">
           <p className="text-[14px] text-[#575049] dark:text-[#B5AEA3]">
             Tidak ada unit yang cocok dengan filter ini.
           </p>
@@ -212,7 +214,7 @@ export function PublicUnitCatalog({
               Tampilkan Semua Unit
             </button>
           </div>
-        </div>
+        </PublicScrollReveal>
       ) : (
         <div className="flex flex-col gap-6">
           {blockGroups.map((group, gIdx, arr) => {
@@ -232,18 +234,18 @@ export function PublicUnitCatalog({
                 }`}
               >
                 {showGroupHeader ? (
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <PublicScrollReveal className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-semibold text-[13.5px] text-[#171412] dark:text-[#F5F2EC]">
                       {group.label ?? "Tanpa Blok"}
                     </span>
                     <span className="bento-muted !text-[12px]">
                       {group.totalAvailable} tersedia dari {group.totalUnits} unit
                     </span>
-                  </div>
+                  </PublicScrollReveal>
                 ) : null}
 
                 <div className={gridClassName}>
-                  {group.units.map((unit, uIdx) => {
+                  {group.units.map((unit) => {
                     const unitTitle = formatPublicUnitTitle(
                       unit.blockName,
                       unit.typeName,
@@ -318,8 +320,6 @@ export function PublicUnitCatalog({
                     return (
                       <PublicScrollReveal
                         key={unit.id}
-                        delay={getStaggerDelay(uIdx, mode === "wide" ? 2 : 1, 0.05)}
-                        duration={0.45}
                         className="h-full"
                       >
                         <UnitCatalogCard

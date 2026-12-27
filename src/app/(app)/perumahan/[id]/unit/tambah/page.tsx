@@ -3,6 +3,7 @@
 import { useParams, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
+import { ScrollReveal } from "@/components/motion";
 import {
   UnitBatchBuilder,
   type BatchProjectOption,
@@ -80,14 +81,14 @@ export default function TambahUnitPerumahanPage() {
       hideMobileNav
     >
       {loading ? (
-        <div className="bento-tile" role="status">
+        <ScrollReveal className="bento-tile" role="status">
           <h2 className="bento-tile-title">Menyiapkan Form Tambah Unit</h2>
           <p className="bento-muted">
             Memuat identitas perumahan serta pustaka foto dan denah...
           </p>
-        </div>
+        </ScrollReveal>
       ) : errorMsg || !project ? (
-        <div className="bento-tile" role="alert">
+        <ScrollReveal className="bento-tile" role="alert">
           <h2 className="bento-tile-title">Gagal Memuat Perumahan</h2>
           <p className="bento-muted">
             {errorMsg ?? "Perumahan tidak ditemukan."}
@@ -101,7 +102,7 @@ export default function TambahUnitPerumahanPage() {
               Coba Lagi
             </button>
           </div>
-        </div>
+        </ScrollReveal>
       ) : (
         <UnitBatchBuilder
           fixedProject={project}

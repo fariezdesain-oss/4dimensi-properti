@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
+import { ScrollReveal } from "@/components/motion";
 import {
   UnitBatchBuilder,
   type BatchProjectOption,
@@ -56,14 +57,14 @@ export default function TambahUnitGlobalPage() {
       hideMobileNav
     >
       {loading ? (
-        <div className="bento-tile" role="status">
+        <ScrollReveal className="bento-tile" role="status">
           <h2 className="bento-tile-title">Memuat Daftar Perumahan</h2>
           <p className="bento-muted">
             Menyiapkan daftar perumahan untuk penambahan unit...
           </p>
-        </div>
+        </ScrollReveal>
       ) : errorMsg ? (
-        <div className="bento-tile" role="alert">
+        <ScrollReveal className="bento-tile" role="alert">
           <h2 className="bento-tile-title">Gagal Memuat Perumahan</h2>
           <p className="bento-muted">{errorMsg}</p>
           <div>
@@ -75,9 +76,9 @@ export default function TambahUnitGlobalPage() {
               Coba Lagi
             </button>
           </div>
-        </div>
+        </ScrollReveal>
       ) : projects.length === 0 ? (
-        <div className="bento-tile">
+        <ScrollReveal className="bento-tile">
           <h2 className="bento-tile-title">Belum Ada Perumahan</h2>
           <p className="bento-muted">
             Tambahkan data perumahan terlebih dahulu sebelum mengisi unit.
@@ -87,7 +88,7 @@ export default function TambahUnitGlobalPage() {
               Tambah Perumahan
             </Link>
           </div>
-        </div>
+        </ScrollReveal>
       ) : (
         <UnitBatchBuilder
           projects={projects}

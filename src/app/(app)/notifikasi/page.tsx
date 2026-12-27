@@ -871,7 +871,7 @@ function NotifikasiPageContent() {
               className="bento-grid"
               refreshKey={`${filter}:${datePreset}:${dateFrom}:${dateTo}`}
             >
-              {unreadCards.map((item) => {
+              {unreadCards.map((item, idx) => {
                 const isLowStock = item.type === "low_stock";
                 const meta = getNotificationMeta(item.type);
                 const targetHref = resolveNotificationHref(item);
@@ -893,6 +893,8 @@ function NotifikasiPageContent() {
                     }`}
                   >
                   <RevealCard
+                    staggerIndex={idx}
+                    staggerColumns={2}
                     className={`bento-tile vk-card h-full !p-3.5 sm:!p-4 ${
                       isLowStock ? "bento-tile--warm" : ""
                     }`}

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Clock, ShieldOff, XCircle } from "lucide-react";
 import { PendingApprovalActions } from "@/components/auth/PendingApprovalActions";
 import { BrandLogo } from "@/components/brand/BrandLogo";
+import { ScrollReveal } from "@/components/motion";
 import { db } from "@/db";
 import { user } from "@/db/schema";
 import {
@@ -73,7 +74,7 @@ export default async function MenungguPersetujuanPage() {
   return (
     <div className="bento-auth">
       <div className="w-full max-w-lg">
-        <section className="bento-tile flex flex-col gap-4">
+        <ScrollReveal as="section" className="bento-tile flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <BrandLogo size={30} />
             <span className={content.badgeClass}>
@@ -103,7 +104,7 @@ export default async function MenungguPersetujuanPage() {
           </div>
 
           <PendingApprovalActions status={status} adminLabel={adminLabel} />
-        </section>
+        </ScrollReveal>
       </div>
     </div>
   );

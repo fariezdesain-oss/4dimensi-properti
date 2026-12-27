@@ -1,7 +1,18 @@
 "use client";
 
-import { createContext, useContext, type CSSProperties, type ReactNode } from "react";
-import { motion, useReducedMotion, type Variants } from "motion/react";
+import {
+  createContext,
+  useContext,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+import { type Variants } from "motion/react";
+import {
+  SCROLL_REVEAL_DURATION,
+  SCROLL_REVEAL_EASE,
+  SCROLL_REVEAL_Y,
+  ScrollReveal,
+} from "./ScrollReveal";
 
 export const StaggerContext = createContext(false);
 
@@ -16,13 +27,13 @@ export const staggerContainerVariants: Variants = {
 };
 
 export const staggerItemVariants: Variants = {
-  hidden: { opacity: 0, y: 14 },
+  hidden: { opacity: 0, y: SCROLL_REVEAL_Y },
   visible: {
     opacity: 1,
     y: 0,
     transition: {
-      duration: 0.34,
-      ease: [0.22, 1, 0.36, 1],
+      duration: SCROLL_REVEAL_DURATION,
+      ease: SCROLL_REVEAL_EASE,
     },
   },
 };
@@ -42,36 +53,11 @@ export function StaggerGroup({
   className?: string;
   style?: CSSProperties;
 }) {
-  const reduced = useReducedMotion();
-
-  if (reduced) {
-    const Tag = as;
-    return (
-      <Tag className={className} style={style}>
-        {children}
-      </Tag>
-    );
-  }
-
-  const MotionTag =
-    as === "section"
-      ? motion.section
-      : as === "main"
-        ? motion.main
-        : motion.div;
-
+  const Tag = as;
   return (
-    <StaggerContext.Provider value={true}>
-      <MotionTag
-        className={className}
-        style={style}
-        variants={staggerContainerVariants}
-        initial="hidden"
-        animate="visible"
-      >
-        {children}
-      </MotionTag>
-    </StaggerContext.Provider>
+    <Tag className={className} style={style}>
+      {children}
+    </Tag>
   );
 }
 
@@ -84,23 +70,9 @@ export function StaggerItem({
   className?: string;
   style?: CSSProperties;
 }) {
-  const reduced = useReducedMotion();
-
-  if (reduced) {
-    return (
-      <div className={className} style={style}>
-        {children}
-      </div>
-    );
-  }
-
   return (
-    <motion.div
-      className={className}
-      style={style}
-      variants={staggerItemVariants}
-    >
+    <ScrollReveal className={className} style={style}>
       {children}
-    </motion.div>
+    </ScrollReveal>
   );
 }

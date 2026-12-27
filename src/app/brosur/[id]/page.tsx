@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Copy, Download, Printer, RefreshCw, Share2 } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { BrochureCanvas } from "@/components/brochure/BrochureCanvas";
+import { ScrollReveal } from "@/components/motion";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { exportBrochureElementToPng } from "@/lib/brochure/export-png";
 import { formatHousingType } from "@/lib/format";
@@ -269,7 +270,7 @@ export default function PublicBrosurPage() {
 
       <main className="bento-main !pb-10">
         {project ? (
-          <div className="grid grid-cols-2 gap-2 w-full mb-3 no-print lg:hidden">
+          <ScrollReveal className="grid grid-cols-2 gap-2 w-full mb-3 no-print lg:hidden">
             <button
               type="button"
               onClick={handleCopyLink}
@@ -303,7 +304,7 @@ export default function PublicBrosurPage() {
               <Printer size={15} aria-hidden="true" />
               <span>Cetak PDF</span>
             </button>
-          </div>
+          </ScrollReveal>
         ) : null}
 
         {shareMsg ? (
@@ -313,18 +314,20 @@ export default function PublicBrosurPage() {
         ) : null}
 
         {loading ? (
-          <section
+          <ScrollReveal
+            as="section"
             className="bento-tile bento-tile--soft"
             data-state="loading"
-            aria-busy="true"
+            aria-busy={true}
           >
             <h2 className="bento-tile-title">Menyiapkan Brosur</h2>
             <p className="bento-muted">
               Memuat foto resolusi penuh dan daftar harga terbaru...
             </p>
-          </section>
+          </ScrollReveal>
         ) : errorMsg || !project ? (
-          <section
+          <ScrollReveal
+            as="section"
             className="bento-tile bento-tile--warm"
             data-state="error"
             role="alert"
@@ -345,13 +348,15 @@ export default function PublicBrosurPage() {
                 </button>
               ) : null}
             </div>
-          </section>
+          </ScrollReveal>
         ) : (
-          <BrochureCanvas
-            project={project}
-            brochure={project.brochure}
-            canvasRef={canvasRef}
-          />
+          <ScrollReveal>
+            <BrochureCanvas
+              project={project}
+              brochure={project.brochure}
+              canvasRef={canvasRef}
+            />
+          </ScrollReveal>
         )}
       </main>
     </div>

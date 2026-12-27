@@ -37,6 +37,7 @@ export interface UnitCatalogCardProps {
   onOpenPhoto?: (url: string) => void;
   actions?: ReactNode;
   animate?: boolean;
+  staggerIndex?: number;
 }
 
 export function formatUnitCardTitle(
@@ -69,6 +70,7 @@ export function UnitCatalogCard({
   onOpenPhoto,
   actions,
   animate = false,
+  staggerIndex = 0,
 }: UnitCatalogCardProps) {
   const isOut = unit.unitsAvailable <= 0;
   const isSingle = unit.unitsTotal === 1;
@@ -322,6 +324,7 @@ export function UnitCatalogCard({
     return (
       <RevealCard
         className={cardClassName}
+        staggerIndex={staggerIndex}
         hoverY={isExpandableNote ? 0 : -2}
         hoverScale={isExpandableNote ? 1 : 1.005}
         spotlight

@@ -2286,6 +2286,11 @@ html[data-theme="dark"] .dp-pub-btn--outline-green:hover:not(:disabled) {
 }
 
 @media print {
+  [data-vk-scroll-reveal],
+  [data-vk-motion] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
   :root,
   html[data-theme="dark"] {
     --vk-color-bg: #FFFFFF;

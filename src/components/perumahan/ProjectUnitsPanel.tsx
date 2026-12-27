@@ -9,7 +9,7 @@ import {
   RotateCcw,
   Trash2,
 } from "lucide-react";
-import { RevealCard } from "@/components/motion";
+import { RevealCard, ScrollReveal } from "@/components/motion";
 import {
   UnitCatalogCard,
   getUnitCatalogGridClass,
@@ -481,73 +481,75 @@ export function ProjectUnitsPanel({
 
     return (
       <section id="daftar-unit" className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-end justify-between gap-2.5">
-          <div>
-            <h2 className={headingClass}>{headingLabel}</h2>
-            <p className="text-[13px] text-[#575049] dark:text-[#B5AEA3] mt-0.5">
-              {units.length === 0
-                ? "Belum ada unit perum yang dicatat."
-                : `${totalAvailable} tersedia dari ${totalUnits} unit${
-                    blockGroups.length > 1 ? ` · ${blockGroups.length} blok` : ""
-                  }`}
-            </p>
+        <ScrollReveal className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-end justify-between gap-2.5">
+            <div>
+              <h2 className={headingClass}>{headingLabel}</h2>
+              <p className="text-[13px] text-[#575049] dark:text-[#B5AEA3] mt-0.5">
+                {units.length === 0
+                  ? "Belum ada unit perum yang dicatat."
+                  : `${totalAvailable} tersedia dari ${totalUnits} unit${
+                      blockGroups.length > 1 ? ` · ${blockGroups.length} blok` : ""
+                    }`}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {showControls ? (
+                <>
+                  <label htmlFor="internal-unit-sort" className="sr-only">
+                    Urutkan unit
+                  </label>
+                  <select
+                    id="internal-unit-sort"
+                    className="bento-select !w-auto !min-h-[34px] !py-1 !text-[12.5px]"
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value as UnitCatalogSortKey)}
+                  >
+                    {UNIT_CATALOG_SORT_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              ) : null}
+
+              <Link
+                href={addUnitHref}
+                className="dp-pub-btn dp-pub-btn--primary dp-pub-btn--sm"
+              >
+                <Plus aria-hidden="true" />
+                <span>Tambah Unit</span>
+              </Link>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {showControls ? (
-              <>
-                <label htmlFor="internal-unit-sort" className="sr-only">
-                  Urutkan unit
-                </label>
-                <select
-                  id="internal-unit-sort"
-                  className="bento-select !w-auto !min-h-[34px] !py-1 !text-[12.5px]"
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as UnitCatalogSortKey)}
-                >
-                  {UNIT_CATALOG_SORT_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </>
-            ) : null}
-
-            <Link
-              href={addUnitHref}
-              className="dp-pub-btn dp-pub-btn--primary dp-pub-btn--sm"
+          {showControls ? (
+            <div
+              className="flex flex-wrap gap-1.5"
+              role="group"
+              aria-label="Filter tipe unit"
             >
-              <Plus aria-hidden="true" />
-              <span>Tambah Unit</span>
-            </Link>
-          </div>
-        </div>
-
-        {showControls ? (
-          <div
-            className="flex flex-wrap gap-1.5"
-            role="group"
-            aria-label="Filter tipe unit"
-          >
-            {filterChoices.map((choice) => {
-              const active = filter === choice.id;
-              return (
-                <button
-                  key={choice.id}
-                  type="button"
-                  onClick={() => setFilter(choice.id)}
-                  className={`bento-chip !min-h-[32px] !px-3 !text-[12px] ${
-                    active ? "!font-semibold" : ""
-                  }`}
-                  aria-pressed={active}
-                >
-                  {choice.label}
-                </button>
-              );
-            })}
-          </div>
-        ) : null}
+              {filterChoices.map((choice) => {
+                const active = filter === choice.id;
+                return (
+                  <button
+                    key={choice.id}
+                    type="button"
+                    onClick={() => setFilter(choice.id)}
+                    className={`bento-chip !min-h-[32px] !px-3 !text-[12px] ${
+                      active ? "!font-semibold" : ""
+                    }`}
+                    aria-pressed={active}
+                  >
+                    {choice.label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+        </ScrollReveal>
 
         {successMsg ? (
           <div
@@ -572,7 +574,7 @@ export function ProjectUnitsPanel({
         ) : null}
 
         {units.length === 0 ? (
-          <div
+          <ScrollReveal
             className="rounded-2xl border border-[#E6E3DC] dark:border-white/12 bg-white dark:bg-[#1A1815] p-5 flex flex-col gap-3"
             data-state="empty"
           >
@@ -588,9 +590,9 @@ export function ProjectUnitsPanel({
                 <span>Tambah Unit Pertama</span>
               </Link>
             </div>
-          </div>
+          </ScrollReveal>
         ) : visibleUnits.length === 0 ? (
-          <div className="rounded-2xl border border-[#E6E3DC] dark:border-white/12 bg-white dark:bg-[#1A1815] p-4 flex flex-col gap-2.5">
+          <ScrollReveal className="rounded-2xl border border-[#E6E3DC] dark:border-white/12 bg-white dark:bg-[#1A1815] p-4 flex flex-col gap-2.5">
             <p className="text-[13.5px] text-[#575049] dark:text-[#B5AEA3]">
               Tidak ada unit yang cocok dengan filter ini.
             </p>
@@ -603,7 +605,7 @@ export function ProjectUnitsPanel({
                 Tampilkan Semua Unit
               </button>
             </div>
-          </div>
+          </ScrollReveal>
         ) : (
           <div className="flex flex-col gap-6">
             {groupUnitsByBlock(visibleUnits).map((group, gIdx, arr) => {
@@ -622,24 +624,28 @@ export function ProjectUnitsPanel({
                   }`}
                 >
                   {showGroupHeader ? (
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                    <ScrollReveal className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-semibold text-[13.5px] text-[#171412] dark:text-[#F5F2EC]">
                         {group.label ?? "Tanpa Blok"}
                       </span>
                       <span className="bento-muted !text-[12px]">
                         {group.totalAvailable} tersedia dari {group.totalUnits} unit
                       </span>
-                    </div>
+                    </ScrollReveal>
                   ) : null}
                   <div className={groupGridClass}>
                     {group.units.map((unit) => (
-                      <UnitCatalogCard
+                      <ScrollReveal
                         key={unit.id}
-                        unit={unit}
-                        projectName={projectName}
-                        onOpenPhoto={() => openUnitMedia(unit, "unit_photo")}
-                        actions={renderUnitActions(unit)}
-                      />
+                        className="h-full"
+                      >
+                        <UnitCatalogCard
+                          unit={unit}
+                          projectName={projectName}
+                          onOpenPhoto={() => openUnitMedia(unit, "unit_photo")}
+                          actions={renderUnitActions(unit)}
+                        />
+                      </ScrollReveal>
                     ))}
                   </div>
                 </div>
@@ -730,17 +736,17 @@ export function ProjectUnitsPanel({
                 }`}
               >
                 {showGroupHeader ? (
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <ScrollReveal className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-semibold text-[14px]">
                       {group.label ?? "Tanpa Blok"}
                     </span>
                     <span className="bento-muted !text-[12px]">
                       {group.totalAvailable} tersedia dari {group.totalUnits} unit
                     </span>
-                  </div>
+                  </ScrollReveal>
                 ) : null}
                 <div className="dp-catalog-grid">
-                  {group.units.map((unit) => (
+                  {group.units.map((unit, uIdx) => (
                     <UnitCatalogCard
                       key={unit.id}
                       unit={unit}
@@ -748,6 +754,7 @@ export function ProjectUnitsPanel({
                       onOpenPhoto={() => openUnitMedia(unit, "unit_photo")}
                       actions={renderUnitActions(unit)}
                       animate
+                      staggerIndex={uIdx}
                     />
                   ))}
                 </div>

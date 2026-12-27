@@ -2,8 +2,7 @@
 
 import { useEffect, type ReactNode } from "react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { motion, useReducedMotion } from "motion/react";
-import { StaggerContext, staggerContainerVariants } from "./StaggerGroup";
+import { useReducedMotion } from "motion/react";
 
 export function RevealSection({
   children,
@@ -22,20 +21,5 @@ export function RevealSection({
     return () => cancelAnimationFrame(id);
   }, [reduced, refreshKey]);
 
-  if (reduced) {
-    return <section className={className}>{children}</section>;
-  }
-
-  return (
-    <StaggerContext.Provider value={true}>
-      <motion.section
-        className={className}
-        variants={staggerContainerVariants}
-        initial="hidden"
-        animate="visible"
-      >
-        {children}
-      </motion.section>
-    </StaggerContext.Provider>
-  );
+  return <section className={className}>{children}</section>;
 }

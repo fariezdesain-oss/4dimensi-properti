@@ -14,7 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import { BrandLogo, BrandLogoMark } from "@/components/brand/BrandLogo";
-import { SplitWordsHeading } from "@/components/motion";
+import { ScrollReveal, SplitWordsHeading } from "@/components/motion";
 import { useNotificationUnreadCount } from "@/components/pwa/NotificationRealtimeBridge";
 import { OfflineBanner } from "@/components/pwa/OfflineBanner";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
@@ -194,12 +194,12 @@ export function AppShell({
 
       <main className={`bento-main${hasMobileFab ? " bento-main--with-fab" : ""}`}>
         {subtitle || (actions && !hideMobileActions) ? (
-          <div className="no-print lg:hidden">
+          <ScrollReveal className="no-print lg:hidden">
             {subtitle ? <p className="bento-mobile-sub">{subtitle}</p> : null}
             {actions && !hideMobileActions ? (
               <div className="bento-page-actions">{actions}</div>
             ) : null}
-          </div>
+          </ScrollReveal>
         ) : null}
         {children}
       </main>

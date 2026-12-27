@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { BrochureCanvas } from "@/components/brochure/BrochureCanvas";
+import { ScrollReveal } from "@/components/motion";
 import { TEMPLATE_REGISTRY } from "@/components/brochure/templates/registry";
 import { resolveBrochureLogoUrl } from "@/components/brochure/templates/shared";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
@@ -335,7 +336,7 @@ export function BrochureStudio({
       />
 
       {/* Mobile Mode Switcher */}
-      <div className="no-print mb-3 grid grid-cols-2 gap-2 lg:hidden">
+      <ScrollReveal className="no-print mb-3 grid grid-cols-2 gap-2 lg:hidden">
         <button
           type="button"
           onClick={() => setMobilePane("editor")}
@@ -354,11 +355,12 @@ export function BrochureStudio({
           <LayoutTemplate aria-hidden="true" />
           <span>Pratinjau</span>
         </button>
-      </div>
+      </ScrollReveal>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
         {/* Panel Editor Kiri */}
-        <section
+        <ScrollReveal
+          as="section"
           aria-label="Pengaturan Studio Brosur"
           className={`no-print bento-tile lg:col-span-5 ${
             mobilePane === "preview" ? "hidden lg:flex" : "flex"
@@ -1883,7 +1885,7 @@ export function BrochureStudio({
               <span>{exportingPng ? "Mengekspor..." : "Unduh PNG HD"}</span>
             </button>
           </div>
-        </section>
+        </ScrollReveal>
 
         {/* Panel Live Preview Kanan */}
         <section
@@ -1893,11 +1895,13 @@ export function BrochureStudio({
           }`}
         >
           <div className="lg:sticky lg:top-[60px]">
-            <BrochureCanvas
-              project={project}
-              brochure={brochure}
-              canvasRef={canvasRef}
-            />
+            <ScrollReveal>
+              <BrochureCanvas
+                project={project}
+                brochure={brochure}
+                canvasRef={canvasRef}
+              />
+            </ScrollReveal>
           </div>
         </section>
       </div>

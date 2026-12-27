@@ -15,6 +15,27 @@ export {
   staggerItemVariants,
 } from "./StaggerGroup";
 export {
+  SCROLL_REVEAL_EASE,
+  SCROLL_REVEAL_Y,
+  SCROLL_REVEAL_SCALE,
+  SCROLL_REVEAL_DURATION,
+  SCROLL_REVEAL_HERO_DURATION,
+  SCROLL_REVEAL_STEP,
+  SCROLL_REVEAL_MAX_DELAY,
+  SCROLL_REVEAL_VIEWPORT,
+  MotionScope,
+  useMotionEnabled,
+  ScrollReveal,
+  resolveScrollRevealMotion,
+  getStaggerDelay,
+} from "./ScrollReveal";
+export {
+  COUNT_UP_INITIAL_DELAY_MS,
+  CountUpNumber,
+  interpolateCountUpValue,
+  resolveCountUpDurationMs,
+} from "./CountUpNumber";
+export {
   PUBLIC_MOTION_EASE,
   PUBLIC_MOTION_Y,
   PUBLIC_HERO_DURATION,
@@ -24,5 +45,4 @@ export {
   PublicHeroStagger,
   PublicHeroItem,
   PublicScrollReveal,
-  getStaggerDelay,
 } from "./PublicReveal";

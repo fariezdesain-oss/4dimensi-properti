@@ -1,21 +1,28 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
-import { motion, useReducedMotion } from "motion/react";
-import { staggerItemVariants, useInsideStagger } from "./StaggerGroup";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { motion } from "motion/react";
+import {
+  resolveScrollRevealMotion,
+  SCROLL_REVEAL_DURATION,
+  SCROLL_REVEAL_SCALE,
+  SCROLL_REVEAL_Y,
+  ScrollRevealAncestorContext,
+  useScrollRevealState,
+} from "./ScrollReveal";
 
 export function RevealCard({
   children,
   className,
-  enterY = 14,
-  enterScale = 0.99,
-  duration = 0.34,
-  staggerIndex = 0,
+  enterY = SCROLL_REVEAL_Y,
+  enterScale = SCROLL_REVEAL_SCALE,
+  duration = SCROLL_REVEAL_DURATION,
+  immediate = false,
   hoverY = -2,
   hoverX = 0,
   hoverScale = 1.005,
   spotlight = true,
-  ...rest
+  "data-state": dataState,
 }: {
   children: ReactNode;
   className?: string;
@@ -23,14 +30,19 @@ export function RevealCard({
   enterScale?: number;
   duration?: number;
   staggerIndex?: number;
+  staggerColumns?: number;
+  immediate?: boolean;
   hoverY?: number;
   hoverX?: number;
   hoverScale?: number;
   spotlight?: boolean;
   "data-state"?: string;
 }) {
-  const reduced = useReducedMotion();
-  const insideStagger = useInsideStagger();
+  const ref = useRef<HTMLDivElement | null>(null);
+  const { shouldAnimate, revealed, queueDelay, reduced } = useScrollRevealState({
+    ref,
+    immediate,
+  });
   const [canHover, setCanHover] = useState(false);
 
   useEffect(() => {
@@ -41,54 +53,35 @@ export function RevealCard({
     return () => mq.removeEventListener("change", update);
   }, []);
 
-  if (reduced) {
-    return (
-      <div
-        className={className}
-        data-vk-motion="card"
-        data-vk-spotlight={spotlight ? "" : undefined}
-        {...rest}
-      >
-        {children}
-      </div>
-    );
-  }
-
-  if (insideStagger) {
-    return (
-      <motion.div
-        className={className}
-        data-vk-motion="card"
-        data-vk-spotlight={spotlight ? "" : undefined}
-        variants={staggerItemVariants}
-        whileHover={
-          canHover ? { y: hoverY, x: hoverX, scale: hoverScale } : undefined
-        }
-        {...rest}
-      >
-        {children}
-      </motion.div>
-    );
-  }
+  const motionProps = resolveScrollRevealMotion({
+    shouldAnimate,
+    revealed,
+    y: enterY,
+    scale: enterScale,
+    duration,
+    delay: queueDelay,
+  });
 
   return (
     <motion.div
+      ref={ref}
       className={className}
       data-vk-motion="card"
+      data-vk-scroll-reveal=""
       data-vk-spotlight={spotlight ? "" : undefined}
-      initial={{ opacity: 0, y: enterY, scale: enterScale }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{
-        duration,
-        delay: staggerIndex * 0.055,
-        ease: [0.22, 1, 0.36, 1],
-      }}
+      data-state={dataState}
+      initial={motionProps.initial}
+      animate={motionProps.animate}
+      transition={motionProps.transition}
       whileHover={
-        canHover ? { y: hoverY, x: hoverX, scale: hoverScale } : undefined
+        canHover && reduced !== true
+          ? { y: hoverY, x: hoverX, scale: hoverScale }
+          : undefined
       }
-      {...rest}
     >
-      {children}
+      <ScrollRevealAncestorContext.Provider value={true}>
+        {children}
+      </ScrollRevealAncestorContext.Provider>
     </motion.div>
   );
 }

@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { ProjectPaymentMethods } from "@/components/public-project/ProjectPaymentMethods";
 import {
+  CountUpNumber,
   PublicHeroItem,
   PublicHeroStagger,
   PublicMotionScope,
@@ -341,7 +342,7 @@ export function PublicProjectRenderer({
 
               {/* Kartu Kontak Sales putih minimalis TANPA mengulang harga (Persis Ref B) */}
               <div className="min-w-0 lg:col-span-4 flex flex-col gap-3.5 lg:sticky lg:top-20">
-                <PublicScrollReveal delay={0.06}>
+                <PublicScrollReveal>
                   <aside className="rounded-2xl border border-[#E6E3DC] dark:border-white/12 bg-white dark:bg-[#1A1815] p-5 shadow-[0_6px_24px_rgba(23,20,18,0.05)] flex flex-col gap-4">
                   {project.salesContact ? (
                     <div className="flex items-center gap-3">
@@ -399,7 +400,7 @@ export function PublicProjectRenderer({
                 </PublicScrollReveal>
 
                 {project.siteplanUrl ? (
-                  <PublicScrollReveal delay={0.1}>
+                  <PublicScrollReveal>
                     <SiteplanMiniCard
                       siteplanUrl={project.siteplanUrl}
                       siteplanThumbnailUrl={project.siteplanThumbnailUrl}
@@ -470,7 +471,7 @@ export function PublicProjectRenderer({
                       </span>
                     </div>
                     <span className="rounded-full border border-[#D5D1C8] dark:border-white/20 px-3 py-1 text-[12px] font-semibold">
-                      {stats.totalAvailable} / {stats.totalUnits} Unit Tersedia
+                      <CountUpNumber value={stats.totalAvailable} /> / <CountUpNumber value={stats.totalUnits} /> Unit Tersedia
                     </span>
                   </div>
 
@@ -587,7 +588,7 @@ export function PublicProjectRenderer({
                 </PublicScrollReveal>
 
                 {project.siteplanUrl ? (
-                  <PublicScrollReveal delay={0.08} className="lg:col-span-4">
+                  <PublicScrollReveal className="lg:col-span-4">
                     <SiteplanMiniCard
                       siteplanUrl={project.siteplanUrl}
                       siteplanThumbnailUrl={project.siteplanThumbnailUrl}
@@ -665,7 +666,7 @@ export function PublicProjectRenderer({
                       Stok Tersedia
                     </span>
                     <span className="bento-num font-bold text-[13.5px] sm:text-[14.5px] xl:text-[17px] leading-tight whitespace-nowrap mt-0.5 block text-[#171412] dark:text-[#F5F2EC]">
-                      {stats.totalAvailable} / {stats.totalUnits} Unit
+                      <CountUpNumber value={stats.totalAvailable} /> / <CountUpNumber value={stats.totalUnits} /> Unit
                     </span>
                   </div>
                 </div>
@@ -732,7 +733,7 @@ export function PublicProjectRenderer({
 
             {/* Row 2: 3-Column Equal Bento Strip (Persis Ref D) */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <PublicScrollReveal delay={0} className="rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-white dark:bg-[#1A1815] px-4 py-3 shadow-[0_2px_10px_rgba(23,20,18,0.03)]">
+              <PublicScrollReveal className="rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-white dark:bg-[#1A1815] px-4 py-3 shadow-[0_2px_10px_rgba(23,20,18,0.03)]">
                 <ProjectPaymentMethods
                   layoutId="architectural_bento"
                   methods={stats.uniqueMethods}
@@ -741,7 +742,7 @@ export function PublicProjectRenderer({
                 />
               </PublicScrollReveal>
 
-              <PublicScrollReveal delay={0.06} className="rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-white dark:bg-[#1A1815] px-4 py-3 shadow-[0_2px_10px_rgba(23,20,18,0.03)] flex flex-col gap-1.5">
+              <PublicScrollReveal className="rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-white dark:bg-[#1A1815] px-4 py-3 shadow-[0_2px_10px_rgba(23,20,18,0.03)] flex flex-col gap-1.5">
                 <span className="font-semibold text-[13.5px]">
                   Lokasi &amp; Akses
                 </span>
@@ -779,7 +780,7 @@ export function PublicProjectRenderer({
                 ) : null}
               </PublicScrollReveal>
 
-              <PublicScrollReveal delay={0.12} className="rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-white dark:bg-[#1A1815] px-4 py-3 shadow-[0_2px_10px_rgba(23,20,18,0.03)] flex items-center justify-between gap-3">
+              <PublicScrollReveal className="rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-white dark:bg-[#1A1815] px-4 py-3 shadow-[0_2px_10px_rgba(23,20,18,0.03)] flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <SalesAvatar
                     name={project.salesContact?.salesName}
@@ -833,7 +834,7 @@ export function PublicProjectRenderer({
                   </p>
                 </PublicScrollReveal>
                 {project.siteplanUrl ? (
-                  <PublicScrollReveal delay={0.08} className="lg:col-span-4">
+                  <PublicScrollReveal className="lg:col-span-4">
                     <SiteplanMiniCard
                       siteplanUrl={project.siteplanUrl}
                       siteplanThumbnailUrl={project.siteplanThumbnailUrl}
@@ -918,8 +919,8 @@ export function PublicProjectRenderer({
                 </PublicScrollReveal>
 
                 {/* 4 Kartu KPI ber-ikon (Persis Ref E) */}
-                <PublicScrollReveal delay={0.05} className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="rounded-xl border border-[#E2E5E3] dark:border-white/12 bg-white dark:bg-[#1A1815] p-3.5 shadow-[0_2px_8px_rgba(20,74,53,0.03)]">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <PublicScrollReveal className="rounded-xl border border-[#E2E5E3] dark:border-white/12 bg-white dark:bg-[#1A1815] p-3.5 shadow-[0_2px_8px_rgba(20,74,53,0.03)]">
                     <span className="flex items-center gap-1.5 text-[11.5px] text-[#575049] dark:text-[#B5AEA3] font-medium">
                       <Tag size={12} aria-hidden="true" />
                       <span>Harga Mulai</span>
@@ -927,17 +928,17 @@ export function PublicProjectRenderer({
                     <span className="bento-num font-bold text-[14.5px] mt-1 block">
                       {formatRupiah(stats.minPrice)}
                     </span>
-                  </div>
-                  <div className="rounded-xl border border-[#E2E5E3] dark:border-white/12 bg-white dark:bg-[#1A1815] p-3.5 shadow-[0_2px_8px_rgba(20,74,53,0.03)]">
+                  </PublicScrollReveal>
+                  <PublicScrollReveal className="rounded-xl border border-[#E2E5E3] dark:border-white/12 bg-white dark:bg-[#1A1815] p-3.5 shadow-[0_2px_8px_rgba(20,74,53,0.03)]">
                     <span className="flex items-center gap-1.5 text-[11.5px] text-[#575049] dark:text-[#B5AEA3] font-medium">
                       <Layers size={12} aria-hidden="true" />
                       <span>Status Unit</span>
                     </span>
                     <span className="bento-num font-bold text-[14.5px] mt-1 block">
-                      {stats.totalAvailable}/{stats.totalUnits} Tersedia
+                      <CountUpNumber value={stats.totalAvailable} />/<CountUpNumber value={stats.totalUnits} /> Tersedia
                     </span>
-                  </div>
-                  <div className="rounded-xl border border-[#E2E5E3] dark:border-white/12 bg-white dark:bg-[#1A1815] p-3.5 shadow-[0_2px_8px_rgba(20,74,53,0.03)]">
+                  </PublicScrollReveal>
+                  <PublicScrollReveal className="rounded-xl border border-[#E2E5E3] dark:border-white/12 bg-white dark:bg-[#1A1815] p-3.5 shadow-[0_2px_8px_rgba(20,74,53,0.03)]">
                     <span className="flex items-center gap-1.5 text-[11.5px] text-[#575049] dark:text-[#B5AEA3] font-medium">
                       <Home size={12} aria-hidden="true" />
                       <span>Kondisi</span>
@@ -945,8 +946,8 @@ export function PublicProjectRenderer({
                     <span className="font-semibold text-[14.5px] mt-1 block">
                       {stats.primaryCondition}
                     </span>
-                  </div>
-                  <div className="rounded-xl border border-[#E2E5E3] dark:border-white/12 bg-white dark:bg-[#1A1815] p-3.5 shadow-[0_2px_8px_rgba(20,74,53,0.03)]">
+                  </PublicScrollReveal>
+                  <PublicScrollReveal className="rounded-xl border border-[#E2E5E3] dark:border-white/12 bg-white dark:bg-[#1A1815] p-3.5 shadow-[0_2px_8px_rgba(20,74,53,0.03)]">
                     <span className="flex items-center gap-1.5 text-[11.5px] text-[#575049] dark:text-[#B5AEA3] font-medium">
                       <Wallet size={12} aria-hidden="true" />
                       <span>Skema Bayar</span>
@@ -957,14 +958,13 @@ export function PublicProjectRenderer({
                       emptyLabel="Fleksibel"
                       className="mt-1"
                     />
-                  </div>
-                </PublicScrollReveal>
+                  </PublicScrollReveal>
+                </div>
 
                 {/* Tentang Perumahan flat langsung di kanvas (Persis Ref E) */}
                 <PublicScrollReveal
                   as="section"
                   id="tentang-perumahan"
-                  delay={0.08}
                   className="flex flex-col gap-2"
                 >
                   <h3 className="font-serif text-[19px] font-bold">
@@ -983,7 +983,7 @@ export function PublicProjectRenderer({
               </div>
 
               <div className="min-w-0 lg:col-span-4 flex flex-col gap-3.5 lg:sticky lg:top-20">
-                <PublicScrollReveal delay={0.06}>
+                <PublicScrollReveal>
                   <PublicSalesCard
                     variant="dark_forest"
                     minPrice={stats.minPrice}
@@ -1001,7 +1001,7 @@ export function PublicProjectRenderer({
                   />
                 </PublicScrollReveal>
                 {project.siteplanUrl ? (
-                  <PublicScrollReveal delay={0.1}>
+                  <PublicScrollReveal>
                     <SiteplanMiniCard
                       siteplanUrl={project.siteplanUrl}
                       siteplanThumbnailUrl={project.siteplanThumbnailUrl}
@@ -1133,7 +1133,7 @@ export function PublicProjectRenderer({
 
               {/* Kartu Harga & Sales beraksen garis atas hijau 4px (Persis Ref F) */}
               <div className="min-w-0 lg:col-span-4 flex flex-col gap-3.5 lg:sticky lg:top-20">
-                <PublicScrollReveal delay={0.06}>
+                <PublicScrollReveal>
                   <aside
                     className="rounded-2xl border border-[#E6DEC8] dark:border-white/12 bg-white dark:bg-[#1A1815] p-5 sm:p-6 shadow-[0_6px_24px_rgba(23,20,18,0.05)] flex flex-col gap-4"
                     style={{ borderTop: "4px solid #134E3A" }}
@@ -1246,7 +1246,7 @@ export function PublicProjectRenderer({
                 </PublicScrollReveal>
 
                 {project.siteplanUrl ? (
-                  <PublicScrollReveal delay={0.1}>
+                  <PublicScrollReveal>
                     <SiteplanMiniCard
                       siteplanUrl={project.siteplanUrl}
                       siteplanThumbnailUrl={project.siteplanThumbnailUrl}
@@ -1349,7 +1349,7 @@ export function PublicProjectRenderer({
                       Ketersediaan
                     </span>
                     <span className="bento-num font-bold text-[16px] mt-0.5 block">
-                      {stats.totalAvailable} Unit Tersedia
+                      <CountUpNumber value={stats.totalAvailable} /> Unit Tersedia
                     </span>
                   </div>
                   <div className="p-4">
@@ -1369,7 +1369,6 @@ export function PublicProjectRenderer({
                 <PublicScrollReveal
                   as="section"
                   id="tentang-perumahan"
-                  delay={0.05}
                   className="flex flex-col gap-2"
                 >
                   <h3 className="font-serif text-[19px] font-bold">
@@ -1388,7 +1387,7 @@ export function PublicProjectRenderer({
               </div>
 
               <div className="min-w-0 lg:col-span-4 flex flex-col gap-3.5 lg:sticky lg:top-20">
-                <PublicScrollReveal delay={0.06}>
+                <PublicScrollReveal>
                   <PublicSalesCard
                     variant="white"
                     minPrice={stats.minPrice}
@@ -1406,7 +1405,7 @@ export function PublicProjectRenderer({
                   />
                 </PublicScrollReveal>
                 {project.siteplanUrl ? (
-                  <PublicScrollReveal delay={0.1}>
+                  <PublicScrollReveal>
                     <SiteplanMiniCard
                       siteplanUrl={project.siteplanUrl}
                       siteplanThumbnailUrl={project.siteplanThumbnailUrl}

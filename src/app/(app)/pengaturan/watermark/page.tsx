@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { RotateCcw, Save, ShieldCheck, Trash2, Upload } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { ScrollReveal } from "@/components/motion";
 import { RetroactiveWatermarkPanel } from "@/components/settings/RetroactiveWatermarkPanel";
 import { WatermarkPreviewCanvas } from "@/components/settings/WatermarkPreviewCanvas";
 import { useDraftUploads } from "@/lib/draft-uploads";
@@ -297,7 +298,8 @@ export default function PengaturanWatermarkPage() {
       backHref="/pengaturan"
     >
       {loading ? (
-        <section
+        <ScrollReveal
+          as="section"
           className="bento-tile"
           data-state="loading"
           role="status"
@@ -306,11 +308,12 @@ export default function PengaturanWatermarkPage() {
           <p className="bento-muted">
             Mengambil konfigurasi logo dan gaya watermark pribadi akun Anda...
           </p>
-        </section>
+        </ScrollReveal>
       ) : null}
 
       {!loading && loadErr ? (
-        <section
+        <ScrollReveal
+          as="section"
           className="bento-tile bento-tile--warm"
           data-state="error"
           role="alert"
@@ -326,13 +329,14 @@ export default function PengaturanWatermarkPage() {
               Muat Ulang Halaman
             </button>
           </div>
-        </section>
+        </ScrollReveal>
       ) : null}
 
       {!loading && !loadErr ? (
         <div className="flex flex-col gap-4 pb-20 lg:pb-6">
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
           <section className="bento-tile sticky top-[56px] z-10 !p-2 sm:!p-3 lg:!p-4 !gap-1.5 lg:!gap-3 shadow-md lg:top-[68px] lg:col-span-7 lg:self-start lg:shadow-none">
+            <ScrollReveal y={0} className="flex flex-col gap-1.5 lg:gap-3">
             <div className="bento-tile-head hidden lg:flex flex-wrap items-center gap-2">
               <div>
                 <h2 className="bento-tile-title !text-[15px] lg:!text-[17px]">
@@ -381,9 +385,13 @@ export default function PengaturanWatermarkPage() {
                 profil, logo watermark, dan aset logo brosur dikecualikan.
               </div>
             </div>
+            </ScrollReveal>
           </section>
 
-          <section className="bento-tile lg:col-span-5">
+          <ScrollReveal
+            as="section"
+            className="bento-tile lg:col-span-5"
+          >
             <div className="flex flex-col gap-4">
               <div
                 className="flex items-center justify-between gap-3 rounded-xl border p-3"
@@ -884,10 +892,10 @@ export default function PengaturanWatermarkPage() {
                 </div>
               </div>
             </div>
-          </section>
+          </ScrollReveal>
           </div>
 
-          <section className="bento-tile">
+          <ScrollReveal as="section" className="bento-tile">
             <RetroactiveWatermarkPanel
               showHeader
               watermarkConfig={config}
@@ -896,7 +904,7 @@ export default function PengaturanWatermarkPage() {
                 JSON.stringify(config) !== savedConfigSnapshot
               }
             />
-          </section>
+          </ScrollReveal>
         </div>
       ) : null}
     </AppShell>

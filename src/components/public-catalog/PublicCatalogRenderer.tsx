@@ -10,7 +10,7 @@ import {
   Search,
 } from "lucide-react";
 import {
-  getStaggerDelay,
+  CountUpNumber,
   PublicHeroItem,
   PublicHeroStagger,
   PublicScrollReveal,
@@ -394,8 +394,6 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               <PublicScrollReveal
                 key={item.id}
                 as="article"
-                delay={getStaggerDelay(idx, 2, 0.06)}
-                duration={0.48}
                 className="overflow-hidden rounded-2xl border border-[#E3DDD2] dark:border-white/12 bg-white dark:bg-[#1A1815] flex flex-col"
               >
                   <ProjectImage
@@ -582,8 +580,6 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               <PublicScrollReveal
                 key={item.id}
                 as="article"
-                delay={getStaggerDelay(idx, 3, 0.06)}
-                duration={0.48}
                 className="overflow-hidden rounded-2xl border border-[#2F2A22] bg-[#1A1814] flex flex-col"
               >
                 <ProjectImage
@@ -762,8 +758,6 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               <PublicScrollReveal
                 key={item.id}
                 as="article"
-                delay={0}
-                duration={0.48}
                 className="overflow-hidden rounded-2xl border border-[#DDE1DE] dark:border-white/12 bg-white dark:bg-[#1A1815] grid grid-cols-1 md:grid-cols-12"
               >
                 <div className="md:col-span-4 lg:col-span-3">
@@ -936,8 +930,6 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                 <PublicScrollReveal
                   key={item.id}
                   as="article"
-                  delay={0}
-                  duration={0.55}
                   className="grid grid-cols-1 gap-6 items-center border-b border-[#DDD4C4] dark:border-white/10 pb-10 lg:grid-cols-12"
                 >
                   <div
@@ -1081,7 +1073,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <p className="font-serif text-[32px] font-bold leading-none text-white">
-                  {catalog.projects.length}
+                  <CountUpNumber value={catalog.projects.length} />
                 </p>
                 <p className="mt-1 text-[12.5px] text-[#C8C0B4]">
                   Perumahan
@@ -1089,7 +1081,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               </div>
               <div>
                 <p className="font-serif text-[32px] font-bold leading-none text-[#6EE7B7]">
-                  {totalAvailable}
+                  <CountUpNumber value={totalAvailable} />
                 </p>
                 <p className="mt-1 text-[12.5px] text-[#C8C0B4]">
                   Unit tersedia
@@ -1170,8 +1162,6 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               <PublicScrollReveal
                 key={item.id}
                 as="article"
-                delay={getStaggerDelay(idx, 3, 0.06)}
-                duration={0.48}
                 className="overflow-hidden rounded-2xl border border-[#E2DDD4] dark:border-white/12 bg-white dark:bg-[#1A1815] flex flex-col"
               >
                 <div className="relative">
@@ -1320,8 +1310,6 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               <PublicScrollReveal
                 key={item.id}
                 as="article"
-                delay={getStaggerDelay(idx, 2, 0.06)}
-                duration={0.48}
                 className="rounded-3xl border border-[#E6DCCB] dark:border-white/12 bg-white dark:bg-[#1A1815] p-3 flex flex-col gap-3"
               >
                 <div className="overflow-hidden rounded-2xl">

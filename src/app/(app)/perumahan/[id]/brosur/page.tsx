@@ -12,6 +12,7 @@ import {
   Share2,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { ScrollReveal } from "@/components/motion";
 import {
   BrochureStudio,
   type StudioGalleryPhoto,
@@ -361,18 +362,20 @@ export default function BrosurPerumahanPage() {
       ) : null}
 
       {loading ? (
-        <section
+        <ScrollReveal
+          as="section"
           className="bento-tile bento-tile--soft"
           data-state="loading"
-          aria-busy="true"
+          aria-busy={true}
         >
           <h2 className="bento-tile-title">Menyiapkan Studio Brosur</h2>
           <p className="bento-muted">
             Memuat template, galeri foto proyek, dan daftar harga terbaru...
           </p>
-        </section>
+        </ScrollReveal>
       ) : brochureDisabled ? (
-        <section
+        <ScrollReveal
+          as="section"
           className="bento-tile bento-tile--soft flex flex-col gap-3"
           data-state="disabled"
           role="status"
@@ -398,9 +401,10 @@ export default function BrosurPerumahanPage() {
                 : "Kembali ke Katalog"}
             </Link>
           </div>
-        </section>
+        </ScrollReveal>
       ) : errorMsg || !project || !brochure ? (
-        <section
+        <ScrollReveal
+          as="section"
           className="bento-tile bento-tile--warm"
           data-state="error"
           role="alert"
@@ -424,7 +428,7 @@ export default function BrosurPerumahanPage() {
               Kembali ke Katalog
             </Link>
           </div>
-        </section>
+        </ScrollReveal>
       ) : (
         <BrochureStudio
           project={project}

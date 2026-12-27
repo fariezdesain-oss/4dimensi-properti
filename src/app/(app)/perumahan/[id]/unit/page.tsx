@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { History, Plus } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { RevealCard, RevealSection } from "@/components/motion";
+import { CountUpNumber, RevealCard, RevealSection } from "@/components/motion";
 import { ProjectUnitsPanel } from "@/components/perumahan/ProjectUnitsPanel";
 import type { UnitItem } from "@/components/perumahan/UnitFormModal";
 import { useRealtimeSync } from "@/lib/use-realtime-sync";
@@ -111,7 +111,7 @@ export default function KelolaUnitPage() {
           <RevealCard className="bento-tile bento-tile--ink">
             <span className="bento-badge bento-badge--ink">Stok Perumahan</span>
             <p className="bento-kpi" style={{ color: "#FFFFFF" }}>
-              {totalAvailable} / {totalUnits}
+              <CountUpNumber value={totalAvailable} /> / <CountUpNumber value={totalUnits} />
             </p>
             <p className="bento-muted">
               Unit tersedia saat ini dari {units.length} kelompok tipe unit.

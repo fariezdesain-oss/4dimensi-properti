@@ -1,20 +1,25 @@
 import { describe, expect, it } from "vitest";
 import {
   getStaggerDelay,
+  PUBLIC_HERO_DURATION,
   PUBLIC_MOTION_EASE,
   PUBLIC_MOTION_Y,
+  PUBLIC_SCROLL_DURATION,
   PUBLIC_VIEWPORT,
 } from "./PublicReveal";
 
 describe("Konfigurasi Motion Halaman Publik", () => {
-  it("menggunakan easing cubic-bezier organik dan pergeseran Y 20px", () => {
-    expect(PUBLIC_MOTION_EASE).toEqual([0.22, 1, 0.36, 1]);
-    expect(PUBLIC_MOTION_Y).toBe(20);
+  it("menggunakan token luxury unified yang konsisten dengan halaman internal", () => {
+    expect(PUBLIC_MOTION_EASE).toEqual([0.22, 0.72, 0.28, 1]);
+    expect(PUBLIC_MOTION_Y).toBe(28);
+    expect(PUBLIC_SCROLL_DURATION).toBe(0.95);
+    expect(PUBLIC_HERO_DURATION).toBe(1);
   });
 
-  it("menggunakan whileInView once: true dan amount: some agar aman di layar HP", () => {
+  it("menggunakan whileInView once: true, amount: some, dan margin -16px agar aman di layar HP", () => {
     expect(PUBLIC_VIEWPORT.once).toBe(true);
     expect(PUBLIC_VIEWPORT.amount).toBe("some");
+    expect(PUBLIC_VIEWPORT.margin).toBe("0px 0px -16px 0px");
   });
 
   it("membatasi stagger delay per baris agar daftar panjang tidak lambat", () => {

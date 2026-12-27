@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ExternalLink, Globe, Plus, RotateCcw, Search } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { RevealCard, RevealSection, StaggerGroup } from "@/components/motion";
+import { CountUpNumber, RevealCard, RevealSection, ScrollReveal, StaggerGroup } from "@/components/motion";
 import { ProjectCoverArtwork } from "@/components/perumahan/ProjectCoverArtwork";
 import { PublicCatalogShareModal } from "@/components/public-catalog/PublicCatalogShareModal";
 import {
@@ -472,7 +472,7 @@ export default function BerandaPage() {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <p className="bento-kpi" style={{ color: "#FFFFFF" }}>
-                {activeProjectsCount}
+                <CountUpNumber value={activeProjectsCount} />
               </p>
               <p className="bento-muted" style={{ fontSize: "13px" }}>
                 Perumahan aktif
@@ -480,7 +480,7 @@ export default function BerandaPage() {
             </div>
             <div>
               <p className="bento-kpi" style={{ color: "#FFFFFF" }}>
-                {totalAvailableUnits}
+                <CountUpNumber value={totalAvailableUnits} />
               </p>
               <p className="bento-muted" style={{ fontSize: "13px" }}>
                 Total unit tersedia
@@ -492,7 +492,8 @@ export default function BerandaPage() {
 
       <RevealSection className="bento-grid mt-4 pb-16 lg:pb-0" refreshKey={filtered.length}>
         {loading ? (
-          <section
+          <ScrollReveal
+            as="section"
             className="bento-tile bento-span-12"
             data-state="loading"
             role="status"
@@ -501,11 +502,12 @@ export default function BerandaPage() {
             <p className="bento-muted">
               Memuat daftar perumahan terbaru dan sisa unit dari database tim...
             </p>
-          </section>
+          </ScrollReveal>
         ) : null}
 
         {errorMsg ? (
-          <section
+          <ScrollReveal
+            as="section"
             className="bento-tile bento-tile--warm bento-span-12"
             data-state="error"
             role="alert"
@@ -521,11 +523,12 @@ export default function BerandaPage() {
                 Muat Ulang Data
               </button>
             </div>
-          </section>
+          </ScrollReveal>
         ) : null}
 
         {!loading && !errorMsg && filtered.length === 0 ? (
-          <section
+          <ScrollReveal
+            as="section"
             className="bento-tile bento-tile--soft bento-span-12"
             data-state="empty"
           >
@@ -553,12 +556,12 @@ export default function BerandaPage() {
                 </button>
               ) : null}
             </div>
-          </section>
+          </ScrollReveal>
         ) : null}
 
         {!loading && filtered.length > 0 ? (
           <div className="dp-catalog-grid">
-            {filtered.map((project) => {
+            {filtered.map((project, idx) => {
               const isLowStock =
                 project.status === "active" &&
                 project.unitsAvailable > 0 &&
@@ -567,6 +570,7 @@ export default function BerandaPage() {
               return (
                 <RevealCard
                   key={project.id}
+                  staggerIndex={idx}
                   className="bento-tile bento-tile--flush dp-catalog-card vk-card"
                   spotlight
                 >

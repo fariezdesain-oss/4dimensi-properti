@@ -13,7 +13,13 @@ import {
 } from "motion/react";
 import { ArrowLeft } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
-import { SplitWordsHeading } from "@/components/motion";
+import {
+  SCROLL_REVEAL_EASE,
+  SCROLL_REVEAL_HERO_DURATION,
+  SCROLL_REVEAL_SCALE,
+  SCROLL_REVEAL_Y,
+  SplitWordsHeading,
+} from "@/components/motion";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
 type AuthMode = "login" | "register" | "forgot" | "reset";
@@ -122,12 +128,20 @@ export function AuthSplitShell({ children }: AuthSplitShellProps) {
         <div className="my-auto max-w-[480px] py-3 flex flex-col gap-4">
           <motion.div
             className="w-full max-w-[460px] select-none"
-            initial={reduced ? false : { opacity: 0, y: 16, scale: 0.96 }}
+            data-vk-scroll-reveal=""
+            initial={
+              reduced
+                ? false
+                : { opacity: 0, y: SCROLL_REVEAL_Y, scale: SCROLL_REVEAL_SCALE }
+            }
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={
               reduced
                 ? { duration: 0 }
-                : { duration: 0.55, ease: [0.22, 1, 0.36, 1] }
+                : {
+                    duration: SCROLL_REVEAL_HERO_DURATION,
+                    ease: SCROLL_REVEAL_EASE,
+                  }
             }
             whileHover={reduced ? undefined : { y: -4 }}
             onPointerMove={handleHousePointerMove}
@@ -262,12 +276,13 @@ export function AuthSplitShell({ children }: AuthSplitShellProps) {
           <motion.div
             key={mode}
             className="flex flex-col gap-3.5"
-            initial={reduced ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
+            data-vk-scroll-reveal=""
+            initial={reduced ? false : { opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
             transition={
               reduced
                 ? { duration: 0 }
-                : { duration: 0.24, ease: [0.22, 1, 0.36, 1] }
+                : { duration: 0.82, ease: SCROLL_REVEAL_EASE }
             }
           >
             <div className="flex flex-col gap-1">

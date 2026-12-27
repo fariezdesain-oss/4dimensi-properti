@@ -14,6 +14,7 @@ import {
 import { AppShell } from "@/components/layout/AppShell";
 import {
   CollapsibleMotion,
+  CountUpNumber,
   RevealCard,
   RevealSection,
 } from "@/components/motion";
@@ -343,40 +344,40 @@ export default function PengunjungPage() {
     >
       <div className="flex flex-col gap-4">
         <RevealSection className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <RevealCard className="bento-tile flex flex-col gap-1">
+          <RevealCard staggerIndex={0} staggerColumns={4} className="bento-tile flex flex-col gap-1">
             <span className="bento-muted !text-[12px]">Hari Ini (WIB)</span>
             <strong className="bento-num font-serif text-[26px] leading-tight">
-              {loading && !report ? "..." : summary.todayCount}
+              {loading && !report ? "..." : <CountUpNumber value={summary.todayCount} />}
             </strong>
             <span className="bento-muted !text-[11.5px] truncate">
               {report?.todayWib ?? "1 perangkat/link/hari"}
             </span>
           </RevealCard>
 
-          <RevealCard className="bento-tile flex flex-col gap-1">
+          <RevealCard staggerIndex={1} staggerColumns={4} className="bento-tile flex flex-col gap-1">
             <span className="bento-muted !text-[12px]">Total Periode</span>
             <strong className="bento-num font-serif text-[26px] leading-tight">
-              {loading && !report ? "..." : summary.rangeTotal}
+              {loading && !report ? "..." : <CountUpNumber value={summary.rangeTotal} />}
             </strong>
             <span className="bento-muted !text-[11.5px] truncate">
               {rangeLabel}
             </span>
           </RevealCard>
 
-          <RevealCard className="bento-tile flex flex-col gap-1">
+          <RevealCard staggerIndex={2} staggerColumns={4} className="bento-tile flex flex-col gap-1">
             <span className="bento-muted !text-[12px]">Link Katalog</span>
             <strong className="bento-num font-serif text-[26px] leading-tight">
-              {loading && !report ? "..." : summary.catalogCount}
+              {loading && !report ? "..." : <CountUpNumber value={summary.catalogCount} />}
             </strong>
             <span className="bento-muted !text-[11.5px] truncate">
               Termasuk klik detail di katalog
             </span>
           </RevealCard>
 
-          <RevealCard className="bento-tile flex flex-col gap-1">
+          <RevealCard staggerIndex={3} staggerColumns={4} className="bento-tile flex flex-col gap-1">
             <span className="bento-muted !text-[12px]">Link Detail</span>
             <strong className="bento-num font-serif text-[26px] leading-tight">
-              {loading && !report ? "..." : summary.projectCount}
+              {loading && !report ? "..." : <CountUpNumber value={summary.projectCount} />}
             </strong>
             <span className="bento-muted !text-[11.5px] truncate">
               Tautan detail perumahan

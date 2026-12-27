@@ -1,19 +1,14 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { useReducedMotion } from "motion/react";
-
-gsap.registerPlugin(ScrollTrigger);
+import { motion, useReducedMotion } from "motion/react";
+import { SCROLL_REVEAL_EASE } from "./ScrollReveal";
 
 export function SplitWordsHeading({
   text,
-  as: Tag = "h1",
+  as = "h1",
   className,
   y = 14,
-  duration = 0.45,
-  stagger = 0.04,
+  duration = 0.82,
 }: {
   text: string;
   as?: "h1" | "h2" | "h3";
@@ -22,51 +17,30 @@ export function SplitWordsHeading({
   duration?: number;
   stagger?: number;
 }) {
-  const ref = useRef<HTMLHeadingElement | null>(null);
   const reduced = useReducedMotion();
-  const words = text.trim().split(/\s+/).filter(Boolean);
-
-  useEffect(() => {
-    if (reduced || !ref.current) return;
-    const ctx = gsap.context(() => {
-      const els = ref.current?.querySelectorAll("[data-word]");
-      if (!els?.length) return;
-      gsap.from(els, {
-        y,
-        opacity: 0,
-        duration,
-        stagger,
-        ease: "power3.out",
-        clearProps: "transform",
-        scrollTrigger: {
-          trigger: ref.current,
-          start: "top 90%",
-          once: true,
-        },
-      });
-    }, ref);
-    return () => ctx.revert();
-  }, [text, reduced, y, duration, stagger]);
+  const shouldAnimate = reduced !== true;
+  const MotionTag =
+    as === "h2" ? motion.h2 : as === "h3" ? motion.h3 : motion.h1;
 
   return (
-    <Tag
-      ref={ref}
+    <MotionTag
       aria-label={text}
       className={className}
       data-vk-reveal="words"
+      data-vk-scroll-reveal=""
+      initial={shouldAnimate ? { opacity: 0, y: Math.min(y, 14) } : false}
+      animate={{ opacity: 1, y: 0 }}
+      transition={
+        shouldAnimate
+          ? {
+              duration: Math.min(duration, 0.82),
+              ease: SCROLL_REVEAL_EASE,
+            }
+          : { duration: 0 }
+      }
     >
-      {words.map((word, index) => (
-        <span
-          key={`${word}-${index}`}
-          data-word=""
-          aria-hidden="true"
-          className="inline-block will-change-transform"
-        >
-          {word}
-          {index < words.length - 1 ? "\u00A0" : ""}
-        </span>
-      ))}
-    </Tag>
+      {text}
+    </MotionTag>
   );
 }
 

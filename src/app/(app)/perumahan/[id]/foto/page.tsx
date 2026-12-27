@@ -953,7 +953,7 @@ export default function FotoPerumahanPage() {
           !loadError &&
           photos.map((photo, index) => (
             <RevealSection key={photo.id} className="bento-span-4 h-full">
-              <RevealCard className="bento-tile bento-tile--flush vk-card h-full flex flex-col">
+              <RevealCard staggerIndex={index} className="bento-tile bento-tile--flush vk-card h-full flex flex-col">
                 <div
                   className="bento-media"
                   style={{ aspectRatio: "16 / 10" }}

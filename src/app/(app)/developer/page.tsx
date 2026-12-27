@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Plus, Search } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { RevealCard, RevealSection } from "@/components/motion";
+import { CountUpNumber, RevealCard, RevealSection } from "@/components/motion";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
 import { OFFLINE_MUTATION_MESSAGE, useOnlineStatus } from "@/lib/use-online-status";
 import {
@@ -298,7 +298,7 @@ export default function DeveloperPage() {
         <RevealCard className="bento-tile bento-tile--ink bento-span-4 order-1 sm:order-none" spotlight>
           <span className="bento-badge bento-badge--ink">Total Rekanan</span>
           <p className="bento-kpi" style={{ color: "#FFFFFF" }}>
-            {developers.length}
+            <CountUpNumber value={developers.length} />
           </p>
           <p className="bento-muted">
             Kontak PIC dan catatan internal developer hanya tampil di aplikasi
@@ -376,9 +376,10 @@ export default function DeveloperPage() {
         ) : null}
 
         {!loading &&
-          filteredDevelopers.map((dev) => (
+          filteredDevelopers.map((dev, idx) => (
             <RevealCard
               key={dev.id}
+              staggerIndex={idx}
               className="bento-tile bento-span-4 vk-card"
               spotlight
             >
