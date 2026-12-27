@@ -15,7 +15,11 @@ export async function exportBrochureElementToPng(
   element: HTMLElement,
   projectName: string
 ): Promise<void> {
+  const exportWidth = element.offsetWidth || 794;
+  const exportHeight = element.scrollHeight || element.offsetHeight || 1123;
   const dataUrl = await toPng(element, {
+    width: exportWidth,
+    height: exportHeight,
     pixelRatio: 2,
     cacheBust: true,
     skipFonts: false,

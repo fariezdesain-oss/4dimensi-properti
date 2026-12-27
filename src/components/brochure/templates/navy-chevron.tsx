@@ -4,6 +4,7 @@ import {
   BrochureLogoImg,
   BrochurePhoneLink,
   BrochureQrBadge,
+  fitBrochureTitleFontSize,
   hexToRgba,
   resolveBrochureData,
   resolveBrochureLogoUrl,
@@ -56,13 +57,6 @@ function splitDwicolorTitle(title: string): {
   };
 }
 
-function getTitleLineSize(text: string): string {
-  const len = text.length;
-  if (len <= 12) return "text-[42px]";
-  if (len <= 17) return "text-[34px]";
-  return "text-[28px]";
-}
-
 function StackedPentagonLogo({
   logoUrl,
   logoScale,
@@ -105,7 +99,7 @@ export function Template({
   const data = resolveBrochureData(project, brochure);
   const { config } = brochure;
   const benefitIcons = [MapPin, Wallet, ShieldCheck];
-  const hasQr = Boolean(qrDataUrl && project.mapsUrl);
+  const hasQr = Boolean(config.visibility.showMapsQr && qrDataUrl && project.mapsUrl);
   const hasAddress = Boolean(config.visibility.showAddress && data.addressText);
   const hasContactChannel = Boolean(data.website || data.email);
   const hasBothChannels = Boolean(data.website && data.email);
@@ -113,6 +107,15 @@ export function Template({
   const channelIconSize = hasBothChannels ? 10.5 : 12;
   const channelTextSize = hasBothChannels ? "text-[10px]" : "text-[11px]";
   const dwicolorTitle = splitDwicolorTitle(data.displayTitle);
+  const titleFontPx = fitBrochureTitleFontSize({
+    text: data.displayTitle,
+    maxWidthPx: 368,
+    maxHeightPx: 76,
+    maxFontPx: 44,
+    minFontPx: 14,
+    lineHeight: 1.05,
+    charWidthRatio: 0.7,
+  });
 
   const yellowBright = mixHex(palette.accent, "#FFF033", 0.55);
   const yellowWarm = mixHex(palette.accent, "#F59E00", 0.35);
@@ -281,7 +284,7 @@ export function Template({
                 color: palette.onAccent,
               }}
             >
-              <span className="whitespace-nowrap text-[23px] font-black uppercase leading-none tracking-[0.03em]">
+              <span className="min-w-0 truncate text-[23px] font-black uppercase leading-none tracking-[0.03em]">
                 {data.pillTag}
               </span>
             </div>
@@ -299,10 +302,8 @@ export function Template({
                 </div>
               ) : null}
               <h1
-                className={`${getTitleLineSize(
-                  data.displayTitle
-                )} mt-0.5 truncate font-black uppercase leading-[1.02] tracking-tight`}
-                style={{ color: palette.text }}
+                className="mt-0.5 break-words font-black uppercase leading-[1.05] tracking-tight"
+                style={{ color: palette.text, fontSize: `${titleFontPx}px` }}
               >
                 <span>{dwicolorTitle.lead}</span>
                 {dwicolorTitle.accentWord ? (

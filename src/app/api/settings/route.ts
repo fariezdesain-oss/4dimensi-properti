@@ -17,6 +17,7 @@ import {
   parseStoredWatermarkConfig,
   toWatermarkSummary,
 } from "@/lib/watermark-config";
+import { getUserLowStockKey } from "@/lib/notifications";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +34,9 @@ async function readSettingsSummary(userId: string) {
     .from(appSettings);
 
   const map = new Map(rows.map((r) => [r.key, r.value]));
-  const rawThreshold = Number(map.get(LOW_STOCK_KEY) ?? 3);
+  const rawThreshold = Number(
+    map.get(getUserLowStockKey(userId)) ?? map.get(LOW_STOCK_KEY) ?? 3
+  );
   const lowStockThreshold =
     Number.isInteger(rawThreshold) && rawThreshold >= 1 ? rawThreshold : 3;
 
@@ -80,10 +83,11 @@ export async function PATCH(request: Request) {
   if (!parsed.success) return zodErrorResponse(parsed.error);
 
   const nextValue = String(parsed.data.lowStockThreshold);
+  const userLowStockKey = getUserLowStockKey(session.user.id);
   const [saved] = await db
     .insert(appSettings)
     .values({
-      key: LOW_STOCK_KEY,
+      key: userLowStockKey,
       value: nextValue,
     })
     .onConflictDoUpdate({

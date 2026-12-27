@@ -233,26 +233,39 @@ export function RetroactiveWatermarkPanel({
     };
   }, [lockedProjectId]);
 
+  const assetsAbortRef = useRef<AbortController | null>(null);
+  const assetsSeqRef = useRef(0);
+
   const loadAssets = useCallback(
-    async (targetProjectId: string) => {
+    async (
+      targetProjectId: string,
+      options?: { resetSelection?: boolean }
+    ) => {
+      assetsAbortRef.current?.abort();
       if (!targetProjectId) {
         setAssets([]);
         setSelectedIds(new Set());
         return;
       }
 
+      const controller = new AbortController();
+      assetsAbortRef.current = controller;
+      const seq = ++assetsSeqRef.current;
+
       setLoadingAssets(true);
       setAssetsError(null);
       try {
         const res = await fetch(
           `/api/projects/${targetProjectId}/watermark-assets`,
-          { cache: "no-store" }
+          { cache: "no-store", signal: controller.signal }
         );
+        if (seq !== assetsSeqRef.current) return;
         const data = (await res.json()) as {
           project?: { id: string; name: string };
           assets?: RetroactiveWatermarkAsset[];
           error?: string;
         };
+        if (seq !== assetsSeqRef.current) return;
         if (!res.ok || !data.assets) {
           setAssets([]);
           setAssetsError(
@@ -264,18 +277,26 @@ export function RetroactiveWatermarkPanel({
         if (data.project?.name) {
           setFetchedProjectName(data.project.name);
         }
-        setSelectedIds((prev) => {
-          const valid = new Set(data.assets!.map((a) => a.cloudinaryPublicId));
-          const next = new Set<string>();
-          for (const id of prev) {
-            if (valid.has(id)) next.add(id);
-          }
-          return next;
-        });
-      } catch {
+        if (options?.resetSelection) {
+          setSelectedIds(new Set());
+        } else {
+          setSelectedIds((prev) => {
+            const valid = new Set(data.assets!.map((a) => a.cloudinaryPublicId));
+            const next = new Set<string>();
+            for (const id of prev) {
+              if (valid.has(id)) next.add(id);
+            }
+            return next;
+          });
+        }
+      } catch (err) {
+        if ((err as { name?: string })?.name === "AbortError") return;
+        if (seq !== assetsSeqRef.current) return;
         setAssetsError("Koneksi terputus saat memuat foto perumahan.");
       } finally {
-        setLoadingAssets(false);
+        if (seq === assetsSeqRef.current) {
+          setLoadingAssets(false);
+        }
       }
     },
     []
@@ -283,46 +304,14 @@ export function RetroactiveWatermarkPanel({
 
   useEffect(() => {
     if (!effectiveProjectId) return;
-    let cancelled = false;
-    async function run() {
-      setLoadingAssets(true);
-      setAssetsError(null);
-      try {
-        const res = await fetch(
-          `/api/projects/${effectiveProjectId}/watermark-assets`,
-          { cache: "no-store" }
-        );
-        const data = (await res.json()) as {
-          project?: { id: string; name: string };
-          assets?: RetroactiveWatermarkAsset[];
-          error?: string;
-        };
-        if (cancelled) return;
-        if (!res.ok || !data.assets) {
-          setAssets([]);
-          setAssetsError(
-            data.error ?? "Gagal memuat daftar foto perumahan dari server."
-          );
-          return;
-        }
-        setAssets(data.assets);
-        if (data.project?.name) {
-          setFetchedProjectName(data.project.name);
-        }
-        setSelectedIds(new Set());
-      } catch {
-        if (!cancelled) {
-          setAssetsError("Koneksi terputus saat memuat foto perumahan.");
-        }
-      } finally {
-        if (!cancelled) setLoadingAssets(false);
-      }
-    }
-    void run();
+    const timer = window.setTimeout(() => {
+      void loadAssets(effectiveProjectId, { resetSelection: true });
+    }, 0);
     return () => {
-      cancelled = true;
+      window.clearTimeout(timer);
+      assetsAbortRef.current?.abort();
     };
-  }, [effectiveProjectId]);
+  }, [effectiveProjectId, loadAssets]);
 
   const groupedAssets = useMemo(() => {
     const map = new Map<WatermarkAssetGroup, RetroactiveWatermarkAsset[]>();

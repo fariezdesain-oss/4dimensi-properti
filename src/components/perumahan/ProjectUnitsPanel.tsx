@@ -21,6 +21,7 @@ import { AccessibleModal } from "@/components/ui/AccessibleModal";
 import {
   UNIT_CATALOG_SORT_OPTIONS,
   groupUnitsByBlock,
+  shouldShowUnitControls,
   sortUnitsCatalog,
   type UnitAssetKind,
   type UnitCatalogSortKey,
@@ -95,7 +96,7 @@ export function ProjectUnitsPanel({
 
   const totalAvailable = units.reduce((sum, u) => sum + u.unitsAvailable, 0);
   const totalUnits = units.reduce((sum, u) => sum + u.unitsTotal, 0);
-  const showControls = embedded && units.length >= 5;
+  const showControls = embedded && shouldShowUnitControls(units.length);
   const addUnitHref = embedded
     ? `/perumahan/${projectId}/unit/tambah`
     : `/perumahan/${projectId}/unit/tambah?from=unit`;
@@ -355,7 +356,7 @@ export function ProjectUnitsPanel({
                 setConfirmMode("sold");
                 setSoldTarget(unit);
               }}
-              className="vk-btn dp-catalog-btn flex-1 min-w-0 vk-btn--primary order-last lg:order-none"
+              className="vk-btn dp-catalog-btn flex-1 min-w-0 justify-center vk-btn--primary dp-btn-emerald-luxury order-last lg:order-none"
               title="Ubah status dibooking menjadi terjual"
             >
               <span>Terjual</span>
@@ -376,7 +377,7 @@ export function ProjectUnitsPanel({
             type="button"
             disabled={mutating}
             onClick={() => setUndoTarget({ unit, target: "sold" })}
-            className="vk-btn dp-catalog-btn flex-1 min-w-0 order-last lg:order-none"
+            className="vk-btn dp-catalog-btn flex-1 min-w-0 justify-center order-last lg:order-none"
             aria-label={`Batalkan terjual ${unitLabel}`}
             title="Batalkan Terjual"
           >
@@ -391,8 +392,8 @@ export function ProjectUnitsPanel({
               setConfirmMode("sold");
               setSoldTarget(unit);
             }}
-            className={`vk-btn dp-catalog-btn flex-1 min-w-0 order-last lg:order-none ${
-              isLow ? "vk-btn--accent" : "vk-btn--primary"
+            className={`vk-btn dp-catalog-btn flex-1 min-w-0 justify-center order-last lg:order-none ${
+              isLow ? "vk-btn--accent" : "vk-btn--primary dp-btn-emerald-luxury"
             }`}
             title={
               isSingle
@@ -407,7 +408,7 @@ export function ProjectUnitsPanel({
           <button
             type="button"
             onClick={() => openUnitMedia(unit, "floor_plan")}
-            className="vk-btn dp-catalog-btn shrink-0 order-2 lg:order-none"
+            className="vk-btn dp-btn-denah-luxury dp-catalog-btn flex-1 min-w-0 justify-center order-2 lg:order-none"
             title="Lihat denah unit"
           >
             <span>Denah</span>
@@ -417,7 +418,7 @@ export function ProjectUnitsPanel({
           type="button"
           disabled={mutating}
           onClick={() => setEditTarget(unit)}
-          className="vk-btn dp-catalog-btn shrink-0 order-1 lg:order-none"
+          className="vk-btn dp-catalog-btn flex-1 min-w-0 justify-center order-1 lg:order-none"
           aria-label={`Ubah ${unitLabel}`}
           title="Ubah Unit"
         >
@@ -448,8 +449,8 @@ export function ProjectUnitsPanel({
           type="button"
           disabled={mutating}
           onClick={() => setDeleteTarget(unit)}
-          className="vk-btn dp-catalog-btn dp-catalog-btn--icon shrink-0 order-first lg:order-none !border-[#FECACA] dark:!border-[#7F1D1D] !bg-[#FEF2F2] dark:!bg-[#450A0A]/50 hover:!bg-[#FEE2E2] dark:hover:!bg-[#7F1D1D]/60"
-          style={{ color: "var(--vk-color-danger)" }}
+          className="vk-btn dp-catalog-btn dp-catalog-btn--icon shrink-0 order-first lg:order-none !bg-none !border-[#FECACA] dark:!border-[#7F1D1D] !bg-[#FEF2F2] dark:!bg-[#450A0A]/50 hover:!bg-[#FEE2E2] dark:hover:!bg-[#7F1D1D]/60"
+          style={{ color: "var(--vk-color-danger-text)" }}
           aria-label={`Hapus ${unitLabel}`}
           title="Hapus Unit"
         >
@@ -464,8 +465,8 @@ export function ProjectUnitsPanel({
       { id: "all", label: `Semua (${units.length})` },
       { id: "available", label: "Tersedia" },
       { id: "siap_huni", label: "Siap Huni" },
-      { id: "indent", label: "Indent" },
       { id: "siap_bangun", label: "Siap Bangun" },
+      { id: "indent", label: "Indent" },
     ];
 
     const blockGroups = groupUnitsByBlock(visibleUnits);
@@ -482,8 +483,8 @@ export function ProjectUnitsPanel({
     return (
       <section id="daftar-unit" className="flex flex-col gap-3">
         <ScrollReveal className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-end justify-between gap-2.5">
-            <div>
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between">
+            <div className="min-w-0">
               <h2 className={headingClass}>{headingLabel}</h2>
               <p className="text-[13px] text-[#575049] dark:text-[#B5AEA3] mt-0.5">
                 {units.length === 0
@@ -494,7 +495,7 @@ export function ProjectUnitsPanel({
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="w-full sm:w-auto flex items-center gap-2 shrink-0">
               {showControls ? (
                 <>
                   <label htmlFor="internal-unit-sort" className="sr-only">
@@ -502,7 +503,7 @@ export function ProjectUnitsPanel({
                   </label>
                   <select
                     id="internal-unit-sort"
-                    className="bento-select !w-auto !min-h-[34px] !py-1 !text-[12.5px]"
+                    className="bento-select flex-1 min-w-0 sm:flex-none sm:!w-auto !min-h-[44px] sm:!min-h-[36px] !py-1.5 sm:!py-1 !text-[13px] sm:!text-[12.5px]"
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value as UnitCatalogSortKey)}
                   >
@@ -517,7 +518,9 @@ export function ProjectUnitsPanel({
 
               <Link
                 href={addUnitHref}
-                className="dp-pub-btn dp-pub-btn--primary dp-pub-btn--sm"
+                className={`dp-pub-btn dp-pub-btn--primary dp-pub-btn--sm shrink-0 !min-h-[44px] sm:!min-h-[36px] whitespace-nowrap ${
+                  showControls ? "" : "w-full sm:w-auto justify-center"
+                }`}
               >
                 <Plus aria-hidden="true" />
                 <span>Tambah Unit</span>
@@ -527,7 +530,7 @@ export function ProjectUnitsPanel({
 
           {showControls ? (
             <div
-              className="flex flex-wrap gap-1.5"
+              className="bento-chips flex-nowrap overflow-x-auto gap-2 sm:flex-wrap sm:overflow-visible sm:gap-1.5"
               role="group"
               aria-label="Filter tipe unit"
             >
@@ -538,7 +541,7 @@ export function ProjectUnitsPanel({
                     key={choice.id}
                     type="button"
                     onClick={() => setFilter(choice.id)}
-                    className={`bento-chip !min-h-[32px] !px-3 !text-[12px] ${
+                    className={`bento-chip shrink-0 !min-h-[44px] sm:!min-h-[32px] !px-3.5 sm:!px-3 !text-[13px] sm:!text-[12px] ${
                       active ? "!font-semibold" : ""
                     }`}
                     aria-pressed={active}
@@ -596,7 +599,7 @@ export function ProjectUnitsPanel({
             <p className="text-[13.5px] text-[#575049] dark:text-[#B5AEA3]">
               Tidak ada unit yang cocok dengan filter ini.
             </p>
-            <div>
+            <div className="flex justify-end sm:justify-start">
               <button
                 type="button"
                 onClick={() => setFilter("all")}
@@ -676,7 +679,7 @@ export function ProjectUnitsPanel({
             </div>
             <Link
               href={addUnitHref}
-              className="vk-btn hidden lg:inline-flex !border-[#633E15] !bg-[#7A4E1D] !text-white hover:!bg-[#633E15] dark:!border-[#A1682B] dark:!bg-[#8C5A23] dark:hover:!bg-[#754918]"
+              className="vk-btn vk-btn--accent hidden lg:inline-flex"
             >
               <Plus aria-hidden="true" />
               <span>Tambah Unit</span>
@@ -773,6 +776,7 @@ export function ProjectUnitsPanel({
         onClose={() => setLightboxUnit(null)}
         title={lightboxUnit ? formatUnitLabel(lightboxUnit.unit) : ""}
         subtitle={projectName}
+        projectName={projectName}
         unitPhotos={
           lightboxUnit
             ? lightboxUnit.unit.unitPhotos?.length

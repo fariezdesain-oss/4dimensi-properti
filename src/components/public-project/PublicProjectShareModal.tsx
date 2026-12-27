@@ -1125,15 +1125,23 @@ export function PublicProjectShareModal({
                       onClick={() => setLayoutId(layout.id)}
                       className={`rounded-xl p-2 text-left border cursor-pointer flex flex-col gap-1.5 transition ${
                         active
-                          ? "border-[#134E3A] bg-[#134E3A]/[0.06] ring-1 ring-[#134E3A]"
-                          : "border-black/10 dark:border-white/15"
+                          ? "border-[#134E3A] bg-[#134E3A]/[0.08] ring-2 ring-[#134E3A] dark:border-[#6EE7B7] dark:bg-emerald-950/60 dark:ring-2 dark:ring-[#6EE7B7]"
+                          : "border-black/10 hover:border-black/25 dark:border-white/15 dark:bg-white/[0.02] dark:hover:border-white/35"
                       }`}
                       aria-pressed={active}
                     >
                       <PublicLayoutWireframe layoutId={layout.id} />
-                      <span className="text-[11.5px] font-semibold truncate">
-                        {layout.code} · {layout.name}
-                      </span>
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="text-[11.5px] font-semibold truncate">
+                          {layout.code} · {layout.name}
+                        </span>
+                        {active ? (
+                          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#134E3A] px-1.5 py-0.5 text-[10px] font-bold text-white dark:bg-[#6EE7B7] dark:text-[#0B1F16]">
+                            <Check size={10} strokeWidth={3} aria-hidden="true" />
+                            <span>Dipilih</span>
+                          </span>
+                        ) : null}
+                      </div>
                     </button>
                   );
                 })}

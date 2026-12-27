@@ -35,7 +35,7 @@ function getPopupTheme(layoutId: PublicProjectLayoutId): PopupTheme {
         badge:
           "bg-[#F5ECE0] text-[#7A4E16] border border-[#E5D3B3] dark:bg-[#2A2215] dark:text-[#E6BC73] dark:border-[#4A3A20]",
         avatar: "bg-[#8A5A1E] text-white",
-        cta: "bg-[#171412] hover:bg-[#2A2520] text-[#FAF9F5] dark:bg-[#D9A85B] dark:hover:bg-[#E6BC73] dark:text-[#11100E]",
+        cta: "border dp-btn-obsidian-luxury dp-pub-sheen",
         closeBtn:
           "text-[#6B5F4E] hover:bg-black/5 dark:text-[#B9B0A2] dark:hover:bg-white/10",
         progressTrack: "bg-[#E9E0CF] dark:bg-[#2D271E]",
@@ -51,7 +51,7 @@ function getPopupTheme(layoutId: PublicProjectLayoutId): PopupTheme {
         badge:
           "bg-[#E8F4EE] text-[#1E6B47] dark:bg-emerald-950/70 dark:text-emerald-200",
         avatar: "bg-[#268558] text-white",
-        cta: "bg-[#268558] hover:bg-[#1F6F49] text-white",
+        cta: "border dp-btn-emerald-luxury dp-pub-sheen",
         closeBtn:
           "text-[#575049] hover:bg-black/5 dark:text-[#B5AEA3] dark:hover:bg-white/10",
         progressTrack: "bg-[#E5ECE8] dark:bg-[#232B26]",
@@ -68,7 +68,7 @@ function getPopupTheme(layoutId: PublicProjectLayoutId): PopupTheme {
         badge:
           "bg-white text-[#1B4D3E] border border-[#CFE0D6] dark:bg-[#13241D] dark:text-[#86E5BE] dark:border-[#245A46]",
         avatar: "bg-[#1B4D3E] text-white",
-        cta: "bg-[#1B4D3E] hover:bg-[#143D31] text-white",
+        cta: "border dp-btn-emerald-luxury dp-pub-sheen",
         closeBtn:
           "text-[#4A5B52] hover:bg-black/5 dark:text-[#B5AEA3] dark:hover:bg-white/10",
         progressTrack: "bg-[#DCE4DF] dark:bg-[#24322B]",
@@ -83,7 +83,7 @@ function getPopupTheme(layoutId: PublicProjectLayoutId): PopupTheme {
         muted: "text-emerald-100/85",
         badge: "bg-white/15 text-emerald-100 border border-white/25",
         avatar: "bg-[#EBF4EE] text-[#144A35]",
-        cta: "bg-white hover:bg-emerald-50 text-[#144A35]",
+        cta: "border dp-pub-btn--white dp-pub-sheen",
         closeBtn: "text-emerald-100/80 hover:bg-white/10",
         progressTrack: "bg-white/15",
         progressFill: "bg-[#6EE7B7]",
@@ -98,7 +98,7 @@ function getPopupTheme(layoutId: PublicProjectLayoutId): PopupTheme {
         badge:
           "bg-[#F3E7D3] text-[#7A4E16] dark:bg-[#332717] dark:text-[#E6BC73]",
         avatar: "bg-[#1E5631] text-white",
-        cta: "bg-[#1E5631] hover:bg-[#164225] text-white",
+        cta: "border dp-btn-emerald-luxury dp-pub-sheen",
         closeBtn:
           "text-[#6B5D4D] hover:bg-black/5 dark:text-[#BDB2A3] dark:hover:bg-white/10",
         progressTrack: "bg-[#EAE0CE] dark:bg-[#332B21]",
@@ -115,7 +115,7 @@ function getPopupTheme(layoutId: PublicProjectLayoutId): PopupTheme {
         badge:
           "bg-[#E6F4EE] text-[#134E3A] dark:bg-emerald-950/70 dark:text-emerald-200",
         avatar: "bg-[#134E3A] text-white",
-        cta: "bg-[#134E3A] hover:bg-[#0E3B2C] text-white",
+        cta: "border dp-btn-emerald-luxury dp-pub-sheen",
         closeBtn:
           "text-[#575049] hover:bg-black/5 dark:text-[#B5AEA3] dark:hover:bg-white/10",
         progressTrack: "bg-[#EAE7DF] dark:bg-white/10",
@@ -147,7 +147,9 @@ function HiddenMapsSalesPopupBody({
   salesContact,
   onClose,
 }: HiddenMapsSalesPopupProps) {
-  const [paused, setPaused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const paused = hovered || focused;
   const remainingRef = useRef(HIDDEN_MAPS_POPUP_DURATION_MS);
   const startRef = useRef(0);
   const timerRef = useRef<number | null>(null);
@@ -156,6 +158,16 @@ function HiddenMapsSalesPopupBody({
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onCloseRef.current();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   useEffect(() => {
     if (paused) {
@@ -260,10 +272,14 @@ function HiddenMapsSalesPopupBody({
       role="dialog"
       aria-live="polite"
       aria-label="Info kontak untuk share lokasi Google Maps"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocus={() => setPaused(true)}
-      onBlur={() => setPaused(false)}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setFocused(false);
+        }
+      }}
       className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-3 right-3 z-[120] sm:bottom-5 sm:left-auto sm:right-5 sm:w-[350px]"
     >
       <div className={`relative overflow-hidden ${theme.card}`}>

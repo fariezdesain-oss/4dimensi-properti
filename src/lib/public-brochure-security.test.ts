@@ -95,6 +95,7 @@ function setupBrochureMocks(params: {
                 ? params.share
                   ? [
                       {
+                        ownerId: "user-1",
                         projectId: params.share.projectId ?? PROJECT_ID,
                         hideMaps: params.share.hideMaps,
                         showBrochure: params.share.showBrochure ?? true,

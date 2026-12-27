@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Camera, ImagePlus, Loader2, Trash2 } from "lucide-react";
 import { CameraCaptureModal } from "@/components/media/CameraCaptureModal";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
@@ -39,7 +39,10 @@ function ProfileEditModalBody({
   email,
   onClose,
   onSaved,
-}: Omit<ProfileEditModalProps, "open">) {
+  onBusyChange,
+}: Omit<ProfileEditModalProps, "open"> & {
+  onBusyChange?: (busy: boolean) => void;
+}) {
   const isOnline = useOnlineStatus();
   const draftUploads = useDraftUploads();
   const draftPublicIdRef = useRef<string | null>(null);
@@ -58,6 +61,13 @@ function ProfileEditModalBody({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const isBusy = uploading || saving;
+
+  useEffect(() => {
+    onBusyChange?.(isBusy);
+    return () => {
+      onBusyChange?.(false);
+    };
+  }, [isBusy, onBusyChange]);
 
   async function handleUploadFile(file: File) {
     setErrorMsg(null);
@@ -188,82 +198,90 @@ function ProfileEditModalBody({
   return (
     <>
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-          <div
-            className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl text-2xl font-extrabold text-white"
-            style={{
-              backgroundColor: "var(--vk-color-primary)",
-              fontFamily: "var(--vk-font-display)",
-            }}
-          >
-            {avatarSrc && !imgFailed ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={avatarSrc}
-                alt={`Foto profil ${name || "Sales"}`}
-                onError={() => setImgFailed(true)}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <span aria-hidden="true">{getInitials(name || initialName)}</span>
-            )}
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center gap-3.5">
+            <div
+              className="flex h-16 w-16 sm:h-20 sm:w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl text-2xl font-extrabold text-white"
+              style={{
+                backgroundColor: "var(--vk-color-primary)",
+                fontFamily: "var(--vk-font-display)",
+              }}
+            >
+              {avatarSrc && !imgFailed ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={avatarSrc}
+                  alt={`Foto profil ${name || "Sales"}`}
+                  onError={() => setImgFailed(true)}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <span aria-hidden="true">{getInitials(name || initialName)}</span>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-1 min-w-0 flex-1">
+              <span className="bento-label">Foto Profil</span>
+              {uploadMsg ? (
+                <span className="bento-hint" style={{ margin: 0 }}>
+                  {uploadMsg}
+                </span>
+              ) : (
+                <span className="bento-hint" style={{ margin: 0 }}>
+                  Format JPG, PNG, atau WebP. Otomatis dipotong rapi berbentuk kotak.
+                </span>
+              )}
+            </div>
           </div>
 
-          <div className="flex flex-col gap-2 min-w-0 flex-1">
-            <span className="bento-label">Foto Profil</span>
-            <div className="flex flex-wrap items-center gap-2">
+          <div
+            className={`grid w-full min-w-0 gap-2 ${
+              imageUrl ? "grid-cols-3" : "grid-cols-2"
+            }`}
+          >
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => fileInputRef.current?.click()}
+              className="vk-btn vk-btn--primary w-full min-w-0 justify-center !gap-1.5 !px-2 !text-[12px] sm:!text-[13px]"
+            >
+              {uploading ? (
+                <Loader2 size={15} className="shrink-0 animate-spin" aria-hidden="true" />
+              ) : (
+                <ImagePlus size={15} className="shrink-0" aria-hidden="true" />
+              )}
+              <span className="truncate">{imageUrl ? "Ganti Foto" : "Pilih Foto"}</span>
+            </button>
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => setCameraOpen(true)}
+              className="vk-btn w-full min-w-0 justify-center !gap-1.5 !px-2 !text-[12px] sm:!text-[13px]"
+            >
+              <Camera size={15} className="shrink-0" aria-hidden="true" />
+              <span className="truncate">Kamera</span>
+            </button>
+            {imageUrl ? (
               <button
                 type="button"
                 disabled={isBusy}
-                onClick={() => fileInputRef.current?.click()}
-                className="vk-btn vk-btn--primary"
+                onClick={handleRemovePhoto}
+                className="vk-btn w-full min-w-0 justify-center !gap-1.5 !px-2 !text-[12px] sm:!text-[13px]"
+                style={{ color: "var(--vk-color-danger-text)" }}
               >
-                {uploading ? (
-                  <Loader2 size={15} className="animate-spin" aria-hidden="true" />
-                ) : (
-                  <ImagePlus size={15} aria-hidden="true" />
-                )}
-                <span>{imageUrl ? "Ganti Foto" : "Pilih Foto"}</span>
+                <Trash2 size={15} className="shrink-0" aria-hidden="true" />
+                <span className="truncate">Hapus Foto</span>
               </button>
-              <button
-                type="button"
-                disabled={isBusy}
-                onClick={() => setCameraOpen(true)}
-                className="vk-btn"
-              >
-                <Camera size={15} aria-hidden="true" />
-                <span>Kamera</span>
-              </button>
-              {imageUrl ? (
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  onClick={handleRemovePhoto}
-                  className="vk-btn"
-                  style={{ color: "var(--vk-color-danger)" }}
-                >
-                  <Trash2 size={15} aria-hidden="true" />
-                  <span>Hapus Foto</span>
-                </button>
-              ) : null}
-            </div>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              hidden
-              onChange={handleFileChange}
-            />
-            {uploadMsg ? (
-              <span className="bento-hint" style={{ margin: 0 }}>
-                {uploadMsg}
-              </span>
-            ) : (
-              <span className="bento-hint" style={{ margin: 0 }}>
-                Format JPG, PNG, atau WebP. Otomatis dipotong rapi berbentuk kotak.
-              </span>
-            )}
+            ) : null}
           </div>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={handleFileChange}
+          />
         </div>
 
         <div className="bento-field">
@@ -380,12 +398,14 @@ export function ProfileEditModal({
   onClose,
   onSaved,
 }: ProfileEditModalProps) {
+  const [isBusy, setIsBusy] = useState(false);
+
   return (
     <AccessibleModal
       open={open}
-      onClose={onClose}
+      onClose={() => !isBusy && onClose()}
       title="Edit Profil Sales"
-      maxWidth="460px"
+      maxWidth="480px"
       closeOnBackdropClick={false}
     >
       {open ? (
@@ -397,6 +417,7 @@ export function ProfileEditModal({
           email={email}
           onClose={onClose}
           onSaved={onSaved}
+          onBusyChange={setIsBusy}
         />
       ) : null}
     </AccessibleModal>

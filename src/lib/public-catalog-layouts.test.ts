@@ -122,9 +122,9 @@ describe("Konfigurasi & Helper Gaya Katalog Publik", () => {
     expect(matchesCatalogHousingTypes("campuran", ["komersil"])).toBe(true);
     expect(matchesCatalogHousingTypes("subsidi", ["komersil"])).toBe(false);
 
-    // Keduanya aktif -> semua lolos
-    expect(matchesCatalogHousingTypes("subsidi", ["subsidi", "komersil"])).toBe(true);
-    expect(matchesCatalogHousingTypes("komersil", ["subsidi", "komersil"])).toBe(true);
+    // Keduanya aktif -> hanya campuran (Subsidi & Komersil sekaligus) yang lolos
+    expect(matchesCatalogHousingTypes("subsidi", ["subsidi", "komersil"])).toBe(false);
+    expect(matchesCatalogHousingTypes("komersil", ["subsidi", "komersil"])).toBe(false);
     expect(matchesCatalogHousingTypes("campuran", ["subsidi", "komersil"])).toBe(true);
   });
 });

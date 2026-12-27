@@ -213,6 +213,15 @@ export async function authenticateMcpRequest(params: {
     };
   }
 
+  const matched = verifyMcpKeyConstantTime(bearerToken, connection.keyHash);
+  if (!matched) {
+    return {
+      ok: false,
+      status: 401,
+      error: "API key MCP tidak cocok untuk jalur ini.",
+    };
+  }
+
   const effectiveApproval = resolveEffectiveApprovalStatus({
     email: connection.userEmail,
     approvalStatus: connection.userApprovalStatus,
@@ -222,15 +231,6 @@ export async function authenticateMcpRequest(params: {
       ok: false,
       status: 403,
       error: "Akun pemilik jalur MCP sedang tidak aktif atau menunggu persetujuan.",
-    };
-  }
-
-  const matched = verifyMcpKeyConstantTime(bearerToken, connection.keyHash);
-  if (!matched) {
-    return {
-      ok: false,
-      status: 401,
-      error: "API key MCP tidak cocok untuk jalur ini.",
     };
   }
 

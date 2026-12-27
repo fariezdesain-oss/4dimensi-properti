@@ -23,6 +23,8 @@ export interface UnitMediaLightboxProps {
   onClose: () => void;
   title: string;
   subtitle?: string;
+  projectName?: string;
+  photoPrefix?: string;
   unitPhotos: UnitMediaItem[];
   floorPlans: UnitMediaItem[];
   initialTab?: UnitAssetKind;
@@ -75,12 +77,15 @@ function UnitMediaLightboxInner({
   onClose,
   title,
   subtitle,
+  projectName,
+  photoPrefix = "Foto Unit",
   unitPhotos,
   floorPlans,
   initialTab = "unit_photo",
   initialIndex = 0,
   captionLabel,
 }: UnitMediaLightboxProps) {
+  const displayProjectName = (projectName ?? subtitle)?.trim() || "";
   const defaultTab: UnitAssetKind =
     initialTab === "floor_plan" && floorPlans.length > 0
       ? "floor_plan"
@@ -452,10 +457,7 @@ function UnitMediaLightboxInner({
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={current.fullUrl}
-              alt={
-                current.label ??
-                `${activeTab === "floor_plan" ? "Denah" : "Foto"} ${title}`
-              }
+              alt={`${activeTab === "floor_plan" ? "Denah" : "Foto"} ${displayProjectName || title}`}
               draggable={false}
               className="max-h-full max-w-full w-auto rounded-lg object-contain pointer-events-none select-none bg-white/5"
               style={{
@@ -468,9 +470,9 @@ function UnitMediaLightboxInner({
                 captionLabel
               ) : (
                 <>
-                  {activeTab === "floor_plan" ? "Denah" : "Foto Unit"}{" "}
+                  {activeTab === "floor_plan" ? "Denah" : photoPrefix}{" "}
                   {safeIndex + 1} / {items.length}
-                  {current.label ? ` · ${current.label}` : ""}
+                  {displayProjectName ? ` · ${displayProjectName}` : ""}
                 </>
               )}
             </p>

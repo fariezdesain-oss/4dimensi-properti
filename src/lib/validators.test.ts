@@ -9,9 +9,18 @@ import {
   projectSchema,
   registerSchema,
   unitListingSchema,
+  updateProjectSchema,
 } from "./validators";
 
 describe("validators (Bahasa Indonesia)", () => {
+  it("tidak menyertakan default status active saat updateProjectSchema mem-parsing payload parsial", () => {
+    const parsed = updateProjectSchema.safeParse({ name: "Griya Asri Baru" });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.status).toBeUndefined();
+    }
+  });
+
   it("menolak konfirmasi password yang tidak cocok", () => {
     const res = registerSchema.safeParse({
       name: "Budi Santoso",

@@ -276,7 +276,8 @@ export default function BrosurPerumahanPage() {
         });
         setShareMsg("Tautan brosur publik pribadi siap dibagikan.");
         return;
-      } catch {
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
         // Fallback ke salin tautan bila user membatalkan dialog share native
       }
     }

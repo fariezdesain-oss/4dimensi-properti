@@ -12,6 +12,7 @@ import {
   user,
 } from "@/db/schema";
 import { validateUuid } from "@/lib/api-utils";
+import { resolveEffectiveApprovalStatus } from "@/lib/admin-auth";
 import { sanitizeExternalHttpUrl } from "@/lib/url-safety";
 import {
   type BrochureOwnerDefaults,
@@ -414,6 +415,27 @@ export async function getPublicBrochureById(
     return { status: "not_found" };
   }
 
+  if (savedRow.ownerId) {
+    const [ownerRow] = await db
+      .select({
+        email: user.email,
+        approvalStatus: user.approvalStatus,
+      })
+      .from(user)
+      .where(eq(user.id, savedRow.ownerId))
+      .limit(1);
+    if (
+      ownerRow &&
+      ownerRow.approvalStatus !== undefined &&
+      resolveEffectiveApprovalStatus({
+        email: ownerRow.email ?? "",
+        approvalStatus: ownerRow.approvalStatus,
+      }) !== "approved"
+    ) {
+      return { status: "not_found" };
+    }
+  }
+
   let effectiveForceHideMaps = Boolean(options?.forceHideMaps);
   const validCatalogId = options?.fromCatalogId
     ? validateUuid(options.fromCatalogId)
@@ -454,6 +476,7 @@ export async function getPublicBrochureById(
   } else if (validShareId) {
     const [shareRow] = await db
       .select({
+        ownerId: publicProjectShares.ownerId,
         projectId: publicProjectShares.projectId,
         hideMaps: publicProjectShares.hideMaps,
         showBrochure: publicProjectShares.showBrochure,
@@ -465,6 +488,7 @@ export async function getPublicBrochureById(
     if (
       !shareRow ||
       shareRow.projectId !== savedRow.projectId ||
+      shareRow.ownerId !== savedRow.ownerId ||
       shareRow.isActive === false ||
       shareRow.showBrochure !== true
     ) {

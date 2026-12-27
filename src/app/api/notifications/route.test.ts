@@ -115,9 +115,7 @@ describe("API Notifikasi & Status Baca per Sales (T-039)", () => {
       })
       .mockReturnValueOnce({
         from: () => ({
-          where: () => ({
-            limit: async () => [{ value: "4" }],
-          }),
+          where: async () => [{ key: "low_stock_threshold", value: "4" }],
         }),
       });
 
@@ -253,9 +251,7 @@ describe("API Notifikasi & Status Baca per Sales (T-039)", () => {
       })
       .mockReturnValueOnce({
         from: () => ({
-          where: () => ({
-            limit: async () => [{ value: "3" }],
-          }),
+          where: async () => [{ key: "low_stock_threshold", value: "3" }],
         }),
       });
 

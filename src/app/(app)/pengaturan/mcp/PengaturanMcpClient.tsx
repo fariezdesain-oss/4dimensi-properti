@@ -543,7 +543,7 @@ export function PengaturanMcpClient({
       {/* Modal Buat Jalur MCP */}
       <AccessibleModal
         open={createOpen}
-        onClose={() => setCreateOpen(false)}
+        onClose={() => !mutating && setCreateOpen(false)}
         title="Buat Jalur MCP Pribadi"
       >
         <form onSubmit={handleCreateSubmit} className="vk-form-grid">
@@ -586,7 +586,7 @@ export function PengaturanMcpClient({
       {/* Modal Rotasi API Key */}
       <AccessibleModal
         open={rotateOpen}
-        onClose={() => setRotateOpen(false)}
+        onClose={() => !mutating && setRotateOpen(false)}
         title="Buat Ulang (Rotasi) API Key"
       >
         <form onSubmit={handleRotateSubmit} className="vk-form-grid">
@@ -631,7 +631,7 @@ export function PengaturanMcpClient({
       {/* Modal Cabut Jalur MCP */}
       <AccessibleModal
         open={revokeOpen}
-        onClose={() => setRevokeOpen(false)}
+        onClose={() => !mutating && setRevokeOpen(false)}
         title="Cabut Jalur MCP Anda?"
       >
         <p className="bento-muted">

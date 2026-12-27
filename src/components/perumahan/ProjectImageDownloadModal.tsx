@@ -66,13 +66,14 @@ export function ProjectImageDownloadModal({
   return (
     <AccessibleModal
       open={open}
-      onClose={onClose}
+      onClose={() => !savingBatch && onClose()}
       title="Simpan Gambar Perumahan"
       maxWidth="540px"
       compactMobile
       footer={
         <button
           type="button"
+          disabled={savingBatch}
           onClick={onClose}
           className="vk-btn !min-h-[38px]"
         >

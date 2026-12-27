@@ -5,6 +5,7 @@ import {
   BrochureLogoImg,
   BrochurePhoneLink,
   BrochureQrBadge,
+  fitBrochureTitleFontSize,
   hexToRgba,
   resolveBrochureData,
   resolveBrochureLogoUrl,
@@ -122,9 +123,38 @@ export function Template(props: BrochureTemplateProps) {
     data.calloutText || data.tagline || "HUNIAN MODERN SIAP HUNI";
   const heroHeadline = splitDwicolorHeadline(headlineRaw);
 
-  const topTitleLen = data.displayTitle.trim().length;
-  const topTitleFontPx =
-    topTitleLen <= 16 ? 38 : topTitleLen <= 22 ? 32 : topTitleLen <= 30 ? 26 : 22;
+  const topTitleFontPx = fitBrochureTitleFontSize({
+    text: data.displayTitle,
+    maxWidthPx: 416,
+    maxHeightPx: 112,
+    maxFontPx: 38,
+    minFontPx: 13,
+    lineHeight: 1.12,
+    charWidthRatio: 0.68,
+    letterSpacingEm: 0.02,
+  });
+
+  const featureItemCount = Math.max(1, features.length);
+  const featureGapPx = featureItemCount <= 4 ? 12 : 8;
+  const featureMaxHeightPx = Math.floor(
+    (220 - featureGapPx * (featureItemCount - 1)) / featureItemCount
+  );
+  const featureFontPx = features.reduce(
+    (minPx, item) =>
+      Math.min(
+        minPx,
+        fitBrochureTitleFontSize({
+          text: item,
+          maxWidthPx: 224,
+          maxHeightPx: featureMaxHeightPx,
+          maxFontPx: 15,
+          minFontPx: 12,
+          lineHeight: 1.22,
+          charWidthRatio: 0.56,
+        })
+      ),
+    15
+  );
 
   const heroLen = headlineRaw.trim().length;
   const heroFontPx =
@@ -236,7 +266,7 @@ export function Template(props: BrochureTemplateProps) {
           }}
         >
           <h1
-            className="line-clamp-2 uppercase"
+            className="break-words uppercase"
             style={{
               fontSize: `${topTitleFontPx}px`,
               fontWeight: 700,
@@ -390,7 +420,7 @@ export function Template(props: BrochureTemplateProps) {
             className="flex shrink-0 flex-col"
             style={{
               width: "306px",
-              padding: "24px 16px 18px 34px",
+              padding: "20px 16px 14px 30px",
               color: palette.onAccent,
             }}
           >
@@ -406,31 +436,31 @@ export function Template(props: BrochureTemplateProps) {
 
             <ul
               className="flex flex-col"
-              style={{ marginTop: "16px", gap: "12px" }}
+              style={{ marginTop: "12px", gap: `${featureGapPx}px` }}
             >
               {features.map((item, idx) => (
                 <li
                   key={`${item}-${idx}`}
-                  className="flex items-center"
+                  className="flex min-w-0 items-start"
                   style={{ gap: "12px" }}
                 >
                   <span
-                    className="flex shrink-0 items-center justify-center rounded-full"
+                    className="mt-[1px] flex shrink-0 items-center justify-center rounded-full"
                     style={{
-                      height: "21px",
-                      width: "21px",
+                      height: "18px",
+                      width: "18px",
                       background: palette.onAccent,
-                      color: "#FFFFFF",
+                      color: palette.accent,
                     }}
                   >
-                    <Check size={13} strokeWidth={3.1} aria-hidden="true" />
+                    <Check size={11} strokeWidth={3.1} aria-hidden="true" />
                   </span>
                   <span
-                    className="truncate"
+                    className="min-w-0 flex-1 break-words"
                     style={{
-                      fontSize: "15px",
+                      fontSize: `${featureFontPx}px`,
                       fontWeight: 400,
-                      lineHeight: 1.25,
+                      lineHeight: 1.22,
                     }}
                   >
                     {item}

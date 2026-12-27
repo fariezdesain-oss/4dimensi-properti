@@ -13,6 +13,7 @@ import {
   userProjectLayoutPreferences,
 } from "@/db/schema";
 import { validateUuid } from "@/lib/api-utils";
+import { resolveEffectiveApprovalStatus } from "@/lib/admin-auth";
 import { brochurePayloadSchema } from "@/lib/brochure/schema";
 import {
   getAvatarUrl,
@@ -524,11 +525,27 @@ export async function getPublicCatalogById(
 
   const [ownerRows] = await Promise.all([
     db
-      .select({ name: user.name, image: user.image, phone: user.phone })
+      .select({
+        name: user.name,
+        image: user.image,
+        phone: user.phone,
+        email: user.email,
+        approvalStatus: user.approvalStatus,
+      })
       .from(user)
       .where(eq(user.id, catalogRow.ownerId))
       .limit(1),
   ]);
+  if (
+    ownerRows[0] &&
+    ownerRows[0].approvalStatus !== undefined &&
+    resolveEffectiveApprovalStatus({
+      email: ownerRows[0].email ?? "",
+      approvalStatus: ownerRows[0].approvalStatus,
+    }) !== "approved"
+  ) {
+    return { status: "not_found" };
+  }
   const brochureEnabled = Boolean(catalogRow.showBrochure);
 
   const resolvedSalesName =

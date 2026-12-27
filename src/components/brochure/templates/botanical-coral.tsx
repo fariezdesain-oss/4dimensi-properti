@@ -5,6 +5,7 @@ import {
   BrochureLogoImg,
   BrochurePhoneLink,
   BrochureQrBadge,
+  fitBrochureTitleFontSize,
   hexToRgba,
   resolveBrochureData,
   resolveBrochureLogoUrl,
@@ -30,21 +31,6 @@ function splitTitleThreeLines(title: string): [string, string, string] {
   return [first, rest.slice(0, mid).join(" "), rest.slice(mid).join(" ")];
 }
 
-function getHeadlineFontSize(lines: [string, string, string]): number {
-  const active = lines.filter(Boolean);
-  const maxLen = Math.max(...active.map((l) => l.length));
-  if (active.length <= 2) {
-    if (maxLen <= 7) return 64;
-    if (maxLen <= 10) return 56;
-    if (maxLen <= 14) return 44;
-    return 36;
-  }
-  if (maxLen <= 6) return 58;
-  if (maxLen <= 9) return 50;
-  if (maxLen <= 12) return 42;
-  return 34;
-}
-
 function getPriceFontSize(priceText: string): number {
   const len = priceText.length;
   if (len <= 10) return 36;
@@ -63,7 +49,30 @@ export function Template({
   const { config } = brochure;
 
   const titleLines = splitTitleThreeLines(data.displayTitle);
-  const titleFontSize = getHeadlineFontSize(titleLines);
+  const activeTitleLines = titleLines.filter(Boolean);
+  const perLineMaxHeight = Math.floor(185 / Math.max(1, activeTitleLines.length));
+  const titleFontSize = Math.min(
+    fitBrochureTitleFontSize({
+      text: data.displayTitle,
+      maxWidthPx: 386,
+      maxHeightPx: 185,
+      maxFontPx: 64,
+      minFontPx: 14,
+      lineHeight: 0.98,
+      charWidthRatio: 0.72,
+    }),
+    ...activeTitleLines.map((line) =>
+      fitBrochureTitleFontSize({
+        text: line,
+        maxWidthPx: 386,
+        maxHeightPx: perLineMaxHeight,
+        maxFontPx: 64,
+        minFontPx: 14,
+        lineHeight: 0.98,
+        charWidthRatio: 0.72,
+      })
+    )
+  );
   const priceFontSize = getPriceFontSize(data.priceText);
   const interiorPhotoUrl = data.galleryItems[0]?.url ?? null;
   const taglineText = data.tagline || data.subheadline;
@@ -255,19 +264,19 @@ export function Template({
       {/* Judul utama bertumpuk 3 baris di kiri atas */}
       <header className="absolute left-[46px] top-[76px] z-10 w-[390px]">
         <h1
-          className="font-black uppercase leading-[0.95] tracking-[-0.015em]"
+          className="font-black uppercase leading-[0.98] tracking-[-0.015em]"
           style={{ fontSize: `${titleFontSize}px` }}
         >
-          <span className="block truncate" style={{ color: palette.primary }}>
+          <span className="block break-words" style={{ color: palette.primary }}>
             {titleLines[0]}
           </span>
           {titleLines[1] ? (
-            <span className="block truncate" style={{ color: palette.accent }}>
+            <span className="block break-words" style={{ color: palette.accent }}>
               {titleLines[1]}
             </span>
           ) : null}
           {titleLines[2] ? (
-            <span className="block truncate" style={{ color: palette.accent }}>
+            <span className="block break-words" style={{ color: palette.accent }}>
               {titleLines[2]}
             </span>
           ) : null}
@@ -364,7 +373,7 @@ export function Template({
       {/* Bagian tengah bawah 2 kolom: Fitur Properti kiri + garis tipis + Tentang Properti kanan */}
       <section
         aria-label="Fitur dan deskripsi properti"
-        className="absolute left-[46px] top-[688px] z-10 flex h-[242px] w-[702px] items-stretch"
+        className="absolute left-[46px] top-[688px] z-10 flex h-[242px] w-[702px] items-stretch overflow-hidden"
       >
         <div className="w-[426px] shrink-0 pr-5">
           <h2
@@ -377,7 +386,7 @@ export function Template({
             {features.map((feat, idx) => (
               <div
                 key={`${feat}-${idx}`}
-                className="flex items-start gap-2.5"
+                className="flex min-w-0 items-start gap-2.5"
               >
                 <span
                   className="mt-[1px] flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-[2px] rounded-bl-[9px]"
@@ -389,7 +398,7 @@ export function Template({
                   <Check size={12} strokeWidth={3.2} aria-hidden="true" />
                 </span>
                 <span
-                  className="line-clamp-2 text-[13.25px] font-semibold leading-[1.26]"
+                  className="min-w-0 flex-1 break-words text-[13.25px] font-semibold leading-[1.26]"
                   style={{ color: palette.text }}
                 >
                   {feat}
@@ -473,9 +482,9 @@ export function Template({
         <div className="flex flex-col items-end">
           <div className="flex flex-col items-end gap-1.5">
             {data.email ? (
-              <div className="flex items-center gap-2">
+              <div className="flex max-w-[238px] items-center gap-2">
                 <span
-                  className="text-[11.5px] font-extrabold uppercase tracking-[0.03em]"
+                  className="min-w-0 truncate text-[11.5px] font-extrabold uppercase tracking-[0.03em]"
                   style={{ color: palette.text }}
                 >
                   {data.email}
@@ -493,9 +502,9 @@ export function Template({
             ) : null}
 
             {data.website ? (
-              <div className="flex items-center gap-2">
+              <div className="flex max-w-[238px] items-center gap-2">
                 <span
-                  className="text-[11.5px] font-extrabold uppercase tracking-[0.03em]"
+                  className="min-w-0 truncate text-[11.5px] font-extrabold uppercase tracking-[0.03em]"
                   style={{ color: palette.text }}
                 >
                   {data.website}

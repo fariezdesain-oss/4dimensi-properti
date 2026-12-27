@@ -56,9 +56,9 @@ const projectsQuerySchema = z
     availability: z.preprocess(
       emptyToUndefined,
       z
-        .enum(["tersedia", "terjual", "semua"], {
+        .enum(["tersedia", "dibooking", "terjual", "semua"], {
           message:
-            "Filter ketersediaan harus tersedia, terjual, atau semua.",
+            "Filter ketersediaan harus tersedia, dibooking, terjual, atau semua.",
         })
         .optional()
     ),
@@ -132,8 +132,6 @@ export async function GET(request: Request) {
   }
   if (query.availability === "tersedia") {
     conditions.push(eq(projects.status, "active"));
-  } else if (query.availability === "terjual") {
-    conditions.push(eq(projects.status, "sold_out"));
   }
   if (query.q) {
     const pattern = `%${query.q}%`;
@@ -186,6 +184,7 @@ export async function GET(request: Request) {
       .select({
         projectId: unitListings.projectId,
         unitsAvailable: unitListings.unitsAvailable,
+        unitsBooked: unitListings.unitsBooked,
         unitsTotal: unitListings.unitsTotal,
         price: unitListings.price,
         buildingStatus: unitListings.buildingStatus,
@@ -210,6 +209,7 @@ export async function GET(request: Request) {
     {
       unitCount: number;
       unitsAvailable: number;
+      unitsBooked: number;
       unitsTotal: number;
       minPrice: number | null;
       buildingStatuses: Set<"siap_huni" | "indent" | "siap_bangun">;
@@ -220,12 +220,14 @@ export async function GET(request: Request) {
     const entry = unitsByProject.get(unit.projectId) ?? {
       unitCount: 0,
       unitsAvailable: 0,
+      unitsBooked: 0,
       unitsTotal: 0,
       minPrice: null,
       buildingStatuses: new Set<"siap_huni" | "indent" | "siap_bangun">(),
     };
     entry.unitCount += 1;
     entry.unitsAvailable += unit.unitsAvailable;
+    entry.unitsBooked += unit.unitsBooked ?? 0;
     entry.unitsTotal += unit.unitsTotal;
     entry.buildingStatuses.add(unit.buildingStatus);
     if (unit.price !== null) {
@@ -278,6 +280,19 @@ export async function GET(request: Request) {
     ) {
       continue;
     }
+    if (query.availability === "tersedia") {
+      if (unit.unitsAvailable <= 0) continue;
+    } else if (query.availability === "dibooking") {
+      if ((unit.unitsBooked ?? 0) <= 0) continue;
+    } else if (query.availability === "terjual") {
+      if (
+        unit.unitsTotal <= 0 ||
+        unit.unitsAvailable !== 0 ||
+        (unit.unitsBooked ?? 0) !== 0
+      ) {
+        continue;
+      }
+    }
     matchingProjectsByUnit.add(unit.projectId);
   }
 
@@ -290,10 +305,14 @@ export async function GET(request: Request) {
       if (query.availability === "tersedia") {
         return p.status === "active" && (agg?.unitsAvailable ?? 0) > 0;
       }
+      if (query.availability === "dibooking") {
+        return (agg?.unitsBooked ?? 0) > 0;
+      }
       if (query.availability === "terjual") {
         return (
-          p.status === "sold_out" ||
-          ((agg?.unitsTotal ?? 0) > 0 && (agg?.unitsAvailable ?? 0) === 0)
+          (agg?.unitsBooked ?? 0) === 0 &&
+          (p.status === "sold_out" ||
+            ((agg?.unitsTotal ?? 0) > 0 && (agg?.unitsAvailable ?? 0) === 0))
         );
       }
       return true;
@@ -320,6 +339,7 @@ export async function GET(request: Request) {
         coverUrl,
         unitCount: agg?.unitCount ?? 0,
         unitsAvailable: agg?.unitsAvailable ?? 0,
+        unitsBooked: agg?.unitsBooked ?? 0,
         unitsTotal: agg?.unitsTotal ?? 0,
         minPrice: agg?.minPrice ?? null,
         buildingStatuses: agg ? Array.from(agg.buildingStatuses) : [],

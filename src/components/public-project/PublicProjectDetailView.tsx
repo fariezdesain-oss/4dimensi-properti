@@ -156,7 +156,8 @@ export function PublicProjectDetailView({
         });
         setShareMsg("Tautan detail perumahan siap dibagikan.");
         return;
-      } catch {
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
         // Fallback ke salin tautan bila user membatalkan dialog share native
       }
     }
@@ -378,6 +379,7 @@ export function PublicProjectDetailView({
 
       <PublicPhotoLightboxModal
         photos={photos}
+        coverUrl={project?.coverFullUrl ?? project?.coverUrl ?? null}
         activeIndex={lightboxIndex}
         projectName={project?.name ?? "Perumahan"}
         onChangeIndex={setLightboxIndex}

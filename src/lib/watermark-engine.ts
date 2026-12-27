@@ -296,6 +296,7 @@ export function selectExportPlan(
       { mime: "image/webp", quality: 0.95 },
       { mime: "image/jpeg", quality: 0.96 },
       { mime: "image/webp", quality: 0.94, maxDimension: 4096 },
+      { mime: "image/jpeg", quality: 0.9, maxDimension: 4096 },
     ];
   }
 
@@ -305,6 +306,7 @@ export function selectExportPlan(
     { mime: "image/jpeg", quality: 0.96 },
     { mime: "image/jpeg", quality: 0.92 },
     { mime: "image/webp", quality: 0.94, maxDimension: 4096 },
+    { mime: "image/jpeg", quality: 0.9, maxDimension: 4096 },
   ];
 }
 
@@ -668,6 +670,8 @@ export async function applyWatermarkToFile(
       lastWidth = decodedBase.width;
       lastHeight = decodedBase.height;
 
+      let currentWidth = lastWidth;
+      let currentHeight = lastHeight;
       for (const attempt of attempts) {
         if (attempt.maxDimension && attempt.maxDimension !== renderedMaxDim) {
           const maxSide = Math.max(decodedBase.width, decodedBase.height);
@@ -677,8 +681,8 @@ export async function applyWatermarkToFile(
             const scaledH = Math.max(1, Math.round(decodedBase.height * ratio));
             renderAtSize(scaledW, scaledH);
             renderedMaxDim = attempt.maxDimension;
-            lastWidth = scaledW;
-            lastHeight = scaledH;
+            currentWidth = scaledW;
+            currentHeight = scaledH;
           }
         }
 
@@ -692,6 +696,8 @@ export async function applyWatermarkToFile(
 
         lastBlob = blob;
         lastMime = blob.type || attempt.mime;
+        lastWidth = currentWidth;
+        lastHeight = currentHeight;
 
         if (blob.size <= maxBytes) {
           break;

@@ -2,7 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { SCROLL_REVEAL_VIEWPORT, useMotionEnabled } from "./ScrollReveal";
+import {
+  isRectInOrAboveViewport,
+  SCROLL_REVEAL_VIEWPORT,
+  useMotionEnabled,
+} from "./ScrollReveal";
 
 export const COUNT_UP_INITIAL_DELAY_MS = 180;
 export const COUNT_UP_EASE: [number, number, number, number] = [
@@ -183,9 +187,28 @@ export function CountUpNumber({
       };
     }
 
+    if (typeof window !== "undefined") {
+      const rect = el.getBoundingClientRect();
+      if (isRectInOrAboveViewport(rect, window.innerHeight)) {
+        let active = true;
+        queueMicrotask(() => {
+          if (active) setInView(true);
+        });
+        return () => {
+          active = false;
+        };
+      }
+    }
+
     const observer = new IntersectionObserver(
       (entries) => {
-        if (!entries[0]?.isIntersecting) return;
+        if (
+          !entries.some(
+            (entry) => entry.isIntersecting || entry.intersectionRatio > 0
+          )
+        ) {
+          return;
+        }
         observer.disconnect();
         setInView(true);
       },
@@ -208,12 +231,12 @@ export function CountUpNumber({
 
     const effectiveDelay = hasAnimatedOnceRef.current ? 0 : Math.max(0, delayMs);
     const nextRunId = ++runIdRef.current;
-    hasAnimatedOnceRef.current = true;
-    lastValueRef.current = to;
 
     let active = true;
     queueMicrotask(() => {
       if (!active) return;
+      hasAnimatedOnceRef.current = true;
+      lastValueRef.current = to;
       setRoll({
         from,
         to,
@@ -246,12 +269,11 @@ export function CountUpNumber({
     1000;
 
   return (
-    <span
-      ref={ref}
-      className={`inline-flex items-center ${wrapperClassName}`}
-    >
-      <span className="sr-only">{safeValue}</span>
-      {tracks.map((track) => {
+    <span ref={ref} className={`inline-flex items-center ${wrapperClassName}`}>
+      <span className="hidden print:inline">{safeValue}</span>
+      <span className="sr-only print:hidden">{safeValue}</span>
+      <span className="inline-flex items-center print:hidden">
+        {tracks.map((track) => {
         const isMoving = track.steps.length > 1 && totalDurationSec > 0;
         const targetPercent = getDigitTrackTargetY(track.targetIndex);
         const colDelaySec = (activeRoll.delayMs + track.delayOffsetMs) / 1000;
@@ -335,6 +357,7 @@ export function CountUpNumber({
           </span>
         );
       })}
+      </span>
     </span>
   );
 }

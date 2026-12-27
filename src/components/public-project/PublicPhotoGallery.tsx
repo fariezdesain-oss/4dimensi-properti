@@ -73,19 +73,14 @@ export function PublicPhotoGallery({
       >
         <div className="relative">
           {heroSrc ? (
-            <button
-              type="button"
-              onClick={() => onOpenLightbox(0)}
-              className="block w-full p-0 border-0 bg-transparent cursor-zoom-in text-left"
-              aria-label={`Perbesar foto ${projectName}`}
-            >
+            <div className="block w-full">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={heroSrc}
                 alt={projectName}
                 className="w-full h-[220px] sm:h-[350px] lg:h-[420px] object-cover"
               />
-            </button>
+            </div>
           ) : (
             <div className="h-[220px] sm:h-[340px] [&_.bento-media]:h-full">
               <ProjectCoverArtwork
@@ -102,7 +97,7 @@ export function PublicPhotoGallery({
               <button
                 type="button"
                 onClick={() => onOpenLightbox(0)}
-                className="dp-pub-btn dp-pub-btn--sm !min-h-[32px] !px-2.5 !text-[11.5px] !bg-white/95 !text-[#18342A] !border-white shadow-md"
+                className="dp-pub-btn dp-pub-btn--sm dp-pub-btn--white !min-h-[32px] !rounded-full !px-3 !text-[11.5px] shadow-md"
               >
                 <Images size={13} aria-hidden="true" />
                 <span>Lihat Foto ({displayPhotos.length})</span>
@@ -133,7 +128,7 @@ export function PublicPhotoGallery({
               <button
                 type="button"
                 onClick={() => onOpenLightbox(0)}
-                className="pointer-events-auto dp-pub-btn dp-pub-btn--sm !bg-white !text-[#18342A] !border-white/90 shadow-md"
+                className="pointer-events-auto dp-pub-btn dp-pub-btn--sm dp-pub-btn--white !rounded-full shadow-md"
               >
                 <Images size={15} aria-hidden="true" />
                 <span>Lihat Semua Foto ({displayPhotos.length})</span>
@@ -146,7 +141,11 @@ export function PublicPhotoGallery({
   }
 
   if (variant === "compact_c") {
-    const activePhoto = displayPhotos[slideIdx] ?? displayPhotos[0];
+    const safeSlideIdx =
+      displayPhotos.length > 0
+        ? Math.min(slideIdx, displayPhotos.length - 1)
+        : 0;
+    const activePhoto = displayPhotos[safeSlideIdx] ?? displayPhotos[0];
     const stripPhotos = displayPhotos.slice(0, 5);
     const extraCount = Math.max(0, displayPhotos.length - 5);
     const stripCols =
@@ -162,33 +161,39 @@ export function PublicPhotoGallery({
       <div id={sectionId} className="flex flex-col gap-2.5 h-full">
         <div className="relative overflow-hidden rounded-xl border border-[#E6E3DC] dark:border-white/12 bg-black/[0.04] h-[235px] sm:h-[285px]">
           {activePhoto ? (
-            <button
-              type="button"
-              onClick={() => onOpenLightbox(slideIdx)}
-              className="block w-full h-full p-0 border-0 bg-transparent cursor-zoom-in"
-              aria-label={`Perbesar foto ${projectName}`}
-            >
+            <div className="block w-full h-full">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={activePhoto.fullUrl}
                 alt={projectName}
                 className="w-full h-full object-cover"
               />
-            </button>
+            </div>
           ) : (
             <ProjectCoverArtwork
               housingType={housingType}
               status={status}
               name={projectName}
               coverUrl={null}
+              fill
             />
           )}
+          {displayPhotos.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => onOpenLightbox(safeSlideIdx)}
+              className="dp-pub-btn dp-pub-btn--sm dp-pub-btn--white !rounded-lg absolute bottom-2.5 right-2.5 z-10 shadow-md"
+            >
+              <Images size={14} aria-hidden="true" />
+              <span>Lihat Semua Foto ({displayPhotos.length})</span>
+            </button>
+          ) : null}
         </div>
 
         {stripPhotos.length > 1 ? (
           <div className={`grid ${stripCols} gap-2`}>
             {stripPhotos.map((photo, idx) => {
-              const selected = idx === slideIdx;
+              const selected = idx === safeSlideIdx;
               const isLastWithMore = idx === 4 && extraCount > 0;
               return (
                 <button
@@ -229,7 +234,11 @@ export function PublicPhotoGallery({
   }
 
   if (variant === "bento_d") {
-    const activePhoto = displayPhotos[slideIdx] ?? displayPhotos[0];
+    const safeSlideIdx =
+      displayPhotos.length > 0
+        ? Math.min(slideIdx, displayPhotos.length - 1)
+        : 0;
+    const activePhoto = displayPhotos[safeSlideIdx] ?? displayPhotos[0];
     const thumbs = displayPhotos.slice(0, 3);
     const extraCount = Math.max(0, displayPhotos.length - 3);
     const thumbCols = thumbs.length === 2 ? "grid-cols-2" : "grid-cols-3";
@@ -238,33 +247,39 @@ export function PublicPhotoGallery({
       <div id={sectionId} className="flex flex-col gap-2.5 h-full">
         <div className="relative overflow-hidden rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-black/[0.04] h-[240px] sm:h-[285px] lg:h-[305px]">
           {activePhoto ? (
-            <button
-              type="button"
-              onClick={() => onOpenLightbox(slideIdx)}
-              className="block w-full h-full p-0 border-0 bg-transparent cursor-zoom-in"
-              aria-label={`Perbesar foto ${projectName}`}
-            >
+            <div className="block w-full h-full">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={activePhoto.fullUrl}
                 alt={projectName}
                 className="w-full h-full object-cover"
               />
-            </button>
+            </div>
           ) : (
             <ProjectCoverArtwork
               housingType={housingType}
               status={status}
               name={projectName}
               coverUrl={null}
+              fill
             />
           )}
+          {displayPhotos.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => onOpenLightbox(safeSlideIdx)}
+              className="dp-pub-btn dp-pub-btn--sm dp-pub-btn--white !rounded-xl absolute bottom-3 right-3 z-10 shadow-md"
+            >
+              <LayoutGrid size={14} aria-hidden="true" />
+              <span>Lihat Semua Foto ({displayPhotos.length})</span>
+            </button>
+          ) : null}
         </div>
 
         {thumbs.length > 1 ? (
           <div className={`grid ${thumbCols} gap-2.5`}>
             {thumbs.map((photo, idx) => {
-              const selected = idx === slideIdx;
+              const selected = idx === safeSlideIdx;
               const showMoreOverlay = idx === 2 && extraCount > 0;
               return (
                 <button
@@ -305,26 +320,25 @@ export function PublicPhotoGallery({
   }
 
   if (variant === "filmstrip_f") {
-    const activePhoto = displayPhotos[slideIdx] ?? displayPhotos[0];
+    const safeSlideIdx =
+      displayPhotos.length > 0
+        ? Math.min(slideIdx, displayPhotos.length - 1)
+        : 0;
+    const activePhoto = displayPhotos[safeSlideIdx] ?? displayPhotos[0];
     const thumbRow = displayPhotos.slice(0, 4);
 
     return (
       <div id={sectionId} className="flex flex-col gap-3">
         <div className="relative overflow-hidden rounded-2xl border border-[#E6DEC8] dark:border-white/12 bg-black/[0.04]">
           {activePhoto ? (
-            <button
-              type="button"
-              onClick={() => onOpenLightbox(slideIdx)}
-              className="block w-full p-0 border-0 bg-transparent cursor-zoom-in"
-              aria-label={`Perbesar foto ${projectName}`}
-            >
+            <div className="block w-full">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={activePhoto.fullUrl}
                 alt={projectName}
                 className="w-full h-[250px] sm:h-[350px] lg:h-[410px] object-cover"
               />
-            </button>
+            </div>
           ) : (
             <div className="h-[250px] sm:h-[330px]">
               <ProjectCoverArtwork
@@ -332,6 +346,7 @@ export function PublicPhotoGallery({
                 status={status}
                 name={projectName}
                 coverUrl={null}
+                fill
               />
             </div>
           )}
@@ -342,7 +357,8 @@ export function PublicPhotoGallery({
                 type="button"
                 onClick={() =>
                   setSlideIdx(
-                    (slideIdx - 1 + displayPhotos.length) % displayPhotos.length
+                    (safeSlideIdx - 1 + displayPhotos.length) %
+                      displayPhotos.length
                   )
                 }
                 className="dp-pub-motion-btn dp-pub-icon-left absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/95 text-[#18342A] flex items-center justify-center shadow-md border border-black/10 cursor-pointer"
@@ -353,7 +369,7 @@ export function PublicPhotoGallery({
               <button
                 type="button"
                 onClick={() =>
-                  setSlideIdx((slideIdx + 1) % displayPhotos.length)
+                  setSlideIdx((safeSlideIdx + 1) % displayPhotos.length)
                 }
                 className="dp-pub-motion-btn dp-pub-icon-right absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/95 text-[#18342A] flex items-center justify-center shadow-md border border-black/10 cursor-pointer"
                 aria-label="Foto berikutnya"
@@ -366,10 +382,13 @@ export function PublicPhotoGallery({
           {displayPhotos.length > 0 ? (
             <button
               type="button"
-              onClick={() => onOpenLightbox(slideIdx)}
-              className="dp-pub-motion-btn absolute bottom-3 right-3 rounded-full bg-black/70 text-white px-3.5 py-1.5 text-[12px] font-medium backdrop-blur-sm border-0 cursor-pointer"
+              onClick={() => onOpenLightbox(safeSlideIdx)}
+              className="dp-pub-motion-btn dp-pub-sheen absolute bottom-3 right-3 z-10 inline-flex items-center gap-1.5 min-h-[36px] px-3.5 rounded-full border text-[12.5px] font-semibold backdrop-blur-md cursor-pointer transition-all bg-[linear-gradient(180deg,#FFFDF9_0%,#F6EFE2_58%,#ECE2CF_100%)] border-[#C8A66A] text-[#18342A] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_6px_16px_rgba(24,52,42,0.22)] hover:bg-[linear-gradient(180deg,#FFFFFF_0%,#FAF4E8_58%,#F0E6D3_100%)] hover:border-[#B68D46] dark:bg-[linear-gradient(180deg,#234236_0%,#183026_55%,#11231B_100%)] dark:border-[#D9B16A]/65 dark:text-[#FAF5EA] dark:shadow-[inset_0_1px_0_rgba(245,222,179,0.24),0_8px_20px_rgba(0,0,0,0.45)] dark:hover:bg-[linear-gradient(180deg,#2B5142_0%,#1E3B2F_55%,#152C22_100%)] dark:hover:border-[#E5C27D]"
             >
-              {slideIdx + 1} / {displayPhotos.length} Foto
+              <Images size={14} aria-hidden="true" />
+              <span>
+                Lihat Semua Foto ({safeSlideIdx + 1}/{displayPhotos.length})
+              </span>
             </button>
           ) : null}
         </div>
@@ -377,7 +396,7 @@ export function PublicPhotoGallery({
         {thumbRow.length > 1 ? (
           <div className="flex items-center justify-center gap-2.5 overflow-x-auto pb-1">
             {thumbRow.map((photo, idx) => {
-              const selected = idx === slideIdx;
+              const selected = idx === safeSlideIdx;
               return (
                 <button
                   key={photo.id}
@@ -419,19 +438,14 @@ export function PublicPhotoGallery({
     >
       {displayPhotos.length <= 1 ? (
         mainPhoto ? (
-          <button
-            type="button"
-            onClick={() => onOpenLightbox(0)}
-            className="block w-full p-0 border-0 bg-transparent cursor-zoom-in"
-            aria-label={`Perbesar foto ${projectName}`}
-          >
+          <div className="block w-full">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={mainPhoto.fullUrl}
               alt={projectName}
               className="w-full h-[250px] sm:h-[340px] lg:h-[380px] object-cover"
             />
-          </button>
+          </div>
         ) : (
           <div className="h-[240px] sm:h-[300px]">
             <ProjectCoverArtwork
@@ -448,32 +462,22 @@ export function PublicPhotoGallery({
             isTightMosaic ? "gap-[3px]" : "gap-2"
           }`}
         >
-          <button
-            type="button"
-            onClick={() => onOpenLightbox(0)}
-            className="md:col-span-8 block w-full h-[220px] md:h-full min-h-0 p-0 border-0 bg-transparent cursor-zoom-in overflow-hidden"
-            aria-label={`Perbesar foto utama ${projectName}`}
-          >
+          <div className="md:col-span-8 block w-full h-[220px] md:h-full min-h-0 overflow-hidden">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={mainPhoto.fullUrl}
               alt={projectName}
               className="block w-full h-full object-cover"
             />
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpenLightbox(1)}
-            className="md:col-span-4 block w-full h-[180px] md:h-full min-h-0 p-0 border-0 bg-transparent cursor-zoom-in overflow-hidden"
-            aria-label={`Perbesar foto kedua ${projectName}`}
-          >
+          </div>
+          <div className="md:col-span-4 block w-full h-[180px] md:h-full min-h-0 overflow-hidden">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={sidePhotos[0].fullUrl}
               alt={`${projectName} 2`}
               className="block w-full h-full object-cover"
             />
-          </button>
+          </div>
         </div>
       ) : (
         <div
@@ -481,31 +485,23 @@ export function PublicPhotoGallery({
             isTightMosaic ? "gap-[3px]" : "gap-2"
           }`}
         >
-          <button
-            type="button"
-            onClick={() => onOpenLightbox(0)}
-            className="md:col-span-8 block w-full h-[220px] md:h-full min-h-0 p-0 border-0 bg-transparent cursor-zoom-in overflow-hidden"
-            aria-label={`Perbesar foto utama ${projectName}`}
-          >
+          <div className="md:col-span-8 block w-full h-[220px] md:h-full min-h-0 overflow-hidden">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={mainPhoto.fullUrl}
               alt={projectName}
               className="block w-full h-full object-cover"
             />
-          </button>
+          </div>
           <div
             className={`md:col-span-4 grid grid-cols-2 grid-rows-1 md:grid-cols-1 md:grid-rows-2 h-[120px] md:h-full min-h-0 overflow-hidden ${
               isTightMosaic ? "gap-[3px]" : "gap-2"
             }`}
           >
             {sidePhotos.map((photo, idx) => (
-              <button
+              <div
                 key={photo.id}
-                type="button"
-                onClick={() => onOpenLightbox(idx + 1)}
-                className="block w-full h-full min-h-0 p-0 border-0 bg-transparent cursor-zoom-in overflow-hidden"
-                aria-label={`Perbesar foto ${idx + 2}`}
+                className="block w-full h-full min-h-0 overflow-hidden"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -513,7 +509,7 @@ export function PublicPhotoGallery({
                   alt={`${projectName} #${idx + 2}`}
                   className="block w-full h-full object-cover"
                 />
-              </button>
+              </div>
             ))}
           </div>
         </div>
@@ -524,18 +520,16 @@ export function PublicPhotoGallery({
           <button
             type="button"
             onClick={() => onOpenLightbox(0)}
-            className="dp-pub-btn dp-pub-btn--sm !bg-white/95 !text-[#18342A] !border-white/90 shadow-md"
+            className={`dp-pub-btn dp-pub-btn--sm dp-pub-btn--white shadow-md ${
+              isTightMosaic ? "!rounded-full" : "!rounded-xl"
+            }`}
           >
             {isTightMosaic ? (
               <LayoutGrid size={14} aria-hidden="true" />
             ) : (
               <Images size={14} aria-hidden="true" />
             )}
-            <span>
-              {isTightMosaic
-                ? `Lihat Semua Foto (${displayPhotos.length})`
-                : `Lihat ${displayPhotos.length} Foto`}
-            </span>
+            <span>Lihat Semua Foto ({displayPhotos.length})</span>
           </button>
         ) : null}
 
@@ -548,7 +542,7 @@ export function PublicPhotoGallery({
                   ? `/brosur/${brochureId}?fromShare=${brochureShareId}`
                   : `/brosur/${brochureId}`
             }
-            className="dp-pub-btn dp-pub-btn--sm !bg-white/95 !text-[#18342A] !border-white/90 shadow-md"
+            className="dp-pub-btn dp-pub-btn--sm dp-pub-btn--white !rounded-full shadow-md"
           >
             <FileText size={14} aria-hidden="true" />
             <span>Cek Brosur</span>

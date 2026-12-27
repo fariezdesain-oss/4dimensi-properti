@@ -66,12 +66,12 @@ describe("GET /api/history", () => {
           },
         };
       }
-      // statusEvents query (from activityLog innerJoined with unitListings)
+      // statusEvents query (from activityLog leftJoined with unitListings)
       return {
         from: (table: unknown) => {
           expect(table).toBe(activityLog);
           return {
-            innerJoin: (joinTable: unknown) => {
+            leftJoin: (joinTable: unknown) => {
               expect(joinTable).toBe(unitListings);
               return {
                 where: async () => statusRows,
@@ -128,7 +128,7 @@ describe("GET /api/history", () => {
         }
         return {
           from: () => ({
-            innerJoin: () => ({
+            leftJoin: () => ({
               where: async () => [],
             }),
           }),

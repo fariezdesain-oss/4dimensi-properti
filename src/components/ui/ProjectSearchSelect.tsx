@@ -236,6 +236,8 @@ export function ProjectSearchSelect({
     if (event.key === "Escape") {
       if (!open) return;
       event.preventDefault();
+      event.stopPropagation();
+      event.nativeEvent.stopImmediatePropagation?.();
       closeDropdown();
       inputRef.current?.blur();
     }

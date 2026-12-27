@@ -306,7 +306,7 @@ describe("API Atomik Sold, Undo-Sold & Riwayat (T-019)", () => {
       if (callNum === 2) {
         return {
           from: () => ({
-            innerJoin: () => ({
+            leftJoin: () => ({
               where: async () => [
                 {
                   unitId: UNIT_ID,

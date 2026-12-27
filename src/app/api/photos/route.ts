@@ -90,6 +90,9 @@ export async function POST(request: Request) {
       if (!unitRow) {
         return { status: "unit_not_found" as const };
       }
+      if (data.projectId && data.projectId !== unitRow.projectId) {
+        return { status: "project_mismatch" as const };
+      }
       if (!resolvedProjectId) {
         resolvedProjectId = unitRow.projectId;
       }
@@ -174,6 +177,12 @@ export async function POST(request: Request) {
     };
   });
 
+  if (txResult.status === "project_mismatch") {
+    return NextResponse.json(
+      { error: "Unit tidak termasuk dalam perumahan target foto." },
+      { status: 400 }
+    );
+  }
   if (txResult.status === "project_not_found") {
     return NextResponse.json(
       { error: "Perumahan target foto tidak ditemukan." },

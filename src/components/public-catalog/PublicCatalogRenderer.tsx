@@ -188,10 +188,8 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
         <button
           type="button"
           onClick={resetFilters}
-          className={`dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-[13.5px] font-semibold cursor-pointer ${
-            isObsidian
-              ? "bg-[#D9A85B] text-[#12110F] hover:bg-[#E5B86E]"
-              : "bg-[#0F5132] text-white hover:bg-[#14532D]"
+          className={`dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[42px] items-center gap-2 rounded-xl border px-4 text-[13.5px] font-semibold cursor-pointer ${
+            isObsidian ? "dp-btn-gold-luxury" : "dp-btn-emerald-luxury"
           }`}
         >
           <RotateCcw size={15} aria-hidden="true" />
@@ -208,7 +206,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
     const gridItems = useFeatured ? filtered.slice(1) : filtered;
 
     return (
-      <div className="flex flex-col gap-6">
+      <div key={catalog.layoutId} className="flex flex-col gap-6">
         <PublicHeroStagger className="flex flex-col gap-5">
           <PublicHeroItem
             as="section"
@@ -247,7 +245,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                   href={contactWaHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#0F5132] px-3 text-[12.5px] font-semibold text-white hover:bg-[#14532D]"
+                  className="dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border dp-btn-emerald-luxury px-3 text-[12.5px] font-semibold"
                 >
                   <MessageCircle size={14} aria-hidden="true" />
                   <span>WhatsApp</span>
@@ -258,7 +256,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
           </PublicHeroItem>
 
           <PublicHeroItem className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[200px] flex-1 max-w-md">
+          <div className="relative w-full sm:w-auto sm:min-w-[200px] sm:flex-1 sm:max-w-md">
             <Search
               size={16}
               className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#575049] dark:text-[#B5AEA3]"
@@ -276,6 +274,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               className="bento-input w-full !pl-9 !bg-white dark:!bg-[#1A1815]"
             />
           </div>
+          <div className="flex w-full flex-nowrap items-center gap-1.5 sm:contents">
           {(["", "subsidi", "komersil"] as const).map((t) => {
             const active = t === "" ? !hasFilter : selectedTypes.includes(t);
             return (
@@ -292,10 +291,10 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                     );
                   }
                 }}
-                className={`dp-pub-motion-btn min-h-[40px] rounded-xl border px-3.5 text-[13px] font-semibold cursor-pointer ${
+                className={`dp-pub-motion-btn shrink-0 whitespace-nowrap min-h-[40px] rounded-xl border px-2.5 sm:px-3.5 text-[12px] sm:text-[13px] font-semibold cursor-pointer ${
                   active
-                    ? "border-[#0F5132] bg-[#0F5132] text-white"
-                    : "border-[#DDD6C9] dark:border-white/15 bg-white dark:bg-[#1A1815] text-[#171412] dark:text-[#F5F2EC]"
+                    ? "dp-btn-emerald-luxury"
+                    : "dp-btn-ivory-luxury"
                 }`}
               >
                 {t === "" ? "Semua" : formatHousingType(t)}
@@ -307,7 +306,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               aria-label="Filter daerah"
               value={areaFilter}
               onChange={(e) => setAreaFilter(e.target.value)}
-              className="bento-input !min-h-[40px] !w-auto !bg-white dark:!bg-[#1A1815] cursor-pointer"
+              className="bento-input min-w-0 flex-1 sm:flex-none !min-h-[40px] sm:!w-auto !px-2 sm:!px-3 !text-[12px] sm:!text-[13px] !bg-white dark:!bg-[#1A1815] cursor-pointer"
             >
               <option value="">Semua Daerah</option>
               {areas.map((a) => (
@@ -317,6 +316,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               ))}
             </select>
           ) : null}
+          </div>
           </PublicHeroItem>
 
           {featuredItem ? (
@@ -369,14 +369,14 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                   <div className="flex flex-row-reverse sm:flex-row flex-wrap gap-2 pt-1">
                     <Link
                       href={getDetailHref(featuredItem, catalog.catalogId)}
-                      className="dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[44px] flex-1 items-center justify-center rounded-xl bg-[#0F5132] px-4 text-[14px] font-semibold text-white hover:bg-[#14532D]"
+                      className="dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[44px] flex-1 items-center justify-center rounded-xl border dp-btn-emerald-luxury px-4 text-[14px] font-semibold"
                     >
                       Lihat Detail
                     </Link>
                     {getBrochureHref(featuredItem, catalog.catalogId) ? (
                       <Link
                         href={getBrochureHref(featuredItem, catalog.catalogId)!}
-                        className="dp-pub-motion-btn inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#DDD6C9] dark:border-white/15 px-4 text-[14px] font-semibold text-[#171412] dark:text-[#F5F2EC] hover:bg-[#F5F1EA] dark:hover:bg-white/5"
+                        className="dp-pub-motion-btn inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border dp-btn-ivory-luxury px-4 text-[14px] font-semibold"
                       >
                         <FileText size={15} aria-hidden="true" />
                         <span>Brosur</span>
@@ -432,14 +432,14 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                     <div className="flex flex-row-reverse sm:flex-row items-center gap-2">
                       <Link
                         href={getDetailHref(item, catalog.catalogId)}
-                        className="dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[42px] flex-1 items-center justify-center rounded-xl bg-[#0F5132] px-3.5 text-[13.5px] font-semibold text-white hover:bg-[#14532D]"
+                        className="dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[42px] flex-1 items-center justify-center rounded-xl border dp-btn-emerald-luxury px-3.5 text-[13.5px] font-semibold"
                       >
                         Detail
                       </Link>
                       {getBrochureHref(item, catalog.catalogId) ? (
                         <Link
                           href={getBrochureHref(item, catalog.catalogId)!}
-                          className="dp-pub-motion-btn inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#DDD6C9] dark:border-white/15 px-3.5 text-[13.5px] font-semibold text-[#171412] dark:text-[#F5F2EC] hover:bg-[#F5F1EA] dark:hover:bg-white/5"
+                          className="dp-pub-motion-btn inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border dp-btn-ivory-luxury px-3.5 text-[13.5px] font-semibold"
                         >
                           <FileText size={14} aria-hidden="true" />
                           <span>Brosur</span>
@@ -458,7 +458,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
   // ---------------- GAYA B: PRESTIGE GELAP (NOCTURNE) ----------------
   if (catalog.layoutId === "obsidian_prestige") {
     return (
-      <div className="flex flex-col gap-6 text-[#F5F2EC]">
+      <div key={catalog.layoutId} className="flex flex-col gap-6 text-[#F5F2EC]">
         <PublicHeroStagger className="flex flex-col gap-5">
           <PublicHeroItem
             as="section"
@@ -503,7 +503,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                 href={contactWaHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="dp-pub-motion-btn dp-pub-sheen inline-flex shrink-0 min-h-[42px] items-center gap-2 rounded-xl bg-[#D9A85B] px-3.5 sm:px-4 text-[13.5px] font-bold text-[#12110F] hover:bg-[#E5B86E]"
+                className="dp-pub-motion-btn dp-pub-sheen inline-flex shrink-0 min-h-[42px] items-center gap-2 rounded-xl border dp-btn-gold-luxury px-3.5 sm:px-4 text-[13.5px] font-bold"
               >
                 <MessageCircle size={15} aria-hidden="true" />
                 <span>WhatsApp</span>
@@ -513,7 +513,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
           </PublicHeroItem>
 
           <PublicHeroItem className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[200px] flex-1 max-w-md">
+          <div className="relative w-full sm:w-auto sm:min-w-[200px] sm:flex-1 sm:max-w-md">
             <Search
               size={16}
               className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#C7BEB0]"
@@ -531,6 +531,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               className="w-full min-h-[42px] rounded-xl border border-[#352F26] bg-[#1A1814] pl-9 pr-3 text-[14px] text-[#F5F2EC] placeholder:text-[#9E9587]"
             />
           </div>
+          <div className="flex w-full flex-nowrap items-center gap-1.5 sm:contents">
           {(["", "subsidi", "komersil"] as const).map((t) => {
             const active = t === "" ? !hasFilter : selectedTypes.includes(t);
             return (
@@ -547,10 +548,10 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                     );
                   }
                 }}
-                className={`dp-pub-motion-btn min-h-[42px] rounded-xl border px-3.5 text-[13px] font-semibold cursor-pointer ${
+                className={`dp-pub-motion-btn shrink-0 whitespace-nowrap min-h-[42px] rounded-xl border px-2.5 sm:px-3.5 text-[12px] sm:text-[13px] font-semibold cursor-pointer ${
                   active
-                    ? "border-[#D9A85B] bg-[#D9A85B] text-[#12110F]"
-                    : "border-[#352F26] bg-[#1A1814] text-[#F5F2EC] hover:border-[#D9A85B]/60"
+                    ? "dp-btn-gold-luxury"
+                    : "dp-btn-obsidian-outline-luxury"
                 }`}
               >
                 {t === "" ? "Semua" : formatHousingType(t)}
@@ -562,7 +563,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               aria-label="Filter daerah"
               value={areaFilter}
               onChange={(e) => setAreaFilter(e.target.value)}
-              className="min-h-[42px] rounded-xl border border-[#352F26] bg-[#1A1814] px-3 text-[13px] font-semibold text-[#F5F2EC] cursor-pointer"
+              className="min-w-0 flex-1 sm:flex-none min-h-[42px] rounded-xl border border-[#352F26] bg-[#1A1814] px-2 sm:px-3 text-[12px] sm:text-[13px] font-semibold text-[#F5F2EC] cursor-pointer"
             >
               <option value="">Semua Daerah</option>
               {areas.map((a) => (
@@ -572,6 +573,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               ))}
             </select>
           ) : null}
+          </div>
           </PublicHeroItem>
         </PublicHeroStagger>
 
@@ -617,14 +619,14 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                   <div className="flex flex-row-reverse sm:flex-row items-center gap-2 pt-1">
                     <Link
                       href={getDetailHref(item, catalog.catalogId)}
-                      className="dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[42px] flex-1 items-center justify-center rounded-xl bg-[#D9A85B] px-3 text-[13.5px] font-bold text-[#12110F] hover:bg-[#E5B86E]"
+                      className="dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[42px] flex-1 items-center justify-center rounded-xl border dp-btn-gold-luxury px-3 text-[13.5px] font-bold"
                     >
                       Detail
                     </Link>
                     {getBrochureHref(item, catalog.catalogId) ? (
                       <Link
                         href={getBrochureHref(item, catalog.catalogId)!}
-                        className="dp-pub-motion-btn inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#3E372D] px-3 text-[13.5px] font-semibold text-[#F5F2EC] hover:border-[#D9A85B]/70"
+                        className="dp-pub-motion-btn inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border dp-btn-obsidian-outline-luxury px-3 text-[13.5px] font-semibold"
                       >
                         <FileText size={14} aria-hidden="true" />
                         <span>Brosur</span>
@@ -643,7 +645,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
   // ---------------- GAYA C: PORTAL KATALOG CEPAT ----------------
   if (catalog.layoutId === "compact_portal") {
     return (
-      <div className="flex flex-col gap-5">
+      <div key={catalog.layoutId} className="flex flex-col gap-5">
         <PublicHeroStagger>
           <PublicHeroItem
             as="section"
@@ -664,7 +666,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                 href={contactWaHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="dp-pub-motion-btn dp-pub-sheen ml-auto sm:ml-0 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#0F5132] px-4 text-[13px] font-semibold text-white hover:bg-[#14532D]"
+                className="dp-pub-motion-btn dp-pub-sheen ml-auto sm:ml-0 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border dp-btn-emerald-luxury px-4 text-[13px] font-semibold"
               >
                 <MessageCircle size={14} aria-hidden="true" />
                 <span>Tanya {catalog.salesContact?.salesName ?? "Sales"}</span>
@@ -672,8 +674,8 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
             ) : null}
           </div>
 
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="relative">
+          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+            <div className="relative col-span-2 lg:col-span-1">
               <Search
                 size={15}
                 className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#575049] dark:text-[#B5AEA3]"
@@ -695,7 +697,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               aria-label="Filter daerah"
               value={areaFilter}
               onChange={(e) => setAreaFilter(e.target.value)}
-              className="bento-input !min-h-[40px] cursor-pointer"
+              className="bento-input min-w-0 !min-h-[40px] cursor-pointer"
             >
               <option value="">Semua Daerah</option>
               {areas.map((a) => (
@@ -704,8 +706,27 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                 </option>
               ))}
             </select>
+            <select
+              aria-label="Filter harga maksimal"
+              value={priceMax}
+              onChange={(e) =>
+                setPriceMax(
+                  e.target.value as
+                    | ""
+                    | "250000000"
+                    | "400000000"
+                    | "750000000"
+                )
+              }
+              className="bento-input min-w-0 !min-h-[40px] cursor-pointer"
+            >
+              <option value="">Semua Harga</option>
+              <option value="250000000">Maks. Rp 250 Juta</option>
+              <option value="400000000">Maks. Rp 400 Juta</option>
+              <option value="750000000">Maks. Rp 750 Juta</option>
+            </select>
             <div
-              className="flex items-center gap-1.5"
+              className="col-span-2 lg:col-span-1 flex items-center gap-1.5"
               role="group"
               aria-label="Filter jenis perumahan"
             >
@@ -723,8 +744,8 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                     }
                     className={`dp-pub-motion-btn min-h-[40px] flex-1 rounded-xl border px-3 text-[13px] font-semibold cursor-pointer ${
                       active
-                        ? "border-[#0F5132] bg-[#0F5132] text-white"
-                        : "border-[#DDD6C9] dark:border-white/15 bg-white dark:bg-[#1A1815] text-[#171412] dark:text-[#F5F2EC]"
+                        ? "dp-btn-emerald-luxury"
+                        : "dp-btn-ivory-luxury"
                     }`}
                   >
                     {formatHousingType(t)}
@@ -732,25 +753,6 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                 );
               })}
             </div>
-            <select
-              aria-label="Filter harga maksimal"
-              value={priceMax}
-              onChange={(e) =>
-                setPriceMax(
-                  e.target.value as
-                    | ""
-                    | "250000000"
-                    | "400000000"
-                    | "750000000"
-                )
-              }
-              className="bento-input !min-h-[40px] cursor-pointer"
-            >
-              <option value="">Semua Harga</option>
-              <option value="250000000">Maks. Rp 250 Juta</option>
-              <option value="400000000">Maks. Rp 400 Juta</option>
-              <option value="750000000">Maks. Rp 750 Juta</option>
-            </select>
           </div>
           </PublicHeroItem>
         </PublicHeroStagger>
@@ -824,7 +826,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                   <div className="flex flex-row-reverse sm:flex-row items-center gap-1.5 md:w-full">
                     <Link
                       href={getDetailHref(item, catalog.catalogId)}
-                      className={`dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[40px] items-center justify-center rounded-xl bg-[#0F5132] text-[13px] font-semibold text-white hover:bg-[#14532D] ${
+                      className={`dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[40px] items-center justify-center rounded-xl border dp-btn-emerald-luxury text-[13px] font-semibold ${
                         getBrochureHref(item, catalog.catalogId)
                           ? "px-3.5 md:flex-1"
                           : "min-w-[112px] px-5 md:min-w-0 md:px-3.5 md:flex-1"
@@ -835,7 +837,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                     {getBrochureHref(item, catalog.catalogId) ? (
                       <Link
                         href={getBrochureHref(item, catalog.catalogId)!}
-                        className="dp-pub-motion-btn inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border border-[#D4DAD6] dark:border-white/15 px-3 text-[13px] font-semibold text-[#171412] dark:text-[#F5F2EC]"
+                        className="dp-pub-motion-btn inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border dp-btn-ivory-luxury px-3 text-[13px] font-semibold"
                       >
                         <FileText size={14} aria-hidden="true" />
                         <span>Brosur</span>
@@ -854,7 +856,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
   // ---------------- GAYA D: MAJALAH HUNIAN ----------------
   if (catalog.layoutId === "editorial_magazine") {
     return (
-      <div className="flex flex-col gap-7">
+      <div key={catalog.layoutId} className="flex flex-col gap-7">
         <PublicHeroStagger className="flex flex-col gap-6">
           <PublicHeroItem
             as="header"
@@ -872,7 +874,11 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
             <p className="text-[12.5px] font-semibold text-[#7A4E16] dark:text-[#E6BC73]">
               Kontak resmi katalog: {catalog.salesContact.salesName}
               {catalog.salesContact.whatsappNumber
-                ? ` · WA ${catalog.salesContact.whatsappNumber}`
+                ? ` · WA ${
+                    formatIndonesianPhoneDisplay(
+                      catalog.salesContact.whatsappNumber
+                    ) ?? catalog.salesContact.whatsappNumber
+                  }`
                 : ""}
             </p>
           ) : null}
@@ -897,8 +903,8 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                 }}
                 className={`dp-pub-motion-btn shrink-0 whitespace-nowrap min-h-[34px] sm:min-h-[38px] rounded-full border px-2.5 sm:px-4 text-[11.5px] sm:text-[13px] font-semibold cursor-pointer ${
                   active
-                    ? "border-[#171412] bg-[#171412] text-[#FAF8F5] dark:border-[#E6BC73] dark:bg-[#E6BC73] dark:text-[#11100E]"
-                    : "border-[#CFC4B1] dark:border-white/15 text-[#171412] dark:text-[#F5F2EC]"
+                    ? "dp-btn-obsidian-luxury"
+                    : "dp-btn-ivory-luxury"
                 }`}
               >
                 {t === "" ? (
@@ -917,7 +923,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               href={contactWaHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="dp-pub-motion-btn dp-pub-sheen shrink-0 whitespace-nowrap inline-flex min-h-[34px] sm:min-h-[38px] items-center gap-1.5 rounded-full bg-[#0F5132] px-2.5 sm:px-4 text-[11.5px] sm:text-[13px] font-semibold text-white hover:bg-[#14532D]"
+              className="dp-pub-motion-btn dp-pub-sheen shrink-0 whitespace-nowrap inline-flex min-h-[34px] sm:min-h-[38px] items-center gap-1.5 rounded-full border dp-btn-emerald-luxury px-2.5 sm:px-4 text-[11.5px] sm:text-[13px] font-semibold"
             >
               <MessageCircle size={14} aria-hidden="true" />
               <span>WhatsApp</span>
@@ -992,7 +998,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                     <div className="flex flex-row-reverse sm:flex-row flex-wrap gap-2 pt-2">
                       <Link
                         href={getDetailHref(item, catalog.catalogId)}
-                        className={`dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[42px] items-center justify-center rounded-xl bg-[#171412] dark:bg-[#E6BC73] px-5 text-[13.5px] font-semibold text-white dark:text-[#11100E] ${
+                        className={`dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[42px] items-center justify-center rounded-xl border dp-btn-obsidian-luxury px-5 text-[13.5px] font-semibold ${
                           getBrochureHref(item, catalog.catalogId)
                             ? ""
                             : "w-full sm:w-auto sm:min-w-[168px]"
@@ -1003,7 +1009,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                       {getBrochureHref(item, catalog.catalogId) ? (
                         <Link
                           href={getBrochureHref(item, catalog.catalogId)!}
-                          className="dp-pub-motion-btn inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#C9BFA9] dark:border-white/20 px-4 text-[13.5px] font-semibold text-[#171412] dark:text-[#F5F2EC]"
+                          className="dp-pub-motion-btn inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border dp-btn-ivory-luxury px-4 text-[13.5px] font-semibold"
                         >
                           <FileText size={14} aria-hidden="true" />
                           <span>Brosur</span>
@@ -1023,7 +1029,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
   // ---------------- GAYA E: SHOWCASE EMERALD BENTO ----------------
   if (catalog.layoutId === "emerald_bento") {
     return (
-      <div className="flex flex-col gap-5">
+      <div key={catalog.layoutId} className="flex flex-col gap-5">
         <PublicHeroStagger className="flex flex-col gap-5">
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             <PublicHeroItem
@@ -1066,7 +1072,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                   href={contactWaHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="dp-pub-motion-btn dp-pub-sheen inline-flex shrink-0 min-h-[42px] items-center gap-2 rounded-xl bg-white px-3.5 sm:px-4 text-[13.5px] font-bold text-[#0F5132] hover:bg-[#ECFDF5]"
+                  className="dp-pub-motion-btn dp-pub-sheen inline-flex shrink-0 min-h-[42px] items-center gap-2 rounded-xl border dp-pub-btn--white px-3.5 sm:px-4 text-[13.5px] font-bold"
                 >
                   <MessageCircle size={15} aria-hidden="true" />
                   <span>WhatsApp</span>
@@ -1107,7 +1113,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
           </div>
 
           <PublicHeroItem className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[200px] flex-1 max-w-md">
+          <div className="relative w-full sm:w-auto sm:min-w-[200px] sm:flex-1 sm:max-w-md">
             <Search
               size={16}
               className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#575049] dark:text-[#B5AEA3]"
@@ -1125,6 +1131,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               className="bento-input w-full !pl-9 !bg-white dark:!bg-[#1A1815]"
             />
           </div>
+          <div className="flex w-full flex-nowrap items-center gap-1.5 sm:contents">
           {(["", "subsidi", "komersil"] as const).map((t) => {
             const active = t === "" ? !hasFilter : selectedTypes.includes(t);
             return (
@@ -1141,10 +1148,10 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                     );
                   }
                 }}
-                className={`dp-pub-motion-btn min-h-[40px] rounded-xl border px-3.5 text-[13px] font-semibold cursor-pointer ${
+                className={`dp-pub-motion-btn shrink-0 whitespace-nowrap min-h-[40px] rounded-xl border px-2.5 sm:px-3.5 text-[12px] sm:text-[13px] font-semibold cursor-pointer ${
                   active
-                    ? "border-[#0F5132] bg-[#0F5132] text-white"
-                    : "border-[#DDD6C9] dark:border-white/15 bg-white dark:bg-[#1A1815] text-[#171412] dark:text-[#F5F2EC]"
+                    ? "dp-btn-emerald-luxury"
+                    : "dp-btn-ivory-luxury"
                 }`}
               >
                 {t === "" ? "Semua" : formatHousingType(t)}
@@ -1156,7 +1163,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               aria-label="Filter daerah"
               value={areaFilter}
               onChange={(e) => setAreaFilter(e.target.value)}
-              className="bento-input !min-h-[40px] !w-auto !bg-white dark:!bg-[#1A1815] cursor-pointer"
+              className="bento-input min-w-0 flex-1 sm:flex-none !min-h-[40px] sm:!w-auto !px-2 sm:!px-3 !text-[12px] sm:!text-[13px] !bg-white dark:!bg-[#1A1815] cursor-pointer"
             >
               <option value="">Semua Daerah</option>
               {areas.map((a) => (
@@ -1166,6 +1173,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               ))}
             </select>
           ) : null}
+          </div>
           </PublicHeroItem>
         </PublicHeroStagger>
 
@@ -1210,14 +1218,14 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                   <div className="flex flex-row-reverse sm:flex-row items-center gap-1.5 pt-1">
                     <Link
                       href={getDetailHref(item, catalog.catalogId)}
-                      className="dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[40px] flex-1 items-center justify-center rounded-xl bg-[#0F5132] px-3 text-[13px] font-semibold text-white hover:bg-[#14532D]"
+                      className="dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[40px] flex-1 items-center justify-center rounded-xl border dp-btn-emerald-luxury px-3 text-[13px] font-semibold"
                     >
                       Detail
                     </Link>
                     {getBrochureHref(item, catalog.catalogId) ? (
                       <Link
                         href={getBrochureHref(item, catalog.catalogId)!}
-                        className="dp-pub-motion-btn inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border border-[#DED8CE] dark:border-white/15 px-3 text-[13px] font-semibold text-[#171412] dark:text-[#F5F2EC]"
+                        className="dp-pub-motion-btn inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border dp-btn-ivory-luxury px-3 text-[13px] font-semibold"
                       >
                         <FileText size={14} aria-hidden="true" />
                         <span>Brosur</span>
@@ -1235,7 +1243,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
 
   // ---------------- GAYA F: HUNIAN HANGAT (WARM LIVING) ----------------
   return (
-    <div className="flex flex-col gap-5">
+    <div key={catalog.layoutId} className="flex flex-col gap-5">
       <PublicHeroStagger className="flex flex-col gap-5">
         <PublicHeroItem as="section" className="flex flex-col gap-2">
         <h2 className="font-serif text-[28px] sm:text-[34px] font-bold text-[#171412] dark:text-[#F5F2EC]">
@@ -1286,8 +1294,8 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               }}
               className={`dp-pub-motion-btn shrink-0 whitespace-nowrap min-h-[32px] sm:min-h-[42px] rounded-full border px-2 sm:px-4 text-[11px] sm:text-[13px] font-semibold cursor-pointer ${
                 active
-                  ? "border-[#8A5A1E] bg-[#8A5A1E] text-white"
-                  : "border-[#E0D5C2] dark:border-white/15 bg-white dark:bg-[#1A1815] text-[#171412] dark:text-[#F5F2EC] hover:border-[#8A5A1E]/60"
+                  ? "dp-btn-denah-luxury"
+                  : "dp-btn-ivory-luxury"
               }`}
             >
               {t === "" ? "Semua" : formatHousingType(t)}
@@ -1369,14 +1377,14 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                   <div className="mt-auto flex flex-row-reverse sm:flex-row flex-nowrap items-center gap-2 pt-1">
                     <Link
                       href={getDetailHref(item, catalog.catalogId)}
-                      className="dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[42px] flex-1 items-center justify-center rounded-xl bg-[#8A5A1E] px-3.5 text-[13.5px] font-semibold text-white hover:bg-[#734A17]"
+                      className="dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[42px] flex-1 items-center justify-center rounded-xl border dp-btn-denah-luxury px-3.5 text-[13.5px] font-semibold"
                     >
                       Detail
                     </Link>
                     {getBrochureHref(item, catalog.catalogId) ? (
                       <Link
                         href={getBrochureHref(item, catalog.catalogId)!}
-                        className="dp-pub-motion-btn inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#DFD3BF] dark:border-white/15 px-3.5 text-[13.5px] font-semibold text-[#171412] dark:text-[#F5F2EC]"
+                        className="dp-pub-motion-btn inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border dp-btn-ivory-luxury px-3.5 text-[13.5px] font-semibold"
                       >
                         <FileText size={14} aria-hidden="true" />
                         <span>Brosur</span>
@@ -1388,7 +1396,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                         target="_blank"
                         rel="noopener noreferrer"
                         aria-label={`Tanya ${item.name} lewat WhatsApp`}
-                        className="dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl bg-[#0F5132] px-3 text-white hover:bg-[#14532D]"
+                        className="dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl border dp-btn-emerald-luxury px-3"
                       >
                         <MessageCircle size={16} aria-hidden="true" />
                       </a>

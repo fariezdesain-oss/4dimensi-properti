@@ -30,6 +30,7 @@ export {
   useCanHover,
   useMotionEnabled,
   ScrollReveal,
+  isRectInOrAboveViewport,
   resolveScrollRevealMotion,
   getStaggerDelay,
 } from "./ScrollReveal";

@@ -5,6 +5,7 @@ import {
   BrochureLogoImg,
   BrochurePhoneLink,
   BrochureQrBadge,
+  fitBrochureTitleFontSize,
   hexToRgba,
   resolveBrochureData,
   resolveBrochureLogoUrl,
@@ -82,12 +83,58 @@ export function Template({
     data.promoBadge
   );
 
-  const topLinePx = heroLockup.topLine.length > 16 ? 21 : 27;
-  const bigLinePx = Math.min(
-    76,
-    Math.max(36, Math.floor(372 / Math.max(1, heroLockup.bigLine.length * 0.72)))
+  const topLinePx = fitBrochureTitleFontSize({
+    text: heroLockup.topLine,
+    maxWidthPx: 360,
+    maxHeightPx: 32,
+    maxFontPx: 27,
+    minFontPx: 12,
+    lineHeight: 1.08,
+    charWidthRatio: 0.68,
+    letterSpacingEm: 0.04,
+    maxLines: 1,
+  });
+  const bigLinePx = fitBrochureTitleFontSize({
+    text: heroLockup.bigLine,
+    maxWidthPx: 360,
+    maxHeightPx: 105,
+    maxFontPx: 72,
+    minFontPx: 15,
+    lineHeight: 0.96,
+    charWidthRatio: 0.72,
+    letterSpacingEm: 0.01,
+  });
+  const bottomLinePx = fitBrochureTitleFontSize({
+    text: heroLockup.bottomLine,
+    maxWidthPx: 360,
+    maxHeightPx: 92,
+    maxFontPx: 29,
+    minFontPx: 13,
+    lineHeight: 1.12,
+    charWidthRatio: 0.7,
+    letterSpacingEm: 0.05,
+  });
+  const featureItemCount = Math.max(1, features.length);
+  const featureGapPx = featureItemCount <= 3 ? 12 : 8;
+  const featureMaxHeightPx = Math.floor(
+    (164 - featureGapPx * (featureItemCount - 1)) / featureItemCount
   );
-  const bottomLinePx = heroLockup.bottomLine.length > 14 ? 23 : 29;
+  const featureFontPx = features.reduce(
+    (minPx, item) =>
+      Math.min(
+        minPx,
+        fitBrochureTitleFontSize({
+          text: item,
+          maxWidthPx: 232,
+          maxHeightPx: featureMaxHeightPx,
+          maxFontPx: 14.5,
+          minFontPx: 11.5,
+          lineHeight: 1.22,
+          charWidthRatio: 0.56,
+        })
+      ),
+    14.5
+  );
   const pricePx =
     data.priceText.length <= 10 ? 29 : data.priceText.length <= 15 ? 24 : 20;
 
@@ -280,7 +327,7 @@ export function Template({
             style={{ left: "44px", top: "24px", width: "366px" }}
           >
             <div
-              className="truncate font-bold uppercase leading-[1.08] tracking-[0.04em]"
+              className="break-words font-bold uppercase leading-[1.08] tracking-[0.04em]"
               style={{
                 fontSize: `${topLinePx}px`,
                 textShadow: "0 2px 10px rgba(10, 16, 38, 0.38)",
@@ -289,7 +336,7 @@ export function Template({
               {heroLockup.topLine}
             </div>
             <h1
-              className="mt-0.5 truncate font-black uppercase leading-[0.9] tracking-[0.01em]"
+              className="mt-0.5 break-words font-black uppercase leading-[0.96] tracking-[0.01em]"
               style={{
                 fontSize: `${bigLinePx}px`,
                 textShadow: "0 3px 14px rgba(10, 16, 38, 0.42)",
@@ -298,7 +345,7 @@ export function Template({
               {heroLockup.bigLine}
             </h1>
             <div
-              className="mt-1 truncate font-bold uppercase leading-[1.08] tracking-[0.05em]"
+              className="mt-1 break-words font-bold uppercase leading-[1.12] tracking-[0.05em]"
               style={{
                 fontSize: `${bottomLinePx}px`,
                 textShadow: "0 2px 10px rgba(10, 16, 38, 0.38)",
@@ -457,7 +504,7 @@ export function Template({
 
         {/* Bottom Right Navy Features Panel: 302px */}
         <div
-          className="flex h-full shrink-0 flex-col justify-between pt-7 pb-6"
+          className="flex h-full shrink-0 flex-col justify-between pt-6 pb-5"
           style={{
             width: "302px",
             paddingLeft: "26px",
@@ -490,22 +537,22 @@ export function Template({
               }}
             />
 
-            <ul className="flex flex-col gap-3">
+            <ul className="flex flex-col" style={{ gap: `${featureGapPx}px` }}>
               {features.map((item, idx) => (
                 <li
                   key={`${item}-${idx}`}
-                  className="flex items-center gap-2.5 font-light leading-snug"
-                  style={{ fontSize: "14.5px" }}
+                  className="flex min-w-0 items-start gap-2.5 font-light"
+                  style={{ fontSize: `${featureFontPx}px`, lineHeight: 1.22 }}
                 >
                   <span
-                    className="shrink-0 rounded-full"
+                    className="mt-[4px] shrink-0 rounded-full"
                     style={{
                       height: "10px",
                       width: "10px",
                       background: palette.onPrimary,
                     }}
                   />
-                  <span className="truncate" style={{ color: palette.onPrimary }}>
+                  <span className="min-w-0 flex-1 break-words" style={{ color: palette.onPrimary }}>
                     {item}
                   </span>
                 </li>

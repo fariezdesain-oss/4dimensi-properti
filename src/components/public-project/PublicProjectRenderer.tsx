@@ -179,7 +179,7 @@ export function PublicProjectRenderer({
     switch (project.layoutId) {
       case "editorial_luxury":
         return (
-          <div className="flex flex-col gap-5">
+          <div key={project.layoutId} className="flex flex-col gap-5">
             <PublicHeroStagger className="flex flex-col gap-5">
               <PublicHeroItem>
                 <PublicPhotoGallery
@@ -423,7 +423,7 @@ export function PublicProjectRenderer({
 
       case "compact_split":
         return (
-          <div className="flex flex-col gap-5">
+          <div key={project.layoutId} className="flex flex-col gap-5">
               {/* Baris Atas 50/50 (Persis Ref C) */}
               <PublicHeroStagger className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
                 <PublicHeroItem className="min-w-0">
@@ -611,7 +611,7 @@ export function PublicProjectRenderer({
 
       case "architectural_bento":
         return (
-          <div className={`flex flex-col ${compact ? "gap-3.5" : "gap-4"}`}>
+          <div key={project.layoutId} className={`flex flex-col ${compact ? "gap-3.5" : "gap-4"}`}>
             {/* Row 1: 50% Foto+Thums / 50% Hero Info Bento Card (Persis Ref D) */}
             <PublicHeroStagger className={`grid grid-cols-1 lg:grid-cols-2 ${compact ? "gap-3.5" : "gap-4"} items-stretch`}>
               <PublicHeroItem className="min-w-0">
@@ -861,7 +861,7 @@ export function PublicProjectRenderer({
 
       case "zillow_premier":
         return (
-          <div className="flex flex-col gap-6">
+          <div key={project.layoutId} className="flex flex-col gap-6">
             <PublicHeroStagger>
               <PublicHeroItem>
                 <PublicPhotoGallery
@@ -1028,7 +1028,7 @@ export function PublicProjectRenderer({
 
       case "warm_tropical":
         return (
-          <div className="flex flex-col gap-6">
+          <div key={project.layoutId} className="flex flex-col gap-6">
             <PublicHeroStagger className="flex flex-col gap-6">
               {/* Header Terpusat Khas Warm Living (Persis Ref F) */}
               <PublicHeroItem
@@ -1276,7 +1276,7 @@ export function PublicProjectRenderer({
       case "portal_modern":
       default:
         return (
-          <div className="flex flex-col gap-5">
+          <div key={project.layoutId} className="flex flex-col gap-5">
             <PublicHeroStagger className="flex flex-col gap-5">
               {/* Judul & Alamat di atas Galeri dengan inline link Maps (Persis Ref A) */}
               <PublicHeroItem as="header" className="flex flex-col gap-1.5">

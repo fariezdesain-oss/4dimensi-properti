@@ -26,14 +26,14 @@ export function toggleCatalogHousingType(
  * - Tidak ada filter terpilih → cocok semua.
  * - Subsidi dipilih → cocok `subsidi` & `campuran`.
  * - Komersil dipilih → cocok `komersil` & `campuran`.
- * - Keduanya dipilih → cocok `subsidi`, `komersil`, & `campuran`.
+ * - Keduanya dipilih → hanya cocok `campuran` (perumahan yang memiliki jenis Subsidi dan Komersil sekaligus).
  */
 export function matchesCatalogHousingTypes(
   housingType: HousingType,
   selectedTypes: readonly CatalogHousingTypeFilter[]
 ): boolean {
   if (selectedTypes.length === 0) return true;
-  return selectedTypes.some((target) => hasHousingType(housingType, target));
+  return selectedTypes.every((target) => hasHousingType(housingType, target));
 }
 
 export const PUBLIC_CATALOG_LAYOUT_IDS = [

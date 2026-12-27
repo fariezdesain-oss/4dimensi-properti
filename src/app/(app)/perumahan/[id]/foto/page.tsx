@@ -1040,7 +1040,7 @@ export default function FotoPerumahanPage() {
                     <button
                       type="button"
                       className="vk-btn vk-btn--ghost order-3 w-full justify-center sm:order-none sm:w-auto"
-                      style={{ color: "var(--vk-color-danger)" }}
+                      style={{ color: "var(--vk-color-danger-text)" }}
                       onClick={() => setDeleteTarget(photo)}
                     >
                       <Trash2 aria-hidden="true" />

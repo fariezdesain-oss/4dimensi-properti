@@ -548,7 +548,7 @@ export function AdminUsersPanel({
                                       user: row,
                                     })
                                   }
-                                  className="vk-btn !min-h-[40px] sm:!min-h-[36px] !px-3 text-xs !bg-[#7C4A1D] !border-[#7C4A1D] !text-white hover:!bg-[#643A15]"
+                                  className="vk-btn vk-btn--accent !min-h-[40px] sm:!min-h-[36px] !px-3 text-xs"
                                 >
                                   <ShieldMinus size={14} aria-hidden="true" />
                                   <span>Cabut Admin</span>
@@ -765,7 +765,7 @@ export function AdminUsersPanel({
                 confirmAction?.kind === "promote"
                   ? "vk-btn--primary"
                   : confirmAction?.kind === "demote"
-                    ? "!bg-[#7C4A1D] !border-[#7C4A1D] !text-white hover:!bg-[#643A15]"
+                    ? "vk-btn--accent"
                     : "vk-btn--danger"
               }`}
             >

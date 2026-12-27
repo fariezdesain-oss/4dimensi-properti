@@ -27,6 +27,7 @@ export interface CatalogProjectCard {
   status: "active" | "sold_out";
   unitCount?: number;
   unitsAvailable: number;
+  unitsBooked?: number;
   unitsTotal: number;
   minPrice: number | null;
   buildingStatuses: Array<"siap_huni" | "indent" | "siap_bangun">;
@@ -38,7 +39,7 @@ interface FilterState {
   area: string;
   housingType: HousingTypeFilter;
   buildingStatus: "" | "siap_huni" | "indent" | "siap_bangun";
-  availability: "" | "tersedia" | "terjual";
+  availability: "" | "tersedia" | "dibooking" | "terjual";
   priceMax: "" | "200000000" | "350000000" | "500000000";
 }
 
@@ -64,7 +65,8 @@ function parseFiltersFromSearch(searchStr: string): FilterState {
       ht === "subsidi" || ht === "komersil" || ht === "campuran" ? ht : "",
     buildingStatus:
       bs === "siap_huni" || bs === "indent" || bs === "siap_bangun" ? bs : "",
-    availability: av === "tersedia" || av === "terjual" ? av : "",
+    availability:
+      av === "tersedia" || av === "dibooking" || av === "terjual" ? av : "",
     priceMax:
       pm === "200000000" || pm === "350000000" || pm === "500000000" ? pm : "",
   };
@@ -90,6 +92,7 @@ export default function BerandaPage() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [publicCatalogOpen, setPublicCatalogOpen] = useState(false);
+  const [lowStockThreshold, setLowStockThreshold] = useState(3);
   const brochureFeatureEnabled = true;
 
   useEffect(() => {
@@ -105,17 +108,27 @@ export default function BerandaPage() {
 
     void (async () => {
       try {
-        const filtersRes = await fetch("/api/projects/filters", {
-          cache: "no-store",
-        });
+        const [filtersRes, settingsRes] = await Promise.all([
+          fetch("/api/projects/filters", { cache: "no-store" }),
+          fetch("/api/settings", { cache: "no-store" }),
+        ]);
         if (filtersRes.ok) {
           const data = (await filtersRes.json()) as { areas?: string[] };
           if (data.areas) {
             setAreas(data.areas);
           }
         }
+        if (settingsRes.ok) {
+          const settingsData = (await settingsRes.json()) as {
+            lowStockThreshold?: unknown;
+          };
+          const parsedThreshold = Number(settingsData.lowStockThreshold);
+          if (Number.isInteger(parsedThreshold) && parsedThreshold >= 1) {
+            setLowStockThreshold(parsedThreshold);
+          }
+        }
       } catch {
-        // Daftar daerah opsional saat offline
+        // Daftar daerah dan ambang stok opsional saat offline
       }
     })();
 
@@ -262,7 +275,7 @@ export default function BerandaPage() {
           </Link>
           <Link
             href="/perumahan/baru"
-            className="vk-btn hidden lg:inline-flex !border-[#633E15] !bg-[#7A4E1D] !text-white hover:!bg-[#633E15] dark:!border-[#A1682B] dark:!bg-[#8C5A23] dark:hover:!bg-[#754918]"
+            className="vk-btn vk-btn--accent hidden lg:inline-flex"
           >
             <Plus aria-hidden="true" />
             <span>Tambah Perumahan</span>
@@ -388,6 +401,20 @@ export default function BerandaPage() {
               }
             >
               Tersedia
+            </button>
+            <button
+              type="button"
+              className="bento-chip"
+              aria-pressed={filters.availability === "dibooking"}
+              onClick={() =>
+                setFilters((f) => ({
+                  ...f,
+                  availability:
+                    f.availability === "dibooking" ? "" : "dibooking",
+                }))
+              }
+            >
+              Dibooking
             </button>
             <button
               type="button"
@@ -565,7 +592,7 @@ export default function BerandaPage() {
               const isLowStock =
                 project.status === "active" &&
                 project.unitsAvailable > 0 &&
-                project.unitsAvailable <= 3;
+                project.unitsAvailable <= lowStockThreshold;
 
               return (
                 <RevealCard
@@ -596,14 +623,22 @@ export default function BerandaPage() {
                         className={`bento-badge shrink-0 ${
                           project.status === "sold_out"
                             ? "bento-badge--danger"
-                            : project.housingType === "subsidi"
-                              ? "bento-badge--subsidi"
-                              : "bento-badge--komersil"
+                            : project.unitsTotal > 0 &&
+                                project.unitsAvailable === 0 &&
+                                (project.unitsBooked ?? 0) > 0
+                              ? "bento-badge--warn"
+                              : project.housingType === "subsidi"
+                                ? "bento-badge--subsidi"
+                                : "bento-badge--komersil"
                         }`}
                       >
                         {project.status === "sold_out"
                           ? "Habis Terjual"
-                          : formatHousingType(project.housingType)}
+                          : project.unitsTotal > 0 &&
+                              project.unitsAvailable === 0 &&
+                              (project.unitsBooked ?? 0) > 0
+                            ? "Semua Dibooking"
+                            : formatHousingType(project.housingType)}
                       </span>
                     </div>
 
@@ -646,15 +681,13 @@ export default function BerandaPage() {
                     <div
                       className={
                         brochureFeatureEnabled
-                          ? "mt-auto pt-1 flex items-center gap-1.5"
+                          ? "mt-auto pt-1 grid grid-cols-3 gap-1.5"
                           : "mt-auto pt-1 grid grid-cols-2 gap-1.5"
                       }
                     >
                       <Link
                         href={`/perumahan/${project.id}`}
-                        className={`vk-btn vk-btn--primary dp-catalog-btn ${
-                          brochureFeatureEnabled ? "flex-1" : "justify-center"
-                        }`}
+                        className="vk-btn vk-btn--primary dp-catalog-btn order-3 sm:order-1 w-full min-w-0 justify-center"
                       >
                         {project.status === "sold_out"
                           ? "Arsip Unit"
@@ -662,16 +695,14 @@ export default function BerandaPage() {
                       </Link>
                       <Link
                         href={`/perumahan/${project.id}/unit`}
-                        className={`vk-btn dp-catalog-btn ${
-                          brochureFeatureEnabled ? "" : "justify-center"
-                        }`}
+                        className="vk-btn dp-catalog-btn order-2 sm:order-2 w-full min-w-0 justify-center"
                       >
                         Unit
                       </Link>
                       {brochureFeatureEnabled ? (
                         <Link
                           href={`/perumahan/${project.id}/brosur`}
-                          className="vk-btn dp-catalog-btn"
+                          className="vk-btn dp-catalog-btn order-1 sm:order-3 w-full min-w-0 justify-center"
                         >
                           Brosur
                         </Link>
@@ -700,7 +731,7 @@ export default function BerandaPage() {
         </button>
         <Link
           href="/perumahan/baru"
-          className="vk-btn w-full justify-center !min-h-[44px] !px-3 !text-[13px] !border-[#633E15] !bg-[#7A4E1D] !text-white hover:!bg-[#633E15] dark:!border-[#A1682B] dark:!bg-[#8C5A23] dark:hover:!bg-[#754918]"
+          className="vk-btn vk-btn--accent w-full justify-center !min-h-[44px] !px-3 !text-[13px]"
         >
           <Plus size={15} className="shrink-0" aria-hidden="true" />
           <span>Perumahan</span>

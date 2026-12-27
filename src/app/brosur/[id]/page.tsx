@@ -7,6 +7,7 @@ import { ArrowLeft, Copy, Download, Printer, RefreshCw, Share2 } from "lucide-re
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { BrochureCanvas } from "@/components/brochure/BrochureCanvas";
 import { ScrollReveal } from "@/components/motion";
+import { PublicButtonRippleBridge } from "@/components/public-project/PublicButtonRippleBridge";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { exportBrochureElementToPng } from "@/lib/brochure/export-png";
 import { formatHousingType } from "@/lib/format";
@@ -154,7 +155,8 @@ export default function PublicBrosurPage() {
         });
         setShareMsg("Brosur siap dibagikan.");
         return;
-      } catch {
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
         // Fallback ke salin tautan bila dialog share dibatalkan
       }
     }
@@ -203,6 +205,7 @@ export default function PublicBrosurPage() {
 
   return (
     <div className="bento-shell">
+      <PublicButtonRippleBridge />
       <header className="bento-topbar !p-0 !top-[var(--dp-pwa-bar-h,0px)]">
         <div className="mx-auto w-full max-w-[1180px] px-4 sm:px-6 min-h-[58px] flex items-center justify-between gap-3">
           <div className="min-w-0 flex items-center gap-3">
@@ -215,13 +218,13 @@ export default function PublicBrosurPage() {
           </div>
 
           <div className="bento-topbar-actions no-print">
-          <ThemeToggle />
+          <ThemeToggle className="dp-pub-btn dp-pub-btn--sm !w-[40px] sm:!w-[36px] !min-h-[40px] sm:!min-h-[36px] !px-0" />
           <div className="hidden lg:flex lg:items-center lg:gap-2">
             <button
               type="button"
               onClick={handleCopyLink}
               disabled={!project}
-              className="vk-btn"
+              className="dp-pub-btn dp-pub-btn--sm"
             >
               <Copy aria-hidden="true" />
               <span>Salin Tautan</span>
@@ -230,7 +233,7 @@ export default function PublicBrosurPage() {
               type="button"
               onClick={handleShare}
               disabled={!project}
-              className="vk-btn"
+              className="dp-pub-btn dp-pub-btn--sm"
             >
               <Share2 aria-hidden="true" />
               <span>Bagikan</span>
@@ -239,7 +242,7 @@ export default function PublicBrosurPage() {
               type="button"
               onClick={() => void handleDownloadPng()}
               disabled={!project || exportingPng}
-              className="vk-btn"
+              className="dp-pub-motion-btn dp-pub-sheen dp-btn-denah-luxury inline-flex items-center justify-center gap-[7px] min-h-[36px] px-3 rounded-[9px] border text-[12.5px] font-semibold leading-none whitespace-nowrap cursor-pointer disabled:opacity-48 disabled:cursor-not-allowed [&_svg]:w-4 [&_svg]:h-4 [&_svg]:shrink-0"
             >
               <Download aria-hidden="true" />
               <span>{exportingPng ? "Mengekspor..." : "Unduh PNG"}</span>
@@ -248,7 +251,7 @@ export default function PublicBrosurPage() {
               type="button"
               onClick={() => window.print()}
               disabled={!project}
-              className="vk-btn vk-btn--primary vk-btn--lg"
+              className="dp-pub-btn dp-pub-btn--primary dp-pub-sheen"
             >
               <Printer aria-hidden="true" />
               <span>Cetak / PDF A4</span>
@@ -257,7 +260,7 @@ export default function PublicBrosurPage() {
           {backTarget ? (
             <Link
               href={backTarget.href}
-              className="vk-btn !min-h-[36px] !px-2.5 !text-[12.5px] shrink-0 no-print"
+              className="dp-pub-btn dp-pub-btn--sm dp-pub-icon-left shrink-0 no-print"
               aria-label={backTarget.ariaLabel}
             >
               <ArrowLeft size={15} aria-hidden="true" />
@@ -274,7 +277,7 @@ export default function PublicBrosurPage() {
             <button
               type="button"
               onClick={handleCopyLink}
-              className="vk-btn w-full justify-center !min-h-[42px] !px-3 !text-[13px]"
+              className="dp-pub-btn w-full justify-center !min-h-[44px] !px-3 !text-[13px]"
             >
               <Copy size={15} aria-hidden="true" />
               <span>Salin Tautan</span>
@@ -282,7 +285,7 @@ export default function PublicBrosurPage() {
             <button
               type="button"
               onClick={handleShare}
-              className="vk-btn w-full justify-center !min-h-[42px] !px-3 !text-[13px]"
+              className="dp-pub-btn w-full justify-center !min-h-[44px] !px-3 !text-[13px]"
             >
               <Share2 size={15} aria-hidden="true" />
               <span>Bagikan</span>
@@ -291,7 +294,7 @@ export default function PublicBrosurPage() {
               type="button"
               onClick={() => void handleDownloadPng()}
               disabled={exportingPng}
-              className="vk-btn w-full justify-center !min-h-[42px] !px-3 !text-[13px]"
+              className="dp-pub-motion-btn dp-pub-sheen dp-btn-denah-luxury inline-flex w-full items-center justify-center gap-[7px] min-h-[44px] px-3 rounded-[10px] border text-[13px] font-semibold leading-none whitespace-nowrap cursor-pointer disabled:opacity-48 disabled:cursor-not-allowed [&_svg]:w-[15px] [&_svg]:h-[15px] [&_svg]:shrink-0"
             >
               <Download size={15} aria-hidden="true" />
               <span>{exportingPng ? "Ekspor..." : "Unduh PNG"}</span>
@@ -299,7 +302,7 @@ export default function PublicBrosurPage() {
             <button
               type="button"
               onClick={() => window.print()}
-              className="vk-btn vk-btn--primary w-full justify-center !min-h-[42px] !px-3 !text-[13px]"
+              className="dp-pub-btn dp-pub-btn--primary dp-pub-sheen w-full justify-center !min-h-[44px] !px-3 !text-[13px]"
             >
               <Printer size={15} aria-hidden="true" />
               <span>Cetak PDF</span>
@@ -341,7 +344,7 @@ export default function PublicBrosurPage() {
                 <button
                   type="button"
                   onClick={() => void loadBrochure()}
-                  className="vk-btn"
+                  className="dp-pub-btn dp-pub-icon-spin"
                 >
                   <RefreshCw aria-hidden="true" />
                   <span>Muat Ulang</span>

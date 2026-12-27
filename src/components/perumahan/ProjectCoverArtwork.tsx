@@ -5,6 +5,8 @@ interface ProjectCoverArtworkProps {
   status: "active" | "sold_out";
   name: string;
   coverUrl?: string | null;
+  fill?: boolean;
+  forceLight?: boolean;
 }
 
 export function ProjectCoverArtwork({
@@ -12,10 +14,13 @@ export function ProjectCoverArtwork({
   status,
   name,
   coverUrl,
+  fill = false,
+  forceLight = false,
 }: ProjectCoverArtworkProps) {
+  const mediaClass = fill ? "bento-media h-full w-full !aspect-auto !rounded-none" : "bento-media";
   if (coverUrl) {
     return (
-      <div className="bento-media">
+      <div className={mediaClass}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={coverUrl}
@@ -31,21 +36,23 @@ export function ProjectCoverArtwork({
   if (status === "sold_out") {
     return (
       <div
-        className="bento-media"
+        className={mediaClass}
         role="img"
         aria-label={`Ilustrasi tampak depan ${name}`}
-        style={{ background: "var(--vk-color-danger-soft)" }}
+        style={{
+          background: forceLight ? "#FDECEC" : "var(--vk-color-danger-soft)",
+        }}
       >
         <svg viewBox="0 0 640 400" fill="none" xmlns="http://www.w3.org/2000/svg">
           <path
             d="M80 316H560"
-            stroke="var(--vk-color-danger-text)"
+            stroke={forceLight ? "#B91C1C" : "var(--vk-color-danger-text)"}
             strokeOpacity="0.35"
             strokeWidth="2"
           />
           <path
             d="M172 316V188L320 112L468 188V316"
-            stroke="var(--vk-color-danger-text)"
+            stroke={forceLight ? "#B91C1C" : "var(--vk-color-danger-text)"}
             strokeWidth="3"
             strokeLinejoin="round"
           />
@@ -55,12 +62,12 @@ export function ProjectCoverArtwork({
             width="68"
             height="92"
             rx="4"
-            stroke="var(--vk-color-danger-text)"
+            stroke={forceLight ? "#B91C1C" : "var(--vk-color-danger-text)"}
             strokeWidth="2.5"
           />
           <path
             d="M250 156L390 276"
-            stroke="var(--vk-color-danger-text)"
+            stroke={forceLight ? "#B91C1C" : "var(--vk-color-danger-text)"}
             strokeOpacity="0.45"
             strokeWidth="2.5"
             strokeLinecap="round"
@@ -73,15 +80,17 @@ export function ProjectCoverArtwork({
   if (housingType === "komersil" || housingType === "campuran") {
     return (
       <div
-        className="bento-media"
+        className={mediaClass}
         role="img"
         aria-label={`Ilustrasi tampak depan ${name}`}
-        style={{ background: "var(--vk-color-accent-soft)" }}
+        style={{
+          background: forceLight ? "#F8F4EC" : "var(--vk-color-accent-soft)",
+        }}
       >
         <svg viewBox="0 0 640 400" fill="none" xmlns="http://www.w3.org/2000/svg">
           <path
             d="M72 316H568"
-            stroke="var(--vk-color-accent-text)"
+            stroke={forceLight ? "#7A4E16" : "var(--vk-color-accent-text)"}
             strokeOpacity="0.35"
             strokeWidth="2"
           />
@@ -90,7 +99,7 @@ export function ProjectCoverArtwork({
             y="124"
             width="216"
             height="192"
-            stroke="var(--vk-color-accent-text)"
+            stroke={forceLight ? "#7A4E16" : "var(--vk-color-accent-text)"}
             strokeWidth="3"
             strokeLinejoin="round"
           />

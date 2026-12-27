@@ -22,6 +22,7 @@ import {
   deleteCloudinaryAsset,
   isSafeProjectAssetPublicId,
 } from "@/lib/cloudinary";
+import { deleteUnreferencedProjectCloudinaryAssets } from "@/lib/cloudinary-discard";
 import {
   getHighResUrl,
   getOriginalCrispUrl,
@@ -381,7 +382,11 @@ export async function PATCH(
   const { row: updated, oldSiteplanToDelete } = txResult;
 
   if (oldSiteplanToDelete) {
-    await deleteCloudinaryAsset(oldSiteplanToDelete);
+    await deleteUnreferencedProjectCloudinaryAssets([oldSiteplanToDelete], {
+      excludePublicIds: updated.siteplanPublicId
+        ? [updated.siteplanPublicId]
+        : undefined,
+    });
   }
 
   clearMcpReadCache();

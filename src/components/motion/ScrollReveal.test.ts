@@ -4,6 +4,7 @@ import {
   CARD_REST_TRANSITION,
   CARD_TAP_TRANSITION,
   getStaggerDelay,
+  isRectInOrAboveViewport,
   resolveScrollRevealMotion,
   SCROLL_REVEAL_DURATION,
   SCROLL_REVEAL_EASE,
@@ -182,6 +183,75 @@ describe("ScrollReveal ultra-smooth luxury motion engine", () => {
       initial: false,
       animate: { opacity: 1, y: 0, scale: 1 },
       transition: { duration: 0 },
+    });
+  });
+
+  describe("isRectInOrAboveViewport", () => {
+    it("returns true for elements visible inside the viewport", () => {
+      expect(
+        isRectInOrAboveViewport(
+          { top: 200, bottom: 450, width: 600, height: 250 },
+          800,
+          28
+        )
+      ).toBe(true);
+    });
+
+    it("compensates for initial translateY offset near the bottom viewport edge", () => {
+      expect(
+        isRectInOrAboveViewport(
+          { top: 820, bottom: 1000, width: 600, height: 180 },
+          800,
+          28
+        )
+      ).toBe(true);
+    });
+
+    it("returns false for elements clearly below the fold", () => {
+      expect(
+        isRectInOrAboveViewport(
+          { top: 900, bottom: 1100, width: 600, height: 200 },
+          800,
+          28
+        )
+      ).toBe(false);
+    });
+
+    it("returns true for elements scrolled past above the viewport on refresh", () => {
+      expect(
+        isRectInOrAboveViewport(
+          { top: -300, bottom: -50, width: 600, height: 250 },
+          800,
+          28
+        )
+      ).toBe(true);
+    });
+
+    it("returns false for hidden or unmeasured zero-size rects", () => {
+      expect(
+        isRectInOrAboveViewport(
+          { top: 0, bottom: 0, width: 0, height: 0 },
+          800,
+          28
+        )
+      ).toBe(false);
+    });
+
+    it("returns false when viewportHeight is zero or negative", () => {
+      expect(
+        isRectInOrAboveViewport(
+          { top: 100, bottom: 300, width: 600, height: 200 },
+          0,
+          28
+        )
+      ).toBe(false);
+      expect(
+        isRectInOrAboveViewport(
+          { top: 100, bottom: 300, width: 600, height: 200 },
+          -100,
+          28
+        )
+      ).toBe(false);
     });
   });
 });

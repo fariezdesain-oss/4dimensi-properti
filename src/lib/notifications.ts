@@ -1,12 +1,14 @@
-import { eq, sql } from "drizzle-orm";
+import { eq, like, or, sql } from "drizzle-orm";
 import { after } from "next/server";
 import { db, type Database } from "@/db";
+import { user } from "@/db/auth-schema";
 import {
   appSettings,
   notifications,
   unitListings,
   type NotificationType,
 } from "@/db/schema";
+import { resolveEffectiveApprovalStatus } from "@/lib/admin-auth";
 import { publishRealtimeNotification } from "@/lib/realtime-bus";
 import {
   sendWebPushToAllSubscribers,
@@ -28,9 +30,26 @@ export interface CreateNotificationInput {
   projectName?: string | null;
 }
 
+export function getUserLowStockKey(userId: string): string {
+  return `low_stock_threshold:${userId}`;
+}
+
 export async function getLowStockThreshold(
-  executor: DbSelectExecutor = db
+  executor: DbSelectExecutor = db,
+  userId?: string | null
 ): Promise<number> {
+  if (userId) {
+    const [userSetting] = await executor
+      .select({ value: appSettings.value })
+      .from(appSettings)
+      .where(eq(appSettings.key, getUserLowStockKey(userId)))
+      .limit(1);
+    const parsedUser = Number(userSetting?.value);
+    if (userSetting && Number.isInteger(parsedUser) && parsedUser >= 1) {
+      return parsedUser;
+    }
+  }
+
   const [thresholdSetting] = await executor
     .select({ value: appSettings.value })
     .from(appSettings)
@@ -202,6 +221,82 @@ export async function createAndPushNotifications(
   await scheduleWebPushNotifications(enrichedRows);
 }
 
+export async function notifyPerUserLowStock(params: {
+  projectId: string;
+  projectName: string;
+  actorId: string | null;
+  totalAvailable: number;
+  totalUnits: number;
+  excludeUserId?: string | null;
+}): Promise<boolean> {
+  if (params.totalUnits <= 0) return false;
+  try {
+    const [usersRows, settingRows] = await Promise.all([
+      db
+        .select({
+          id: user.id,
+          email: user.email,
+          approvalStatus: user.approvalStatus,
+        })
+        .from(user),
+      db
+        .select({ key: appSettings.key, value: appSettings.value })
+        .from(appSettings)
+        .where(
+          or(
+            eq(appSettings.key, "low_stock_threshold"),
+            like(appSettings.key, "low_stock_threshold:%")
+          )
+        ),
+    ]);
+
+    const thresholdMap = new Map<string, number>();
+    for (const row of settingRows) {
+      const parsed = Number(row.value);
+      if (Number.isInteger(parsed) && parsed >= 1) {
+        thresholdMap.set(row.key, parsed);
+      }
+    }
+    const globalFallback = thresholdMap.get("low_stock_threshold") ?? 3;
+
+    const notifRows: CreateNotificationInput[] = [];
+    for (const u of usersRows) {
+      if (params.excludeUserId && u.id === params.excludeUserId) continue;
+      if (
+        resolveEffectiveApprovalStatus({
+          email: u.email,
+          approvalStatus: u.approvalStatus,
+        }) !== "approved"
+      ) {
+        continue;
+      }
+      const threshold = thresholdMap.get(getUserLowStockKey(u.id)) ?? globalFallback;
+      if (params.totalAvailable <= threshold) {
+        notifRows.push({
+          type: "low_stock",
+          projectId: params.projectId,
+          unitListingId: null,
+          actorId: params.actorId,
+          targetUserId: u.id,
+          projectName: params.projectName,
+          message: buildProjectLowStockMessage(
+            params.projectName,
+            params.totalAvailable,
+            params.totalUnits,
+            threshold
+          ),
+        });
+      }
+    }
+
+    if (notifRows.length === 0) return false;
+    await createAndPushNotifications(notifRows);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function checkAndPushProjectLowStock(params: {
   projectId: string;
   projectName: string;
@@ -218,27 +313,13 @@ export async function checkAndPushProjectLowStock(params: {
 
     const totalAvailable = Number(agg?.totalAvailable ?? 0);
     const totalUnits = Number(agg?.totalUnits ?? 0);
-    const threshold = await getLowStockThreshold();
-
-    if (totalUnits > 0 && totalAvailable <= threshold) {
-      await createAndPushNotifications([
-        {
-          type: "low_stock",
-          projectId: params.projectId,
-          unitListingId: null,
-          actorId: params.actorId,
-          projectName: params.projectName,
-          message: buildProjectLowStockMessage(
-            params.projectName,
-            totalAvailable,
-            totalUnits,
-            threshold
-          ),
-        },
-      ]);
-      return true;
-    }
-    return false;
+    return await notifyPerUserLowStock({
+      projectId: params.projectId,
+      projectName: params.projectName,
+      actorId: params.actorId,
+      totalAvailable,
+      totalUnits,
+    });
   } catch {
     return false;
   }

@@ -5,6 +5,7 @@ import {
   BrochureLogoImg,
   BrochurePhoneLink,
   BrochureQrBadge,
+  fitBrochureTitleFontSize,
   hexToRgba,
   resolveBrochureData,
   resolveBrochureLogoUrl,
@@ -165,17 +166,40 @@ export function Template({
   const brandLen = data.brandName.trim().length;
   const brandFontPx = brandLen <= 10 ? 25 : brandLen <= 15 ? 20 : 16;
 
-  const topLineLen = heroLockup.topLine.length;
-  const topLinePx =
-    topLineLen <= 8 ? 34 : topLineLen <= 12 ? 26 : topLineLen <= 16 ? 20 : 16;
+  const topLinePx = fitBrochureTitleFontSize({
+    text: heroLockup.topLine,
+    maxWidthPx: 232,
+    maxHeightPx: 34,
+    maxFontPx: 34,
+    minFontPx: 11,
+    lineHeight: 1.05,
+    charWidthRatio: 0.65,
+    letterSpacingEm: 0.11,
+  });
 
-  const bigLineLen = heroLockup.bigLine.length;
-  const bigLinePx =
-    bigLineLen <= 5 ? 48 : bigLineLen <= 8 ? 40 : bigLineLen <= 12 ? 30 : 24;
+  const bigLinePx = fitBrochureTitleFontSize({
+    text: heroLockup.bigLine,
+    maxWidthPx: 232,
+    maxHeightPx: 62,
+    maxFontPx: 46,
+    minFontPx: 13,
+    lineHeight: 1.02,
+    charWidthRatio: 0.72,
+    letterSpacingEm: 0.08,
+  });
 
-  const bottomLineLen = (heroLockup.bottomLine ?? "").length;
-  const bottomLinePx =
-    bottomLineLen <= 6 ? 34 : bottomLineLen <= 11 ? 26 : bottomLineLen <= 16 ? 21 : 17;
+  const bottomLinePx = heroLockup.bottomLine
+    ? fitBrochureTitleFontSize({
+        text: heroLockup.bottomLine,
+        maxWidthPx: 232,
+        maxHeightPx: 44,
+        maxFontPx: 34,
+        minFontPx: 11,
+        lineHeight: 1.08,
+        charWidthRatio: 0.7,
+        letterSpacingEm: 0.07,
+      })
+    : 18;
 
   const priceLen = data.priceText.length;
   const priceFontPx =
@@ -322,7 +346,7 @@ export function Template({
         >
           <div className="w-full">
             <div
-              className="truncate uppercase"
+              className="break-words uppercase"
               style={{
                 fontSize: `${topLinePx}px`,
                 fontWeight: 300,
@@ -334,13 +358,13 @@ export function Template({
               {heroLockup.topLine}
             </div>
             <h1
-              className="truncate uppercase"
+              className="break-words uppercase"
               style={{
                 marginTop: "2px",
                 fontSize: `${bigLinePx}px`,
                 fontWeight: 800,
                 letterSpacing: "0.08em",
-                lineHeight: 0.98,
+                lineHeight: 1.02,
                 color: palette.onAccent,
               }}
             >
@@ -348,7 +372,7 @@ export function Template({
             </h1>
             {heroLockup.bottomLine ? (
               <div
-                className="truncate uppercase"
+                className="break-words uppercase"
                 style={{
                   marginTop: "4px",
                   fontSize: `${bottomLinePx}px`,

@@ -68,6 +68,79 @@ function focusObjectPosition(focus: HeroFocus): string {
   return "center center";
 }
 
+export interface FitBrochureTextOptions {
+  text: string;
+  maxWidthPx: number;
+  maxHeightPx: number;
+  maxFontPx: number;
+  minFontPx?: number;
+  lineHeight?: number;
+  charWidthRatio?: number;
+  letterSpacingEm?: number;
+  maxLines?: number;
+}
+
+export function fitBrochureTitleFontSize({
+  text,
+  maxWidthPx,
+  maxHeightPx,
+  maxFontPx,
+  minFontPx = 12,
+  lineHeight = 1.08,
+  charWidthRatio = 0.68,
+  letterSpacingEm = 0,
+  maxLines,
+}: FitBrochureTextOptions): number {
+  const normalized = text.trim().replace(/\s+/g, " ");
+  if (!normalized) return maxFontPx;
+  const words = normalized.split(" ");
+  const safeMin = Math.max(8, Math.min(minFontPx, maxFontPx));
+  const safeMax = Math.max(safeMin, Math.floor(maxFontPx));
+  const effectiveCharWidth = Math.max(
+    0.35,
+    charWidthRatio + Math.max(0, letterSpacingEm)
+  );
+
+  for (let size = safeMax; size >= safeMin; size -= 1) {
+    const charsPerLine = Math.max(
+      1,
+      Math.floor(maxWidthPx / (size * effectiveCharWidth))
+    );
+    let lines = 0;
+    let currentLineLen = 0;
+
+    for (const word of words) {
+      const wLen = word.length;
+      if (currentLineLen === 0) {
+        if (wLen <= charsPerLine) {
+          lines += 1;
+          currentLineLen = wLen;
+        } else {
+          const wrapped = Math.ceil(wLen / charsPerLine);
+          lines += wrapped;
+          currentLineLen = wLen % charsPerLine || charsPerLine;
+        }
+      } else if (currentLineLen + 1 + wLen <= charsPerLine) {
+        currentLineLen += 1 + wLen;
+      } else if (wLen <= charsPerLine) {
+        lines += 1;
+        currentLineLen = wLen;
+      } else {
+        const wrapped = Math.ceil(wLen / charsPerLine);
+        lines += wrapped;
+        currentLineLen = wLen % charsPerLine || charsPerLine;
+      }
+    }
+
+    if (maxLines !== undefined && lines > maxLines) continue;
+    if (lines * size * lineHeight <= maxHeightPx) {
+      return size;
+    }
+  }
+
+  return safeMin;
+}
+
 export function hexToRgba(hex: string, alpha: number): string {
   const clean = hex.trim().replace("#", "");
   if (/^[0-9a-fA-F]{6}$/.test(clean)) {
@@ -278,6 +351,8 @@ export function BrochureHeroSlot({
       name={project.name}
       housingType={project.housingType}
       status={project.status}
+      fill
+      forceLight
     />
   );
 }
@@ -583,8 +658,8 @@ export function OptionalUnitTableSection({
                 key={m}
                 className="rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold"
                 style={{
-                  background: palette.accent,
-                  color: palette.onAccent,
+                  background: palette.primary,
+                  color: palette.onPrimary,
                 }}
               >
                 {formatPaymentMethod(m)}

@@ -9,6 +9,7 @@ import {
   mergeProjectGalleryPhotos,
   normalizeBlockKey,
   normalizeUnitCodeKey,
+  shouldShowUnitControls,
   sortUnitsCatalog,
   suggestNextAvailableUnitCode,
   validateBatchBlocks,
@@ -340,5 +341,12 @@ describe("unit-assets helpers", () => {
       targetLabel: "Blok B · Tipe 45/90 · Dapur",
       sortOrder: 2,
     });
+  });
+
+  it("shows unit filter and sort controls whenever at least one unit exists", () => {
+    expect(shouldShowUnitControls(0)).toBe(false);
+    expect(shouldShowUnitControls(1)).toBe(true);
+    expect(shouldShowUnitControls(4)).toBe(true);
+    expect(shouldShowUnitControls(11)).toBe(true);
   });
 });

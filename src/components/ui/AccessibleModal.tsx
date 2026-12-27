@@ -13,6 +13,7 @@ interface AccessibleModalProps {
   maxWidth?: string;
   compactMobile?: boolean;
   closeOnBackdropClick?: boolean;
+  closeOnEscape?: boolean;
 }
 
 const FOCUSABLE_SELECTOR =
@@ -32,15 +33,21 @@ export function AccessibleModal({
   maxWidth = "480px",
   compactMobile = false,
   closeOnBackdropClick = true,
+  closeOnEscape = true,
 }: AccessibleModalProps) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
+  const closeOnEscapeRef = useRef(closeOnEscape);
 
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
+
+  useEffect(() => {
+    closeOnEscapeRef.current = closeOnEscape;
+  }, [closeOnEscape]);
 
   useEffect(() => {
     if (!open) return;
@@ -78,8 +85,10 @@ export function AccessibleModal({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (openModalStack[openModalStack.length - 1] !== titleId) return;
       if (event.key === "Escape") {
-        event.preventDefault();
-        onCloseRef.current();
+        if (closeOnEscapeRef.current) {
+          event.preventDefault();
+          onCloseRef.current();
+        }
         return;
       }
       if (event.key !== "Tab" || !dialogRef.current) return;

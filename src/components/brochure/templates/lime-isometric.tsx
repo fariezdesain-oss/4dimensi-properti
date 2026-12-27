@@ -5,6 +5,7 @@ import {
   BrochureLogoImg,
   BrochurePhoneLink,
   BrochureQrBadge,
+  fitBrochureTitleFontSize,
   hexToRgba,
   resolveBrochureData,
   resolveBrochureLogoUrl,
@@ -481,9 +482,37 @@ export function Template(props: BrochureTemplateProps) {
 
   const brandSplit = splitBrandTwoWeight(data.brandName);
   const titleParts = splitDisplayTitle(data.displayTitle);
-  const titleLen = data.displayTitle.trim().length;
-  const titleFontPx =
-    titleLen <= 14 ? 62 : titleLen <= 20 ? 50 : titleLen <= 28 ? 40 : 34;
+  const titleFontPx = fitBrochureTitleFontSize({
+    text: data.displayTitle,
+    maxWidthPx: 406,
+    maxHeightPx: 124,
+    maxFontPx: 60,
+    minFontPx: 15,
+    lineHeight: 1.08,
+    charWidthRatio: 0.68,
+  });
+
+  const featureRowCount = Math.max(1, Math.ceil(features.length / 2));
+  const featureRowGap = featureRowCount <= 2 ? 12 : 8;
+  const featureMaxRowHeightPx = Math.floor(
+    (126 - featureRowGap * (featureRowCount - 1)) / featureRowCount
+  );
+  const featureFontPx = features.reduce(
+    (minPx, item) =>
+      Math.min(
+        minPx,
+        fitBrochureTitleFontSize({
+          text: item,
+          maxWidthPx: 210,
+          maxHeightPx: featureMaxRowHeightPx,
+          maxFontPx: 15.5,
+          minFontPx: 12.5,
+          lineHeight: 1.22,
+          charWidthRatio: 0.56,
+        })
+      ),
+    15.5
+  );
 
   const priceLength = data.priceText.length;
   const priceFontPx =
@@ -799,7 +828,7 @@ export function Template(props: BrochureTemplateProps) {
         ) : null}
 
         <h1
-          className="line-clamp-2 uppercase"
+          className="break-words uppercase"
           style={{
             marginTop: "6px",
             fontSize: `${titleFontPx}px`,
@@ -823,7 +852,7 @@ export function Template(props: BrochureTemplateProps) {
         {/* Horizontal Lime Divider Bar (locked at y=746px) */}
         <div
           style={{
-            margin: "18px 0 22px",
+            margin: "10px 0 12px",
             height: "2px",
             width: "400px",
             background: palette.accent,
@@ -834,9 +863,9 @@ export function Template(props: BrochureTemplateProps) {
           <p
             className="line-clamp-3 whitespace-pre-wrap break-words"
             style={{
-              fontSize: "16px",
+              fontSize: "15px",
               fontWeight: 400,
-              lineHeight: 1.54,
+              lineHeight: 1.48,
               color: palette.text,
               maxWidth: "400px",
             }}
@@ -846,7 +875,7 @@ export function Template(props: BrochureTemplateProps) {
         ) : null}
 
         {/* FITUR PROPERTI + 2x3 Grid with Lime Right Triangles */}
-        <section style={{ marginTop: "26px" }} aria-label="Fitur Properti">
+        <section style={{ marginTop: "14px" }} aria-label="Fitur Properti">
           <h2
             className="uppercase"
             style={{
@@ -862,23 +891,24 @@ export function Template(props: BrochureTemplateProps) {
 
           <ul
             style={{
-              marginTop: "14px",
+              marginTop: "10px",
               display: "grid",
               gridTemplateColumns: "1fr 1fr",
-              columnGap: "24px",
-              rowGap: "14px",
-              maxWidth: "404px",
+              columnGap: "20px",
+              rowGap: `${featureRowGap}px`,
+              width: "468px",
+              maxWidth: "468px",
             }}
           >
             {features.map((item, idx) => (
               <li
                 key={`${item}-${idx}`}
-                className="flex items-center"
+                className="flex min-w-0 items-start"
                 style={{
-                  gap: "10px",
-                  fontSize: "15.5px",
+                  gap: "8px",
+                  fontSize: `${featureFontPx}px`,
                   fontWeight: 400,
-                  lineHeight: 1.25,
+                  lineHeight: 1.22,
                   color: palette.text,
                 }}
               >
@@ -886,12 +916,13 @@ export function Template(props: BrochureTemplateProps) {
                   viewBox="0 0 8 10"
                   width={7}
                   height={9}
+                  className="mt-[4px]"
                   style={{ width: "7px", height: "9px", flexShrink: 0 }}
                   aria-hidden="true"
                 >
                   <polygon points="0,0.5 7.5,5 0,9.5" fill={palette.accent} />
                 </svg>
-                <span className="truncate">{item}</span>
+                <span className="min-w-0 flex-1 break-words">{item}</span>
               </li>
             ))}
           </ul>

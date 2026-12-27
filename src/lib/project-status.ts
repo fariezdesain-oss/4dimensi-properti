@@ -8,12 +8,13 @@ type DbExecutor = Pick<typeof db, "select" | "update"> &
 
 export function computeProjectStatus(
   totalAvailable: number,
-  totalUnits?: number
+  totalUnits?: number,
+  totalBooked = 0
 ): "active" | "sold_out" {
   if (totalUnits !== undefined && totalUnits === 0) {
     return "active";
   }
-  return totalAvailable > 0 ? "active" : "sold_out";
+  return totalAvailable > 0 || totalBooked > 0 ? "active" : "sold_out";
 }
 
 export function serializeUnitListing<
@@ -60,7 +61,12 @@ export async function syncProjectStatus(
   executor: DbExecutor,
   projectId: string,
   actorId: string
-): Promise<{ totalAvailable: number; totalUnits: number; status: "active" | "sold_out" }> {
+): Promise<{
+  totalAvailable: number;
+  totalBooked: number;
+  totalUnits: number;
+  status: "active" | "sold_out";
+}> {
   if (typeof executor.execute === "function") {
     await executor.execute(
       sql`SELECT id FROM projects WHERE id = ${projectId} FOR UPDATE`
@@ -70,14 +76,20 @@ export async function syncProjectStatus(
   const [agg] = await executor
     .select({
       totalAvailable: sql<number>`coalesce(sum(${unitListings.unitsAvailable}), 0)::int`,
+      totalBooked: sql<number>`coalesce(sum(${unitListings.unitsBooked}), 0)::int`,
       totalUnits: sql<number>`coalesce(sum(${unitListings.unitsTotal}), 0)::int`,
     })
     .from(unitListings)
     .where(eq(unitListings.projectId, projectId));
 
   const totalAvailable = Number(agg?.totalAvailable ?? 0);
+  const totalBooked = Number(agg?.totalBooked ?? 0);
   const totalUnits = Number(agg?.totalUnits ?? 0);
-  const nextStatus = computeProjectStatus(totalAvailable, totalUnits);
+  const nextStatus = computeProjectStatus(
+    totalAvailable,
+    totalUnits,
+    totalBooked
+  );
 
   await executor
     .update(projects)
@@ -89,6 +101,6 @@ export async function syncProjectStatus(
     .where(eq(projects.id, projectId));
 
   clearMcpReadCache();
-  return { totalAvailable, totalUnits, status: nextStatus };
+  return { totalAvailable, totalBooked, totalUnits, status: nextStatus };
 }
 

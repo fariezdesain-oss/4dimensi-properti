@@ -64,11 +64,11 @@ const INITIAL_WEEKLY_SERIES = [
 
 const FILTER_CHIPS: Array<{ value: HistoryFilter; label: string }> = [
   { value: "all", label: "Semua" },
+  { value: "mutation", label: "Perubahan Data" },
   { value: "sold", label: "Unit Terjual" },
   { value: "undo_sold", label: "Batal Terjual" },
   { value: "booked", label: "Unit Dibooking" },
   { value: "undo_booked", label: "Batal Booking" },
-  { value: "mutation", label: "Perubahan Data" },
 ];
 
 function getActionBadge(action: HistoryItem["action"]) {
@@ -279,14 +279,14 @@ export default function RiwayatPage() {
               <span
                 className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-semibold"
                 style={{
-                  borderColor: "rgba(15, 81, 50, 0.25)",
-                  backgroundColor: "rgba(15, 81, 50, 0.08)",
-                  color: "#0F5132",
+                  borderColor: "var(--vk-color-primary-soft)",
+                  backgroundColor: "var(--vk-color-primary-soft)",
+                  color: "var(--vk-color-primary-text)",
                 }}
               >
                 <span
                   className="h-2.5 w-2.5 rounded-sm"
-                  style={{ backgroundColor: "#0F5132" }}
+                  style={{ backgroundColor: "var(--vk-color-primary-text)" }}
                   aria-hidden="true"
                 />
                 <span>Terjual: {weeklyTotals.sold} unit</span>
@@ -294,14 +294,14 @@ export default function RiwayatPage() {
               <span
                 className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-semibold"
                 style={{
-                  borderColor: "rgba(217, 119, 6, 0.3)",
-                  backgroundColor: "rgba(217, 119, 6, 0.1)",
-                  color: "#B45309",
+                  borderColor: "var(--vk-color-accent-soft)",
+                  backgroundColor: "var(--vk-color-accent-soft)",
+                  color: "var(--vk-color-accent-text)",
                 }}
               >
                 <span
                   className="h-2.5 w-2.5 rounded-sm"
-                  style={{ backgroundColor: "#D97706" }}
+                  style={{ backgroundColor: "var(--vk-color-accent-text)" }}
                   aria-hidden="true"
                 />
                 <span>Dibooking: {weeklyTotals.booked} unit</span>
@@ -327,11 +327,19 @@ export default function RiwayatPage() {
                       allowDecimals={false}
                       tick={{ fontSize: 12, fill: "var(--vk-color-muted)" }}
                     />
-                    <Tooltip />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: "var(--vk-color-surface)",
+                        borderColor: "var(--vk-color-border)",
+                        color: "var(--vk-color-text)",
+                        borderRadius: "10px",
+                      }}
+                      labelStyle={{ color: "var(--vk-color-text)", fontWeight: 600 }}
+                    />
                     <Bar
                       dataKey="sold"
                       name="Terjual"
-                      fill="#0F5132"
+                      fill="var(--vk-color-primary)"
                       radius={[6, 6, 0, 0]}
                       maxBarSize={36}
                     />

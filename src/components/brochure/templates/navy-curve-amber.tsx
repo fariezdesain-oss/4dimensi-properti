@@ -5,6 +5,7 @@ import {
   BrochureLogoImg,
   BrochurePhoneLink,
   BrochureQrBadge,
+  fitBrochureTitleFontSize,
   hexToRgba,
   resolveBrochureData,
   resolveBrochureLogoUrl,
@@ -36,9 +37,16 @@ export function Template({
   const { config } = brochure;
 
   const { whitePart, amberPart } = splitDwicolorHeadline(data.displayTitle);
-  const titleLen = data.displayTitle.trim().length;
-  const titleFontPx =
-    titleLen <= 14 ? 52 : titleLen <= 20 ? 45 : titleLen <= 28 ? 38 : 32;
+  const titleFontPx = fitBrochureTitleFontSize({
+    text: data.displayTitle,
+    maxWidthPx: 332,
+    maxHeightPx: 160,
+    maxFontPx: 52,
+    minFontPx: 14,
+    lineHeight: 1.05,
+    charWidthRatio: 0.7,
+    letterSpacingEm: 0.01,
+  });
 
   const priceLen = data.priceText.length;
   const priceFontPx =
@@ -166,7 +174,7 @@ export function Template({
                 fontSize: "14px",
                 fontWeight: 300,
                 lineHeight: 1.42,
-                color: "rgba(255, 255, 255, 0.92)",
+                color: hexToRgba(palette.onPrimary, 0.92),
                 maxWidth: "330px",
               }}
             >
@@ -196,7 +204,7 @@ export function Template({
             style={{
               fontSize: "14.5px",
               fontWeight: 400,
-              color: "rgba(255, 255, 255, 0.92)",
+              color: hexToRgba(palette.onPrimary, 0.92),
               lineHeight: 1.2,
             }}
           >
@@ -293,11 +301,12 @@ export function Template({
 
         {/* Right Column: Right-Aligned Tentang Properti + Fitur Properti */}
         <div
-          className="absolute flex flex-col items-end text-right"
+          className="absolute flex flex-col items-end overflow-hidden text-right"
           style={{
             left: "394px",
             right: "42px",
             top: "150px",
+            maxHeight: "340px",
           }}
         >
           {config.visibility.showDescription ? (
@@ -355,11 +364,11 @@ export function Template({
               {features.map((item, idx) => (
                 <div
                   key={`${item}-${idx}`}
-                  className="flex min-w-0 items-center justify-end"
+                  className="flex min-w-0 items-start justify-end"
                   style={{ gap: "7px" }}
                 >
                   <span
-                    className="truncate"
+                    className="min-w-0 break-words text-right"
                     style={{
                       fontSize: "11px",
                       fontWeight: 500,
@@ -370,7 +379,7 @@ export function Template({
                     {item}
                   </span>
                   <span
-                    className="flex shrink-0 items-center justify-center rounded-full"
+                    className="mt-[1px] flex shrink-0 items-center justify-center rounded-full"
                     style={{
                       height: "14px",
                       width: "14px",

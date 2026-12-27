@@ -5,6 +5,7 @@ import {
   BrochureLogoImg,
   BrochurePhoneLink,
   BrochureQrBadge,
+  fitBrochureTitleFontSize,
   hexToRgba,
   resolveBrochureData,
   resolveBrochureLogoUrl,
@@ -179,9 +180,38 @@ export function Template(props: BrochureTemplateProps) {
   const hasQr = Boolean(config.visibility.showMapsQr && qrDataUrl && project.mapsUrl);
   const brandLines = splitBrandLines(data.brandName);
 
-  const titleLen = data.displayTitle.length;
-  const titleFontPx =
-    titleLen <= 13 ? 64 : titleLen <= 18 ? 54 : titleLen <= 24 ? 44 : 36;
+  const titleFontPx = fitBrochureTitleFontSize({
+    text: data.displayTitle,
+    maxWidthPx: 696,
+    maxHeightPx: 82,
+    maxFontPx: 64,
+    minFontPx: 15,
+    lineHeight: 1.02,
+    charWidthRatio: 0.72,
+    letterSpacingEm: 0.02,
+  });
+
+  const featureItemCount = Math.max(1, features.length);
+  const featureGapPx = featureItemCount <= 3 ? 10 : 6;
+  const featureMaxHeightPx = Math.floor(
+    (150 - featureGapPx * (featureItemCount - 1)) / featureItemCount
+  );
+  const featureFontPx = features.reduce(
+    (minPx, item) =>
+      Math.min(
+        minPx,
+        fitBrochureTitleFontSize({
+          text: item,
+          maxWidthPx: 264,
+          maxHeightPx: featureMaxHeightPx,
+          maxFontPx: 14.5,
+          minFontPx: 11.5,
+          lineHeight: 1.2,
+          charWidthRatio: 0.56,
+        })
+      ),
+    14.5
+  );
 
   const priceLen = data.priceText.length;
   const priceFontPx =
@@ -266,11 +296,11 @@ export function Template(props: BrochureTemplateProps) {
           }}
         >
           <h1
-            className="line-clamp-1 uppercase"
+            className="break-words uppercase"
             style={{
               fontSize: `${titleFontPx}px`,
               fontWeight: 900,
-              lineHeight: 0.98,
+              lineHeight: 1.02,
               letterSpacing: "0.02em",
               color: palette.onPrimary,
             }}
@@ -408,7 +438,7 @@ export function Template(props: BrochureTemplateProps) {
           <div
             style={{
               height: "200px",
-              paddingTop: "16px",
+              paddingTop: "14px",
             }}
           >
             <h2
@@ -425,26 +455,26 @@ export function Template(props: BrochureTemplateProps) {
             </h2>
             <ul
               style={{
-                marginTop: "14px",
+                marginTop: "10px",
                 display: "flex",
                 flexDirection: "column",
-                gap: "9.5px",
+                gap: `${featureGapPx}px`,
               }}
             >
               {features.map((item, idx) => (
                 <li
                   key={`${item}-${idx}`}
-                  className="flex items-center"
+                  className="flex min-w-0 items-start"
                   style={{
-                    gap: "28px",
-                    fontSize: "14.5px",
+                    gap: "14px",
+                    fontSize: `${featureFontPx}px`,
                     fontWeight: 400,
-                    lineHeight: 1.25,
+                    lineHeight: 1.2,
                     color: palette.text,
                   }}
                 >
                   <span
-                    className="shrink-0 rounded-full"
+                    className="mt-[4px] shrink-0 rounded-full"
                     style={{
                       height: "10px",
                       width: "10px",
@@ -452,7 +482,7 @@ export function Template(props: BrochureTemplateProps) {
                     }}
                     aria-hidden="true"
                   />
-                  <span className="truncate">{item}</span>
+                  <span className="min-w-0 flex-1 break-words">{item}</span>
                 </li>
               ))}
             </ul>

@@ -115,7 +115,8 @@ export default function PublicCatalogPage() {
         });
         setShareMsg("Tautan katalog siap dibagikan.");
         return;
-      } catch {
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
         // Fallback ke salin tautan bila dialog dibatalkan.
       }
     }
@@ -161,8 +162,8 @@ export default function PublicCatalogPage() {
               disabled={!displayedCatalog}
               className={`dp-pub-motion-btn inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 text-[13px] font-semibold cursor-pointer ${
                 isObsidian
-                  ? "border-[#3C352B] bg-[#1A1814] text-[#F5F2EC] hover:border-[#D9A85B]/70"
-                  : "border-[#DDD6C9] dark:border-white/15 bg-white dark:bg-[#1A1815] text-[#171412] dark:text-[#F5F2EC]"
+                  ? "dp-btn-obsidian-outline-luxury"
+                  : "dp-btn-ivory-luxury"
               }`}
             >
               <Copy size={14} aria-hidden="true" />
@@ -173,9 +174,7 @@ export default function PublicCatalogPage() {
               onClick={() => void handleShare()}
               disabled={!displayedCatalog}
               className={`dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 text-[13px] font-semibold cursor-pointer ${
-                isObsidian
-                  ? "border-[#D9A85B] bg-[#D9A85B] text-[#12110F] hover:bg-[#E5B86E]"
-                  : "border-[#0F5132] bg-[#0F5132] text-white hover:bg-[#14532D]"
+                isObsidian ? "dp-btn-gold-luxury" : "dp-btn-emerald-luxury"
               }`}
             >
               <Share2 size={14} aria-hidden="true" />
@@ -226,7 +225,7 @@ export default function PublicCatalogPage() {
               <button
                 type="button"
                 onClick={() => void loadCatalog()}
-                className="vk-btn vk-btn--lg dp-pub-motion-btn dp-pub-icon-spin"
+                className="dp-pub-btn dp-pub-btn--lg dp-pub-icon-spin"
               >
                 <RefreshCw size={15} aria-hidden="true" />
                 <span>Muat Ulang</span>

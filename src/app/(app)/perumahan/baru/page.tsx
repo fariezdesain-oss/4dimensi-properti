@@ -135,6 +135,16 @@ export default function PerumahanBaruPage() {
       };
       if (res.ok && data.developers) {
         setDevelopers(data.developers);
+        const preselectedId =
+          typeof window !== "undefined"
+            ? new URLSearchParams(window.location.search).get("developerId")
+            : null;
+        if (
+          preselectedId &&
+          data.developers.some((dev) => dev.id === preselectedId)
+        ) {
+          setDeveloperId((current) => current || preselectedId);
+        }
       }
     } catch {
       // Tetap biarkan form aktif agar user bisa coba ulang atau buat developer baru
@@ -816,7 +826,7 @@ export default function PerumahanBaruPage() {
                     setCoverPhoto(null);
                     setPhotoStatusMsg(null);
                   }}
-                  style={{ color: "var(--vk-color-danger)" }}
+                  style={{ color: "var(--vk-color-danger-text)" }}
                 >
                   <Trash2 aria-hidden="true" />
                   <span>Hapus Foto</span>
@@ -883,7 +893,7 @@ export default function PerumahanBaruPage() {
                     setSiteplanDraft(null);
                     setSiteplanStatusMsg(null);
                   }}
-                  style={{ color: "var(--vk-color-danger)" }}
+                  style={{ color: "var(--vk-color-danger-text)" }}
                 >
                   <Trash2 aria-hidden="true" />
                   <span>Hapus Siteplan</span>

@@ -99,10 +99,10 @@ export async function GET(request: Request) {
         action: activityLog.action,
         occurredAt: activityLog.createdAt,
         summary: activityLog.summary,
-        currentUnitsBooked: unitListings.unitsBooked,
+        currentUnitsBooked: sql<number>`coalesce(${unitListings.unitsBooked}, 0)`,
       })
       .from(activityLog)
-      .innerJoin(
+      .leftJoin(
         unitListings,
         eq(activityLog.entityId, sql`${unitListings.id}::text`)
       )

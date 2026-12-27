@@ -245,6 +245,10 @@ export const UNIT_CATALOG_SORT_OPTIONS: ReadonlyArray<{
   { value: "price_desc", label: "Harga Termahal" },
 ];
 
+export function shouldShowUnitControls(unitCount: number): boolean {
+  return unitCount > 0;
+}
+
 function compareUnitNatural<
   T extends {
     blockName: string | null;

@@ -45,9 +45,7 @@ export async function GET(
       { status: 404, headers: NO_STORE_HEADERS }
     );
   }
-  const forceHideMaps = Boolean(fromCatalogId);
   const result = await getPublicBrochureById(id, {
-    forceHideMaps,
     fromShareId,
     fromCatalogId,
   });

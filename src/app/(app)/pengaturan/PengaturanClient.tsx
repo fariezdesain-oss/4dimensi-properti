@@ -166,6 +166,7 @@ export function PengaturanClient({
 
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -442,6 +443,11 @@ export function PengaturanClient({
   }
 
   async function handleConfirmLogout() {
+    if (!isOnline) {
+      setLogoutError(OFFLINE_MUTATION_MESSAGE);
+      return;
+    }
+    setLogoutError(null);
     setLoggingOut(true);
     try {
       await detachCurrentDevicePushSubscription();
@@ -449,6 +455,10 @@ export function PengaturanClient({
       await authClient.signOut();
       router.replace("/masuk");
       router.refresh();
+    } catch {
+      setLogoutError(
+        "Gagal mengakhiri sesi. Periksa koneksi internet Anda lalu coba lagi."
+      );
     } finally {
       setLoggingOut(false);
     }
@@ -634,8 +644,10 @@ export function PengaturanClient({
             <RevealCard className="bento-tile" spotlight>
               <h2 className="bento-tile-title">Ambang Notifikasi Stok Menipis</h2>
               <p className="bento-muted">
-                Tentukan batas total sisa unit per perumahan untuk memicu peringatan
-                di pusat notifikasi (saat ini: &lt;= {savedThreshold} unit).
+                Pengaturan pribadi khusus untuk akun Anda (tidak memengaruhi
+                akun sales lain). Tentukan batas total sisa unit per perumahan
+                untuk memicu peringatan di pusat notifikasi dan katalog (saat
+                ini: &lt;= {savedThreshold} unit).
               </p>
 
               <form
@@ -881,7 +893,10 @@ export function PengaturanClient({
       <AccessibleModal
         open={logoutOpen}
         onClose={() => {
-          if (!loggingOut) setLogoutOpen(false);
+          if (!loggingOut) {
+            setLogoutError(null);
+            setLogoutOpen(false);
+          }
         }}
         title="Keluar dari Akun Sales?"
       >
@@ -889,11 +904,19 @@ export function PengaturanClient({
           Sesi Anda di perangkat ini akan diakhiri. Jalur MCP pribadi Anda tetap
           berjalan normal untuk agent AI.
         </p>
+        {logoutError ? (
+          <div className="bento-banner bento-banner--err mt-3" role="alert">
+            <span>{logoutError}</span>
+          </div>
+        ) : null}
         <div className="vk-modal-actions" style={{ flexWrap: "wrap" }}>
           <button
             type="button"
             disabled={loggingOut}
-            onClick={() => setLogoutOpen(false)}
+            onClick={() => {
+              setLogoutError(null);
+              setLogoutOpen(false);
+            }}
             className="vk-btn vk-btn--lg"
           >
             Batal

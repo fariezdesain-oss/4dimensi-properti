@@ -33,35 +33,31 @@ export async function PATCH(
     return zodErrorResponse(parsed.error);
   }
 
-  const [existing] = await db
-    .select()
-    .from(developers)
-    .where(eq(developers.id, developerId))
-    .limit(1);
-
-  if (!existing) {
-    return NextResponse.json(
-      { error: "Developer tidak ditemukan." },
-      { status: 404 }
-    );
-  }
-
   const updated = await db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(developers)
+      .where(eq(developers.id, developerId))
+      .limit(1);
+
+    if (!existing) {
+      return null;
+    }
+
     const [row] = await tx
       .update(developers)
       .set({
-        name: parsed.data.name ?? existing.name,
-        contactName:
-          parsed.data.contactName !== undefined
-            ? parsed.data.contactName
-            : existing.contactName,
-        phone:
-          parsed.data.phone !== undefined ? parsed.data.phone : existing.phone,
-        notes:
-          parsed.data.notes !== undefined ? parsed.data.notes : existing.notes,
+        ...(parsed.data.name !== undefined ? { name: parsed.data.name } : {}),
+        ...(parsed.data.contactName !== undefined
+          ? { contactName: parsed.data.contactName }
+          : {}),
+        ...(parsed.data.phone !== undefined ? { phone: parsed.data.phone } : {}),
+        ...(parsed.data.notes !== undefined ? { notes: parsed.data.notes } : {}),
       })
       .where(eq(developers.id, developerId))
       .returning();
+
+    if (!row) return null;
 
     await logActivity(
       {
@@ -76,6 +72,13 @@ export async function PATCH(
 
     return row;
   });
+
+  if (!updated) {
+    return NextResponse.json(
+      { error: "Developer tidak ditemukan." },
+      { status: 404 }
+    );
+  }
 
   return NextResponse.json({ developer: updated });
 }

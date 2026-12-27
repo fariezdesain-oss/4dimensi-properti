@@ -12,6 +12,7 @@ import { validateUuid } from "@/lib/api-utils";
 import {
   buildProjectLowStockMessage,
   getLowStockThreshold,
+  notifyPerUserLowStock,
   scheduleWebPushNotifications,
   type CreateNotificationInput,
 } from "@/lib/notifications";
@@ -37,10 +38,14 @@ export async function POST(
   }
 
   let targetStatus: "sold" | "booked" = "sold";
+  let fromBooked = false;
   try {
     const rawText = await request.text();
     if (rawText.trim()) {
-      const body = JSON.parse(rawText) as { status?: unknown };
+      const body = JSON.parse(rawText) as {
+        status?: unknown;
+        fromBooked?: unknown;
+      };
       if (body?.status === "booked") {
         targetStatus = "booked";
       } else if (body?.status !== undefined && body.status !== "sold") {
@@ -48,6 +53,9 @@ export async function POST(
           { error: "Status konfirmasi tidak valid. Pilih Dibooking atau Terjual." },
           { status: 400 }
         );
+      }
+      if (body?.fromBooked === true) {
+        fromBooked = true;
       }
     }
   } catch {
@@ -90,7 +98,7 @@ export async function POST(
         .where(eq(projects.id, updated.projectId))
         .limit(1);
 
-      const threshold = await getLowStockThreshold(tx);
+      const threshold = await getLowStockThreshold(tx, session.user.id);
       const actorName = session.user.name || session.user.email || "Sales";
       const projectName = project?.name ?? "Perumahan";
       const unitLabel = updated.unitCode
@@ -136,6 +144,7 @@ export async function POST(
           projectId: updated.projectId,
           unitListingId: null,
           actorId: session.user.id,
+          targetUserId: session.user.id,
           projectName,
           message: buildProjectLowStockMessage(
             projectName,
@@ -152,6 +161,7 @@ export async function POST(
           projectId: row.projectId,
           unitListingId: row.unitListingId ?? null,
           actorId: row.actorId,
+          targetUserId: row.targetUserId ?? null,
           message: row.message,
         }))
       );
@@ -164,6 +174,9 @@ export async function POST(
 
       return {
         status: "ok" as const,
+        projectId: updated.projectId,
+        projectName,
+        totalUnits: statusSync.totalUnits,
         unit: serializeUnitListing(updated),
         projectStatus: statusSync.status,
         totalAvailable: statusSync.totalAvailable,
@@ -177,17 +190,47 @@ export async function POST(
 
     // Update kondisional memastikan stok tidak pernah negatif saat ditekan bersamaan
     let convertedFromBooked = false;
-    let [updated] = await tx
-      .update(unitListings)
-      .set({
-        unitsAvailable: sql`${unitListings.unitsAvailable} - 1`,
-        updatedBy: session.user.id,
-        updatedAt: new Date(),
-      })
-      .where(
-        and(eq(unitListings.id, unitId), gt(unitListings.unitsAvailable, 0))
-      )
-      .returning();
+    let updated: typeof unitListings.$inferSelect | undefined;
+
+    if (fromBooked) {
+      const [converted] = await tx
+        .update(unitListings)
+        .set({
+          unitsBooked: sql`${unitListings.unitsBooked} - 1`,
+          updatedBy: session.user.id,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(eq(unitListings.id, unitId), gt(unitListings.unitsBooked, 0))
+        )
+        .returning();
+
+      if (!converted) {
+        const [existing] = await tx
+          .select({ id: unitListings.id })
+          .from(unitListings)
+          .where(eq(unitListings.id, unitId))
+          .limit(1);
+        return existing
+          ? { status: "out_of_stock" as const }
+          : { status: "not_found" as const };
+      }
+      updated = converted;
+      convertedFromBooked = true;
+    } else {
+      const [decremented] = await tx
+        .update(unitListings)
+        .set({
+          unitsAvailable: sql`${unitListings.unitsAvailable} - 1`,
+          updatedBy: session.user.id,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(eq(unitListings.id, unitId), gt(unitListings.unitsAvailable, 0))
+        )
+        .returning();
+      updated = decremented;
+    }
 
     if (!updated) {
       const [existing] = await tx
@@ -232,7 +275,7 @@ export async function POST(
       .where(eq(projects.id, updated.projectId))
       .limit(1);
 
-    const threshold = await getLowStockThreshold(tx);
+    const threshold = await getLowStockThreshold(tx, session.user.id);
 
     const actorName = session.user.name || session.user.email || "Sales";
     const projectName = project?.name ?? "Perumahan";
@@ -287,6 +330,7 @@ export async function POST(
         projectId: updated.projectId,
         unitListingId: null,
         actorId: session.user.id,
+        targetUserId: session.user.id,
         projectName,
         message: buildProjectLowStockMessage(
           projectName,
@@ -303,6 +347,7 @@ export async function POST(
         projectId: row.projectId,
         unitListingId: row.unitListingId ?? null,
         actorId: row.actorId,
+        targetUserId: row.targetUserId ?? null,
         message: row.message,
       }))
     );
@@ -315,6 +360,9 @@ export async function POST(
 
     return {
       status: "ok" as const,
+      projectId: updated.projectId,
+      projectName,
+      totalUnits: statusSync.totalUnits,
       unit: serializeUnitListing(updated),
       projectStatus: statusSync.status,
       totalAvailable: statusSync.totalAvailable,
@@ -340,6 +388,14 @@ export async function POST(
   }
 
   await scheduleWebPushNotifications(txResult.notifRows);
+  await notifyPerUserLowStock({
+    projectId: txResult.projectId,
+    projectName: txResult.projectName,
+    actorId: session.user.id,
+    totalAvailable: txResult.totalAvailable,
+    totalUnits: txResult.totalUnits,
+    excludeUserId: session.user.id,
+  });
 
   return NextResponse.json({
     unit: txResult.unit,

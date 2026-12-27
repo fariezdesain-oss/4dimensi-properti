@@ -13,6 +13,7 @@ import {
   userProjectLayoutPreferences,
 } from "@/db/schema";
 import { validateUuid } from "@/lib/api-utils";
+import { resolveEffectiveApprovalStatus } from "@/lib/admin-auth";
 import { brochurePayloadSchema } from "@/lib/brochure/schema";
 import { sanitizeExternalHttpUrl } from "@/lib/url-safety";
 import type { HousingType } from "@/lib/format";
@@ -695,11 +696,28 @@ export async function getPublicProjectById(
         )
         .limit(1),
       db
-        .select({ name: user.name, image: user.image, phone: user.phone })
+        .select({
+          name: user.name,
+          image: user.image,
+          phone: user.phone,
+          email: user.email,
+          approvalStatus: user.approvalStatus,
+        })
         .from(user)
         .where(eq(user.id, shareRow.ownerId))
         .limit(1),
     ]);
+
+    if (
+      ownerRows[0] &&
+      ownerRows[0].approvalStatus !== undefined &&
+      resolveEffectiveApprovalStatus({
+        email: ownerRows[0].email ?? "",
+        approvalStatus: ownerRows[0].approvalStatus,
+      }) !== "approved"
+    ) {
+      return { status: "not_found" };
+    }
 
     const brochureEnabled = Boolean(shareRow.showBrochure);
 
@@ -824,11 +842,27 @@ export async function getPublicCatalogProjectDetail(
       )
       .limit(1),
     db
-      .select({ name: user.name, image: user.image, phone: user.phone })
+      .select({
+        name: user.name,
+        image: user.image,
+        phone: user.phone,
+        email: user.email,
+        approvalStatus: user.approvalStatus,
+      })
       .from(user)
       .where(eq(user.id, catalogRow.ownerId))
       .limit(1),
   ]);
+  if (
+    ownerRows[0] &&
+    ownerRows[0].approvalStatus !== undefined &&
+    resolveEffectiveApprovalStatus({
+      email: ownerRows[0].email ?? "",
+      approvalStatus: ownerRows[0].approvalStatus,
+    }) !== "approved"
+  ) {
+    return { status: "not_found" };
+  }
   const brochureEnabled = Boolean(catalogRow.showBrochure);
 
   if (!base) {

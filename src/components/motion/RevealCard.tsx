@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { motion } from "motion/react";
 import {
   CARD_HOVER_TRANSITION,
@@ -40,12 +40,13 @@ export function RevealCard({
   spotlight?: boolean;
   "data-state"?: string;
 }) {
-  const ref = useRef<HTMLDivElement | null>(null);
+  const [element, setElement] = useState<HTMLDivElement | null>(null);
   const canHover = useCanHover();
   const [settled, setSettled] = useState(false);
   const { shouldAnimate, revealed, queueDelay, reduced } = useScrollRevealState({
-    ref,
+    element,
     immediate,
+    offsetY: enterY,
   });
 
   const motionProps = resolveScrollRevealMotion({
@@ -64,7 +65,7 @@ export function RevealCard({
 
   return (
     <motion.div
-      ref={ref}
+      ref={setElement}
       className={className}
       data-vk-motion="card"
       data-vk-scroll-reveal=""

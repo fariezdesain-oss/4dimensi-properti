@@ -468,6 +468,7 @@ export const createProjectSchema = projectSchema.extend({
 });
 
 export const updateProjectSchema = projectSchema.partial().extend({
+  status: z.enum(["active", "sold_out"]).optional(),
   siteplan: siteplanPayloadSchema,
   removeSiteplan: z.boolean().optional(),
   paymentMethods: paymentMethodsArraySchema,

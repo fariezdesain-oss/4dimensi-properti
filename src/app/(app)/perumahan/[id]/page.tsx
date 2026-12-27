@@ -197,6 +197,7 @@ export default function DetailPerumahanPage() {
   const [shareLayoutId, setShareLayoutId] = useState<PublicProjectLayoutId>(
     DEFAULT_PUBLIC_LAYOUT_ID
   );
+  const [initialShareResolved, setInitialShareResolved] = useState(false);
   const [shareSalesName, setShareSalesName] = useState("");
   const [shareWhatsapp, setShareWhatsapp] = useState("");
   const [shareHideMaps, setShareHideMaps] = useState<boolean | null>(null);
@@ -265,29 +266,54 @@ export default function DetailPerumahanPage() {
     };
   }, []);
 
-  const fetchDetailRecord = useCallback(async () => {
-    if (!projectId) return;
-    setErrorMsg(null);
-    try {
-      const res = await fetch(`/api/projects/${projectId}`, {
-        cache: "no-store",
-      });
-      const data = (await res.json()) as {
-        project?: ProjectDetailData;
-        error?: string;
-      };
-      if (!res.ok || !data.project) {
-        setErrorMsg(data.error ?? "Gagal memuat detail perumahan.");
-        setDetail(null);
-        return;
+  const detailAbortRef = useRef<AbortController | null>(null);
+  const detailSeqRef = useRef(0);
+  const shareAbortRef = useRef<AbortController | null>(null);
+  const shareSeqRef = useRef(0);
+
+  const fetchDetailRecord = useCallback(
+    async (options?: { silent?: boolean }) => {
+      if (!projectId) return;
+      const silent = options?.silent ?? false;
+      detailAbortRef.current?.abort();
+      const controller = new AbortController();
+      detailAbortRef.current = controller;
+      const seq = ++detailSeqRef.current;
+
+      if (!silent) {
+        setErrorMsg(null);
       }
-      setDetail(data.project);
-    } catch {
-      setErrorMsg(
-        "Tidak dapat terhubung ke server. Periksa sinyal internet Anda lalu tekan Muat Ulang."
-      );
-    }
-  }, [projectId]);
+      try {
+        const res = await fetch(`/api/projects/${projectId}`, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (seq !== detailSeqRef.current) return;
+        const data = (await res.json()) as {
+          project?: ProjectDetailData;
+          error?: string;
+        };
+        if (seq !== detailSeqRef.current) return;
+        if (!res.ok || !data.project) {
+          if (!silent) {
+            setErrorMsg(data.error ?? "Gagal memuat detail perumahan.");
+            setDetail(null);
+          }
+          return;
+        }
+        setDetail(data.project);
+      } catch (err) {
+        if ((err as { name?: string })?.name === "AbortError") return;
+        if (seq !== detailSeqRef.current) return;
+        if (!silent) {
+          setErrorMsg(
+            "Tidak dapat terhubung ke server. Periksa sinyal internet Anda lalu tekan Muat Ulang."
+          );
+        }
+      }
+    },
+    [projectId]
+  );
 
   const loadDetail = useCallback(
     async (options?: { silent?: boolean }) => {
@@ -297,7 +323,7 @@ export default function DetailPerumahanPage() {
         setLoading(true);
       }
       try {
-        await fetchDetailRecord();
+        await fetchDetailRecord({ silent });
       } finally {
         if (!silent) {
           setLoading(false);
@@ -320,13 +346,26 @@ export default function DetailPerumahanPage() {
   }, []);
 
   const loadShareDraft = useCallback(
-    async (offlineFallbackLayout?: PublicProjectLayoutId) => {
+    async (
+      offlineFallbackLayout?: PublicProjectLayoutId,
+      options?: { silent?: boolean }
+    ) => {
       if (!projectId) return;
-      setShareLoading(true);
+      const silent = options?.silent ?? false;
+      shareAbortRef.current?.abort();
+      const controller = new AbortController();
+      shareAbortRef.current = controller;
+      const seq = ++shareSeqRef.current;
+
+      if (!silent) {
+        setShareLoading(true);
+      }
       try {
         const res = await fetch(`/api/projects/${projectId}/public-share`, {
           cache: "no-store",
+          signal: controller.signal,
         });
+        if (seq !== shareSeqRef.current) return;
         const data = (await res.json()) as {
           brochureFeatureEnabled?: boolean;
           defaults?: {
@@ -344,6 +383,7 @@ export default function DetailPerumahanPage() {
           };
           currentUserName?: string | null;
         };
+        if (seq !== shareSeqRef.current) return;
         if (res.ok && data.share) {
           setShareId(data.share.shareId);
           setShareBrochureId(data.share.brochureId ?? null);
@@ -363,20 +403,37 @@ export default function DetailPerumahanPage() {
         } else if (offlineFallbackLayout) {
           setShareLayoutId(offlineFallbackLayout);
         }
-      } catch {
+      } catch (err) {
+        if ((err as { name?: string })?.name === "AbortError") return;
+        if (seq !== shareSeqRef.current) return;
         if (offlineFallbackLayout) {
           setShareLayoutId(offlineFallbackLayout);
         }
       } finally {
-        setShareLoading(false);
+        if (seq === shareSeqRef.current) {
+          if (!silent) {
+            setShareLoading(false);
+          }
+          setInitialShareResolved(true);
+        }
       }
     },
     [projectId]
   );
 
+  useEffect(() => {
+    return () => {
+      detailAbortRef.current?.abort();
+      shareAbortRef.current?.abort();
+    };
+  }, []);
+
   useRealtimeSync(
     async () => {
-      await Promise.all([loadDetail({ silent: true }), loadShareDraft()]);
+      await Promise.all([
+        loadDetail({ silent: true }),
+        loadShareDraft(undefined, { silent: true }),
+      ]);
     },
     { enabled: Boolean(projectId), intervalMs: 20_000 }
   );
@@ -1161,7 +1218,7 @@ export default function DetailPerumahanPage() {
             <button
               type="button"
               onClick={openEditModal}
-              className="vk-btn w-full justify-center !text-[13px] whitespace-nowrap lg:w-auto !border-[#633E15] !bg-[#7A4E1D] !text-white hover:!bg-[#633E15] dark:!border-[#A1682B] dark:!bg-[#8C5A23] dark:hover:!bg-[#754918]"
+              className="vk-btn vk-btn--accent w-full justify-center !text-[13px] whitespace-nowrap lg:w-auto"
             >
               <span>Ubah Data</span>
             </button>
@@ -1241,7 +1298,7 @@ export default function DetailPerumahanPage() {
         </div>
       ) : null}
 
-      {detail && renderProjectPayload ? (
+      {detail && renderProjectPayload && initialShareResolved ? (
         <div className="flex flex-col gap-3 pb-14 lg:pb-6 min-w-0">
           <ScrollReveal className="bento-tile !py-2 !px-3 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 lg:flex-col lg:items-start lg:gap-0.5 min-w-0">
@@ -1370,7 +1427,7 @@ export default function DetailPerumahanPage() {
                     ? "order-4"
                     : "order-3 col-span-2"
                 } sm:order-none vk-btn vk-btn--ghost !min-h-[30px] !px-2 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center`}
-                style={{ color: "var(--vk-color-danger)" }}
+                style={{ color: "var(--vk-color-danger-text)" }}
               >
                 <Trash2 size={14} aria-hidden="true" />
                 <span>Hapus</span>
@@ -1435,7 +1492,7 @@ export default function DetailPerumahanPage() {
           <>
             <button
               type="button"
-              disabled={saving}
+              disabled={saving || uploadingSiteplan}
               onClick={() => {
                 void editDraftUploads.discardAll();
                 setEditOpen(false);
@@ -1447,7 +1504,7 @@ export default function DetailPerumahanPage() {
             <button
               type="submit"
               form="edit-project-form"
-              disabled={saving}
+              disabled={saving || uploadingSiteplan}
               className="vk-btn vk-btn--primary vk-btn--lg"
             >
               {saving ? "Menyimpan..." : "Simpan Perubahan"}
@@ -1523,8 +1580,8 @@ export default function DetailPerumahanPage() {
               onChange={(e) => setEditAddress(e.target.value)}
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="bento-field order-2 sm:order-1">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="bento-field min-w-0 order-2 sm:order-1">
               <span className="bento-label">Jenis Perumahan</span>
               <div
                 className="grid grid-cols-2 gap-2"
@@ -1728,7 +1785,7 @@ export default function DetailPerumahanPage() {
                     }
                   }}
                   className="vk-btn vk-btn--ghost"
-                  style={{ color: "var(--vk-color-danger)" }}
+                  style={{ color: "var(--vk-color-danger-text)" }}
                 >
                   <Trash2 aria-hidden="true" />
                   <span>Hapus Siteplan</span>
@@ -1856,6 +1913,11 @@ export default function DetailPerumahanPage() {
 
       <PublicPhotoLightboxModal
         photos={photos}
+        coverUrl={
+          renderProjectPayload?.coverFullUrl ??
+          renderProjectPayload?.coverUrl ??
+          null
+        }
         activeIndex={lightboxIndex}
         projectName={detail?.name ?? "Perumahan"}
         onChangeIndex={setLightboxIndex}
@@ -1908,7 +1970,7 @@ export default function DetailPerumahanPage() {
           </button>
           <Link
             href={`/perumahan/${detail.id}/unit`}
-            className="vk-btn w-full justify-center !min-h-[44px] !px-3 !text-[13px] !border-[#633E15] !bg-[#7A4E1D] !text-white hover:!bg-[#633E15] dark:!border-[#A1682B] dark:!bg-[#8C5A23] dark:hover:!bg-[#754918]"
+            className="vk-btn vk-btn--accent w-full justify-center !min-h-[44px] !px-3 !text-[13px]"
           >
             <span>Kelola Unit</span>
           </Link>

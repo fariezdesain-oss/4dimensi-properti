@@ -9,6 +9,7 @@ import type { BrochurePalette } from "@/lib/brochure/manifests";
 import type { PublicBrochureProject } from "@/lib/public-brochure";
 import {
   DEFAULT_BROCHURE_LOGO_URL,
+  fitBrochureTitleFontSize,
   resolveBrochureData,
   resolveBrochureLogoUrl,
   withCorsCacheKey,
@@ -280,6 +281,82 @@ describe("optional email & website rendering in templates", () => {
     expect(footerWithoutChannels).toContain("lucide-map-pin");
     expect(footerWithoutChannels).not.toContain("lucide-globe");
     expect(footerWithoutChannels).not.toContain("lucide-mail");
+  });
+});
+
+describe("fitBrochureTitleFontSize", () => {
+  it("keeps short project names at maxFontPx", () => {
+    const size = fitBrochureTitleFontSize({
+      text: "Griya Asri",
+      maxWidthPx: 400,
+      maxHeightPx: 120,
+      maxFontPx: 54,
+      minFontPx: 14,
+      lineHeight: 1.05,
+    });
+    expect(size).toBe(54);
+  });
+
+  it("scales medium multi-word names smoothly to fit inside the container", () => {
+    const size = fitBrochureTitleFontSize({
+      text: "Grand Permata Residence Indah",
+      maxWidthPx: 360,
+      maxHeightPx: 100,
+      maxFontPx: 64,
+      minFontPx: 14,
+      lineHeight: 1.05,
+    });
+    expect(size).toBeLessThan(64);
+    expect(size).toBeGreaterThan(20);
+  });
+
+  it("shrinks very long project names (60+ chars) below old 34px floor without clipping", () => {
+    const size = fitBrochureTitleFontSize({
+      text: "Perumahan Grand Harmoni Nusantara Residence Tahap Tiga Eksekutif Magelang",
+      maxWidthPx: 360,
+      maxHeightPx: 88,
+      maxFontPx: 60,
+      minFontPx: 14,
+      lineHeight: 1.05,
+      charWidthRatio: 0.7,
+    });
+    expect(size).toBeLessThan(34);
+    expect(size).toBeGreaterThanOrEqual(14);
+  });
+
+  it("shrinks a single giant unbroken word to fit within maxWidthPx and maxHeightPx", () => {
+    const size = fitBrochureTitleFontSize({
+      text: "SuperkalifragilistikEkspialidosusResidence",
+      maxWidthPx: 320,
+      maxHeightPx: 76,
+      maxFontPx: 52,
+      minFontPx: 12,
+      lineHeight: 1.05,
+      charWidthRatio: 0.72,
+    });
+    expect(size).toBeLessThan(28);
+    expect(size).toBeGreaterThanOrEqual(12);
+  });
+
+  it("respects minFontPx floor and maxLines constraint", () => {
+    const singleLine = fitBrochureTitleFontSize({
+      text: "Perumahan Sejahtera Mandiri Lestari Nusantara",
+      maxWidthPx: 360,
+      maxHeightPx: 60,
+      maxFontPx: 36,
+      minFontPx: 12,
+      maxLines: 1,
+    });
+    expect(singleLine).toBe(12);
+
+    const floorSize = fitBrochureTitleFontSize({
+      text: "A ".repeat(80),
+      maxWidthPx: 200,
+      maxHeightPx: 30,
+      maxFontPx: 40,
+      minFontPx: 14,
+    });
+    expect(floorSize).toBe(14);
   });
 });
 

@@ -6,6 +6,7 @@ import {
   BrochureLogoImg,
   BrochurePhoneLink,
   BrochureQrBadge,
+  fitBrochureTitleFontSize,
   hexToRgba,
   resolveBrochureData,
   resolveBrochureLogoUrl,
@@ -172,21 +173,59 @@ export function Template({
     data.tagline,
     data.displayTitle
   );
-  const hl1Px = Math.min(
-    54,
-    Math.max(26, Math.floor(332 / Math.max(1, hl1.length * 0.65)))
-  );
-  const hl2Px = Math.min(
-    50,
-    Math.max(28, Math.floor(332 / Math.max(1, hl2.length * 0.65)))
-  );
-  const hl3Px = Math.min(
-    74,
-    Math.max(34, Math.floor(340 / Math.max(1, hl3.length * 0.65)))
-  );
+  const hl1Px = fitBrochureTitleFontSize({
+    text: hl1,
+    maxWidthPx: 324,
+    maxHeightPx: 76,
+    maxFontPx: 54,
+    minFontPx: 14,
+    lineHeight: 1.04,
+    charWidthRatio: 0.68,
+  });
+  const hl2Px = hl2
+    ? fitBrochureTitleFontSize({
+        text: hl2,
+        maxWidthPx: 324,
+        maxHeightPx: 76,
+        maxFontPx: 50,
+        minFontPx: 14,
+        lineHeight: 1.02,
+        charWidthRatio: 0.68,
+      })
+    : 28;
+  const hl3Px = hl3
+    ? fitBrochureTitleFontSize({
+        text: hl3,
+        maxWidthPx: 324,
+        maxHeightPx: 92,
+        maxFontPx: 74,
+        minFontPx: 14,
+        lineHeight: 0.96,
+        charWidthRatio: 0.7,
+      })
+    : 34;
 
   const pricePx =
     data.priceText.length <= 10 ? 33 : data.priceText.length <= 15 ? 25 : 20;
+
+  const visibleFeatures = data.features.slice(0, 6);
+  const featureFontPx =
+    visibleFeatures.length > 0
+      ? Math.min(
+          14,
+          ...visibleFeatures.map((feat) =>
+            fitBrochureTitleFontSize({
+              text: feat,
+              maxWidthPx: 296,
+              maxHeightPx: 40,
+              maxFontPx: 14,
+              minFontPx: 10.5,
+              lineHeight: 1.32,
+              charWidthRatio: 0.62,
+            })
+          )
+        )
+      : 14;
 
   return (
     <div
@@ -512,38 +551,38 @@ export function Template({
           </section>
         </div>
 
-        {/* Kolom Fitur Sejajar Vertikal di Atas Foto Baris 2 (x ~ 486px) */}
+        {/* Kolom Fitur Sejajar Vertikal di Atas Foto Baris 2 */}
         <div
-          className="flex flex-1 flex-col"
-          style={{ paddingLeft: "76px", paddingTop: "10px" }}
+          className="flex min-w-0 flex-1 flex-col"
+          style={{ paddingLeft: "36px", paddingTop: "10px" }}
         >
           <ul
-            className="flex flex-col"
+            className="flex min-w-0 flex-col"
             style={{
               gap: "12px",
               fontFamily: 'var(--font-mono), "IBM Plex Mono", monospace',
             }}
           >
-            {data.features.slice(0, 6).map((item, idx) => (
+            {visibleFeatures.map((item, idx) => (
               <li
                 key={`${item}-${idx}`}
-                className="flex items-center"
+                className="flex min-w-0 items-start"
                 style={{
-                  gap: "12px",
-                  fontSize: "15px",
+                  gap: "10px",
+                  fontSize: `${featureFontPx}px`,
                   fontWeight: 400,
-                  lineHeight: 1.38,
+                  lineHeight: 1.34,
                   color: palette.text,
                 }}
               >
                 <CheckCheck
-                  size={18}
+                  size={17}
                   strokeWidth={2.3}
-                  className="shrink-0"
+                  className="mt-[2px] shrink-0"
                   style={{ color: palette.primary }}
                   aria-hidden="true"
                 />
-                <span className="truncate">{item}</span>
+                <span className="min-w-0 flex-1 break-words">{item}</span>
               </li>
             ))}
           </ul>

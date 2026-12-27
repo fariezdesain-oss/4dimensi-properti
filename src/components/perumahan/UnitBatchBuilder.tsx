@@ -146,7 +146,7 @@ export function UnitBatchBuilder({
     Record<number, UnitBatchRowFieldErrors>
   >({});
   const [serverUnitCodeErrors, setServerUnitCodeErrors] = useState<
-    Record<number, string>
+    Record<string, string>
   >({});
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
@@ -307,13 +307,17 @@ export function UnitBatchBuilder({
     [existingUnitCodesByBlock, rows, activeBlockName]
   );
 
-  const mergedUnitCodeErrors = useMemo(
-    () => ({
-      ...serverUnitCodeErrors,
+  const mergedUnitCodeErrors = useMemo(() => {
+    const merged: Record<number, string> = {};
+    rows.forEach((row, idx) => {
+      const serverMsg = serverUnitCodeErrors[row.localId];
+      if (serverMsg) merged[idx] = serverMsg;
+    });
+    return {
+      ...merged,
       ...liveUnitCodeErrors,
-    }),
-    [serverUnitCodeErrors, liveUnitCodeErrors]
-  );
+    };
+  }, [rows, serverUnitCodeErrors, liveUnitCodeErrors]);
 
   const hasUnitCodeErrors = Object.keys(mergedUnitCodeErrors).length > 0;
 
@@ -533,7 +537,27 @@ export function UnitBatchBuilder({
     );
   }
 
+  function validateBeforeRowAction(actionPhrase: string): boolean {
+    const validation = validateUnitBatchForm({
+      projectId: activeProject?.id ?? "",
+      rows,
+    });
+    if (validation.hasErrors) {
+      setProjectError(validation.projectError);
+      setRowFieldErrors(validation.rowFieldErrors);
+      setSubmitError(
+        `Lengkapi semua inputan wajib yang ditandai merah sebelum ${actionPhrase}.`
+      );
+      return false;
+    }
+    setSubmitError(null);
+    setProjectError(null);
+    setRowFieldErrors({});
+    return true;
+  }
+
   function handleAddEmptyRow() {
+    if (!validateBeforeRowAction("menambah unit baru")) return;
     setRows((prev) => {
       if (sessionBlockDuplicate && allowExistingBlock) {
         const nextCode = suggestNextAvailableUnitCode([
@@ -556,6 +580,7 @@ export function UnitBatchBuilder({
   function handleDuplicateRow(sourceIndex: number) {
     const source = rows[sourceIndex];
     if (!source) return;
+    if (!validateBeforeRowAction("menduplikat unit")) return;
     rowCounter += 1;
     const nextCode = suggestNextAvailableUnitCode(
       [...activeBlockExistingCodes, ...rows.map((r) => r.unitCode)],
@@ -577,6 +602,13 @@ export function UnitBatchBuilder({
   }
 
   function handleRemoveRow(localId: string) {
+    setRowFieldErrors({});
+    setServerUnitCodeErrors((prev) => {
+      if (!(localId in prev)) return prev;
+      const next = { ...prev };
+      delete next[localId];
+      return next;
+    });
     setRows((prev) => {
       if (prev.length <= 1) return prev;
       return prev.filter((r) => r.localId !== localId);
@@ -669,11 +701,12 @@ export function UnitBatchBuilder({
 
       if (!res.ok) {
         if (data.unitCodeErrors && Object.keys(data.unitCodeErrors).length > 0) {
-          const mappedErrors: Record<number, string> = {};
+          const mappedErrors: Record<string, string> = {};
           for (const [k, msg] of Object.entries(data.unitCodeErrors)) {
             const idx = Number(k);
-            if (Number.isInteger(idx)) {
-              mappedErrors[idx] = msg;
+            const targetRow = Number.isInteger(idx) ? rows[idx] : undefined;
+            if (targetRow) {
+              mappedErrors[targetRow.localId] = msg;
             }
           }
           setServerUnitCodeErrors(mappedErrors);
@@ -1177,7 +1210,7 @@ export function UnitBatchBuilder({
                         disabled={isBusy}
                         onClick={() => handleRemoveRow(row.localId)}
                         className="vk-btn vk-btn--ghost dp-catalog-btn"
-                        style={{ color: "var(--vk-color-danger)" }}
+                        style={{ color: "var(--vk-color-danger-text)" }}
                         aria-label={`Hapus Unit #${idx + 1}`}
                       >
                         <Trash2 size={13} aria-hidden="true" />
@@ -1209,10 +1242,10 @@ export function UnitBatchBuilder({
                           unitCode: e.target.value,
                           unitCodeAutoFilled: false,
                         });
-                        if (serverUnitCodeErrors[idx]) {
+                        if (serverUnitCodeErrors[row.localId]) {
                           setServerUnitCodeErrors((prev) => {
                             const copy = { ...prev };
-                            delete copy[idx];
+                            delete copy[row.localId];
                             return copy;
                           });
                         }
@@ -1616,8 +1649,8 @@ export function UnitBatchBuilder({
       ) : null}
 
       {/* Bagian 4: Sticky Bar Simpan Semua */}
-      <div className="fixed bottom-0 inset-x-0 z-30 border-t border-[var(--vk-color-border)] bg-[var(--vk-color-bg)]/95 backdrop-blur-md shadow-[0_-6px_24px_rgba(15,23,20,0.08)]">
-        <div className="mx-auto max-w-[1140px] px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] lg:pb-3 flex flex-wrap items-center justify-between gap-2.5 lg:pl-[228px]">
+      <div className="fixed bottom-0 inset-x-0 z-30 border-t border-[var(--vk-color-border)] bg-[var(--vk-color-bg)]/95 backdrop-blur-md shadow-[0_-6px_24px_rgba(15,23,20,0.08)] lg:left-[204px]">
+        <div className="mx-auto max-w-[1140px] px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] lg:pb-3 flex flex-wrap items-center justify-between gap-2.5">
           <div className="min-w-0">
             <p className="font-semibold text-[13.5px] truncate">
               Siap menyimpan {rows.length} unit
@@ -1704,6 +1737,7 @@ export function UnitBatchBuilder({
         onClose={() => setPreviewLightbox(null)}
         title={activeProject?.name ?? "Pustaka Aset Unit"}
         subtitle="Pratinjau pustaka foto & denah perumahan"
+        projectName={activeProject?.name}
         unitPhotos={lightboxPhotos}
         floorPlans={lightboxFloorPlans}
         initialTab={previewLightbox?.tab ?? "unit_photo"}

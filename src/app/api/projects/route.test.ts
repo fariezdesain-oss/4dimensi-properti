@@ -396,5 +396,91 @@ describe("API /api/projects & /api/developers", () => {
     };
     expect(soldFilterJson.projects).toEqual([]);
   });
+
+  it("memfilter perumahan dengan unit dibooking saat availability=dibooking", async () => {
+    let selectCount = 0;
+    mockSelect.mockImplementation(() => {
+      selectCount += 1;
+      if (selectCount === 1) {
+        return {
+          from: () => ({
+            leftJoin: () => ({
+              where: () => ({
+                orderBy: async () => [
+                {
+                  id: "proj-booked",
+                  name: "Griya Dibooking",
+                  developerId: "dev-1",
+                  developerName: "PT Griya",
+                  area: "Mertoyudan",
+                  address: null,
+                  mapsUrl: null,
+                  housingType: "komersil",
+                  status: "active",
+                  description: null,
+                  coverPhotoId: null,
+                  updatedAt: new Date(),
+                },
+                {
+                  id: "proj-free",
+                  name: "Griya Kosong Booking",
+                  developerId: "dev-1",
+                  developerName: "PT Griya",
+                  area: "Muntilan",
+                  address: null,
+                  mapsUrl: null,
+                  housingType: "subsidi",
+                  status: "active",
+                  description: null,
+                  coverPhotoId: null,
+                  updatedAt: new Date(),
+                },
+              ],
+              }),
+            }),
+          }),
+        };
+      }
+      if (selectCount === 2) {
+        return {
+          from: () => ({
+            where: async () => [
+              {
+                projectId: "proj-booked",
+                unitsAvailable: 2,
+                unitsBooked: 1,
+                unitsTotal: 3,
+                price: "350000000",
+                buildingStatus: "siap_huni",
+              },
+              {
+                projectId: "proj-free",
+                unitsAvailable: 4,
+                unitsBooked: 0,
+                unitsTotal: 4,
+                price: "180000000",
+                buildingStatus: "siap_bangun",
+              },
+            ],
+          }),
+        };
+      }
+      return {
+        from: () => ({
+          where: async () => [],
+        }),
+      };
+    });
+
+    const res = await getProjects(
+      new Request("http://localhost/api/projects?availability=dibooking")
+    );
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as {
+      projects: Array<{ id: string; unitsBooked: number }>;
+    };
+    expect(json.projects.map((p) => p.id)).toEqual(["proj-booked"]);
+    expect(json.projects[0]?.unitsBooked).toBe(1);
+  });
 });
 

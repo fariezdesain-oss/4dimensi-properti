@@ -70,7 +70,7 @@ export async function POST(
           .limit(1);
 
         return existing
-          ? { status: "already_full" as const }
+          ? { status: "no_booked" as const }
           : { status: "not_found" as const };
       }
 
@@ -156,9 +156,11 @@ export async function POST(
       .limit(1);
 
     const projectName = project?.name ?? "Perumahan";
-    const unitLabel = updated.blockName
-      ? `${updated.blockName} · Tipe ${updated.typeName}`
-      : `Tipe ${updated.typeName}`;
+    const unitLabel = updated.unitCode
+      ? `${updated.blockName ? `${updated.blockName} · ` : ""}${updated.unitCode} (Tipe ${updated.typeName})`
+      : updated.blockName
+        ? `${updated.blockName} · Tipe ${updated.typeName}`
+        : `Tipe ${updated.typeName}`;
 
     await tx.insert(unitSaleEvents).values({
       unitListingId: updated.id,
@@ -202,6 +204,14 @@ export async function POST(
     return NextResponse.json(
       { error: "Unit tidak ditemukan." },
       { status: 404 }
+    );
+  }
+  if (txResult.status === "no_booked") {
+    return NextResponse.json(
+      {
+        error: "Tidak ada unit berstatus dibooking untuk dibatalkan.",
+      },
+      { status: 409 }
     );
   }
   if (txResult.status === "already_full") {

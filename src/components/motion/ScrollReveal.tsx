@@ -4,11 +4,11 @@ import {
   createContext,
   useContext,
   useEffect,
-  useRef,
   useState,
   useSyncExternalStore,
   type CSSProperties,
   type ReactNode,
+  type Ref,
   type RefObject,
 } from "react";
 import { motion, useReducedMotion, type Transition } from "motion/react";
@@ -163,16 +163,30 @@ export function useInsideScrollReveal() {
   return useContext(ScrollRevealAncestorContext);
 }
 
+export function isRectInOrAboveViewport(
+  rect: { top: number; bottom: number; width: number; height: number },
+  viewportHeight: number,
+  offsetY = 0
+): boolean {
+  if (viewportHeight <= 0) return false;
+  if (rect.height <= 0 && rect.width <= 0) return false;
+  return rect.top - offsetY <= viewportHeight;
+}
+
 export function useScrollRevealState({
+  element,
   ref,
   enabled = true,
   allowNested = false,
   immediate = false,
+  offsetY = SCROLL_REVEAL_Y,
 }: {
-  ref: RefObject<HTMLElement | null>;
+  element?: HTMLElement | null;
+  ref?: RefObject<HTMLElement | null>;
   enabled?: boolean;
   allowNested?: boolean;
   immediate?: boolean;
+  offsetY?: number;
 }) {
   const reduced = useReducedMotion();
   const scopeEnabled = useMotionEnabled();
@@ -190,7 +204,7 @@ export function useScrollRevealState({
 
   useEffect(() => {
     if (!shouldAnimate || immediate || revealState.revealed) return;
-    const el = ref.current;
+    const el = element ?? ref?.current ?? null;
     if (!el) return;
 
     if (typeof IntersectionObserver === "undefined") {
@@ -205,19 +219,71 @@ export function useScrollRevealState({
       };
     }
 
+    let triggered = false;
     let cancelQueue: (() => void) | null = null;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        if (!entry?.isIntersecting) return;
+    let checkRafId: number | null = null;
+    let observer: IntersectionObserver | null = null;
+
+    const cleanupWatchers = () => {
+      if (observer) {
         observer.disconnect();
-        cancelQueue = enqueueReveal(
-          el,
-          (assignedDelay) => {
-            setRevealState({ revealed: true, delay: assignedDelay });
-          },
-          { step: SCROLL_REVEAL_STEP, maxDelay: SCROLL_REVEAL_MAX_DELAY }
-        );
+        observer = null;
+      }
+      if (typeof window !== "undefined") {
+        window.removeEventListener("scroll", scheduleGeometryCheck);
+        window.removeEventListener("resize", scheduleGeometryCheck);
+        if (checkRafId !== null) {
+          window.cancelAnimationFrame(checkRafId);
+          checkRafId = null;
+        }
+      }
+    };
+
+    const triggerReveal = () => {
+      if (triggered) return;
+      triggered = true;
+      cleanupWatchers();
+      cancelQueue = enqueueReveal(
+        el,
+        (assignedDelay) => {
+          setRevealState({ revealed: true, delay: assignedDelay });
+        },
+        { step: SCROLL_REVEAL_STEP, maxDelay: SCROLL_REVEAL_MAX_DELAY }
+      );
+    };
+
+    const checkGeometry = () => {
+      if (triggered || typeof window === "undefined") return;
+      if (
+        isRectInOrAboveViewport(
+          el.getBoundingClientRect(),
+          window.innerHeight,
+          offsetY
+        )
+      ) {
+        triggerReveal();
+      }
+    };
+
+    function scheduleGeometryCheck() {
+      if (triggered || typeof window === "undefined" || checkRafId !== null) {
+        return;
+      }
+      checkRafId = window.requestAnimationFrame(() => {
+        checkRafId = null;
+        checkGeometry();
+      });
+    }
+
+    observer = new IntersectionObserver(
+      (entries) => {
+        if (
+          entries.some(
+            (entry) => entry.isIntersecting || entry.intersectionRatio > 0
+          )
+        ) {
+          triggerReveal();
+        }
       },
       {
         rootMargin: SCROLL_REVEAL_VIEWPORT.margin,
@@ -226,11 +292,15 @@ export function useScrollRevealState({
     );
 
     observer.observe(el);
+    window.addEventListener("scroll", scheduleGeometryCheck, { passive: true });
+    window.addEventListener("resize", scheduleGeometryCheck, { passive: true });
+    scheduleGeometryCheck();
+
     return () => {
-      observer.disconnect();
+      cleanupWatchers();
       cancelQueue?.();
     };
-  }, [ref, shouldAnimate, immediate, revealState.revealed]);
+  }, [element, ref, shouldAnimate, immediate, revealState.revealed, offsetY]);
 
   const revealed = !shouldAnimate || immediate || revealState.revealed;
   const queueDelay = !shouldAnimate || immediate ? 0 : revealState.delay;
@@ -286,13 +356,14 @@ export function ScrollReveal({
   cardTone = "default",
   ...rest
 }: ScrollRevealProps) {
-  const ref = useRef<HTMLDivElement | null>(null);
+  const [element, setElement] = useState<HTMLElement | null>(null);
   const canHover = useCanHover();
   const [settled, setSettled] = useState(false);
   const { shouldAnimate, revealed, queueDelay, reduced } = useScrollRevealState({
-    ref,
+    element,
     allowNested,
     immediate,
+    offsetY: y,
   });
 
   const effectiveDelay = delay > 0 ? Math.max(queueDelay, delay) : queueDelay;
@@ -316,7 +387,7 @@ export function ScrollReveal({
   );
 
   const sharedProps = {
-    ref: ref as RefObject<never>,
+    ref: setElement as Ref<never>,
     id,
     className,
     style,

@@ -5,6 +5,7 @@ import {
   BrochureLogoImg,
   BrochurePhoneLink,
   BrochureQrBadge,
+  fitBrochureTitleFontSize,
   hexToRgba,
   resolveBrochureData,
   resolveBrochureLogoUrl,
@@ -35,20 +36,6 @@ function splitHeadlineWeights(
     topLine: "HUNIAN MODERN",
     bottomLine: cleanTitle,
   };
-}
-
-function getTopLineSize(text: string): string {
-  const len = text.length;
-  if (len <= 14) return "text-[34px]";
-  if (len <= 20) return "text-[28px]";
-  return "text-[23px]";
-}
-
-function getBottomLineSize(text: string): string {
-  const len = text.length;
-  if (len <= 11) return "text-[46px]";
-  if (len <= 17) return "text-[37px]";
-  return "text-[30px]";
 }
 
 function getPriceSize(text: string): string {
@@ -135,8 +122,28 @@ export function Template(props: BrochureTemplateProps) {
   const { config } = brochure;
 
   const features = data.features.slice(0, 5);
-  const hasQr = Boolean(qrDataUrl && project.mapsUrl);
+  const hasQr = Boolean(config.visibility.showMapsQr && qrDataUrl && project.mapsUrl);
   const headline = splitHeadlineWeights(data.tagline, data.displayTitle);
+  const topLinePx = fitBrochureTitleFontSize({
+    text: headline.topLine,
+    maxWidthPx: 352,
+    maxHeightPx: 38,
+    maxFontPx: 36,
+    minFontPx: 12,
+    lineHeight: 1.06,
+    charWidthRatio: 0.62,
+    letterSpacingEm: 0.02,
+    maxLines: 1,
+  });
+  const bottomLinePx = fitBrochureTitleFontSize({
+    text: headline.bottomLine,
+    maxWidthPx: 352,
+    maxHeightPx: 76,
+    maxFontPx: 54,
+    minFontPx: 14,
+    lineHeight: 1.02,
+    charWidthRatio: 0.72,
+  });
   const brandWords = data.brandName.trim().split(/\s+/).filter(Boolean);
   const brandTop = brandWords.length > 1 ? brandWords[0] : data.brandName;
   const brandBottom =
@@ -281,16 +288,14 @@ export function Template(props: BrochureTemplateProps) {
         >
           <div className="min-w-0 max-w-[358px] flex-1 text-white">
             <div
-              className={`${getTopLineSize(
-                headline.topLine
-              )} truncate font-light uppercase leading-[1.04] tracking-[0.02em] text-white/95`}
+              className="truncate font-light uppercase leading-[1.06] tracking-[0.02em] text-white/95"
+              style={{ fontSize: `${topLinePx}px` }}
             >
               {headline.topLine}
             </div>
             <h1
-              className={`${getBottomLineSize(
-                headline.bottomLine
-              )} mt-0.5 line-clamp-1 font-black uppercase leading-[0.95] tracking-[-0.01em] text-white`}
+              className="mt-0.5 break-words font-black uppercase leading-[1.02] tracking-[-0.01em] text-white"
+              style={{ fontSize: `${bottomLinePx}px` }}
             >
               {headline.bottomLine}
             </h1>
@@ -308,13 +313,17 @@ export function Template(props: BrochureTemplateProps) {
               }}
             >
               <div style={{ transform: "skewX(-4.5deg)" }}>
-                <div className="text-[15.5px] font-light uppercase leading-none tracking-[0.06em] text-white/95">
+                <div
+                  className="text-[15.5px] font-light uppercase leading-none tracking-[0.06em]"
+                  style={{ color: palette.onAccent }}
+                >
                   {data.priceLabel}
                 </div>
                 <div
                   className={`${getPriceSize(
                     data.priceText
-                  )} mt-1 whitespace-nowrap font-black leading-[1.04] tracking-tight tabular-nums text-white`}
+                  )} mt-1 whitespace-nowrap font-black leading-[1.04] tracking-tight tabular-nums`}
+                  style={{ color: palette.onAccent }}
                 >
                   {data.priceText}
                 </div>
@@ -372,13 +381,13 @@ export function Template(props: BrochureTemplateProps) {
               {features.map((item, idx) => (
                 <li
                   key={`${item}-${idx}`}
-                  className="flex items-center gap-3 text-[13.5px] font-semibold leading-[1.2]"
+                  className="flex min-w-0 items-start gap-3 text-[13px] font-semibold leading-[1.25]"
                 >
                   <svg
                     viewBox="0 0 18 18"
                     width={17}
                     height={17}
-                    className="h-[17px] w-[17px] shrink-0"
+                    className="mt-[1px] h-[17px] w-[17px] shrink-0"
                     aria-hidden="true"
                   >
                     <rect
@@ -398,7 +407,7 @@ export function Template(props: BrochureTemplateProps) {
                       strokeLinejoin="round"
                     />
                   </svg>
-                  <span className="line-clamp-1">{item}</span>
+                  <span className="min-w-0 flex-1 break-words">{item}</span>
                 </li>
               ))}
             </ul>
@@ -504,10 +513,10 @@ export function Template(props: BrochureTemplateProps) {
             className="flex h-full w-full items-center justify-end gap-3.5 pl-[28px] pr-[66px]"
             style={{ transform: "skewX(-4.5deg)" }}
           >
-            <div className="text-right">
+            <div className="min-w-0 text-right">
               {data.website ? (
                 <div
-                  className="text-[15px] font-medium uppercase leading-tight tracking-[0.04em]"
+                  className="truncate text-[15px] font-medium uppercase leading-tight tracking-[0.04em]"
                   style={{ color: palette.secondary }}
                 >
                   {data.website}

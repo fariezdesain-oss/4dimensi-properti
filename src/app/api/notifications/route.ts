@@ -9,6 +9,7 @@ import {
   projects,
 } from "@/db/schema";
 import { parseHistoryDateRange } from "@/lib/history-range";
+import { getUserLowStockKey } from "@/lib/notifications";
 import { requireApiSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -115,13 +116,19 @@ export async function GET(request: Request) {
       )
       .where(baseVisibilityCondition),
     db
-      .select({ value: appSettings.value })
+      .select({ key: appSettings.key, value: appSettings.value })
       .from(appSettings)
-      .where(eq(appSettings.key, "low_stock_threshold"))
-      .limit(1),
+      .where(
+        sql`${appSettings.key} in (${getUserLowStockKey(session.user.id)}, 'low_stock_threshold')`
+      ),
   ]);
 
-  const thresholdRow = thresholdRows[0];
+  const userThresholdRow = thresholdRows.find(
+    (r) => r.key === getUserLowStockKey(session.user.id)
+  );
+  const thresholdRow =
+    userThresholdRow ??
+    thresholdRows.find((r) => r.key === "low_stock_threshold");
   const parsedThreshold = Number(thresholdRow?.value ?? 3);
   const lowStockThreshold =
     Number.isInteger(parsedThreshold) && parsedThreshold >= 1

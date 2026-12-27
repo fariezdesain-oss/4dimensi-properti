@@ -1142,7 +1142,7 @@ function UnitFormBody({
                     className="vk-btn vk-btn--ghost"
                     onClick={handleClearPhoto}
                     disabled={uploadingPhoto}
-                    style={{ color: "var(--vk-color-danger)" }}
+                    style={{ color: "var(--vk-color-danger-text)" }}
                   >
                     <Trash2 aria-hidden="true" />
                     <span>Hapus Foto Unit</span>

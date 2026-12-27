@@ -176,8 +176,8 @@ export function BrochureStudio({
       };
     } else {
       const nextItems = [...prevConfig.assets.galleryItems];
-      while (nextItems.length <= slot.index) {
-        nextItems.push({ url, label: null });
+      while (nextItems.length < slot.index) {
+        nextItems.push({ url: "", label: null });
       }
       nextItems[slot.index] = {
         url,
@@ -1890,8 +1890,10 @@ export function BrochureStudio({
         {/* Panel Live Preview Kanan */}
         <section
           aria-label="Pratinjau Brosur"
-          className={`lg:col-span-7 ${
-            mobilePane === "editor" ? "hidden lg:block" : "block"
+          className={`dp-brochure-preview-pane lg:col-span-7 ${
+            mobilePane === "editor"
+              ? "max-lg:fixed max-lg:-left-[9999px] max-lg:top-0 max-lg:pointer-events-none max-lg:opacity-0 lg:block"
+              : "block"
           }`}
         >
           <div className="lg:sticky lg:top-[60px]">
@@ -1913,7 +1915,7 @@ export function BrochureStudio({
         title="Pilih Foto dari Galeri Perumahan"
       >
         {galleryPhotos.length === 0 ? (
-          <div className="bento-empty">
+          <div className="bento-state">
             <p className="bento-muted">
               Belum ada foto di galeri proyek ini. Anda dapat langsung
               mengunggah foto baru dari tombol Unggah.
