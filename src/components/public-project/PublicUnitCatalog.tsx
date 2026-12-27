@@ -5,6 +5,7 @@ import { PublicScrollReveal } from "@/components/motion";
 import {
   UnitCatalogCard,
   getUnitCatalogGridClass,
+  type UnitCardStyle,
 } from "@/components/perumahan/UnitCatalogCard";
 import { UnitMediaLightbox } from "@/components/perumahan/UnitMediaLightbox";
 import { normalizeWhatsappNumber } from "@/lib/brochure/schema";
@@ -20,13 +21,7 @@ import {
 
 type UnitFilterKey = "all" | "available" | "siap_huni" | "indent" | "siap_bangun";
 
-export type PublicUnitCardStyle =
-  | "portal"
-  | "editorial"
-  | "compact_row"
-  | "bento_nested"
-  | "outlined_cta"
-  | "warm_spacious";
+export type PublicUnitCardStyle = UnitCardStyle;
 
 export function formatPublicUnitTitle(
   blockName: string | null,
@@ -325,6 +320,7 @@ export function PublicUnitCatalog({
                         <UnitCatalogCard
                           unit={unit}
                           projectName={projectName}
+                          cardStyle={cardStyle}
                           onOpenPhoto={() => openUnitMedia(unit, "unit_photo")}
                           actions={actions}
                         />

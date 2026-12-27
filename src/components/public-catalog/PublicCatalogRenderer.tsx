@@ -75,6 +75,7 @@ function ProjectImage({
   if (item.coverFullUrl || item.coverUrl) {
     return (
       <div
+        data-vk-card-media=""
         className={`relative w-full ${aspectClass} overflow-hidden ${
           darkPlaceholder
             ? "bg-[#1F1D19]"
@@ -87,7 +88,7 @@ function ProjectImage({
           alt={`Foto ${item.name} di ${item.area}`}
           loading={priority ? "eager" : "lazy"}
           fetchPriority={priority ? "high" : undefined}
-          className="h-full w-full object-cover"
+          className="h-full w-full object-cover transition-transform duration-200 ease-out"
         />
       </div>
     );
@@ -321,6 +322,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
           {featuredItem ? (
             <PublicHeroItem
               as="article"
+              interactive
               className="overflow-hidden rounded-2xl border border-[#E3DDD2] dark:border-white/12 bg-white dark:bg-[#1A1815] grid grid-cols-1 lg:grid-cols-12"
             >
                 <div className="lg:col-span-7">
@@ -394,6 +396,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               <PublicScrollReveal
                 key={item.id}
                 as="article"
+                interactive
                 className="overflow-hidden rounded-2xl border border-[#E3DDD2] dark:border-white/12 bg-white dark:bg-[#1A1815] flex flex-col"
               >
                   <ProjectImage
@@ -580,6 +583,8 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               <PublicScrollReveal
                 key={item.id}
                 as="article"
+                interactive
+                cardTone="obsidian"
                 className="overflow-hidden rounded-2xl border border-[#2F2A22] bg-[#1A1814] flex flex-col"
               >
                 <ProjectImage
@@ -758,6 +763,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               <PublicScrollReveal
                 key={item.id}
                 as="article"
+                interactive
                 className="overflow-hidden rounded-2xl border border-[#DDE1DE] dark:border-white/12 bg-white dark:bg-[#1A1815] grid grid-cols-1 md:grid-cols-12"
               >
                 <div className="md:col-span-4 lg:col-span-3">
@@ -930,6 +936,9 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                 <PublicScrollReveal
                   key={item.id}
                   as="article"
+                  interactive
+                  hoverY={-2}
+                  cardTone="minimal"
                   className="grid grid-cols-1 gap-6 items-center border-b border-[#DDD4C4] dark:border-white/10 pb-10 lg:grid-cols-12"
                 >
                   <div
@@ -1019,6 +1028,9 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             <PublicHeroItem
               as="section"
+              interactive
+              hoverY={-2}
+              cardTone="forest"
               className="lg:col-span-8 rounded-2xl bg-[#0F5132] text-white p-5 sm:p-6 flex flex-col justify-between gap-4"
             >
             <div>
@@ -1065,6 +1077,9 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
 
             <PublicHeroItem
               as="section"
+              interactive
+              hoverY={-2}
+              cardTone="obsidian"
               className="lg:col-span-4 rounded-2xl bg-[#171412] text-white p-5 sm:p-6 flex flex-col justify-between gap-4"
             >
             <span className="bento-badge bento-badge--ink self-start">
@@ -1162,6 +1177,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               <PublicScrollReveal
                 key={item.id}
                 as="article"
+                interactive
                 className="overflow-hidden rounded-2xl border border-[#E2DDD4] dark:border-white/12 bg-white dark:bg-[#1A1815] flex flex-col"
               >
                 <div className="relative">
@@ -1310,6 +1326,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               <PublicScrollReveal
                 key={item.id}
                 as="article"
+                interactive
                 className="rounded-3xl border border-[#E6DCCB] dark:border-white/12 bg-white dark:bg-[#1A1815] p-3 flex flex-col gap-3"
               >
                 <div className="overflow-hidden rounded-2xl">

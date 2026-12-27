@@ -110,6 +110,10 @@ export async function POST(request: Request) {
             unit.price !== null && unit.price !== undefined
               ? String(unit.price)
               : null,
+          landArea: unit.landArea ?? null,
+          buildingArea: unit.buildingArea ?? null,
+          bedrooms: unit.bedrooms ?? null,
+          bathrooms: unit.bathrooms ?? null,
           notes: unit.notes ?? null,
           createdBy: session.user.id,
           updatedBy: session.user.id,

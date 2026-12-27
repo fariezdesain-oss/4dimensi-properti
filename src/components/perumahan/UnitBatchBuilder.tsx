@@ -25,6 +25,7 @@ import {
 import { CameraCaptureModal } from "@/components/media/CameraCaptureModal";
 import { ScrollReveal } from "@/components/motion";
 import { UnitMediaLightbox } from "@/components/perumahan/UnitMediaLightbox";
+import { ProjectSearchSelect } from "@/components/ui/ProjectSearchSelect";
 import {
   useWatermarkReminder,
   WatermarkReminderModal,
@@ -33,6 +34,11 @@ import { discardDraftUploads } from "@/lib/draft-uploads";
 import { formatThousandDots, parseThousandDots } from "@/lib/format";
 import { compressAndUploadPhoto } from "@/lib/image-upload";
 import { emitRealtimeDataUpdate } from "@/lib/use-realtime-sync";
+import {
+  validateUnitBatchForm,
+  type UnitBatchRowFieldErrors,
+  type UnitBatchRowFieldKey,
+} from "@/lib/unit-form-validation";
 import {
   findLastUnitCode,
   normalizeBlockKey,
@@ -57,6 +63,10 @@ interface DraftUnitRow {
   typeName: string;
   buildingStatus: "siap_huni" | "indent" | "siap_bangun";
   priceInput: string;
+  landAreaInput: string;
+  buildingAreaInput: string;
+  bedroomsInput: string;
+  bathroomsInput: string;
   notes: string;
   photoAssetIds: string[];
   floorPlanAssetIds: string[];
@@ -78,6 +88,10 @@ function createEmptyRow(): DraftUnitRow {
     typeName: "",
     buildingStatus: "siap_bangun",
     priceInput: "",
+    landAreaInput: "",
+    buildingAreaInput: "",
+    bedroomsInput: "",
+    bathroomsInput: "",
     notes: "",
     photoAssetIds: [],
     floorPlanAssetIds: [],
@@ -127,7 +141,10 @@ export function UnitBatchBuilder({
 
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [rowErrors, setRowErrors] = useState<Record<number, string>>({});
+  const [projectError, setProjectError] = useState<string | null>(null);
+  const [rowFieldErrors, setRowFieldErrors] = useState<
+    Record<number, UnitBatchRowFieldErrors>
+  >({});
   const [serverUnitCodeErrors, setServerUnitCodeErrors] = useState<
     Record<number, string>
   >({});
@@ -216,7 +233,8 @@ export function UnitBatchBuilder({
     setSessionBlock("");
     setAllowExistingBlock(false);
     setRows([createEmptyRow()]);
-    setRowErrors({});
+    setProjectError(null);
+    setRowFieldErrors({});
     setServerUnitCodeErrors({});
     setSubmitError(null);
     setSuccessMsg(null);
@@ -572,7 +590,8 @@ export function UnitBatchBuilder({
     }
     setSubmitError(null);
     setSuccessMsg(null);
-    setRowErrors({});
+    setProjectError(null);
+    setRowFieldErrors({});
     setServerUnitCodeErrors({});
 
     if (!isOnline) {
@@ -594,17 +613,16 @@ export function UnitBatchBuilder({
       return;
     }
 
-    const localErrors: Record<number, string> = {};
-    rows.forEach((row, idx) => {
-      if (!row.typeName.trim()) {
-        localErrors[idx] = "Tipe unit wajib diisi (contoh: 40/100).";
-      }
+    const validation = validateUnitBatchForm({
+      projectId: activeProject?.id ?? "",
+      rows,
     });
 
-    if (Object.keys(localErrors).length > 0) {
-      setRowErrors(localErrors);
+    if (validation.hasErrors) {
+      setProjectError(validation.projectError);
+      setRowFieldErrors(validation.rowFieldErrors);
       setSubmitError(
-        "Lengkapi Tipe Unit pada baris yang ditandai merah sebelum menyimpan."
+        "Lengkapi semua inputan wajib yang ditandai merah sebelum menyimpan."
       );
       return;
     }
@@ -626,7 +644,11 @@ export function UnitBatchBuilder({
           price: row.priceInput.trim()
             ? parseThousandDots(row.priceInput)
             : null,
-          notes: row.notes.trim() || null,
+          landArea: row.landAreaInput.trim() || null,
+          buildingArea: row.buildingAreaInput.trim() || null,
+          bedrooms: row.bedroomsInput.trim() || null,
+          bathrooms: row.bathroomsInput.trim() || null,
+          notes: row.notes.trim() ? row.notes : null,
           photoAssetIds: row.photoAssetIds,
           floorPlanAssetIds: row.floorPlanAssetIds,
         })),
@@ -704,7 +726,7 @@ export function UnitBatchBuilder({
   return (
     <div className="flex flex-col gap-4 pb-44 lg:pb-24">
       {/* Bagian 1: Identitas Perumahan & Blok Bawaan Sesi */}
-      <ScrollReveal as="section" className="bento-tile flex flex-col gap-3">
+      <ScrollReveal as="section" interactive hoverY={-2} className="bento-tile flex flex-col gap-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <h2 className="bento-tile-title">
@@ -742,22 +764,20 @@ export function UnitBatchBuilder({
               <label className="bento-label" htmlFor="batch-project-select">
                 Pilih Perumahan *
               </label>
-              <select
+              <ProjectSearchSelect
                 id="batch-project-select"
-                className="bento-select"
+                projects={projects}
                 value={selectedProjectId}
-                onChange={(e) => handleProjectChange(e.target.value)}
+                onChange={handleProjectChange}
                 disabled={isBusy}
-              >
-                {projects.length === 0 ? (
-                  <option value="">Belum ada perumahan</option>
-                ) : null}
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} ({p.area})
-                  </option>
-                ))}
-              </select>
+                invalid={Boolean(projectError)}
+                emptyLabel="Belum ada perumahan"
+              />
+              {projectError ? (
+                <span className="bento-err" role="alert">
+                  {projectError}
+                </span>
+              ) : null}
             </div>
           )}
 
@@ -849,7 +869,7 @@ export function UnitBatchBuilder({
       {/* Bagian 2: Pustaka Foto Unit & Denah (Upload Sekali, Pilih Berulang) */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Pustaka Foto Unit */}
-        <ScrollReveal className="bento-tile flex flex-col gap-3 h-full">
+        <ScrollReveal interactive hoverY={-2} className="bento-tile flex flex-col gap-3 h-full">
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5">
             <div className="min-w-0 flex-1">
               <h2 className="bento-tile-title">
@@ -949,7 +969,7 @@ export function UnitBatchBuilder({
         </ScrollReveal>
 
         {/* Pustaka Denah */}
-        <ScrollReveal className="bento-tile flex flex-col gap-3 h-full">
+        <ScrollReveal interactive hoverY={-2} className="bento-tile flex flex-col gap-3 h-full">
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5">
             <div className="min-w-0 flex-1">
               <h2 className="bento-tile-title">
@@ -1100,15 +1120,33 @@ export function UnitBatchBuilder({
 
         <div className="flex flex-col gap-3">
           {rows.map((row, idx) => {
-            const typeErr = rowErrors[idx];
+            const fieldErrs = rowFieldErrors[idx] ?? {};
+            const hasRowFieldErrors = Object.keys(fieldErrs).length > 0;
             const unitCodeErr = mergedUnitCodeErrors[idx];
+
+            const clearRowFieldError = (field: UnitBatchRowFieldKey) => {
+              if (!rowFieldErrors[idx]?.[field]) return;
+              setRowFieldErrors((prev) => {
+                const current = { ...(prev[idx] ?? {}) };
+                delete current[field];
+                const next = { ...prev };
+                if (Object.keys(current).length === 0) {
+                  delete next[idx];
+                } else {
+                  next[idx] = current;
+                }
+                return next;
+              });
+            };
 
             return (
               <ScrollReveal
                 key={row.localId}
                 as="article"
+                interactive
+                hoverY={-2}
                 className={`bento-tile flex flex-col gap-3 ${
-                  typeErr || unitCodeErr ? "!border-[#B91C1C]" : ""
+                  hasRowFieldErrors || unitCodeErr ? "!border-[#B91C1C]" : ""
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--vk-color-border)]">
@@ -1199,25 +1237,20 @@ export function UnitBatchBuilder({
                       id={`${row.localId}-type`}
                       type="text"
                       className={`bento-input ${
-                        typeErr ? "!border-[#B91C1C]" : ""
+                        fieldErrs.typeName ? "!border-[#B91C1C]" : ""
                       }`}
+                      aria-invalid={Boolean(fieldErrs.typeName)}
                       placeholder="Mis. 40/100"
                       value={row.typeName}
                       onChange={(e) => {
                         updateRow(row.localId, { typeName: e.target.value });
-                        if (rowErrors[idx]) {
-                          setRowErrors((prev) => {
-                            const copy = { ...prev };
-                            delete copy[idx];
-                            return copy;
-                          });
-                        }
+                        clearRowFieldError("typeName");
                       }}
                       disabled={isBusy}
                     />
-                    {typeErr ? (
+                    {fieldErrs.typeName ? (
                       <span className="bento-err" role="alert">
-                        {typeErr}
+                        {fieldErrs.typeName}
                       </span>
                     ) : null}
                   </div>
@@ -1271,6 +1304,141 @@ export function UnitBatchBuilder({
                   </div>
                 </div>
 
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 items-start">
+                  <div className="bento-field">
+                    <label
+                      className="bento-label"
+                      htmlFor={`${row.localId}-building-area`}
+                    >
+                      Luas Bangunan (m²) *
+                    </label>
+                    <input
+                      id={`${row.localId}-building-area`}
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={100000}
+                      aria-invalid={Boolean(fieldErrs.buildingAreaInput)}
+                      className={`bento-input bento-num ${
+                        fieldErrs.buildingAreaInput ? "!border-[#B91C1C]" : ""
+                      }`}
+                      placeholder="Mis. 36"
+                      value={row.buildingAreaInput}
+                      onChange={(e) => {
+                        updateRow(row.localId, {
+                          buildingAreaInput: e.target.value,
+                        });
+                        clearRowFieldError("buildingAreaInput");
+                      }}
+                      disabled={isBusy}
+                    />
+                    {fieldErrs.buildingAreaInput ? (
+                      <span className="bento-err" role="alert">
+                        {fieldErrs.buildingAreaInput}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="bento-field">
+                    <label
+                      className="bento-label"
+                      htmlFor={`${row.localId}-land-area`}
+                    >
+                      Luas Tanah (m²) *
+                    </label>
+                    <input
+                      id={`${row.localId}-land-area`}
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={100000}
+                      aria-invalid={Boolean(fieldErrs.landAreaInput)}
+                      className={`bento-input bento-num ${
+                        fieldErrs.landAreaInput ? "!border-[#B91C1C]" : ""
+                      }`}
+                      placeholder="Mis. 60"
+                      value={row.landAreaInput}
+                      onChange={(e) => {
+                        updateRow(row.localId, {
+                          landAreaInput: e.target.value,
+                        });
+                        clearRowFieldError("landAreaInput");
+                      }}
+                      disabled={isBusy}
+                    />
+                    {fieldErrs.landAreaInput ? (
+                      <span className="bento-err" role="alert">
+                        {fieldErrs.landAreaInput}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="bento-field">
+                    <label
+                      className="bento-label"
+                      htmlFor={`${row.localId}-bedrooms`}
+                    >
+                      Kamar Tidur *
+                    </label>
+                    <input
+                      id={`${row.localId}-bedrooms`}
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={99}
+                      aria-invalid={Boolean(fieldErrs.bedroomsInput)}
+                      className={`bento-input bento-num ${
+                        fieldErrs.bedroomsInput ? "!border-[#B91C1C]" : ""
+                      }`}
+                      placeholder="Mis. 2"
+                      value={row.bedroomsInput}
+                      onChange={(e) => {
+                        updateRow(row.localId, {
+                          bedroomsInput: e.target.value,
+                        });
+                        clearRowFieldError("bedroomsInput");
+                      }}
+                      disabled={isBusy}
+                    />
+                    {fieldErrs.bedroomsInput ? (
+                      <span className="bento-err" role="alert">
+                        {fieldErrs.bedroomsInput}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="bento-field">
+                    <label
+                      className="bento-label"
+                      htmlFor={`${row.localId}-bathrooms`}
+                    >
+                      Kamar Mandi *
+                    </label>
+                    <input
+                      id={`${row.localId}-bathrooms`}
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={99}
+                      aria-invalid={Boolean(fieldErrs.bathroomsInput)}
+                      className={`bento-input bento-num ${
+                        fieldErrs.bathroomsInput ? "!border-[#B91C1C]" : ""
+                      }`}
+                      placeholder="Mis. 1"
+                      value={row.bathroomsInput}
+                      onChange={(e) => {
+                        updateRow(row.localId, {
+                          bathroomsInput: e.target.value,
+                        });
+                        clearRowFieldError("bathroomsInput");
+                      }}
+                      disabled={isBusy}
+                    />
+                    {fieldErrs.bathroomsInput ? (
+                      <span className="bento-err" role="alert">
+                        {fieldErrs.bathroomsInput}
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+
                 <div className="bento-field">
                   <label
                     className="bento-label"
@@ -1278,10 +1446,10 @@ export function UnitBatchBuilder({
                   >
                     Keterangan / Catatan Unit (Opsional)
                   </label>
-                  <input
+                  <textarea
                     id={`${row.localId}-notes`}
-                    type="text"
-                    className="bento-input"
+                    rows={3}
+                    className="bento-textarea"
                     placeholder="Mis. Kavling Hook, Hadap Timur, Free Kanopi"
                     value={row.notes}
                     onChange={(e) =>

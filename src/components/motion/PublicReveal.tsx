@@ -1,8 +1,10 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { motion, useReducedMotion, type Variants } from "motion/react";
 import {
+  CARD_HOVER_TRANSITION,
+  CARD_REST_TRANSITION,
   getStaggerDelay,
   MotionScope,
   SCROLL_REVEAL_DURATION,
@@ -13,7 +15,9 @@ import {
   SCROLL_REVEAL_Y,
   ScrollReveal,
   ScrollRevealAncestorContext,
+  useCanHover,
   useMotionEnabled,
+  type ScrollRevealCardTone,
 } from "./ScrollReveal";
 
 export { getStaggerDelay };
@@ -45,6 +49,16 @@ export const publicHeroItemVariants: Variants = {
       duration: PUBLIC_HERO_DURATION,
       ease: PUBLIC_MOTION_EASE,
     },
+  },
+};
+
+export const publicHeroSettledVariants: Variants = {
+  hidden: { opacity: 0, y: PUBLIC_MOTION_Y, scale: SCROLL_REVEAL_SCALE },
+  visible: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: CARD_REST_TRANSITION,
   },
 };
 
@@ -111,14 +125,22 @@ export function PublicHeroItem({
   as = "div",
   className,
   style,
+  interactive = false,
+  hoverY = -3,
+  cardTone = "default",
 }: {
   children: ReactNode;
   as?: "div" | "section" | "article" | "header";
   className?: string;
   style?: CSSProperties;
+  interactive?: boolean;
+  hoverY?: number;
+  cardTone?: ScrollRevealCardTone;
 }) {
   const enabled = usePublicMotionEnabled();
   const reduced = useReducedMotion();
+  const canHover = useCanHover();
+  const [settled, setSettled] = useState(false);
   const shouldAnimate = enabled && reduced !== true;
 
   const MotionTag =
@@ -135,12 +157,40 @@ export function PublicHeroItem({
       className={className}
       style={style}
       data-vk-scroll-reveal=""
+      data-vk-card-interactive={interactive ? "" : undefined}
+      data-vk-card-tone={
+        interactive && cardTone !== "default" ? cardTone : undefined
+      }
       variants={
-        shouldAnimate ? publicHeroItemVariants : publicHeroReducedVariants
+        !shouldAnimate
+          ? publicHeroReducedVariants
+          : settled
+            ? publicHeroSettledVariants
+            : publicHeroItemVariants
       }
       initial={shouldAnimate ? undefined : false}
       animate={shouldAnimate ? undefined : { opacity: 1, y: 0, scale: 1 }}
-      transition={shouldAnimate ? undefined : { duration: 0 }}
+      transition={
+        shouldAnimate
+          ? undefined
+          : interactive && reduced !== true
+            ? CARD_REST_TRANSITION
+            : { duration: 0 }
+      }
+      whileHover={
+        interactive && canHover && reduced !== true && hoverY !== 0
+          ? { y: hoverY, transition: CARD_HOVER_TRANSITION }
+          : undefined
+      }
+      onAnimationComplete={
+        interactive && canHover
+          ? (definition) => {
+              if (shouldAnimate && !settled && definition === "visible") {
+                setSettled(true);
+              }
+            }
+          : undefined
+      }
     >
       <ScrollRevealAncestorContext.Provider value={true}>
         {children}
@@ -157,6 +207,9 @@ export function PublicScrollReveal({
   delay = 0,
   duration = PUBLIC_SCROLL_DURATION,
   id,
+  interactive = false,
+  hoverY = -3,
+  cardTone = "default",
 }: {
   children: ReactNode;
   as?: "div" | "section" | "article" | "header" | "footer";
@@ -165,6 +218,9 @@ export function PublicScrollReveal({
   delay?: number;
   duration?: number;
   id?: string;
+  interactive?: boolean;
+  hoverY?: number;
+  cardTone?: ScrollRevealCardTone;
 }) {
   return (
     <ScrollReveal
@@ -174,6 +230,9 @@ export function PublicScrollReveal({
       style={style}
       delay={delay}
       duration={duration}
+      interactive={interactive}
+      hoverY={hoverY}
+      cardTone={cardTone}
     >
       {children}
     </ScrollReveal>

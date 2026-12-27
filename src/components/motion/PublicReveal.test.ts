@@ -6,7 +6,9 @@ import {
   PUBLIC_MOTION_Y,
   PUBLIC_SCROLL_DURATION,
   PUBLIC_VIEWPORT,
+  publicHeroSettledVariants,
 } from "./PublicReveal";
+import { CARD_REST_TRANSITION } from "./ScrollReveal";
 
 describe("Konfigurasi Motion Halaman Publik", () => {
   it("menggunakan token luxury unified yang konsisten dengan halaman internal", () => {
@@ -30,5 +32,14 @@ describe("Konfigurasi Motion Halaman Publik", () => {
     expect(getStaggerDelay(4, 2, 0.06)).toBeCloseTo(0);
     expect(getStaggerDelay(5, 2, 0.06)).toBeCloseTo(0.06);
     expect(getStaggerDelay(-2, 3, 0.06)).toBeCloseTo(0);
+  });
+
+  it("switches settled hero cards to fast CARD_REST_TRANSITION on mouse leave", () => {
+    expect(publicHeroSettledVariants.visible).toEqual({
+      opacity: 1,
+      y: 0,
+      scale: 1,
+      transition: CARD_REST_TRANSITION,
+    });
   });
 });

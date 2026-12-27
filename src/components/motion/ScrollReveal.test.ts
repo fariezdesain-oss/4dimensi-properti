@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  CARD_HOVER_TRANSITION,
+  CARD_REST_TRANSITION,
+  CARD_TAP_TRANSITION,
   getStaggerDelay,
   resolveScrollRevealMotion,
   SCROLL_REVEAL_DURATION,
@@ -16,7 +19,7 @@ describe("ScrollReveal ultra-smooth luxury motion engine", () => {
   it("exposes ultra-smooth luxury tokens across desktop and mobile", () => {
     expect(SCROLL_REVEAL_EASE).toEqual([0.22, 0.72, 0.28, 1]);
     expect(SCROLL_REVEAL_Y).toBe(28);
-    expect(SCROLL_REVEAL_SCALE).toBe(0.975);
+    expect(SCROLL_REVEAL_SCALE).toBe(1);
     expect(SCROLL_REVEAL_DURATION).toBe(0.95);
     expect(SCROLL_REVEAL_HERO_DURATION).toBe(1);
     expect(SCROLL_REVEAL_STEP).toBe(0.16);
@@ -64,8 +67,8 @@ describe("ScrollReveal ultra-smooth luxury motion engine", () => {
         delay: 0.16,
       })
     ).toEqual({
-      initial: { opacity: 0, y: 28, scale: 0.975 },
-      animate: { opacity: 0, y: 28, scale: 0.975 },
+      initial: { opacity: 0, y: 28, scale: 1 },
+      animate: { opacity: 0, y: 28, scale: 1 },
       transition: {
         duration: 0.95,
         delay: 0.16,
@@ -84,7 +87,7 @@ describe("ScrollReveal ultra-smooth luxury motion engine", () => {
         delay: 0.32,
       })
     ).toEqual({
-      initial: { opacity: 0, y: 28, scale: 0.975 },
+      initial: { opacity: 0, y: 28, scale: 1 },
       animate: { opacity: 1, y: 0, scale: 1 },
       transition: {
         duration: 0.95,
@@ -111,6 +114,74 @@ describe("ScrollReveal ultra-smooth luxury motion engine", () => {
         delay: 0,
         ease: [0.22, 0.72, 0.28, 1],
       },
+    });
+  });
+
+  it("exposes fast hover, rest, and tap transitions once settled", () => {
+    expect(CARD_HOVER_TRANSITION).toEqual({
+      duration: 0.15,
+      delay: 0,
+      ease: [0.2, 0.8, 0.2, 1],
+    });
+    expect(CARD_REST_TRANSITION).toEqual({
+      duration: 0.16,
+      delay: 0,
+      ease: [0.2, 0.8, 0.2, 1],
+    });
+    expect(CARD_TAP_TRANSITION).toEqual({
+      duration: 0.09,
+      delay: 0,
+      ease: [0.2, 0.8, 0.2, 1],
+    });
+    expect(
+      resolveScrollRevealMotion({
+        shouldAnimate: true,
+        revealed: true,
+        settled: true,
+        y: 28,
+        duration: 0.95,
+        delay: 0.48,
+      })
+    ).toEqual({
+      initial: { opacity: 0, y: 28, scale: 1 },
+      animate: { opacity: 1, y: 0, scale: 1 },
+      transition: CARD_REST_TRANSITION,
+    });
+  });
+
+  it("keeps fast rest transition when interactive card skips entrance animation", () => {
+    expect(
+      resolveScrollRevealMotion({
+        shouldAnimate: false,
+        revealed: true,
+        interactive: true,
+        reduced: false,
+        y: 28,
+        duration: 0.95,
+        delay: 0,
+      })
+    ).toEqual({
+      initial: false,
+      animate: { opacity: 1, y: 0, scale: 1 },
+      transition: CARD_REST_TRANSITION,
+    });
+  });
+
+  it("uses zero transition duration for interactive card when reduced motion is enabled", () => {
+    expect(
+      resolveScrollRevealMotion({
+        shouldAnimate: false,
+        revealed: true,
+        interactive: true,
+        reduced: true,
+        y: 28,
+        duration: 0.95,
+        delay: 0,
+      })
+    ).toEqual({
+      initial: false,
+      animate: { opacity: 1, y: 0, scale: 1 },
+      transition: { duration: 0 },
     });
   });
 });

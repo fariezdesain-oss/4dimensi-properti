@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, Home } from "lucide-react";
+import { Bath, BedDouble, ChevronDown, Home, LandPlot } from "lucide-react";
 import { CollapsibleMotion, RevealCard } from "@/components/motion";
 import { formatBuildingStatus, formatRupiah } from "@/lib/format";
 import type { UnitMediaItem } from "@/lib/unit-assets";
@@ -14,6 +14,117 @@ export function isLongUnitNote(rawNotes: string | null | undefined): boolean {
   return trimmed.includes("\n") || trimmed.length > UNIT_NOTE_COLLAPSE_THRESHOLD;
 }
 
+export type UnitCardStyle =
+  | "portal"
+  | "editorial"
+  | "compact_row"
+  | "bento_nested"
+  | "outlined_cta"
+  | "warm_spacious";
+
+export type UnitSpecKey = "land" | "building" | "bedrooms" | "bathrooms";
+
+export interface UnitSpecItem {
+  key: UnitSpecKey;
+  label: string;
+  title: string;
+}
+
+export interface UnitSpecStripTheme {
+  containerClass: string;
+  itemClass: string;
+  iconClass: string;
+}
+
+export function buildUnitSpecItems(
+  unit: Pick<
+    UnitCatalogCardData,
+    "landArea" | "buildingArea" | "bedrooms" | "bathrooms"
+  >
+): UnitSpecItem[] {
+  const items: UnitSpecItem[] = [];
+  if (typeof unit.landArea === "number" && unit.landArea > 0) {
+    items.push({
+      key: "land",
+      label: `${unit.landArea}m²`,
+      title: `Luas Tanah: ${unit.landArea} m²`,
+    });
+  }
+  if (typeof unit.buildingArea === "number" && unit.buildingArea > 0) {
+    items.push({
+      key: "building",
+      label: `${unit.buildingArea}m²`,
+      title: `Luas Bangunan: ${unit.buildingArea} m²`,
+    });
+  }
+  if (typeof unit.bedrooms === "number" && unit.bedrooms >= 0) {
+    items.push({
+      key: "bedrooms",
+      label: String(unit.bedrooms),
+      title: `Kamar Tidur: ${unit.bedrooms}`,
+    });
+  }
+  if (typeof unit.bathrooms === "number" && unit.bathrooms >= 0) {
+    items.push({
+      key: "bathrooms",
+      label: String(unit.bathrooms),
+      title: `Kamar Mandi: ${unit.bathrooms}`,
+    });
+  }
+  return items;
+}
+
+export function getUnitSpecStripTheme(
+  cardStyle: UnitCardStyle = "portal"
+): UnitSpecStripTheme {
+  switch (cardStyle) {
+    case "editorial":
+      return {
+        containerClass:
+          "flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[var(--vk-color-text)] tabular-nums",
+        itemClass: "inline-flex items-center gap-1 font-medium",
+        iconClass: "shrink-0 text-[#7A5C2E] dark:text-[#E6BC73]",
+      };
+    case "compact_row":
+      return {
+        containerClass:
+          "flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px] text-[var(--vk-color-text)] tabular-nums",
+        itemClass: "inline-flex items-center gap-1 font-medium",
+        iconClass: "shrink-0 text-[#7A5C2E] dark:text-[#D9A85B]",
+      };
+    case "bento_nested":
+      return {
+        containerClass:
+          "flex flex-wrap items-center gap-1.5 text-[11.5px] text-[var(--vk-color-text)] tabular-nums",
+        itemClass:
+          "inline-flex items-center gap-1 rounded-md bg-black/[0.04] dark:bg-white/[0.06] px-1.5 py-0.5 font-medium",
+        iconClass: "shrink-0 text-[var(--vk-color-muted)]",
+      };
+    case "outlined_cta":
+      return {
+        containerClass:
+          "flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[var(--vk-color-text)] tabular-nums",
+        itemClass: "inline-flex items-center gap-1 font-medium",
+        iconClass: "shrink-0 text-[#144A35] dark:text-[#6EE7B7]",
+      };
+    case "warm_spacious":
+      return {
+        containerClass:
+          "flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-[12px] text-[var(--vk-color-text)] tabular-nums",
+        itemClass: "inline-flex items-center gap-1 font-medium",
+        iconClass: "shrink-0 text-[#134E3A] dark:text-[#6EE7B7]",
+      };
+    case "portal":
+    default:
+      return {
+        containerClass:
+          "flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[var(--vk-color-text)] tabular-nums",
+        itemClass: "inline-flex items-center gap-1 font-medium",
+        iconClass: "shrink-0 text-[var(--vk-color-muted)]",
+      };
+  }
+}
+
 export interface UnitCatalogCardData {
   id: string;
   blockName: string | null;
@@ -24,6 +135,10 @@ export interface UnitCatalogCardData {
   unitsAvailable: number;
   unitsBooked?: number;
   price: number | null;
+  landArea?: number | null;
+  buildingArea?: number | null;
+  bedrooms?: number | null;
+  bathrooms?: number | null;
   notes?: string | null;
   photoUrl?: string | null;
   photoFullUrl?: string | null;
@@ -38,6 +153,7 @@ export interface UnitCatalogCardProps {
   actions?: ReactNode;
   animate?: boolean;
   staggerIndex?: number;
+  cardStyle?: UnitCardStyle;
 }
 
 export function formatUnitCardTitle(
@@ -71,7 +187,10 @@ export function UnitCatalogCard({
   actions,
   animate = false,
   staggerIndex = 0,
+  cardStyle = "portal",
 }: UnitCatalogCardProps) {
+  const specItems = buildUnitSpecItems(unit);
+  const specTheme = getUnitSpecStripTheme(cardStyle);
   const isOut = unit.unitsAvailable <= 0;
   const isSingle = unit.unitsTotal === 1;
   const bookedCount = unit.unitsBooked ?? 0;
@@ -97,16 +216,21 @@ export function UnitCatalogCard({
   if (soldCount > 0) multiMetaParts.push(`Terjual ${soldCount}`);
   multiMetaParts.push(`Total ${unit.unitsTotal} unit`);
 
-  const trimmedNotes = unit.notes?.trim() ?? "";
-  const isLongNote = isLongUnitNote(trimmedNotes);
-  const firstLineNote = trimmedNotes.split(/\r?\n/)[0]?.trim() ?? "";
+  const normalizedNotes = unit.notes ? unit.notes.replace(/\r\n?/g, "\n") : "";
+  const hasNotes = normalizedNotes.trim().length > 0;
+  const isLongNote = isLongUnitNote(normalizedNotes);
+  const firstLineNote =
+    normalizedNotes
+      .split("\n")
+      .find((line) => line.trim().length > 0)
+      ?.trim() ?? "";
   const [noteExpanded, setNoteExpanded] = useState(false);
   const [isOverflowing, setIsOverflowing] = useState(false);
   const previewRef = useRef<HTMLElement | null>(null);
   const notePanelId = useId();
 
   useEffect(() => {
-    if (!trimmedNotes || isLongNote || noteExpanded) return;
+    if (!hasNotes || isLongNote || noteExpanded) return;
     const el = previewRef.current;
     if (!el) return;
 
@@ -125,12 +249,12 @@ export function UnitCatalogCard({
       window.cancelAnimationFrame(rafId);
       observer?.disconnect();
     };
-  }, [trimmedNotes, isLongNote, noteExpanded]);
+  }, [hasNotes, isLongNote, noteExpanded]);
 
-  const isExpandableNote = Boolean(trimmedNotes) && (isLongNote || isOverflowing);
+  const isExpandableNote = hasNotes && (isLongNote || isOverflowing);
 
-  const metaLine = trimmedNotes
-    ? trimmedNotes
+  const metaLine = hasNotes
+    ? normalizedNotes
     : mediaSummary
       ? mediaSummary
       : isSingle
@@ -212,6 +336,39 @@ export function UnitCatalogCard({
           </span>
         </div>
 
+        {specItems.length > 0 ? (
+          <div
+            className={specTheme.containerClass}
+            aria-label="Spesifikasi unit"
+          >
+            {specItems.map((item) => {
+              const Icon =
+                item.key === "land"
+                  ? LandPlot
+                  : item.key === "building"
+                    ? Home
+                    : item.key === "bedrooms"
+                      ? BedDouble
+                      : Bath;
+              return (
+                <span
+                  key={item.key}
+                  className={specTheme.itemClass}
+                  title={item.title}
+                  aria-label={item.title}
+                >
+                  <Icon
+                    size={13.5}
+                    aria-hidden="true"
+                    className={specTheme.iconClass}
+                  />
+                  <span>{item.label}</span>
+                </span>
+              );
+            })}
+          </div>
+        ) : null}
+
         <div
           className="flex items-center justify-between gap-2 pt-2"
           style={{ borderTop: "1px solid var(--vk-color-border)" }}
@@ -273,7 +430,7 @@ export function UnitCatalogCard({
                   previewRef.current = node;
                 }}
                 className="bento-muted !text-[11.5px] truncate min-w-0 flex-1 transition-colors group-hover:text-[var(--vk-color-text)]"
-                title={noteExpanded ? undefined : trimmedNotes}
+                title={noteExpanded ? undefined : normalizedNotes}
               >
                 {noteExpanded ? "Keterangan" : firstLineNote}
               </span>
@@ -291,20 +448,20 @@ export function UnitCatalogCard({
               innerClassName="pt-1"
             >
               <p className="whitespace-pre-wrap break-words text-[11.5px] leading-[1.55] text-[var(--vk-color-muted)]">
-                {trimmedNotes}
+                {normalizedNotes}
               </p>
             </CollapsibleMotion>
           </div>
         ) : (
           <p
             ref={
-              trimmedNotes
+              hasNotes
                 ? (node) => {
                     previewRef.current = node;
                   }
                 : undefined
             }
-            className="bento-muted !text-[11.5px] truncate"
+            className="bento-muted !text-[11.5px] min-h-[24px] leading-[24px] truncate"
             title={metaLine}
           >
             {metaLine}
@@ -326,7 +483,7 @@ export function UnitCatalogCard({
         className={cardClassName}
         staggerIndex={staggerIndex}
         hoverY={isExpandableNote ? 0 : -2}
-        hoverScale={isExpandableNote ? 1 : 1.005}
+        hoverScale={1}
         spotlight
       >
         {content}

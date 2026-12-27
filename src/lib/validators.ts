@@ -12,6 +12,38 @@ const normalizeMultilineToNull = (val: unknown) => {
   return normalized;
 };
 
+const coerceOptionalInt = (val: unknown) => {
+  if (val === null || val === undefined) return val;
+  if (typeof val === "string") {
+    const trimmed = val.trim();
+    if (trimmed === "") return null;
+    return Number(trimmed);
+  }
+  return val;
+};
+
+const optionalAreaSpecSchema = z.preprocess(
+  coerceOptionalInt,
+  z
+    .number({ message: "Luas harus berupa angka bulat." })
+    .int("Luas harus berupa bilangan bulat.")
+    .min(1, "Luas minimal 1 m².")
+    .max(100_000, "Luas maksimal 100.000 m².")
+    .nullable()
+    .optional()
+);
+
+const optionalRoomSpecSchema = z.preprocess(
+  coerceOptionalInt,
+  z
+    .number({ message: "Jumlah kamar harus berupa angka bulat." })
+    .int("Jumlah kamar harus berupa bilangan bulat.")
+    .min(0, "Jumlah kamar tidak boleh negatif.")
+    .max(99, "Jumlah kamar maksimal 99.")
+    .nullable()
+    .optional()
+);
+
 export function isValidGoogleMapsUrl(value: string): boolean {
   try {
     const parsed = new URL(value);
@@ -212,9 +244,13 @@ export const unitListingSchema = z
         .nullable()
         .optional()
     ),
+    landArea: optionalAreaSpecSchema,
+    buildingArea: optionalAreaSpecSchema,
+    bedrooms: optionalRoomSpecSchema,
+    bathrooms: optionalRoomSpecSchema,
     notes: z.preprocess(
-      emptyToNull,
-      z.string().trim().max(1000, "Catatan unit maksimal 1000 karakter.").nullable().optional()
+      normalizeMultilineToNull,
+      z.string().max(1000, "Catatan unit maksimal 1000 karakter.").nullable().optional()
     ),
     photo: z
       .object({
@@ -293,9 +329,13 @@ export const batchUnitItemSchema = z.object({
       .nullable()
       .optional()
   ),
+  landArea: optionalAreaSpecSchema,
+  buildingArea: optionalAreaSpecSchema,
+  bedrooms: optionalRoomSpecSchema,
+  bathrooms: optionalRoomSpecSchema,
   notes: z.preprocess(
-    emptyToNull,
-    z.string().trim().max(1000, "Catatan unit maksimal 1000 karakter.").nullable().optional()
+    normalizeMultilineToNull,
+    z.string().max(1000, "Catatan unit maksimal 1000 karakter.").nullable().optional()
   ),
   photoAssetIds: z
     .array(z.string().uuid("ID aset foto tidak valid."))

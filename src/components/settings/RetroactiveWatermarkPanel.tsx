@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
+import { ProjectSearchSelect } from "@/components/ui/ProjectSearchSelect";
 import { discardDraftUploads } from "@/lib/draft-uploads";
 import {
   requestCloudinarySignature,
@@ -644,30 +645,21 @@ export function RetroactiveWatermarkPanel({
             <label className="bento-label" htmlFor="retro-wm-project">
               Pilih Perumahan
             </label>
-            <select
+            <ProjectSearchSelect
               id="retro-wm-project"
-              className="bento-select"
+              projects={projectsList}
               value={selectedProjectId}
+              loading={loadingProjects}
               disabled={loadingProjects || processing}
-              onChange={(e) => {
-                setSelectedProjectId(e.target.value);
+              loadingLabel="Memuat daftar perumahan..."
+              emptyLabel="Belum ada perumahan"
+              onChange={(nextId) => {
+                setSelectedProjectId(nextId);
                 setResultMsg(null);
                 setErrorMsg(null);
                 setSelectedIds(new Set());
               }}
-            >
-              {loadingProjects ? (
-                <option value="">Memuat daftar perumahan...</option>
-              ) : projectsList.length === 0 ? (
-                <option value="">Belum ada perumahan</option>
-              ) : (
-                projectsList.map((proj) => (
-                  <option key={proj.id} value={proj.id}>
-                    {proj.name} ({proj.area})
-                  </option>
-                ))
-              )}
-            </select>
+            />
           </div>
           <button
             type="button"

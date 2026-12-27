@@ -87,6 +87,10 @@ export default function PerumahanBaruPage() {
     null
   );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{
+    name?: string;
+    area?: string;
+  }>({});
 
   const cameraFallbackInputRef = useRef<HTMLInputElement | null>(null);
   const blobUrlsRef = useRef<Set<string>>(new Set());
@@ -386,6 +390,24 @@ export default function PerumahanBaruPage() {
           }
         : null;
 
+    const nextFieldErrors: { name?: string; area?: string } = {};
+    if (!name.trim()) {
+      nextFieldErrors.name = "Nama perumahan harus diisi.";
+    } else if (name.trim().length < 2) {
+      nextFieldErrors.name = "Nama perumahan minimal 2 karakter.";
+    }
+    if (!area.trim()) {
+      nextFieldErrors.area = "Daerah harus diisi.";
+    } else if (area.trim().length < 2) {
+      nextFieldErrors.area = "Daerah minimal 2 karakter.";
+    }
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors);
+      setErrorMsg("Lengkapi data perumahan wajib yang ditandai merah.");
+      return;
+    }
+    setFieldErrors({});
+
     const parsed = createProjectSchema.safeParse({
       name,
       developerId,
@@ -451,18 +473,31 @@ export default function PerumahanBaruPage() {
 
           <div className="bento-field">
             <label className="bento-label" htmlFor="p-nama">
-              Nama Perumahan
+              Nama Perumahan *
             </label>
             <input
-              className="bento-input"
+              className={`bento-input ${
+                fieldErrors.name ? "!border-[#B91C1C]" : ""
+              }`}
+              aria-invalid={Boolean(fieldErrors.name)}
               id="p-nama"
               name="name"
               type="text"
               placeholder="Contoh: Griya Asri Cibinong"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (fieldErrors.name) {
+                  setFieldErrors((prev) => ({ ...prev, name: undefined }));
+                }
+              }}
               required
             />
+            {fieldErrors.name ? (
+              <span className="bento-err" role="alert">
+                {fieldErrors.name}
+              </span>
+            ) : null}
           </div>
 
           <div className="bento-field">
@@ -505,18 +540,31 @@ export default function PerumahanBaruPage() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="bento-field">
               <label className="bento-label" htmlFor="p-daerah">
-                Daerah (Kota / Kecamatan)
+                Daerah (Kota / Kecamatan) *
               </label>
               <input
-                className="bento-input"
+                className={`bento-input ${
+                  fieldErrors.area ? "!border-[#B91C1C]" : ""
+                }`}
+                aria-invalid={Boolean(fieldErrors.area)}
                 id="p-daerah"
                 name="area"
                 type="text"
                 placeholder="Contoh: Cibinong, Bogor"
                 value={area}
-                onChange={(e) => setArea(e.target.value)}
+                onChange={(e) => {
+                  setArea(e.target.value);
+                  if (fieldErrors.area) {
+                    setFieldErrors((prev) => ({ ...prev, area: undefined }));
+                  }
+                }}
                 required
               />
+              {fieldErrors.area ? (
+                <span className="bento-err" role="alert">
+                  {fieldErrors.area}
+                </span>
+              ) : null}
             </div>
 
             <div className="bento-field">

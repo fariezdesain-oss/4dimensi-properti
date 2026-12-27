@@ -642,6 +642,7 @@ export function ProjectUnitsPanel({
                         <UnitCatalogCard
                           unit={unit}
                           projectName={projectName}
+                          cardStyle={cardStyle}
                           onOpenPhoto={() => openUnitMedia(unit, "unit_photo")}
                           actions={renderUnitActions(unit)}
                         />
@@ -751,6 +752,7 @@ export function ProjectUnitsPanel({
                       key={unit.id}
                       unit={unit}
                       projectName={projectName}
+                      cardStyle={cardStyle}
                       onOpenPhoto={() => openUnitMedia(unit, "unit_photo")}
                       actions={renderUnitActions(unit)}
                       animate

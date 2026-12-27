@@ -87,6 +87,14 @@ export async function PATCH(
           : existing.price !== null
             ? Number(existing.price)
             : null,
+      landArea:
+        "landArea" in patch ? patch.landArea : existing.landArea,
+      buildingArea:
+        "buildingArea" in patch ? patch.buildingArea : existing.buildingArea,
+      bedrooms:
+        "bedrooms" in patch ? patch.bedrooms : existing.bedrooms,
+      bathrooms:
+        "bathrooms" in patch ? patch.bathrooms : existing.bathrooms,
       notes: "notes" in patch ? patch.notes : existing.notes,
       photo: "photo" in patch ? patch.photo : undefined,
       photoAssetIds: "photoAssetIds" in patch ? patch.photoAssetIds : undefined,
@@ -230,6 +238,12 @@ export async function PATCH(
           ? String(data.price)
           : null;
     }
+    if ("landArea" in patch) updateSet.landArea = data.landArea ?? null;
+    if ("buildingArea" in patch) {
+      updateSet.buildingArea = data.buildingArea ?? null;
+    }
+    if ("bedrooms" in patch) updateSet.bedrooms = data.bedrooms ?? null;
+    if ("bathrooms" in patch) updateSet.bathrooms = data.bathrooms ?? null;
     if ("notes" in patch) updateSet.notes = data.notes ?? null;
 
     const [updated] = await tx

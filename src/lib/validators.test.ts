@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  batchUnitItemSchema,
   developerSchema,
   isValidGoogleMapsUrl,
   paymentOptionSchema,
@@ -208,6 +209,148 @@ describe("validators (Bahasa Indonesia)", () => {
       paymentOptionSchema.safeParse({
         method: "kpr",
         tenorMonths: 3_000_000_000,
+      }).success
+    ).toBe(false);
+  });
+
+  it("menjaga format paragraf, baris kosong, bullet, dan indentasi pada catatan unit", () => {
+    const rawNotes =
+      "  Promo Spesial:\n\n  - Kavling Hook\n  - Hadap Timur\n\nFree kanopi.";
+    const crlfNotes = rawNotes.replace(/\n/g, "\r\n");
+
+    const singleParsed = unitListingSchema.safeParse({
+      typeName: "36/72",
+      buildingStatus: "siap_huni",
+      unitsTotal: 5,
+      unitsAvailable: 5,
+      notes: crlfNotes,
+    });
+    expect(singleParsed.success).toBe(true);
+    if (singleParsed.success) {
+      expect(singleParsed.data.notes).toBe(rawNotes);
+    }
+
+    const batchParsed = batchUnitItemSchema.safeParse({
+      typeName: "36/72",
+      buildingStatus: "siap_huni",
+      unitsTotal: 5,
+      unitsAvailable: 5,
+      notes: crlfNotes,
+    });
+    expect(batchParsed.success).toBe(true);
+    if (batchParsed.success) {
+      expect(batchParsed.data.notes).toBe(rawNotes);
+    }
+
+    const whitespaceParsed = unitListingSchema.safeParse({
+      typeName: "36/72",
+      buildingStatus: "siap_huni",
+      unitsTotal: 5,
+      unitsAvailable: 5,
+      notes: "   \n  ",
+    });
+    expect(whitespaceParsed.success).toBe(true);
+    if (whitespaceParsed.success) {
+      expect(whitespaceParsed.data.notes).toBeNull();
+    }
+  });
+
+  it("memvalidasi spesifikasi opsional unit (luas tanah, luas bangunan, kamar tidur, kamar mandi)", () => {
+    const valid = unitListingSchema.safeParse({
+      typeName: "55/55",
+      buildingStatus: "siap_huni",
+      unitsTotal: 1,
+      unitsAvailable: 1,
+      landArea: 55,
+      buildingArea: 55,
+      bedrooms: 1,
+      bathrooms: 2,
+    });
+    expect(valid.success).toBe(true);
+    if (valid.success) {
+      expect(valid.data.landArea).toBe(55);
+      expect(valid.data.buildingArea).toBe(55);
+      expect(valid.data.bedrooms).toBe(1);
+      expect(valid.data.bathrooms).toBe(2);
+    }
+
+    const fromStrings = batchUnitItemSchema.safeParse({
+      typeName: "36/60",
+      buildingStatus: "siap_bangun",
+      landArea: "60",
+      buildingArea: "36",
+      bedrooms: "2",
+      bathrooms: "1",
+    });
+    expect(fromStrings.success).toBe(true);
+    if (fromStrings.success) {
+      expect(fromStrings.data.landArea).toBe(60);
+      expect(fromStrings.data.buildingArea).toBe(36);
+      expect(fromStrings.data.bedrooms).toBe(2);
+      expect(fromStrings.data.bathrooms).toBe(1);
+    }
+
+    const emptyStrings = unitListingSchema.safeParse({
+      typeName: "36/60",
+      buildingStatus: "indent",
+      unitsTotal: 2,
+      unitsAvailable: 2,
+      landArea: "",
+      buildingArea: "",
+      bedrooms: "",
+      bathrooms: "",
+    });
+    expect(emptyStrings.success).toBe(true);
+    if (emptyStrings.success) {
+      expect(emptyStrings.data.landArea).toBeNull();
+      expect(emptyStrings.data.buildingArea).toBeNull();
+      expect(emptyStrings.data.bedrooms).toBeNull();
+      expect(emptyStrings.data.bathrooms).toBeNull();
+    }
+
+    expect(
+      unitListingSchema.safeParse({
+        typeName: "36/60",
+        buildingStatus: "siap_huni",
+        unitsTotal: 1,
+        unitsAvailable: 1,
+        landArea: 0,
+      }).success
+    ).toBe(false);
+    expect(
+      unitListingSchema.safeParse({
+        typeName: "36/60",
+        buildingStatus: "siap_huni",
+        unitsTotal: 1,
+        unitsAvailable: 1,
+        buildingArea: -5,
+      }).success
+    ).toBe(false);
+    expect(
+      unitListingSchema.safeParse({
+        typeName: "36/60",
+        buildingStatus: "siap_huni",
+        unitsTotal: 1,
+        unitsAvailable: 1,
+        landArea: 200000,
+      }).success
+    ).toBe(false);
+    expect(
+      unitListingSchema.safeParse({
+        typeName: "36/60",
+        buildingStatus: "siap_huni",
+        unitsTotal: 1,
+        unitsAvailable: 1,
+        bedrooms: -1,
+      }).success
+    ).toBe(false);
+    expect(
+      unitListingSchema.safeParse({
+        typeName: "36/60",
+        buildingStatus: "siap_huni",
+        unitsTotal: 1,
+        unitsAvailable: 1,
+        bathrooms: 100,
       }).success
     ).toBe(false);
   });

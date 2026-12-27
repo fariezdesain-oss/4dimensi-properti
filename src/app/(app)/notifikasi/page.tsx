@@ -942,7 +942,12 @@ function NotifikasiPageContent() {
 
           {readRows.length > 0 ? (
             <RevealSection className="bento-grid">
-              <RevealCard className="bento-tile bento-span-12 !p-3.5 sm:!p-4" spotlight>
+              <RevealCard
+                className="bento-tile bento-span-12 !p-3.5 sm:!p-4"
+                hoverY={-2}
+                hoverScale={1}
+                spotlight
+              >
                 <div className="bento-tile-head">
                   <h2 className="bento-tile-title !text-[15.5px]">
                     Notifikasi Sudah Dibaca

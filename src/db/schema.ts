@@ -141,6 +141,10 @@ export const unitListings = pgTable(
     unitsAvailable: integer("units_available").notNull(),
     unitsBooked: integer("units_booked").default(0).notNull(),
     price: numeric("price", { precision: 15, scale: 0 }),
+    landArea: integer("land_area"),
+    buildingArea: integer("building_area"),
+    bedrooms: integer("bedrooms"),
+    bathrooms: integer("bathrooms"),
     notes: text("notes"),
     createdBy: text("created_by").references(() => user.id, {
       onDelete: "set null",

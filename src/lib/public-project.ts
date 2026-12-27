@@ -51,6 +51,10 @@ export interface PublicProjectUnit {
   unitsAvailable: number;
   unitsBooked?: number;
   price: number | null;
+  landArea?: number | null;
+  buildingArea?: number | null;
+  bedrooms?: number | null;
+  bathrooms?: number | null;
   notes: string | null;
   photoUrl: string | null;
   photoFullUrl: string | null;
@@ -210,6 +214,10 @@ async function loadProjectPublicBase(projectId: string) {
         unitsAvailable: unitListings.unitsAvailable,
         unitsBooked: unitListings.unitsBooked,
         price: unitListings.price,
+        landArea: unitListings.landArea,
+        buildingArea: unitListings.buildingArea,
+        bedrooms: unitListings.bedrooms,
+        bathrooms: unitListings.bathrooms,
         notes: unitListings.notes,
       })
       .from(unitListings)

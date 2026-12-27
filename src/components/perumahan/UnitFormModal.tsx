@@ -14,6 +14,7 @@ import {
   WatermarkReminderModal,
 } from "@/components/settings/WatermarkReminderModal";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
+import { ProjectSearchSelect } from "@/components/ui/ProjectSearchSelect";
 import {
   discardDraftUploads,
   useDraftUploads,
@@ -28,6 +29,11 @@ import type {
 import { OFFLINE_MUTATION_MESSAGE, useOnlineStatus } from "@/lib/use-online-status";
 import { emitRealtimeDataUpdate } from "@/lib/use-realtime-sync";
 import { unitListingSchema } from "@/lib/validators";
+import {
+  validateUnitModalForm,
+  type UnitModalFieldErrors,
+  type UnitModalFieldKey,
+} from "@/lib/unit-form-validation";
 
 export interface UnitItem {
   id: string;
@@ -39,6 +45,10 @@ export interface UnitItem {
   unitsAvailable: number;
   unitsBooked?: number;
   price: number | null;
+  landArea?: number | null;
+  buildingArea?: number | null;
+  bedrooms?: number | null;
+  bathrooms?: number | null;
   notes?: string | null;
   photoUrl?: string | null;
   photoFullUrl?: string | null;
@@ -120,6 +130,18 @@ function UnitFormBody({
   const [price, setPrice] = useState(
     formatThousandDots(initialUnit?.price)
   );
+  const [landArea, setLandArea] = useState(
+    initialUnit?.landArea != null ? String(initialUnit.landArea) : ""
+  );
+  const [buildingArea, setBuildingArea] = useState(
+    initialUnit?.buildingArea != null ? String(initialUnit.buildingArea) : ""
+  );
+  const [bedrooms, setBedrooms] = useState(
+    initialUnit?.bedrooms != null ? String(initialUnit.bedrooms) : ""
+  );
+  const [bathrooms, setBathrooms] = useState(
+    initialUnit?.bathrooms != null ? String(initialUnit.bathrooms) : ""
+  );
   const [notes, setNotes] = useState(initialUnit?.notes ?? "");
 
   const isSingleUnitEdit = mode === "edit" && initialUnit?.unitsTotal === 1;
@@ -178,6 +200,16 @@ function UnitFormBody({
 
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<UnitModalFieldErrors>({});
+
+  function clearFieldError(field: UnitModalFieldKey) {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  }
 
   const needsProjectPicker = mode === "create" && !fixedProjectId;
 
@@ -386,10 +418,24 @@ function UnitFormBody({
     }
 
     const targetProjectId = fixedProjectId ?? selectedProjectId;
-    if (!targetProjectId) {
-      setFormError("Pilih perumahan tujuan terlebih dahulu.");
+    const requiredErrors = validateUnitModalForm({
+      needsProjectPicker,
+      isSingleUnitEdit,
+      projectId: targetProjectId,
+      typeName,
+      unitsTotal,
+      unitsAvailable,
+      buildingArea,
+      landArea,
+      bedrooms,
+      bathrooms,
+    });
+    if (Object.keys(requiredErrors).length > 0) {
+      setFieldErrors(requiredErrors);
+      setFormError("Lengkapi inputan wajib yang ditandai merah terlebih dahulu.");
       return;
     }
+    setFieldErrors({});
 
     const parsed = unitListingSchema.safeParse({
       blockName: blockName.trim() || null,
@@ -401,7 +447,11 @@ function UnitFormBody({
         ? (initialUnit?.unitsAvailable ?? 1)
         : unitsAvailable,
       price: parseThousandDots(price),
-      notes: notes.trim() || null,
+      landArea: landArea.trim() || null,
+      buildingArea: buildingArea.trim() || null,
+      bedrooms: bedrooms.trim() || null,
+      bathrooms: bathrooms.trim() || null,
+      notes: notes.trim() ? notes : null,
       photo: uploadedPhoto ?? undefined,
     });
 
@@ -426,6 +476,10 @@ function UnitFormBody({
             unitsTotal: parsed.data.unitsTotal,
             unitsAvailable: parsed.data.unitsAvailable,
             price: parsed.data.price ?? null,
+            landArea: parsed.data.landArea ?? null,
+            buildingArea: parsed.data.buildingArea ?? null,
+            bedrooms: parsed.data.bedrooms ?? null,
+            bathrooms: parsed.data.bathrooms ?? null,
             notes: parsed.data.notes ?? null,
             photo: uploadedPhoto ?? undefined,
           }),
@@ -463,6 +517,10 @@ function UnitFormBody({
         unitsTotal: parsed.data.unitsTotal,
         unitsAvailable: parsed.data.unitsAvailable,
         price: parsed.data.price ?? null,
+        landArea: parsed.data.landArea ?? null,
+        buildingArea: parsed.data.buildingArea ?? null,
+        bedrooms: parsed.data.bedrooms ?? null,
+        bathrooms: parsed.data.bathrooms ?? null,
         notes: parsed.data.notes ?? null,
       };
       if (poolLoaded || selectedPhotoIds.length > 0 || selectedFloorPlanIds.length > 0) {
@@ -553,22 +611,25 @@ function UnitFormBody({
         {needsProjectPicker ? (
           <div className="bento-field">
             <label className="bento-label" htmlFor="uf-project">
-              Pilih Perumahan
+              Pilih Perumahan *
             </label>
-            <select
+            <ProjectSearchSelect
               id="uf-project"
-              className="bento-select"
+              projects={projects ?? []}
               value={selectedProjectId}
-              onChange={(e) => setSelectedProjectId(e.target.value)}
-              required
-            >
-              <option value="">Pilih perumahan...</option>
-              {(projects ?? []).map((proj) => (
-                <option key={proj.id} value={proj.id}>
-                  {proj.name} ({proj.area})
-                </option>
-              ))}
-            </select>
+              invalid={Boolean(fieldErrors.projectId)}
+              onChange={(nextId) => {
+                setSelectedProjectId(nextId);
+                clearFieldError("projectId");
+              }}
+              placeholder="Pilih atau cari perumahan..."
+              emptyLabel="Belum ada perumahan"
+            />
+            {fieldErrors.projectId ? (
+              <span className="bento-err" role="alert">
+                {fieldErrors.projectId}
+              </span>
+            ) : null}
           </div>
         ) : null}
 
@@ -588,7 +649,7 @@ function UnitFormBody({
           </div>
           <div className="bento-field">
             <label className="bento-label" htmlFor="uf-kode">
-              No. / Kode Unit
+              No. / Kode Unit (Opsional)
             </label>
             <input
               id="uf-kode"
@@ -601,17 +662,28 @@ function UnitFormBody({
           </div>
           <div className="bento-field">
             <label className="bento-label" htmlFor="uf-tipe">
-              Tipe Unit
+              Tipe Unit *
             </label>
             <input
               id="uf-tipe"
-              className="bento-input"
+              className={`bento-input ${
+                fieldErrors.typeName ? "!border-[#B91C1C]" : ""
+              }`}
+              aria-invalid={Boolean(fieldErrors.typeName)}
               type="text"
               placeholder="Contoh: 36/72"
               value={typeName}
-              onChange={(e) => setTypeName(e.target.value)}
+              onChange={(e) => {
+                setTypeName(e.target.value);
+                clearFieldError("typeName");
+              }}
               required
             />
+            {fieldErrors.typeName ? (
+              <span className="bento-err" role="alert">
+                {fieldErrors.typeName}
+              </span>
+            ) : null}
           </div>
         </div>
 
@@ -654,43 +726,176 @@ function UnitFormBody({
           <div className="grid grid-cols-2 gap-3">
             <div className="bento-field">
               <label className="bento-label" htmlFor="uf-total">
-                Jumlah Total Unit
+                Jumlah Total Unit *
               </label>
               <input
                 id="uf-total"
-                className="bento-input bento-num"
+                className={`bento-input bento-num ${
+                  fieldErrors.unitsTotal ? "!border-[#B91C1C]" : ""
+                }`}
+                aria-invalid={Boolean(fieldErrors.unitsTotal)}
                 type="number"
                 min={0}
                 value={unitsTotal}
-                onChange={(e) => setUnitsTotal(e.target.value)}
+                onChange={(e) => {
+                  setUnitsTotal(e.target.value);
+                  clearFieldError("unitsTotal");
+                }}
                 required
               />
+              {fieldErrors.unitsTotal ? (
+                <span className="bento-err" role="alert">
+                  {fieldErrors.unitsTotal}
+                </span>
+              ) : null}
             </div>
             <div className="bento-field">
               <label className="bento-label" htmlFor="uf-stok">
-                Stok Tersedia
+                Stok Tersedia *
               </label>
               <input
                 id="uf-stok"
-                className="bento-input bento-num"
+                className={`bento-input bento-num ${
+                  fieldErrors.unitsAvailable ? "!border-[#B91C1C]" : ""
+                }`}
+                aria-invalid={Boolean(fieldErrors.unitsAvailable)}
                 type="number"
                 min={0}
                 value={unitsAvailable}
-                onChange={(e) => setUnitsAvailable(e.target.value)}
+                onChange={(e) => {
+                  setUnitsAvailable(e.target.value);
+                  clearFieldError("unitsAvailable");
+                }}
                 required
               />
+              {fieldErrors.unitsAvailable ? (
+                <span className="bento-err" role="alert">
+                  {fieldErrors.unitsAvailable}
+                </span>
+              ) : null}
             </div>
           </div>
         ) : null}
+
+        <div className="grid grid-cols-2 gap-3 items-start">
+          <div className="bento-field">
+            <label className="bento-label" htmlFor="uf-building-area">
+              Luas Bangunan (m²) *
+            </label>
+            <input
+              id="uf-building-area"
+              className={`bento-input bento-num ${
+                fieldErrors.buildingArea ? "!border-[#B91C1C]" : ""
+              }`}
+              aria-invalid={Boolean(fieldErrors.buildingArea)}
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={100000}
+              placeholder="Mis. 36"
+              value={buildingArea}
+              onChange={(e) => {
+                setBuildingArea(e.target.value);
+                clearFieldError("buildingArea");
+              }}
+            />
+            {fieldErrors.buildingArea ? (
+              <span className="bento-err" role="alert">
+                {fieldErrors.buildingArea}
+              </span>
+            ) : null}
+          </div>
+          <div className="bento-field">
+            <label className="bento-label" htmlFor="uf-land-area">
+              Luas Tanah (m²) *
+            </label>
+            <input
+              id="uf-land-area"
+              className={`bento-input bento-num ${
+                fieldErrors.landArea ? "!border-[#B91C1C]" : ""
+              }`}
+              aria-invalid={Boolean(fieldErrors.landArea)}
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={100000}
+              placeholder="Mis. 60"
+              value={landArea}
+              onChange={(e) => {
+                setLandArea(e.target.value);
+                clearFieldError("landArea");
+              }}
+            />
+            {fieldErrors.landArea ? (
+              <span className="bento-err" role="alert">
+                {fieldErrors.landArea}
+              </span>
+            ) : null}
+          </div>
+          <div className="bento-field">
+            <label className="bento-label" htmlFor="uf-bedrooms">
+              Kamar Tidur *
+            </label>
+            <input
+              id="uf-bedrooms"
+              className={`bento-input bento-num ${
+                fieldErrors.bedrooms ? "!border-[#B91C1C]" : ""
+              }`}
+              aria-invalid={Boolean(fieldErrors.bedrooms)}
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={99}
+              placeholder="Mis. 2"
+              value={bedrooms}
+              onChange={(e) => {
+                setBedrooms(e.target.value);
+                clearFieldError("bedrooms");
+              }}
+            />
+            {fieldErrors.bedrooms ? (
+              <span className="bento-err" role="alert">
+                {fieldErrors.bedrooms}
+              </span>
+            ) : null}
+          </div>
+          <div className="bento-field">
+            <label className="bento-label" htmlFor="uf-bathrooms">
+              Kamar Mandi *
+            </label>
+            <input
+              id="uf-bathrooms"
+              className={`bento-input bento-num ${
+                fieldErrors.bathrooms ? "!border-[#B91C1C]" : ""
+              }`}
+              aria-invalid={Boolean(fieldErrors.bathrooms)}
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={99}
+              placeholder="Mis. 1"
+              value={bathrooms}
+              onChange={(e) => {
+                setBathrooms(e.target.value);
+                clearFieldError("bathrooms");
+              }}
+            />
+            {fieldErrors.bathrooms ? (
+              <span className="bento-err" role="alert">
+                {fieldErrors.bathrooms}
+              </span>
+            ) : null}
+          </div>
+        </div>
 
         <div className="bento-field">
           <label className="bento-label" htmlFor="uf-notes">
             Catatan Unit (Opsional)
           </label>
-          <input
+          <textarea
             id="uf-notes"
-            className="bento-input"
-            type="text"
+            rows={3}
+            className="bento-textarea"
             placeholder="Contoh: Hook menghadap taman, bonus kanopi"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}

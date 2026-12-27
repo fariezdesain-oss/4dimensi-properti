@@ -153,6 +153,10 @@ export async function POST(
           data.price !== null && data.price !== undefined
             ? String(data.price)
             : null,
+        landArea: data.landArea ?? null,
+        buildingArea: data.buildingArea ?? null,
+        bedrooms: data.bedrooms ?? null,
+        bathrooms: data.bathrooms ?? null,
         notes: data.notes ?? null,
         createdBy: session.user.id,
         updatedBy: session.user.id,

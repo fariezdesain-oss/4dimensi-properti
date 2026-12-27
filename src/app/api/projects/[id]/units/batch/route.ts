@@ -223,6 +223,10 @@ export async function POST(
             item.price !== null && item.price !== undefined
               ? String(item.price)
               : null,
+          landArea: item.landArea ?? null,
+          buildingArea: item.buildingArea ?? null,
+          bedrooms: item.bedrooms ?? null,
+          bathrooms: item.bathrooms ?? null,
           notes: item.notes ?? null,
           createdBy: actorId,
           updatedBy: actorId,

@@ -342,7 +342,7 @@ export function PublicProjectRenderer({
 
               {/* Kartu Kontak Sales putih minimalis TANPA mengulang harga (Persis Ref B) */}
               <div className="min-w-0 lg:col-span-4 flex flex-col gap-3.5 lg:sticky lg:top-20">
-                <PublicScrollReveal>
+                <PublicScrollReveal interactive hoverY={-2} className="rounded-2xl">
                   <aside className="rounded-2xl border border-[#E6E3DC] dark:border-white/12 bg-white dark:bg-[#1A1815] p-5 shadow-[0_6px_24px_rgba(23,20,18,0.05)] flex flex-col gap-4">
                   {project.salesContact ? (
                     <div className="flex items-center gap-3">
@@ -400,7 +400,7 @@ export function PublicProjectRenderer({
                 </PublicScrollReveal>
 
                 {project.siteplanUrl ? (
-                  <PublicScrollReveal>
+                  <PublicScrollReveal interactive hoverY={-2} className="rounded-2xl">
                     <SiteplanMiniCard
                       siteplanUrl={project.siteplanUrl}
                       siteplanThumbnailUrl={project.siteplanThumbnailUrl}
@@ -569,6 +569,8 @@ export function PublicProjectRenderer({
                 <PublicScrollReveal
                   as="section"
                   id="tentang-perumahan"
+                  interactive
+                  hoverY={-2}
                   className={`${
                     project.siteplanUrl ? "lg:col-span-8" : ""
                   } rounded-2xl border border-[#E6E3DC] dark:border-white/12 bg-white dark:bg-[#1A1815] p-5 shadow-[0_2px_10px_rgba(23,20,18,0.03)]`}
@@ -588,7 +590,7 @@ export function PublicProjectRenderer({
                 </PublicScrollReveal>
 
                 {project.siteplanUrl ? (
-                  <PublicScrollReveal className="lg:col-span-4">
+                  <PublicScrollReveal interactive hoverY={-2} className="lg:col-span-4 rounded-2xl">
                     <SiteplanMiniCard
                       siteplanUrl={project.siteplanUrl}
                       siteplanThumbnailUrl={project.siteplanThumbnailUrl}
@@ -733,7 +735,7 @@ export function PublicProjectRenderer({
 
             {/* Row 2: 3-Column Equal Bento Strip (Persis Ref D) */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <PublicScrollReveal className="rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-white dark:bg-[#1A1815] px-4 py-3 shadow-[0_2px_10px_rgba(23,20,18,0.03)]">
+              <PublicScrollReveal interactive hoverY={-2} className="rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-white dark:bg-[#1A1815] px-4 py-3 shadow-[0_2px_10px_rgba(23,20,18,0.03)]">
                 <ProjectPaymentMethods
                   layoutId="architectural_bento"
                   methods={stats.uniqueMethods}
@@ -742,7 +744,7 @@ export function PublicProjectRenderer({
                 />
               </PublicScrollReveal>
 
-              <PublicScrollReveal className="rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-white dark:bg-[#1A1815] px-4 py-3 shadow-[0_2px_10px_rgba(23,20,18,0.03)] flex flex-col gap-1.5">
+              <PublicScrollReveal interactive hoverY={-2} className="rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-white dark:bg-[#1A1815] px-4 py-3 shadow-[0_2px_10px_rgba(23,20,18,0.03)] flex flex-col gap-1.5">
                 <span className="font-semibold text-[13.5px]">
                   Lokasi &amp; Akses
                 </span>
@@ -780,7 +782,7 @@ export function PublicProjectRenderer({
                 ) : null}
               </PublicScrollReveal>
 
-              <PublicScrollReveal className="rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-white dark:bg-[#1A1815] px-4 py-3 shadow-[0_2px_10px_rgba(23,20,18,0.03)] flex items-center justify-between gap-3">
+              <PublicScrollReveal interactive hoverY={-2} className="rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-white dark:bg-[#1A1815] px-4 py-3 shadow-[0_2px_10px_rgba(23,20,18,0.03)] flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <SalesAvatar
                     name={project.salesContact?.salesName}
@@ -821,6 +823,8 @@ export function PublicProjectRenderer({
                 <PublicScrollReveal
                   as="section"
                   id="tentang-perumahan"
+                  interactive
+                  hoverY={-2}
                   className={`${
                     project.siteplanUrl ? "lg:col-span-8" : ""
                   } rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-white dark:bg-[#1A1815] p-5 shadow-[0_2px_10px_rgba(23,20,18,0.03)]`}
@@ -834,7 +838,7 @@ export function PublicProjectRenderer({
                   </p>
                 </PublicScrollReveal>
                 {project.siteplanUrl ? (
-                  <PublicScrollReveal className="lg:col-span-4">
+                  <PublicScrollReveal interactive hoverY={-2} className="lg:col-span-4 rounded-2xl">
                     <SiteplanMiniCard
                       siteplanUrl={project.siteplanUrl}
                       siteplanThumbnailUrl={project.siteplanThumbnailUrl}
@@ -920,7 +924,7 @@ export function PublicProjectRenderer({
 
                 {/* 4 Kartu KPI ber-ikon (Persis Ref E) */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <PublicScrollReveal className="rounded-xl border border-[#E2E5E3] dark:border-white/12 bg-white dark:bg-[#1A1815] p-3.5 shadow-[0_2px_8px_rgba(20,74,53,0.03)]">
+                  <PublicScrollReveal interactive hoverY={-2} className="rounded-xl border border-[#E2E5E3] dark:border-white/12 bg-white dark:bg-[#1A1815] p-3.5 shadow-[0_2px_8px_rgba(20,74,53,0.03)]">
                     <span className="flex items-center gap-1.5 text-[11.5px] text-[#575049] dark:text-[#B5AEA3] font-medium">
                       <Tag size={12} aria-hidden="true" />
                       <span>Harga Mulai</span>
@@ -929,7 +933,7 @@ export function PublicProjectRenderer({
                       {formatRupiah(stats.minPrice)}
                     </span>
                   </PublicScrollReveal>
-                  <PublicScrollReveal className="rounded-xl border border-[#E2E5E3] dark:border-white/12 bg-white dark:bg-[#1A1815] p-3.5 shadow-[0_2px_8px_rgba(20,74,53,0.03)]">
+                  <PublicScrollReveal interactive hoverY={-2} className="rounded-xl border border-[#E2E5E3] dark:border-white/12 bg-white dark:bg-[#1A1815] p-3.5 shadow-[0_2px_8px_rgba(20,74,53,0.03)]">
                     <span className="flex items-center gap-1.5 text-[11.5px] text-[#575049] dark:text-[#B5AEA3] font-medium">
                       <Layers size={12} aria-hidden="true" />
                       <span>Status Unit</span>
@@ -938,7 +942,7 @@ export function PublicProjectRenderer({
                       <CountUpNumber value={stats.totalAvailable} />/<CountUpNumber value={stats.totalUnits} /> Tersedia
                     </span>
                   </PublicScrollReveal>
-                  <PublicScrollReveal className="rounded-xl border border-[#E2E5E3] dark:border-white/12 bg-white dark:bg-[#1A1815] p-3.5 shadow-[0_2px_8px_rgba(20,74,53,0.03)]">
+                  <PublicScrollReveal interactive hoverY={-2} className="rounded-xl border border-[#E2E5E3] dark:border-white/12 bg-white dark:bg-[#1A1815] p-3.5 shadow-[0_2px_8px_rgba(20,74,53,0.03)]">
                     <span className="flex items-center gap-1.5 text-[11.5px] text-[#575049] dark:text-[#B5AEA3] font-medium">
                       <Home size={12} aria-hidden="true" />
                       <span>Kondisi</span>
@@ -947,7 +951,7 @@ export function PublicProjectRenderer({
                       {stats.primaryCondition}
                     </span>
                   </PublicScrollReveal>
-                  <PublicScrollReveal className="rounded-xl border border-[#E2E5E3] dark:border-white/12 bg-white dark:bg-[#1A1815] p-3.5 shadow-[0_2px_8px_rgba(20,74,53,0.03)]">
+                  <PublicScrollReveal interactive hoverY={-2} className="rounded-xl border border-[#E2E5E3] dark:border-white/12 bg-white dark:bg-[#1A1815] p-3.5 shadow-[0_2px_8px_rgba(20,74,53,0.03)]">
                     <span className="flex items-center gap-1.5 text-[11.5px] text-[#575049] dark:text-[#B5AEA3] font-medium">
                       <Wallet size={12} aria-hidden="true" />
                       <span>Skema Bayar</span>
@@ -983,7 +987,7 @@ export function PublicProjectRenderer({
               </div>
 
               <div className="min-w-0 lg:col-span-4 flex flex-col gap-3.5 lg:sticky lg:top-20">
-                <PublicScrollReveal>
+                <PublicScrollReveal interactive hoverY={-2} cardTone="forest" className="rounded-2xl">
                   <PublicSalesCard
                     variant="dark_forest"
                     minPrice={stats.minPrice}
@@ -1001,7 +1005,7 @@ export function PublicProjectRenderer({
                   />
                 </PublicScrollReveal>
                 {project.siteplanUrl ? (
-                  <PublicScrollReveal>
+                  <PublicScrollReveal interactive hoverY={-2} cardTone="forest" className="rounded-2xl">
                     <SiteplanMiniCard
                       siteplanUrl={project.siteplanUrl}
                       siteplanThumbnailUrl={project.siteplanThumbnailUrl}
@@ -1089,6 +1093,8 @@ export function PublicProjectRenderer({
               <PublicScrollReveal
                 as="section"
                 id="tentang-perumahan"
+                interactive
+                hoverY={-2}
                 className="lg:col-span-8 rounded-2xl border border-[#E6DEC8] dark:border-white/12 bg-white dark:bg-[#1A1815] p-5 sm:p-6 shadow-[0_2px_10px_rgba(23,20,18,0.03)] flex flex-col gap-4"
               >
                 <div>
@@ -1133,7 +1139,7 @@ export function PublicProjectRenderer({
 
               {/* Kartu Harga & Sales beraksen garis atas hijau 4px (Persis Ref F) */}
               <div className="min-w-0 lg:col-span-4 flex flex-col gap-3.5 lg:sticky lg:top-20">
-                <PublicScrollReveal>
+                <PublicScrollReveal interactive hoverY={-2} className="rounded-2xl">
                   <aside
                     className="rounded-2xl border border-[#E6DEC8] dark:border-white/12 bg-white dark:bg-[#1A1815] p-5 sm:p-6 shadow-[0_6px_24px_rgba(23,20,18,0.05)] flex flex-col gap-4"
                     style={{ borderTop: "4px solid #134E3A" }}
@@ -1246,7 +1252,7 @@ export function PublicProjectRenderer({
                 </PublicScrollReveal>
 
                 {project.siteplanUrl ? (
-                  <PublicScrollReveal>
+                  <PublicScrollReveal interactive hoverY={-2} className="rounded-2xl">
                     <SiteplanMiniCard
                       siteplanUrl={project.siteplanUrl}
                       siteplanThumbnailUrl={project.siteplanThumbnailUrl}
@@ -1335,7 +1341,7 @@ export function PublicProjectRenderer({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
               <div className="min-w-0 lg:col-span-8 flex flex-col gap-5">
                 {/* 1 Strip 3 kolom dengan divider vertikal (Persis Ref A) */}
-                <PublicScrollReveal className="rounded-2xl border border-[#E6E3DC] dark:border-white/12 bg-white dark:bg-[#1A1815] shadow-[0_2px_10px_rgba(23,20,18,0.03)] grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#EAE7DF] dark:divide-white/10">
+                <PublicScrollReveal interactive hoverY={-2} className="rounded-2xl border border-[#E6E3DC] dark:border-white/12 bg-white dark:bg-[#1A1815] shadow-[0_2px_10px_rgba(23,20,18,0.03)] grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#EAE7DF] dark:divide-white/10">
                   <div className="p-4">
                     <span className="text-[11.5px] font-medium text-[#575049] dark:text-[#B5AEA3] block">
                       Harga Mulai
@@ -1387,7 +1393,7 @@ export function PublicProjectRenderer({
               </div>
 
               <div className="min-w-0 lg:col-span-4 flex flex-col gap-3.5 lg:sticky lg:top-20">
-                <PublicScrollReveal>
+                <PublicScrollReveal interactive hoverY={-2} className="rounded-2xl">
                   <PublicSalesCard
                     variant="white"
                     minPrice={stats.minPrice}
@@ -1405,7 +1411,7 @@ export function PublicProjectRenderer({
                   />
                 </PublicScrollReveal>
                 {project.siteplanUrl ? (
-                  <PublicScrollReveal>
+                  <PublicScrollReveal interactive hoverY={-2} className="rounded-2xl">
                     <SiteplanMiniCard
                       siteplanUrl={project.siteplanUrl}
                       siteplanThumbnailUrl={project.siteplanThumbnailUrl}

@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
 import {
+  CARD_HOVER_TRANSITION,
   resolveScrollRevealMotion,
   SCROLL_REVEAL_DURATION,
   SCROLL_REVEAL_SCALE,
   SCROLL_REVEAL_Y,
   ScrollRevealAncestorContext,
+  useCanHover,
   useScrollRevealState,
 } from "./ScrollReveal";
 
@@ -20,7 +22,7 @@ export function RevealCard({
   immediate = false,
   hoverY = -2,
   hoverX = 0,
-  hoverScale = 1.005,
+  hoverScale = 1,
   spotlight = true,
   "data-state": dataState,
 }: {
@@ -39,28 +41,26 @@ export function RevealCard({
   "data-state"?: string;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
+  const canHover = useCanHover();
+  const [settled, setSettled] = useState(false);
   const { shouldAnimate, revealed, queueDelay, reduced } = useScrollRevealState({
     ref,
     immediate,
   });
-  const [canHover, setCanHover] = useState(false);
-
-  useEffect(() => {
-    const mq = window.matchMedia("(hover: hover) and (pointer: fine)");
-    const update = () => setCanHover(mq.matches);
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, []);
 
   const motionProps = resolveScrollRevealMotion({
     shouldAnimate,
     revealed,
+    settled,
+    interactive: true,
+    reduced: reduced === true,
     y: enterY,
     scale: enterScale,
     duration,
     delay: queueDelay,
   });
+
+  const hasHoverOffset = hoverY !== 0 || hoverX !== 0 || hoverScale !== 1;
 
   return (
     <motion.div
@@ -68,14 +68,24 @@ export function RevealCard({
       className={className}
       data-vk-motion="card"
       data-vk-scroll-reveal=""
+      data-vk-card-interactive=""
       data-vk-spotlight={spotlight ? "" : undefined}
       data-state={dataState}
       initial={motionProps.initial}
       animate={motionProps.animate}
       transition={motionProps.transition}
       whileHover={
-        canHover && reduced !== true
-          ? { y: hoverY, x: hoverX, scale: hoverScale }
+        canHover && reduced !== true && hasHoverOffset
+          ? { y: hoverY, x: hoverX, scale: hoverScale, transition: CARD_HOVER_TRANSITION }
+          : undefined
+      }
+      onAnimationComplete={
+        canHover && hasHoverOffset
+          ? () => {
+              if (revealed && !settled) {
+                setSettled(true);
+              }
+            }
           : undefined
       }
     >

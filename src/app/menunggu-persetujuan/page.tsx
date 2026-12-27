@@ -74,7 +74,7 @@ export default async function MenungguPersetujuanPage() {
   return (
     <div className="bento-auth">
       <div className="w-full max-w-lg">
-        <ScrollReveal as="section" className="bento-tile flex flex-col gap-4">
+        <ScrollReveal as="section" interactive hoverY={-2} className="bento-tile flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <BrandLogo size={30} />
             <span className={content.badgeClass}>

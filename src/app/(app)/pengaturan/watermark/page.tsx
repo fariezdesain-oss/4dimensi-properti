@@ -390,6 +390,8 @@ export default function PengaturanWatermarkPage() {
 
           <ScrollReveal
             as="section"
+            interactive
+            hoverY={-2}
             className="bento-tile lg:col-span-5"
           >
             <div className="flex flex-col gap-4">
@@ -895,7 +897,7 @@ export default function PengaturanWatermarkPage() {
           </ScrollReveal>
           </div>
 
-          <ScrollReveal as="section" className="bento-tile">
+          <ScrollReveal as="section" interactive hoverY={-2} className="bento-tile">
             <RetroactiveWatermarkPanel
               showHeader
               watermarkConfig={config}

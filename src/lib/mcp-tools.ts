@@ -388,6 +388,10 @@ export async function executeDetailPerumahan(
           unitsTotal: unitListings.unitsTotal,
           unitsAvailable: unitListings.unitsAvailable,
           price: unitListings.price,
+          landArea: unitListings.landArea,
+          buildingArea: unitListings.buildingArea,
+          bedrooms: unitListings.bedrooms,
+          bathrooms: unitListings.bathrooms,
         })
         .from(unitListings)
         .where(eq(unitListings.projectId, target.id))
@@ -447,6 +451,10 @@ export async function executeDetailPerumahan(
           total: u.unitsTotal,
           tersedia: u.unitsAvailable,
           harga: u.price !== null ? Number(u.price) : null,
+          luasTanahM2: u.landArea,
+          luasBangunanM2: u.buildingArea,
+          kamarTidur: u.bedrooms,
+          kamarMandi: u.bathrooms,
         })),
         pembayaran: payments.map((pay) => ({
           unitId: pay.unitListingId,
@@ -545,6 +553,10 @@ export async function executeDaftarUnit(
         unitsAvailable: unitListings.unitsAvailable,
         unitsBooked: unitListings.unitsBooked,
         price: unitListings.price,
+        landArea: unitListings.landArea,
+        buildingArea: unitListings.buildingArea,
+        bedrooms: unitListings.bedrooms,
+        bathrooms: unitListings.bathrooms,
       })
       .from(unitListings)
       .where(eq(unitListings.projectId, projectRow.id))
@@ -589,6 +601,10 @@ export async function executeDaftarUnit(
               ? "dibooking"
               : "terjual",
         harga: u.price !== null ? Number(u.price) : null,
+        luasTanahM2: u.landArea,
+        luasBangunanM2: u.buildingArea,
+        kamarTidur: u.bedrooms,
+        kamarMandi: u.bathrooms,
       })),
     };
   });

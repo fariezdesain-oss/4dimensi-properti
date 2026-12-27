@@ -15,6 +15,9 @@ export {
   staggerItemVariants,
 } from "./StaggerGroup";
 export {
+  CARD_HOVER_TRANSITION,
+  CARD_REST_TRANSITION,
+  CARD_TAP_TRANSITION,
   SCROLL_REVEAL_EASE,
   SCROLL_REVEAL_Y,
   SCROLL_REVEAL_SCALE,
@@ -24,14 +27,17 @@ export {
   SCROLL_REVEAL_MAX_DELAY,
   SCROLL_REVEAL_VIEWPORT,
   MotionScope,
+  useCanHover,
   useMotionEnabled,
   ScrollReveal,
   resolveScrollRevealMotion,
   getStaggerDelay,
 } from "./ScrollReveal";
 export {
+  COUNT_UP_EASE,
   COUNT_UP_INITIAL_DELAY_MS,
   CountUpNumber,
+  buildDigitTracks,
   interpolateCountUpValue,
   resolveCountUpDurationMs,
 } from "./CountUpNumber";
