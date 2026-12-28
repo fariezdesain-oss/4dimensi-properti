@@ -19,6 +19,7 @@ export type GalleryVariant =
 interface PublicPhotoGalleryProps {
   variant: GalleryVariant;
   projectName: string;
+  propertyType?: import("@/lib/property-type").PropertyType;
   housingType: HousingType;
   status: "active" | "sold_out";
   area: string;
@@ -35,6 +36,7 @@ interface PublicPhotoGalleryProps {
 export function PublicPhotoGallery({
   variant,
   projectName,
+  propertyType,
   housingType,
   status,
   area,
@@ -111,6 +113,7 @@ export function PublicPhotoGallery({
             <div className="mb-2 sm:mb-2.5">
               <ProjectStatusBadges
                 layoutId="editorial_luxury"
+                propertyType={propertyType}
                 housingType={housingType}
                 status={status}
               />

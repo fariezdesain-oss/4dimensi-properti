@@ -19,6 +19,13 @@ import { UnitMediaLightbox } from "@/components/perumahan/UnitMediaLightbox";
 import type { PublicUnitCardStyle } from "@/components/public-project/PublicUnitCatalog";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
 import {
+  getSoldOutLabel,
+  getSoldVerb,
+  normalizePropertyType,
+  supportsBuildingStatus,
+  type PropertyType,
+} from "@/lib/property-type";
+import {
   UNIT_CATALOG_SORT_OPTIONS,
   groupUnitsByBlock,
   shouldShowUnitControls,
@@ -35,6 +42,7 @@ type UnitFilterKey = "all" | "available" | "siap_huni" | "indent" | "siap_bangun
 export interface ProjectUnitsPanelProps {
   projectId: string;
   projectName: string;
+  propertyType?: PropertyType;
   units: UnitItem[];
   onUnitsChanged: (
     nextUnits: UnitItem[],
@@ -63,9 +71,10 @@ export function formatUnitLabel(
 export function ProjectUnitsPanel({
   projectId,
   projectName,
+  propertyType,
   units,
   onUnitsChanged,
-  title = "Daftar Unit Perum",
+  title = "Daftar Unit Properti",
   subtitle,
   embedded = false,
   layoutMode = "wide",
@@ -74,6 +83,10 @@ export function ProjectUnitsPanel({
   onOpenPhoto,
 }: ProjectUnitsPanelProps) {
   const isOnline = useOnlineStatus();
+  const propType = normalizePropertyType(propertyType);
+  const soldVerb = getSoldVerb(propType);
+  const soldVerbLower = soldVerb.toLowerCase();
+  const soldOutLabel = getSoldOutLabel(propType);
 
   const [mutating, setMutating] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -141,7 +154,7 @@ export function ProjectUnitsPanel({
         error?: string;
       };
       if (!res.ok) {
-        setActionError(data.error ?? "Gagal menghapus unit perum.");
+        setActionError(data.error ?? "Gagal menghapus unit.");
         setDeleteTarget(null);
         return;
       }
@@ -220,10 +233,10 @@ export function ProjectUnitsPanel({
       const nextUnits = units.map((item) =>
         item.id === soldTarget.id ? updatedUnit : item
       );
-      const statusText = confirmMode === "booked" ? "dibooking" : "terjual";
+      const statusText = confirmMode === "booked" ? "dibooking" : soldVerbLower;
       const msg = `1 unit ${formatUnitLabel(updatedUnit)} ditandai ${statusText} (sisa ${updatedUnit.unitsAvailable} unit).${
         data.projectStatus === "sold_out"
-          ? " Seluruh stok habis: status perumahan otomatis Habis Terjual."
+          ? ` Seluruh stok habis: status properti otomatis ${soldOutLabel}.`
           : ""
       }`;
       setSuccessMsg(msg);
@@ -303,7 +316,7 @@ export function ProjectUnitsPanel({
         item.id === targetUnit.id ? updatedUnit : item
       );
       const labelAction =
-        undoMode === "booked" ? "Batalkan Dibooking" : "Batalkan Terjual";
+        undoMode === "booked" ? "Batalkan Dibooking" : `Batalkan ${soldVerb}`;
       const msg = `Koreksi ${labelAction} diterapkan pada ${formatUnitLabel(updatedUnit)}. Stok kembali menjadi ${updatedUnit.unitsAvailable} unit.`;
       setSuccessMsg(msg);
       setUndoTarget(null);
@@ -357,9 +370,9 @@ export function ProjectUnitsPanel({
                 setSoldTarget(unit);
               }}
               className="vk-btn dp-catalog-btn flex-1 min-w-0 justify-center vk-btn--primary dp-btn-emerald-luxury order-last lg:order-none"
-              title="Ubah status dibooking menjadi terjual"
+              title={`Ubah status dibooking menjadi ${soldVerbLower}`}
             >
-              <span>Terjual</span>
+              <span>{soldVerb}</span>
             </button>
             <button
               type="button"
@@ -397,11 +410,11 @@ export function ProjectUnitsPanel({
             }`}
             title={
               isSingle
-                ? "Ubah status unit (Dibooking / Terjual)"
-                : "Tandai 1 unit Dibooking atau Terjual"
+                ? `Ubah status unit (Dibooking / ${soldVerb})`
+                : `Tandai 1 unit Dibooking atau ${soldVerb}`
             }
           >
-            <span>{isSingle ? "Terjual" : "Terjual 1"}</span>
+            <span>{isSingle ? soldVerb : `${soldVerb} 1`}</span>
           </button>
         )}
         {hasFloorPlan ? (
@@ -461,13 +474,19 @@ export function ProjectUnitsPanel({
   };
 
   const renderEmbeddedSection = () => {
-    const filterChoices: Array<{ id: UnitFilterKey; label: string }> = [
-      { id: "all", label: `Semua (${units.length})` },
-      { id: "available", label: "Tersedia" },
-      { id: "siap_huni", label: "Siap Huni" },
-      { id: "siap_bangun", label: "Siap Bangun" },
-      { id: "indent", label: "Indent" },
-    ];
+    const filterChoices: Array<{ id: UnitFilterKey; label: string }> =
+      supportsBuildingStatus(propType)
+        ? [
+            { id: "all", label: `Semua (${units.length})` },
+            { id: "available", label: "Tersedia" },
+            { id: "siap_huni", label: "Siap Huni" },
+            { id: "siap_bangun", label: "Siap Bangun" },
+            { id: "indent", label: "Indent" },
+          ]
+        : [
+            { id: "all", label: `Semua (${units.length})` },
+            { id: "available", label: "Tersedia" },
+          ];
 
     const blockGroups = groupUnitsByBlock(visibleUnits);
 
@@ -488,7 +507,7 @@ export function ProjectUnitsPanel({
               <h2 className={headingClass}>{headingLabel}</h2>
               <p className="text-[13px] text-[#575049] dark:text-[#B5AEA3] mt-0.5">
                 {units.length === 0
-                  ? "Belum ada unit perum yang dicatat."
+                  ? "Belum ada unit yang dicatat."
                   : `${totalAvailable} tersedia dari ${totalUnits} unit${
                       blockGroups.length > 1 ? ` · ${blockGroups.length} blok` : ""
                     }`}
@@ -582,7 +601,7 @@ export function ProjectUnitsPanel({
             data-state="empty"
           >
             <p className="text-[13.5px] text-[#575049] dark:text-[#B5AEA3]">
-              Belum ada unit perum untuk perumahan ini. Tambahkan blok atau tipe unit agar harga, foto unit, dan ketersediaan stok langsung tampil di gaya pilihan ini maupun tautan publik.
+              Belum ada unit untuk properti ini. Tambahkan blok atau tipe unit agar harga, foto unit, dan ketersediaan stok langsung tampil di gaya pilihan ini maupun tautan publik.
             </p>
             <div>
               <Link
@@ -645,6 +664,7 @@ export function ProjectUnitsPanel({
                         <UnitCatalogCard
                           unit={unit}
                           projectName={projectName}
+                          propertyType={propType}
                           cardStyle={cardStyle}
                           onOpenPhoto={() => openUnitMedia(unit, "unit_photo")}
                           actions={renderUnitActions(unit)}
@@ -711,7 +731,7 @@ export function ProjectUnitsPanel({
           {units.length === 0 ? (
             <div className="bento-state" data-state="empty">
               <p className="bento-muted">
-                Belum ada unit perum yang dicatat untuk perumahan ini.
+                Belum ada unit yang dicatat untuk properti ini.
                 Tambahkan foto, denah, dan unit 1-per-1 agar stok dan harga
                 terakumulasi otomatis.
               </p>
@@ -755,6 +775,7 @@ export function ProjectUnitsPanel({
                       key={unit.id}
                       unit={unit}
                       projectName={projectName}
+                      propertyType={propType}
                       cardStyle={cardStyle}
                       onOpenPhoto={() => openUnitMedia(unit, "unit_photo")}
                       actions={renderUnitActions(unit)}
@@ -806,6 +827,7 @@ export function ProjectUnitsPanel({
         onClose={() => setEditTarget(null)}
         mode="edit"
         projectId={projectId}
+        propertyType={propType}
         initialUnit={editTarget}
         onSaved={({ unit, projectStatus }) => {
           const nextUnits = units.map((item) =>
@@ -877,9 +899,9 @@ export function ProjectUnitsPanel({
                 : "border-[var(--vk-color-border)] bg-[var(--vk-color-surface)] text-[var(--vk-color-text)] hover:border-[var(--vk-border-strong)]"
             }`}
           >
-            <span className="block text-[13.5px] font-bold">Terjual</span>
+            <span className="block text-[13.5px] font-bold">{soldVerb}</span>
             <span className="block text-[12px] mt-0.5 opacity-90">
-              Transaksi selesai, stok perumahan berkurang permanen.
+              Transaksi selesai, stok properti berkurang permanen.
             </span>
           </button>
         </div>
@@ -903,7 +925,7 @@ export function ProjectUnitsPanel({
               ? "Menyimpan..."
               : confirmMode === "booked"
                 ? "Ya, Tandai Dibooking"
-                : "Ya, Tandai Terjual"}
+                : `Ya, Tandai ${soldVerb}`}
           </button>
         </div>
       </AccessibleModal>
@@ -914,7 +936,7 @@ export function ProjectUnitsPanel({
         title={
           undoTarget?.target === "booked"
             ? "Batalkan Status Dibooking?"
-            : "Batalkan Status Terjual?"
+            : `Batalkan Status ${soldVerb}?`
         }
       >
         <p className="bento-muted">
@@ -970,7 +992,7 @@ export function ProjectUnitsPanel({
           Unit{" "}
           <strong>{deleteTarget ? formatUnitLabel(deleteTarget) : ""}</strong>{" "}
           akan dihapus permanen dari <strong>{projectName}</strong>. Foto dan
-          denah pada pustaka perumahan tetap aman dan tidak ikut terhapus.
+          denah pada pustaka properti tetap aman dan tidak ikut terhapus.
         </p>
         <div className="vk-modal-actions" style={{ flexWrap: "wrap" }}>
           <button

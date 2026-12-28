@@ -326,7 +326,7 @@ export function PublicProjectShareModal({
     if (missingMaps) {
       setReadinessPopup({
         title: "Google Maps Belum Diinput",
-        description: `Link Google Maps untuk ${projectName} belum diinput. Silakan tambahkan tautan Maps di menu Ubah Data Perumahan terlebih dahulu.`,
+        description: `Link Google Maps untuk ${projectName} belum diinput. Silakan tambahkan tautan Maps di menu Ubah Data Properti terlebih dahulu.`,
         missingMaps: true,
         missingBrochure: false,
       });
@@ -1178,7 +1178,7 @@ export function PublicProjectShareModal({
               </div>
               <span className="bento-hint !text-[11.5px]" style={{ margin: 0 }}>
                 {!hasMapsUrl
-                  ? "Link Google Maps belum diinput untuk perumahan ini. Tambahkan tautan di Ubah Data Perumahan sebelum mengaktifkan."
+                  ? "Link Google Maps belum diinput untuk perumahan ini. Tambahkan tautan di Ubah Data Properti sebelum mengaktifkan."
                   : hideMaps
                     ? "Aman untuk promosi umum: klik tombol Maps memunculkan pop-up kontak Anda."
                     : "Khusus klien survei: klik tombol Maps langsung membuka Google Maps. Anda bisa menonaktifkan link ini kapan saja."}
@@ -1215,7 +1215,7 @@ export function PublicProjectShareModal({
               </div>
               <span className="bento-hint !text-[11.5px]" style={{ margin: 0 }}>
                 {!defaults.brochureId
-                  ? "Anda belum membuat brosur untuk perumahan ini pada akun Anda. Susun dan simpan di Studio Brosur terlebih dahulu."
+                  ? "Anda belum membuat brosur untuk properti ini pada akun Anda. Susun dan simpan di Studio Brosur terlebih dahulu."
                   : showBrochure
                     ? "Tombol Brosur tampil dan dapat dibuka oleh klien dari link ini."
                     : "Default nonaktif: tombol Brosur disembunyikan dari link ini dan tautan brosur dari link ini diblokir. Tidak memengaruhi link lain."}

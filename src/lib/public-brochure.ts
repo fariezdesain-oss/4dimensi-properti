@@ -23,6 +23,11 @@ import {
 } from "@/lib/brochure/schema";
 import { getHighResUrl } from "@/lib/cloudinary-urls";
 import type { HousingType } from "@/lib/format";
+import {
+  normalizePropertyType,
+  type PropertyType,
+  type RentPeriod,
+} from "@/lib/property-type";
 
 export interface PublicBrochureUnit {
   id: string;
@@ -31,6 +36,11 @@ export interface PublicBrochureUnit {
   buildingStatus: "siap_huni" | "indent" | "siap_bangun";
   unitsAvailable: number;
   price: number | null;
+  rentPeriod?: RentPeriod | null;
+  landArea?: number | null;
+  buildingArea?: number | null;
+  bedrooms?: number | null;
+  bathrooms?: number | null;
 }
 
 export interface PublicBrochurePayment {
@@ -49,6 +59,7 @@ export interface PublicBrochureProject {
   area: string;
   address: string | null;
   mapsUrl: string | null;
+  propertyType?: PropertyType;
   housingType: HousingType;
   status: "active" | "sold_out";
   description: string | null;
@@ -74,6 +85,7 @@ interface ProjectBaseData {
   address: string | null;
   mapsUrl: string | null;
   hideMaps: boolean;
+  propertyType: PropertyType;
   housingType: HousingType;
   status: "active" | "sold_out";
   description: string | null;
@@ -114,9 +126,11 @@ async function loadProjectBaseData(
       address: projects.address,
       mapsUrl: projects.mapsUrl,
       hideMaps: projects.hideMaps,
+      propertyType: projects.propertyType,
       housingType: projects.housingType,
       status: projects.status,
       description: projects.description,
+      paymentNotes: projects.paymentNotes,
       coverPhotoId: projects.coverPhotoId,
     })
     .from(projects)
@@ -137,6 +151,11 @@ async function loadProjectBaseData(
         buildingStatus: unitListings.buildingStatus,
         unitsAvailable: unitListings.unitsAvailable,
         price: unitListings.price,
+        rentPeriod: unitListings.rentPeriod,
+        landArea: unitListings.landArea,
+        buildingArea: unitListings.buildingArea,
+        bedrooms: unitListings.bedrooms,
+        bathrooms: unitListings.bathrooms,
       })
       .from(unitListings)
       .where(eq(unitListings.projectId, projectId))
@@ -178,8 +197,10 @@ async function loadProjectBaseData(
     .map((p) => getHighResUrl(p.url));
 
   const paymentNotes =
+    row.paymentNotes?.trim() ||
     payments.find((p) => typeof p.notes === "string" && p.notes.trim() !== "")
-      ?.notes ?? null;
+      ?.notes ||
+    null;
 
   return {
     id: row.id,
@@ -189,6 +210,7 @@ async function loadProjectBaseData(
     address: row.address,
     mapsUrl: row.mapsUrl,
     hideMaps: Boolean(row.hideMaps),
+    propertyType: normalizePropertyType(row.propertyType),
     housingType: row.housingType,
     status: row.status,
     description: row.description,
@@ -233,6 +255,7 @@ function buildPublicProjectPayload(
     area: base.area,
     address: base.address,
     mapsUrl: shouldHideMaps ? null : sanitizeExternalHttpUrl(base.mapsUrl),
+    propertyType: base.propertyType,
     housingType: base.housingType,
     status: base.status,
     description: base.description,

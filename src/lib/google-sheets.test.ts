@@ -117,6 +117,67 @@ describe("Google Sheets One-Way Export (T-039)", () => {
     expect(rows[1][2]).toBe("PT Griya Nusantara");
     expect(rows[1][13]).toContain("185.000.000");
     expect(rows[1][14]).toContain("KPR");
+    expect(rows[1][15]).toBe("Perumahan");
+  });
+
+  it("memformat baris kavling dan kontrakan sesuai aturan kategori", () => {
+    const rows = buildGoogleSheetRows(
+      [
+        {
+          id: "proj-k",
+          name: "Kavling Panorama",
+          developerName: "-",
+          area: "Sleman",
+          address: null,
+          propertyType: "kavling",
+          housingType: "komersil",
+          status: "active",
+          mapsUrl: null,
+        },
+        {
+          id: "proj-c",
+          name: "Kontrakan Berkah",
+          developerName: "-",
+          area: "Bantul",
+          address: null,
+          propertyType: "kontrakan",
+          housingType: "komersil",
+          status: "sold_out",
+          mapsUrl: null,
+        },
+      ],
+      [
+        {
+          projectId: "proj-k",
+          blockName: "Blok A",
+          typeName: "Kavling 100 m²",
+          buildingStatus: "siap_bangun",
+          unitsTotal: 1,
+          unitsAvailable: 1,
+          price: 120000000,
+        },
+        {
+          projectId: "proj-c",
+          blockName: null,
+          typeName: "Pintu 2 KT",
+          buildingStatus: "siap_huni",
+          unitsTotal: 1,
+          unitsAvailable: 0,
+          price: 1500000,
+          rentPeriod: "monthly",
+        },
+      ],
+      []
+    );
+
+    expect(rows[1][5]).toBe("-");
+    expect(rows[1][10]).toBe("Tanah Kavling");
+    expect(rows[1][15]).toBe("Kavling");
+
+    expect(rows[2][5]).toBe("-");
+    expect(rows[2][6]).toBe("Habis Tersewa");
+    expect(rows[2][13]).toBe("Rp 1.500.000/bulan");
+    expect(rows[2][15]).toBe("Kontrakan");
   });
 
   it("menandatangani JWT RS256 dan menulis satu arah ke Sheets API (PUT RAW dulu lalu clear sisa baris)", async () => {
@@ -159,7 +220,7 @@ describe("Google Sheets One-Way Export (T-039)", () => {
     );
     expect((mockFetch.mock.calls[1][1] as RequestInit).method).toBe("PUT");
     expect((mockFetch.mock.calls[1][1] as RequestInit).signal).toBeDefined();
-    expect(String(mockFetch.mock.calls[2][0])).toContain("/values/A3:O:clear");
+    expect(String(mockFetch.mock.calls[2][0])).toContain("/values/A3:P:clear");
     expect((mockFetch.mock.calls[2][1] as RequestInit).method).toBe("POST");
     expect((mockFetch.mock.calls[2][1] as RequestInit).signal).toBeDefined();
   });

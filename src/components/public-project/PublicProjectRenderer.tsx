@@ -37,8 +37,15 @@ import {
   formatBuildingStatus,
   formatHousingType,
   formatPhoneNumberId,
-  formatRupiah,
 } from "@/lib/format";
+import {
+  formatPropertyType,
+  formatUnitPrice,
+  normalizePropertyType,
+  supportsHousingType,
+  type PropertyType,
+  type RentPeriod,
+} from "@/lib/property-type";
 import type { PublicProjectDetailData } from "@/lib/public-project";
 
 export interface PublicUnitSlotOptions {
@@ -68,17 +75,27 @@ function getProjectStats(project: PublicProjectDetailData) {
   const units = project.units;
   const totalAvailable = units.reduce((sum, u) => sum + u.unitsAvailable, 0);
   const totalUnits = units.reduce((sum, u) => sum + u.unitsTotal, 0);
-  const pricedUnits = units
-    .map((u) => u.price)
-    .filter((p): p is number => typeof p === "number" && p > 0);
-  const minPrice = pricedUnits.length > 0 ? Math.min(...pricedUnits) : null;
+  const pricedUnits = units.filter(
+    (u): u is typeof u & { price: number } =>
+      typeof u.price === "number" && u.price > 0
+  );
+  const minUnit =
+    pricedUnits.length > 0
+      ? pricedUnits.reduce((best, curr) =>
+          curr.price < best.price ? curr : best
+        )
+      : null;
+  const minPrice = minUnit?.price ?? null;
+  const minPriceRentPeriod = minUnit?.rentPeriod ?? null;
   const uniqueMethods = Array.from(
     new Set(project.payments.map((p) => p.method))
   );
   const paymentNote =
+    project.paymentNotes?.trim() ||
     project.payments.find(
       (p) => typeof p.notes === "string" && p.notes.trim() !== ""
-    )?.notes ?? null;
+    )?.notes ||
+    null;
   const whatsappHref = project.salesContact?.whatsappNumber
     ? buildWhatsappHref(project.salesContact.whatsappNumber, project.name)
     : null;
@@ -91,6 +108,7 @@ function getProjectStats(project: PublicProjectDetailData) {
     totalAvailable,
     totalUnits,
     minPrice,
+    minPriceRentPeriod,
     uniqueMethods,
     paymentNote,
     whatsappHref,
@@ -100,10 +118,14 @@ function getProjectStats(project: PublicProjectDetailData) {
 
 function MobileStickyBottomBar({
   minPrice,
+  minPriceRentPeriod,
+  propertyType,
   siteplanUrl,
   onOpenSiteplan,
 }: {
   minPrice: number | null;
+  minPriceRentPeriod: RentPeriod | null;
+  propertyType: PropertyType;
   siteplanUrl: string | null;
   onOpenSiteplan: () => void;
 }) {
@@ -116,7 +138,7 @@ function MobileStickyBottomBar({
           Harga Mulai
         </span>
         <span className="bento-num font-bold text-[15px] truncate block">
-          {formatRupiah(minPrice)}
+          {formatUnitPrice(minPrice, propertyType, minPriceRentPeriod, true)}
         </span>
       </div>
       <div className="flex items-center gap-2 shrink-0">
@@ -146,6 +168,14 @@ export function PublicProjectRenderer({
   enableEntranceMotion = false,
 }: PublicProjectRendererProps) {
   const stats = getProjectStats(project);
+  const propType = normalizePropertyType(project.propertyType);
+  const minPriceFormatted = formatUnitPrice(
+    stats.minPrice,
+    propType,
+    stats.minPriceRentPeriod,
+    true
+  );
+  const aboutHeading = `Tentang ${formatPropertyType(propType)}`;
   const [activeEditorialTab, setActiveEditorialTab] = useState<
     "ringkasan" | "deskripsi" | "unit"
   >("ringkasan");
@@ -166,6 +196,7 @@ export function PublicProjectRenderer({
       <PublicUnitCatalog
         units={project.units}
         projectName={project.name}
+        propertyType={project.propertyType}
         whatsappNumber={project.salesContact?.whatsappNumber}
         mode={options.mode}
         cardStyle={options.cardStyle}
@@ -185,6 +216,7 @@ export function PublicProjectRenderer({
                 <PublicPhotoGallery
                   variant="hero_banner"
                   projectName={project.name}
+                  propertyType={project.propertyType}
                   housingType={project.housingType}
                   status={project.status}
                   area={project.area}
@@ -275,7 +307,7 @@ export function PublicProjectRenderer({
 
               <div className="bento-num text-[14.5px]">
                 <span className="font-bold text-[#171412] dark:text-[#F5F2EC]">
-                  Mulai {formatRupiah(stats.minPrice)}
+                  Mulai {minPriceFormatted}
                 </span>{" "}
                 <span className="text-[#575049] dark:text-[#B5AEA3]">
                   · {stats.totalAvailable} Unit Tersedia
@@ -294,7 +326,7 @@ export function PublicProjectRenderer({
                   className="flex flex-col gap-3"
                 >
                   <h2 className="font-serif text-[22px] font-bold text-[#18342A] dark:text-[#6EE7B7]">
-                    Tentang Perumahan
+                    {aboutHeading}
                   </h2>
                   {project.description ? (
                     <p className="whitespace-pre-wrap break-words leading-[1.72] text-[14.5px] text-[#4A4640] dark:text-[#C5BFB6]">
@@ -444,6 +476,7 @@ export function PublicProjectRenderer({
                   <div>
                     <ProjectStatusBadges
                       layoutId="compact_split"
+                      propertyType={project.propertyType}
                       housingType={project.housingType}
                       status={project.status}
                       className="mb-2"
@@ -467,7 +500,7 @@ export function PublicProjectRenderer({
                         Harga Mulai
                       </span>
                       <span className="bento-num font-bold text-[22px]">
-                        {formatRupiah(stats.minPrice)}
+                        {minPriceFormatted}
                       </span>
                     </div>
                     <span className="rounded-full border border-[#D5D1C8] dark:border-white/20 px-3 py-1 text-[12px] font-semibold">
@@ -576,7 +609,7 @@ export function PublicProjectRenderer({
                   } rounded-2xl border border-[#E6E3DC] dark:border-white/12 bg-white dark:bg-[#1A1815] p-5 shadow-[0_2px_10px_rgba(23,20,18,0.03)]`}
                 >
                   <h2 className="font-serif text-[19px] font-bold">
-                    Tentang Perumahan
+                    {aboutHeading}
                   </h2>
                   <p className="whitespace-pre-wrap break-words mt-2 leading-[1.68] text-[14px] text-[#4A4640] dark:text-[#C5BFB6]">
                     {project.description ||
@@ -632,6 +665,7 @@ export function PublicProjectRenderer({
                 <div>
                   <ProjectStatusBadges
                     layoutId="architectural_bento"
+                    propertyType={project.propertyType}
                     housingType={project.housingType}
                     status={project.status}
                     className="mb-2.5"
@@ -660,7 +694,7 @@ export function PublicProjectRenderer({
                       Harga Mulai
                     </span>
                     <span className="bento-num font-bold text-[13.5px] sm:text-[14.5px] xl:text-[17px] leading-tight whitespace-nowrap mt-0.5 block text-[#171412] dark:text-[#F5F2EC]">
-                      {formatRupiah(stats.minPrice)}
+                      {minPriceFormatted}
                     </span>
                   </div>
                   <div className="min-w-0 rounded-xl border border-[#EAE8E1] dark:border-white/10 bg-[#F6F5F0] dark:bg-white/[0.04] px-3 sm:px-3.5 py-3">
@@ -830,7 +864,7 @@ export function PublicProjectRenderer({
                   } rounded-2xl border border-[#E5E4DE] dark:border-white/12 bg-white dark:bg-[#1A1815] p-5 shadow-[0_2px_10px_rgba(23,20,18,0.03)]`}
                 >
                   <h2 className="font-serif text-[19px] font-bold">
-                    Tentang Perumahan
+                    {aboutHeading}
                   </h2>
                   <p className="whitespace-pre-wrap break-words mt-2.5 leading-[1.7] text-[14px] text-[#4A4640] dark:text-[#C5BFB6]">
                     {project.description ||
@@ -883,6 +917,7 @@ export function PublicProjectRenderer({
                 <PublicScrollReveal as="header">
                   <ProjectStatusBadges
                     layoutId="zillow_premier"
+                    propertyType={project.propertyType}
                     housingType={project.housingType}
                     status={project.status}
                     className="mb-2"
@@ -930,7 +965,7 @@ export function PublicProjectRenderer({
                       <span>Harga Mulai</span>
                     </span>
                     <span className="bento-num font-bold text-[14.5px] mt-1 block">
-                      {formatRupiah(stats.minPrice)}
+                      {minPriceFormatted}
                     </span>
                   </PublicScrollReveal>
                   <PublicScrollReveal interactive hoverY={-2} className="rounded-xl border border-[#E2E5E3] dark:border-white/12 bg-white dark:bg-[#1A1815] p-3.5 shadow-[0_2px_8px_rgba(20,74,53,0.03)]">
@@ -972,7 +1007,7 @@ export function PublicProjectRenderer({
                   className="flex flex-col gap-2"
                 >
                   <h3 className="font-serif text-[19px] font-bold">
-                    Tentang Perumahan
+                    {aboutHeading}
                   </h3>
                   <p className="whitespace-pre-wrap break-words leading-[1.7] text-[14.5px] text-[#4A4640] dark:text-[#C5BFB6]">
                     {project.description ||
@@ -1037,6 +1072,7 @@ export function PublicProjectRenderer({
               >
               <ProjectStatusBadges
                 layoutId="warm_tropical"
+                propertyType={project.propertyType}
                 housingType={project.housingType}
                 status={project.status}
                 area={project.area}
@@ -1099,7 +1135,7 @@ export function PublicProjectRenderer({
               >
                 <div>
                   <h3 className="font-serif text-[20px] font-bold">
-                    Tentang Hunian
+                    {aboutHeading}
                   </h3>
                   <p className="whitespace-pre-wrap break-words mt-2 leading-[1.72] text-[14.5px] text-[#4A4640] dark:text-[#C5BFB6]">
                     {project.description ||
@@ -1113,7 +1149,11 @@ export function PublicProjectRenderer({
                         aria-hidden="true"
                       />
                       <span>
-                        Kategori {formatHousingType(project.housingType)} di kawasan {project.area}
+                        Kategori{" "}
+                        {supportsHousingType(propType)
+                          ? formatHousingType(project.housingType)
+                          : formatPropertyType(propType)}{" "}
+                        di kawasan {project.area}
                       </span>
                     </li>
                     {project.developerName ? (
@@ -1149,7 +1189,7 @@ export function PublicProjectRenderer({
                       Mulai Dari
                     </span>
                     <p className="bento-num text-[26px] font-bold text-[#134E3A] dark:text-[#6EE7B7] leading-tight mt-0.5">
-                      {formatRupiah(stats.minPrice)}
+                      {minPriceFormatted}
                     </p>
                     <p className="text-[12.5px] text-[#575049] dark:text-[#B5AEA3] mt-1">
                       {stats.totalUnits === 0
@@ -1282,6 +1322,7 @@ export function PublicProjectRenderer({
               <PublicHeroItem as="header" className="flex flex-col gap-1.5">
               <ProjectStatusBadges
                 layoutId="portal_modern"
+                propertyType={project.propertyType}
                 housingType={project.housingType}
                 status={project.status}
                 developerName={project.developerName}
@@ -1347,7 +1388,7 @@ export function PublicProjectRenderer({
                       Harga Mulai
                     </span>
                     <span className="bento-num font-bold text-[16px] mt-0.5 block">
-                      {formatRupiah(stats.minPrice)}
+                      {minPriceFormatted}
                     </span>
                   </div>
                   <div className="p-4">
@@ -1378,7 +1419,7 @@ export function PublicProjectRenderer({
                   className="flex flex-col gap-2"
                 >
                   <h3 className="font-serif text-[19px] font-bold">
-                    Tentang Perumahan
+                    {aboutHeading}
                   </h3>
                   <p className="whitespace-pre-wrap break-words leading-[1.7] text-[14.5px] text-[#4A4640] dark:text-[#C5BFB6]">
                     {project.description ||
@@ -1439,6 +1480,8 @@ export function PublicProjectRenderer({
       {!hideMobileStickyBar ? (
         <MobileStickyBottomBar
           minPrice={stats.minPrice}
+          minPriceRentPeriod={stats.minPriceRentPeriod}
+          propertyType={propType}
           siteplanUrl={project.siteplanUrl}
           onOpenSiteplan={onOpenSiteplan}
         />

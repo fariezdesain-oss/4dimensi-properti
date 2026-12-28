@@ -6,6 +6,16 @@ import {
   formatPaymentMethod,
   formatRupiah,
 } from "@/lib/format";
+import {
+  formatPropertyType,
+  formatUnitPrice,
+  getSoldOutLabel,
+  getUnitConditionBadgeLabel,
+  normalizePropertyType,
+  supportsHousingType,
+  type PropertyType,
+  type RentPeriod,
+} from "@/lib/property-type";
 
 export interface GoogleServiceAccountCredentials {
   clientEmail: string;
@@ -19,6 +29,7 @@ export interface SheetExportProject {
   developerName: string;
   area: string;
   address: string | null;
+  propertyType?: PropertyType;
   housingType: HousingType;
   status: "active" | "sold_out";
   mapsUrl: string | null;
@@ -32,6 +43,7 @@ export interface SheetExportUnit {
   unitsTotal: number;
   unitsAvailable: number;
   price: number | null;
+  rentPeriod?: RentPeriod | null;
 }
 
 export interface SheetExportPayment {
@@ -202,13 +214,13 @@ export function createGoogleServiceAccountJwt(
 }
 
 export const GOOGLE_SHEET_HEADERS = [
-  "ID Perumahan",
-  "Nama Perumahan",
+  "ID Properti",
+  "Nama Properti",
   "Developer",
   "Daerah",
   "Alamat",
   "Jenis",
-  "Status Perumahan",
+  "Status Properti",
   "Tautan Maps",
   "Blok",
   "Tipe Unit",
@@ -217,6 +229,7 @@ export const GOOGLE_SHEET_HEADERS = [
   "Sisa Unit",
   "Harga",
   "Skema Pembayaran",
+  "Kategori",
 ] as const;
 
 const GOOGLE_FETCH_TIMEOUT_MS = 8_000;
@@ -273,14 +286,17 @@ export function buildGoogleSheetRows(
           )
         : "-";
 
+    const propType = normalizePropertyType(project.propertyType);
     const baseCols: (string | number)[] = [
       sanitizeSheetCell(project.id),
       sanitizeSheetCell(project.name),
       sanitizeSheetCell(project.developerName),
       sanitizeSheetCell(project.area),
       sanitizeSheetCell(project.address ?? "-"),
-      formatHousingType(project.housingType),
-      project.status === "sold_out" ? "Habis Terjual" : "Aktif",
+      supportsHousingType(propType)
+        ? formatHousingType(project.housingType)
+        : "-",
+      project.status === "sold_out" ? getSoldOutLabel(propType) : "Aktif",
       sanitizeSheetCell(project.mapsUrl ?? "-"),
     ];
 
@@ -295,6 +311,7 @@ export function buildGoogleSheetRows(
         0,
         "Hubungi Sales",
         paymentSummary,
+        formatPropertyType(propType),
       ]);
       continue;
     }
@@ -304,11 +321,16 @@ export function buildGoogleSheetRows(
         ...baseCols,
         sanitizeSheetCell(unit.blockName ?? "-"),
         sanitizeSheetCell(unit.typeName),
-        formatBuildingStatus(unit.buildingStatus),
+        propType === "kavling"
+          ? getUnitConditionBadgeLabel(propType, unit.buildingStatus)
+          : formatBuildingStatus(unit.buildingStatus),
         unit.unitsTotal,
         unit.unitsAvailable,
-        unit.price !== null ? formatRupiah(unit.price) : "Hubungi Sales",
+        unit.price !== null
+          ? formatUnitPrice(unit.price, propType, unit.rentPeriod)
+          : "Hubungi Sales",
         paymentSummary,
+        formatPropertyType(propType),
       ]);
     }
   }
@@ -357,7 +379,7 @@ export async function pushRowsToGoogleSheet(
   };
 
   const sheetEncoded = encodeURIComponent(credentials.sheetId);
-  const writeRange = `A1:O${Math.max(1, rows.length)}`;
+  const writeRange = `A1:P${Math.max(1, rows.length)}`;
 
   const updateRes = await fetchImpl(
     `https://sheets.googleapis.com/v4/spreadsheets/${sheetEncoded}/values/${writeRange}?valueInputOption=RAW`,
@@ -382,7 +404,7 @@ export async function pushRowsToGoogleSheet(
 
   const clearStartRow = rows.length + 1;
   const clearRes = await fetchImpl(
-    `https://sheets.googleapis.com/v4/spreadsheets/${sheetEncoded}/values/A${clearStartRow}:O:clear`,
+    `https://sheets.googleapis.com/v4/spreadsheets/${sheetEncoded}/values/A${clearStartRow}:P:clear`,
     {
       method: "POST",
       headers: authHeader,

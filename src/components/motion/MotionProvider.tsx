@@ -21,6 +21,8 @@ export function MotionProvider({
   const pathname = usePathname();
   const reduced = useReducedMotion();
   const lenisRef = useRef<Lenis | null>(null);
+  const prevPathnameRef = useRef(pathname);
+  const isPopStateRef = useRef(false);
   const modalLockCountRef = useRef(0);
 
   useEffect(() => {
@@ -68,14 +70,45 @@ export function MotionProvider({
   }, [reduced, lenisEnabled, lerp]);
 
   useEffect(() => {
-    if (!reduced) {
-      const id = requestAnimationFrame(() => {
-        lenisRef.current?.resize();
-        ScrollTrigger.refresh();
-      });
-      return () => cancelAnimationFrame(id);
+    if (typeof window === "undefined") return;
+    const handlePopState = () => {
+      isPopStateRef.current = true;
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  useEffect(() => {
+    if (pathname === prevPathnameRef.current) return;
+    prevPathnameRef.current = pathname;
+
+    const wasPopState = isPopStateRef.current;
+    isPopStateRef.current = false;
+    const hasHash =
+      typeof window !== "undefined" && Boolean(window.location.hash);
+
+    if (!wasPopState && !hasHash) {
+      lenisRef.current?.scrollTo(0, { immediate: true, force: true });
+      if (typeof window !== "undefined") {
+        window.scrollTo({
+          top: 0,
+          left: 0,
+          behavior: "instant" as ScrollBehavior,
+        });
+        document.documentElement.scrollTop = 0;
+        document.body.scrollTop = 0;
+      }
     }
-  }, [pathname, reduced]);
+
+    const id = requestAnimationFrame(() => {
+      if (!wasPopState && !hasHash) {
+        lenisRef.current?.scrollTo(0, { immediate: true, force: true });
+      }
+      lenisRef.current?.resize();
+      ScrollTrigger.refresh();
+    });
+    return () => cancelAnimationFrame(id);
+  }, [pathname]);
 
   return <>{children}</>;
 }

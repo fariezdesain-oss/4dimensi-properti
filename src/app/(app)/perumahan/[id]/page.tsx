@@ -8,8 +8,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type ChangeEvent,
-  type FormEvent,
 } from "react";
 import {
   Clock,
@@ -20,7 +18,6 @@ import {
   LayoutTemplate,
   Link2,
   Loader2,
-  Map as MapIcon,
   Stamp,
   Trash2,
 } from "lucide-react";
@@ -28,9 +25,9 @@ import { AppShell } from "@/components/layout/AppShell";
 import { ScrollReveal } from "@/components/motion";
 import { RetroactiveWatermarkPanel } from "@/components/settings/RetroactiveWatermarkPanel";
 import {
-  useWatermarkReminder,
-  WatermarkReminderModal,
-} from "@/components/settings/WatermarkReminderModal";
+  EditPropertyModal,
+  type PaymentMethodKey,
+} from "@/components/perumahan/EditPropertyModal";
 import { ProjectUnitsPanel } from "@/components/perumahan/ProjectUnitsPanel";
 import {
   ProjectImageDownloadModal,
@@ -50,16 +47,11 @@ import {
   emitRealtimeDataUpdate,
   useRealtimeSync,
 } from "@/lib/use-realtime-sync";
+import { type HousingType } from "@/lib/format";
 import {
-  hasHousingType,
-  toggleHousingTypeSelection,
-  type HousingType,
-} from "@/lib/format";
-import {
-  isDiscardableDraftPublicId,
-  useDraftUploads,
-} from "@/lib/draft-uploads";
-import { compressAndUploadPhoto } from "@/lib/image-upload";
+  normalizePropertyType,
+  type PropertyType,
+} from "@/lib/property-type";
 import { mergeProjectGalleryPhotos } from "@/lib/unit-assets";
 import {
   buildFlatImageFilename,
@@ -82,20 +74,6 @@ import {
   type PublicProjectLayoutId,
 } from "@/lib/public-project-layouts";
 import { OFFLINE_MUTATION_MESSAGE, useOnlineStatus } from "@/lib/use-online-status";
-import { updateProjectSchema } from "@/lib/validators";
-
-interface DevOption {
-  id: string;
-  name: string;
-}
-
-type PaymentMethodKey = "kpr" | "cash" | "tempo";
-
-const PAYMENT_METHOD_CHOICES: Array<{ id: PaymentMethodKey; label: string }> = [
-  { id: "kpr", label: "KPR" },
-  { id: "cash", label: "Cash" },
-  { id: "tempo", label: "Cash Tempo" },
-];
 
 interface ProjectDetailData {
   id: string;
@@ -106,9 +84,11 @@ interface ProjectDetailData {
   address: string | null;
   mapsUrl: string | null;
   hideMaps?: boolean;
+  propertyType?: PropertyType;
   housingType: HousingType;
   status: "active" | "sold_out";
   description: string | null;
+  paymentNotes?: string | null;
   updatedByName: string | null;
   coverUrl: string | null;
   coverFullUrl?: string | null;
@@ -140,10 +120,15 @@ export default function DetailPerumahanPage() {
   const { data: session } = authClient.useSession();
   const projectId = params?.id ?? "";
 
+  useEffect(() => {
+    if (typeof window === "undefined" || window.location.hash) return;
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }, [projectId]);
+
   const [detail, setDetail] = useState<ProjectDetailData | null>(null);
-  const [developers, setDevelopers] = useState<DevOption[]>([]);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
   const [downloadingImages, setDownloadingImages] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState<{
     phase: "fetch" | "save";
@@ -210,62 +195,6 @@ export default function DetailPerumahanPage() {
   const [hiddenMapsPopupKey, setHiddenMapsPopupKey] = useState(0);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
-  const [editName, setEditName] = useState("");
-  const [editDeveloperId, setEditDeveloperId] = useState("");
-  const [editArea, setEditArea] = useState("");
-  const [editAddress, setEditAddress] = useState("");
-  const [editMapsUrl, setEditMapsUrl] = useState("");
-  const [editHideMaps, setEditHideMaps] = useState(false);
-  const [editHousingType, setEditHousingType] =
-    useState<HousingType>("komersil");
-  const [editStatus, setEditStatus] = useState<"active" | "sold_out">(
-    "active"
-  );
-  const [editDescription, setEditDescription] = useState("");
-  const [editPaymentMethods, setEditPaymentMethods] = useState<
-    PaymentMethodKey[]
-  >([]);
-  const [editPaymentNotes, setEditPaymentNotes] = useState("");
-  const [editSiteplan, setEditSiteplan] = useState<{
-    cloudinaryPublicId: string;
-    url: string;
-    previewUrl?: string;
-    isWatermarked?: boolean;
-  } | null>(null);
-  const [editRemoveSiteplan, setEditRemoveSiteplan] = useState(false);
-  const [uploadingSiteplan, setUploadingSiteplan] = useState(false);
-  const [siteplanUploadMsg, setSiteplanUploadMsg] = useState<string | null>(
-    null
-  );
-  const editDraftUploads = useDraftUploads();
-  const editSiteplanBlobUrlRef = useRef<string | null>(null);
-  const watermarkReminder = useWatermarkReminder({
-    autoPromptOnOpen: editOpen,
-    contextLabel: "Ubah Data Perumahan",
-    sessionKey: editOpen,
-  });
-  const [editError, setEditError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const nextBlob = editSiteplan?.previewUrl?.startsWith("blob:")
-      ? editSiteplan.previewUrl
-      : null;
-    const prevBlob = editSiteplanBlobUrlRef.current;
-    if (prevBlob && prevBlob !== nextBlob) {
-      URL.revokeObjectURL(prevBlob);
-    }
-    editSiteplanBlobUrlRef.current = nextBlob;
-  }, [editSiteplan?.previewUrl]);
-
-  useEffect(() => {
-    return () => {
-      if (editSiteplanBlobUrlRef.current) {
-        URL.revokeObjectURL(editSiteplanBlobUrlRef.current);
-        editSiteplanBlobUrlRef.current = null;
-      }
-    };
-  }, []);
-
   const detailAbortRef = useRef<AbortController | null>(null);
   const detailSeqRef = useRef(0);
   const shareAbortRef = useRef<AbortController | null>(null);
@@ -296,7 +225,7 @@ export default function DetailPerumahanPage() {
         if (seq !== detailSeqRef.current) return;
         if (!res.ok || !data.project) {
           if (!silent) {
-            setErrorMsg(data.error ?? "Gagal memuat detail perumahan.");
+            setErrorMsg(data.error ?? "Gagal memuat detail properti.");
             setDetail(null);
           }
           return;
@@ -332,18 +261,6 @@ export default function DetailPerumahanPage() {
     },
     [projectId, fetchDetailRecord]
   );
-
-  const loadDevelopers = useCallback(async () => {
-    try {
-      const res = await fetch("/api/developers", { cache: "no-store" });
-      const data = (await res.json()) as { developers?: DevOption[] };
-      if (res.ok && data.developers) {
-        setDevelopers(data.developers);
-      }
-    } catch {
-      // Abaikan jika gagal memuat daftar developer tambahan
-    }
-  }, []);
 
   const loadShareDraft = useCallback(
     async (
@@ -453,7 +370,7 @@ export default function DetailPerumahanPage() {
         }
         if (sp.get("created") === "1") {
           setStatusMsg(
-            "Perumahan berhasil disimpan. Tambahkan unit perum pertama di bawah ini."
+            "Properti berhasil disimpan. Tambahkan unit pertama di bawah ini."
           );
           sp.delete("created");
         }
@@ -482,191 +399,6 @@ export default function DetailPerumahanPage() {
     return () => window.clearTimeout(timer);
   }, [fetchDetailRecord, loadShareDraft]);
 
-  function openEditModal() {
-    if (!detail) return;
-    setEditName(detail.name);
-    setEditDeveloperId(detail.developerId ?? "");
-    setEditArea(detail.area);
-    setEditAddress(detail.address ?? "");
-    setEditMapsUrl(detail.mapsUrl ?? "");
-    setEditHideMaps(Boolean(detail.hideMaps));
-    setEditHousingType(detail.housingType);
-    setEditStatus(detail.status);
-    setEditDescription(detail.description ?? "");
-    setEditPaymentMethods(
-      Array.from(new Set(detail.payments.map((p) => p.method)))
-    );
-    setEditPaymentNotes(
-      detail.payments.find((p) => p.notes)?.notes ?? ""
-    );
-    setEditSiteplan(
-      detail.siteplanUrl
-        ? {
-            cloudinaryPublicId: "existing-siteplan",
-            url: detail.siteplanUrl,
-            previewUrl: detail.siteplanThumbnailUrl ?? detail.siteplanUrl,
-          }
-        : null
-    );
-    setEditRemoveSiteplan(false);
-    setSiteplanUploadMsg(null);
-    setEditError(null);
-    setEditOpen(true);
-
-    if (developers.length === 0) {
-      void loadDevelopers();
-    }
-  }
-
-  function toggleEditPaymentMethod(method: PaymentMethodKey) {
-    setEditPaymentMethods((prev) =>
-      prev.includes(method)
-        ? prev.filter((item) => item !== method)
-        : [...prev, method]
-    );
-  }
-
-  async function runEditSiteplanUpload(file: File) {
-    if (!isOnline) {
-      setEditError(OFFLINE_MUTATION_MESSAGE);
-      return;
-    }
-
-    const prevPublicId = editSiteplan?.cloudinaryPublicId;
-    const prevPreviewUrl = editSiteplan?.previewUrl;
-    setEditError(null);
-    setUploadingSiteplan(true);
-    setSiteplanUploadMsg("Mengompres gambar siteplan (HD hingga 2560 px)...");
-    const previewUrl = URL.createObjectURL(file);
-    if (prevPreviewUrl?.startsWith("blob:") && prevPreviewUrl !== previewUrl) {
-      URL.revokeObjectURL(prevPreviewUrl);
-    }
-    setEditSiteplan({
-      cloudinaryPublicId: `draft-sp-${Date.now()}`,
-      url: previewUrl,
-      previewUrl,
-    });
-    setEditRemoveSiteplan(false);
-
-    try {
-      const uploaded = await compressAndUploadPhoto({
-        file,
-        folder: "data-properti/siteplans",
-        assetCategory: "siteplan",
-        createPreviewUrl: true,
-        onProgress: (info) => setSiteplanUploadMsg(info.message),
-      });
-      if (uploaded.previewBlobUrl && uploaded.previewBlobUrl !== previewUrl) {
-        URL.revokeObjectURL(previewUrl);
-      }
-      editDraftUploads.replace(prevPublicId, uploaded.cloudinaryPublicId);
-      setEditSiteplan({
-        cloudinaryPublicId: uploaded.cloudinaryPublicId,
-        url: uploaded.url,
-        previewUrl: uploaded.previewBlobUrl ?? previewUrl,
-        isWatermarked: Boolean(uploaded.watermarked),
-      });
-      setSiteplanUploadMsg(
-        uploaded.watermarked
-          ? `Siteplan berwatermark resolusi asli (${uploaded.compressedSizeKb} KB) siap disimpan.`
-          : `Siteplan resolusi asli (${uploaded.compressedSizeKb} KB) siap disimpan.`
-      );
-    } catch (err) {
-      URL.revokeObjectURL(previewUrl);
-      setEditSiteplan(null);
-      setSiteplanUploadMsg(null);
-      setEditError(
-        err instanceof Error
-          ? err.message
-          : "Gagal mengunggah gambar siteplan."
-      );
-    } finally {
-      setUploadingSiteplan(false);
-    }
-  }
-
-  async function handleEditSiteplanSelect(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-    await watermarkReminder.guardPhotoUpload(() => runEditSiteplanUpload(file));
-  }
-
-  async function handleSaveEdit(event: FormEvent) {
-    event.preventDefault();
-    if (!detail) return;
-    setEditError(null);
-
-    if (uploadingSiteplan) {
-      setEditError("Tunggu sebentar, unggahan siteplan masih berlangsung.");
-      return;
-    }
-
-    if (!isOnline) {
-      setEditError(OFFLINE_MUTATION_MESSAGE);
-      return;
-    }
-
-    const uploadedSiteplan =
-      editSiteplan &&
-      editSiteplan.cloudinaryPublicId !== "existing-siteplan" &&
-      !editSiteplan.cloudinaryPublicId.startsWith("draft-")
-        ? {
-            cloudinaryPublicId: editSiteplan.cloudinaryPublicId,
-            url: editSiteplan.url,
-            isWatermarked: Boolean(editSiteplan.isWatermarked),
-          }
-        : undefined;
-
-    const parsed = updateProjectSchema.safeParse({
-      name: editName,
-      developerId: editDeveloperId || null,
-      area: editArea,
-      address: editAddress,
-      mapsUrl: editMapsUrl,
-      hideMaps: editHideMaps,
-      housingType: editHousingType,
-      status: editStatus,
-      description: editDescription,
-      paymentMethods: editPaymentMethods,
-      paymentNotes: editPaymentNotes.trim() || null,
-      siteplan: uploadedSiteplan,
-      removeSiteplan: editRemoveSiteplan || undefined,
-    });
-    if (!parsed.success) {
-      setEditError(
-        parsed.error.issues[0]?.message ?? "Periksa kembali data perumahan."
-      );
-      return;
-    }
-
-    setSaving(true);
-    try {
-      const res = await fetch(`/api/projects/${detail.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(parsed.data),
-      });
-      const data = (await res.json()) as { error?: string };
-      if (!res.ok) {
-        setEditError(data.error ?? "Gagal menyimpan pembaruan perumahan.");
-        return;
-      }
-
-      editDraftUploads.commit();
-      emitRealtimeDataUpdate();
-      setEditOpen(false);
-      setStatusMsg("Perubahan data perumahan tersimpan.");
-      await loadDetail();
-    } catch {
-      setEditError(
-        "Koneksi terputus saat menyimpan. Input Anda tetap terjaga, silakan coba lagi."
-      );
-    } finally {
-      setSaving(false);
-    }
-  }
-
   async function handleConfirmDeleteProject() {
     if (!detail) return;
     setDeleteError(null);
@@ -683,7 +415,7 @@ export default function DetailPerumahanPage() {
       });
       const data = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok) {
-        setDeleteError(data.error ?? "Gagal menghapus perumahan.");
+        setDeleteError(data.error ?? "Gagal menghapus properti.");
         return;
       }
 
@@ -692,7 +424,7 @@ export default function DetailPerumahanPage() {
       router.replace("/");
     } catch {
       setDeleteError(
-        "Koneksi terputus saat menghapus perumahan. Periksa sinyal lalu coba lagi."
+        "Koneksi terputus saat menghapus properti. Periksa sinyal lalu coba lagi."
       );
     } finally {
       setDeleting(false);
@@ -844,7 +576,7 @@ export default function DetailPerumahanPage() {
 
       await navigator.share({
         files: shareFiles,
-        title: detailName ? `Gambar ${detailName}` : "Gambar Perumahan",
+        title: detailName ? `Gambar ${detailName}` : "Gambar Properti",
       });
       setSavedDownloadFileIds(new Set(readyDownloadFiles.map((f) => f.id)));
       setDownloadModalFeedback(
@@ -900,7 +632,7 @@ export default function DetailPerumahanPage() {
           error?: string;
         } | null;
         setErrorMsg(
-          errData?.error ?? "Gagal memuat daftar gambar perumahan."
+          errData?.error ?? "Gagal memuat daftar gambar properti."
         );
         return;
       }
@@ -919,7 +651,7 @@ export default function DetailPerumahanPage() {
       const items = manifest.items ?? [];
       if (items.length === 0) {
         setErrorMsg(
-          "Belum ada gambar perumahan, unit, siteplan, atau denah untuk diunduh."
+          "Belum ada gambar properti, unit, siteplan, atau denah untuk diunduh."
         );
         return;
       }
@@ -1121,9 +853,11 @@ export default function DetailPerumahanPage() {
           projectHideMaps: Boolean(detail.hideMaps),
           shareHideMaps,
         }),
+        propertyType: normalizePropertyType(detail.propertyType),
         housingType: detail.housingType,
         status: detail.status,
         description: detail.description,
+        paymentNotes: detail.paymentNotes ?? null,
         coverUrl: detail.coverUrl ?? photos[0]?.fullUrl ?? null,
         coverFullUrl:
           detail.coverFullUrl ?? detail.coverUrl ?? photos[0]?.fullUrl ?? null,
@@ -1140,6 +874,7 @@ export default function DetailPerumahanPage() {
           unitsAvailable: u.unitsAvailable,
           unitsBooked: u.unitsBooked ?? 0,
           price: u.price,
+          rentPeriod: u.rentPeriod ?? null,
           landArea: u.landArea ?? null,
           buildingArea: u.buildingArea ?? null,
           bedrooms: u.bedrooms ?? null,
@@ -1182,16 +917,16 @@ export default function DetailPerumahanPage() {
 
   return (
     <AppShell
-      title={detail?.name ?? "Detail Perumahan"}
+      title={detail?.name ?? "Detail Properti"}
       subtitle={
         detail
           ? detail.developerName
             ? `${detail.area} · ${detail.developerName}`
             : detail.area
-          : "Memuat informasi perumahan"
+          : "Memuat informasi properti"
       }
       backHref="/"
-      backLabel="Kembali ke Katalog Perumahan"
+      backLabel="Kembali ke Katalog Properti"
       hasMobileFab
       actions={
         detail ? (
@@ -1217,7 +952,7 @@ export default function DetailPerumahanPage() {
             </button>
             <button
               type="button"
-              onClick={openEditModal}
+              onClick={() => setEditOpen(true)}
               className="vk-btn vk-btn--accent w-full justify-center !text-[13px] whitespace-nowrap lg:w-auto"
             >
               <span>Ubah Data</span>
@@ -1235,7 +970,7 @@ export default function DetailPerumahanPage() {
         >
           <h2 className="bento-tile-title">Memuat Detail Terbaru</h2>
           <p className="bento-muted">
-            Mengambil data perumahan dan daftar unit terbaru dari server...
+            Mengambil data properti dan daftar unit terbaru dari server...
           </p>
         </ScrollReveal>
       ) : null}
@@ -1351,10 +1086,10 @@ export default function DetailPerumahanPage() {
                     ? "order-7 col-span-3"
                     : "order-6 col-span-6"
                 } sm:order-none vk-btn min-w-0 max-w-full overflow-hidden !gap-1 sm:!gap-1.5 !min-h-[30px] !px-1.5 sm:!px-2.5 !text-[11.5px] sm:!text-[12px] whitespace-nowrap justify-center`}
-                aria-label="Unduh semua gambar perumahan"
+                aria-label="Unduh semua gambar properti"
                 title={
                   hasDownloadableImages
-                    ? "Unduh langsung semua file gambar perumahan, unit, siteplan, dan denah tanpa duplikat"
+                    ? "Unduh langsung semua file gambar properti, unit, siteplan, dan denah tanpa duplikat"
                     : "Belum ada gambar untuk diunduh"
                 }
               >
@@ -1459,6 +1194,7 @@ export default function DetailPerumahanPage() {
                   onOpenPhoto={openLightboxByUrl}
                   projectId={detail.id}
                   projectName={detail.name}
+                  propertyType={normalizePropertyType(detail.propertyType)}
                   units={units}
                   onUnitsChanged={(nextUnits, meta) => {
                     setDetail((prev) =>
@@ -1478,342 +1214,24 @@ export default function DetailPerumahanPage() {
         </div>
       ) : null}
 
-      <AccessibleModal
+      <EditPropertyModal
         open={editOpen}
-        onClose={() => {
-          if (saving || uploadingSiteplan) return;
-          void editDraftUploads.discardAll();
-          setEditOpen(false);
+        projectId={detail?.id ?? null}
+        initialData={detail}
+        onClose={() => setEditOpen(false)}
+        onSaved={async () => {
+          setStatusMsg("Perubahan data properti tersimpan.");
+          await loadDetail();
         }}
-        title="Ubah Data Perumahan"
-        maxWidth="540px"
-        closeOnBackdropClick={false}
-        footer={
-          <>
-            <button
-              type="button"
-              disabled={saving || uploadingSiteplan}
-              onClick={() => {
-                void editDraftUploads.discardAll();
-                setEditOpen(false);
-              }}
-              className="vk-btn vk-btn--lg"
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              form="edit-project-form"
-              disabled={saving || uploadingSiteplan}
-              className="vk-btn vk-btn--primary vk-btn--lg"
-            >
-              {saving ? "Menyimpan..." : "Simpan Perubahan"}
-            </button>
-          </>
-        }
-      >
-        <form
-          id="edit-project-form"
-          onSubmit={handleSaveEdit}
-          className="vk-form-grid"
-          noValidate
-        >
-          <div className="bento-field">
-            <label className="bento-label" htmlFor="edit-proj-name">
-              Nama Perumahan
-            </label>
-            <input
-              id="edit-proj-name"
-              className="bento-input"
-              value={editName}
-              onChange={(e) => setEditName(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="bento-field">
-            <label className="bento-label" htmlFor="edit-proj-dev">
-              Developer (Opsional)
-            </label>
-            <select
-              id="edit-proj-dev"
-              className="bento-select"
-              value={editDeveloperId}
-              onChange={(e) => setEditDeveloperId(e.target.value)}
-            >
-              <option value="">Tanpa developer (opsional)</option>
-              {developers.length === 0 &&
-              detail?.developerId &&
-              detail.developerName ? (
-                <option value={detail.developerId}>
-                  {detail.developerName}
-                </option>
-              ) : null}
-              {developers.map((dev) => (
-                <option key={dev.id} value={dev.id}>
-                  {dev.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="bento-field">
-            <label className="bento-label" htmlFor="edit-proj-area">
-              Daerah / Kecamatan
-            </label>
-            <input
-              id="edit-proj-area"
-              className="bento-input"
-              value={editArea}
-              onChange={(e) => setEditArea(e.target.value)}
-              required
-            />
-          </div>
-          <div className="bento-field">
-            <label className="bento-label" htmlFor="edit-proj-address">
-              Alamat Lengkap
-            </label>
-            <input
-              id="edit-proj-address"
-              className="bento-input"
-              value={editAddress}
-              onChange={(e) => setEditAddress(e.target.value)}
-            />
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="bento-field min-w-0 order-2 sm:order-1">
-              <span className="bento-label">Jenis Perumahan</span>
-              <div
-                className="grid grid-cols-2 gap-2"
-                role="group"
-                aria-label="Pilih jenis perumahan (bisa pilih salah satu atau keduanya)"
-              >
-                <button
-                  type="button"
-                  onClick={() =>
-                    setEditHousingType((prev) =>
-                      toggleHousingTypeSelection(prev, "komersil")
-                    )
-                  }
-                  className={`vk-btn ${
-                    hasHousingType(editHousingType, "komersil")
-                      ? "vk-btn--accent"
-                      : ""
-                  }`}
-                  aria-pressed={hasHousingType(editHousingType, "komersil")}
-                >
-                  Komersil
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setEditHousingType((prev) =>
-                      toggleHousingTypeSelection(prev, "subsidi")
-                    )
-                  }
-                  className={`vk-btn ${
-                    hasHousingType(editHousingType, "subsidi")
-                      ? "vk-btn--primary"
-                      : ""
-                  }`}
-                  aria-pressed={hasHousingType(editHousingType, "subsidi")}
-                >
-                  Subsidi
-                </button>
-              </div>
-              <span className="bento-hint">
-                Bisa pilih salah satu atau keduanya.
-              </span>
-            </div>
-            <div className="bento-field order-1 sm:order-2">
-              <label className="bento-label" htmlFor="edit-proj-status">
-                Status
-              </label>
-              <select
-                id="edit-proj-status"
-                className="bento-select"
-                value={editStatus}
-                onChange={(e) =>
-                  setEditStatus(e.target.value as "active" | "sold_out")
-                }
-              >
-                <option value="active">Aktif Dijual</option>
-                <option value="sold_out">Habis Terjual</option>
-              </select>
-            </div>
-          </div>
-          <div className="bento-field">
-            <label className="bento-label" htmlFor="edit-proj-maps">
-              Tautan Google Maps (Opsional)
-            </label>
-            <input
-              id="edit-proj-maps"
-              className="bento-input"
-              type="url"
-              placeholder="https://maps.app.goo.gl/..."
-              value={editMapsUrl}
-              onChange={(e) => setEditMapsUrl(e.target.value)}
-            />
-            <span className="bento-hint">
-              Harus berupa tautan resmi Google Maps (maps.app.goo.gl atau
-              google.com/maps).
-            </span>
-            <label
-              className="mt-2 flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#E6E1D8] bg-[#FAF8F5] px-3 py-2.5 dark:border-[#2D2924] dark:bg-[#1A1815]"
-              htmlFor="edit-proj-hide-maps"
-            >
-              <input
-                id="edit-proj-hide-maps"
-                type="checkbox"
-                checked={editHideMaps}
-                onChange={(e) => setEditHideMaps(e.target.checked)}
-                className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-[#0F5132]"
-              />
-              <span className="flex flex-col gap-0.5 text-[12.5px] leading-snug">
-                <span className="font-semibold text-[#171412] dark:text-[#F5F2EC]">
-                  Sembunyikan Google Maps dari klien
-                </span>
-                <span className="text-[#575049] dark:text-[#B5AEA3]">
-                  Tautan tetap tersimpan, namun saat diklik di halaman publik akan
-                  memunculkan pop-up kontak sales dan Agent AI tidak membagikan
-                  link maps.
-                </span>
-              </span>
-            </label>
-          </div>
-
-          <div className="bento-field">
-            <span className="bento-label">
-              Keterangan Metode Pembayaran (Opsional)
-            </span>
-            <div
-              className="bento-chips justify-end sm:justify-start"
-              role="group"
-              aria-label="Keterangan metode pembayaran perumahan"
-            >
-              {PAYMENT_METHOD_CHOICES.map((opt) => {
-                const active = editPaymentMethods.includes(opt.id);
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    className="bento-chip"
-                    aria-pressed={active}
-                    onClick={() => toggleEditPaymentMethod(opt.id)}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-            <input
-              id="edit-proj-pay-notes"
-              className="bento-input"
-              type="text"
-              placeholder="Catatan singkat, misal: KPR BTN, Cash Keras, Tempo 6 bln"
-              value={editPaymentNotes}
-              onChange={(e) => setEditPaymentNotes(e.target.value)}
-            />
-          </div>
-
-          <div className="bento-field">
-            <label className="bento-label" htmlFor="edit-proj-desc">
-              Deskripsi Singkat (Opsional)
-            </label>
-            <textarea
-              id="edit-proj-desc"
-              className="bento-textarea whitespace-pre-wrap"
-              value={editDescription}
-              onChange={(e) => setEditDescription(e.target.value)}
-            />
-          </div>
-
-          <div className="bento-field">
-            <span className="bento-label">
-              Gambar Siteplan Kawasan (Opsional)
-            </span>
-            {editSiteplan ? (
-              <div className="overflow-hidden rounded-xl border border-black/10 bg-black/[0.03] max-h-[170px]">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={editSiteplan.previewUrl ?? editSiteplan.url}
-                  alt="Pratinjau siteplan perumahan"
-                  className="w-full max-h-[170px] object-contain"
-                />
-              </div>
-            ) : null}
-            <div className="flex flex-wrap gap-2">
-              <label className="vk-btn" aria-disabled={uploadingSiteplan}>
-                <MapIcon aria-hidden="true" />
-                <span>
-                  {uploadingSiteplan
-                    ? "Mengunggah..."
-                    : editSiteplan
-                      ? "Ganti Siteplan"
-                      : "Unggah Siteplan"}
-                </span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  disabled={uploadingSiteplan}
-                  onChange={handleEditSiteplanSelect}
-                  className="sr-only"
-                />
-              </label>
-              {editSiteplan ? (
-                <button
-                  type="button"
-                  disabled={uploadingSiteplan}
-                  onClick={() => {
-                    if (
-                      editSiteplan?.cloudinaryPublicId &&
-                      isDiscardableDraftPublicId(editSiteplan.cloudinaryPublicId)
-                    ) {
-                      void editDraftUploads.discard(
-                        editSiteplan.cloudinaryPublicId
-                      );
-                    }
-                    setEditSiteplan(null);
-                    if (detail?.siteplanUrl) {
-                      setEditRemoveSiteplan(true);
-                      setSiteplanUploadMsg(
-                        "Siteplan akan dihapus saat disimpan."
-                      );
-                    } else {
-                      setEditRemoveSiteplan(false);
-                      setSiteplanUploadMsg(null);
-                    }
-                  }}
-                  className="vk-btn vk-btn--ghost"
-                  style={{ color: "var(--vk-color-danger-text)" }}
-                >
-                  <Trash2 aria-hidden="true" />
-                  <span>Hapus Siteplan</span>
-                </button>
-              ) : null}
-            </div>
-            {siteplanUploadMsg ? (
-              <p className="bento-hint" role="status">
-                {siteplanUploadMsg}
-              </p>
-            ) : null}
-          </div>
-
-          {editError ? (
-            <p className="bento-err" role="alert">
-              {editError}
-            </p>
-          ) : null}
-        </form>
-      </AccessibleModal>
+      />
 
       <AccessibleModal
         open={deleteOpen}
         onClose={() => !deleting && setDeleteOpen(false)}
-        title="Hapus Perumahan Ini?"
+        title="Hapus Properti Ini?"
       >
         <p className="bento-muted">
-          Perumahan <strong>{detail?.name ?? ""}</strong> beserta{" "}
+          Properti <strong>{detail?.name ?? ""}</strong> beserta{" "}
           <strong>{units.length} kelompok unit</strong> dan{" "}
           <strong>{detail?.photos.length ?? 0} foto</strong> terkait akan
           dihapus permanen dari katalog dan Cloudinary.
@@ -1850,18 +1268,18 @@ export default function DetailPerumahanPage() {
           void loadShareDraft();
         }}
         projectId={projectId}
-        projectName={detail?.name ?? "Perumahan"}
+        projectName={detail?.name ?? "Properti"}
         hasMapsUrl={Boolean(detail?.mapsUrl?.trim())}
         onOpenEditProject={() => {
           setShareOpen(false);
-          openEditModal();
+          setEditOpen(true);
         }}
       />
 
       <ProjectImageDownloadModal
         open={downloadModalOpen}
         onClose={() => setDownloadModalOpen(false)}
-        projectName={detail?.name ?? "Perumahan"}
+        projectName={detail?.name ?? "Properti"}
         files={readyDownloadFiles}
         savedFileIds={savedDownloadFileIds}
         skippedDuplicates={downloadSummaryMeta.skippedDuplicates}
@@ -1887,7 +1305,7 @@ export default function DetailPerumahanPage() {
         open={siteplanPreviewOpen}
         onClose={() => setSiteplanPreviewOpen(false)}
         siteplanUrl={detail?.siteplanUrl ?? null}
-        projectName={detail?.name ?? "Perumahan"}
+        projectName={detail?.name ?? "Properti"}
       />
 
       <AccessibleModal
@@ -1903,7 +1321,7 @@ export default function DetailPerumahanPage() {
       >
         <RetroactiveWatermarkPanel
           projectId={projectId}
-          projectName={detail?.name ?? "Perumahan"}
+          projectName={detail?.name ?? "Properti"}
           onProcessingChange={setRetroWatermarkProcessing}
           onCompleted={() => {
             void loadDetail({ silent: true });
@@ -1919,7 +1337,7 @@ export default function DetailPerumahanPage() {
           null
         }
         activeIndex={lightboxIndex}
-        projectName={detail?.name ?? "Perumahan"}
+        projectName={detail?.name ?? "Properti"}
         onChangeIndex={setLightboxIndex}
         onClose={() => setLightboxIndex(null)}
       />
@@ -1930,7 +1348,7 @@ export default function DetailPerumahanPage() {
           setLayoutPickerOpen(false);
           setShareError(null);
         }}
-        projectName={detail?.name ?? "Perumahan"}
+        projectName={detail?.name ?? "Properti"}
         projectArea={detail?.area}
         accountName={currentUserName}
         hasSavedForProject={Boolean(shareId)}
@@ -1958,7 +1376,7 @@ export default function DetailPerumahanPage() {
         <div
           className="vk-mobile-quickbar no-print"
           role="region"
-          aria-label="Aksi cepat perumahan"
+          aria-label="Aksi cepat properti"
         >
           <button
             type="button"
@@ -1977,7 +1395,6 @@ export default function DetailPerumahanPage() {
         </div>
       ) : null}
 
-      <WatermarkReminderModal {...watermarkReminder.modalProps} />
     </AppShell>
   );
 }

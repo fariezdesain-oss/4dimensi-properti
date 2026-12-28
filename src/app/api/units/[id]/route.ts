@@ -18,6 +18,7 @@ import {
   createAndPushNotifications,
 } from "@/lib/notifications";
 import { serializeUnitListing, syncProjectStatus } from "@/lib/project-status";
+import { sanitizeUnitFieldsForPropertyType } from "@/lib/property-type";
 import { requireApiSession } from "@/lib/session";
 import type { UnitMediaItem } from "@/lib/unit-assets";
 import { unitListingSchema } from "@/lib/validators";
@@ -87,6 +88,8 @@ export async function PATCH(
           : existing.price !== null
             ? Number(existing.price)
             : null,
+      rentPeriod:
+        "rentPeriod" in patch ? patch.rentPeriod : existing.rentPeriod,
       landArea:
         "landArea" in patch ? patch.landArea : existing.landArea,
       buildingArea:
@@ -218,6 +221,27 @@ export async function PATCH(
       validatedAssets = { nextPhotoIds, nextFloorPlanIds, assetMap };
     }
 
+    const [project] = await tx
+      .select({
+        name: projects.name,
+        propertyType: projects.propertyType,
+      })
+      .from(projects)
+      .where(eq(projects.id, existing.projectId))
+      .limit(1);
+
+    const sanitized = sanitizeUnitFieldsForPropertyType(
+      project?.propertyType ?? "perumahan",
+      {
+        buildingStatus: data.buildingStatus,
+        landArea: data.landArea ?? null,
+        buildingArea: data.buildingArea ?? null,
+        bedrooms: data.bedrooms ?? null,
+        bathrooms: data.bathrooms ?? null,
+        rentPeriod: data.rentPeriod ?? null,
+      }
+    );
+
     const updateSet: Partial<typeof unitListings.$inferInsert> = {
       updatedBy: session.user.id,
       updatedAt: new Date(),
@@ -226,7 +250,7 @@ export async function PATCH(
     if ("unitCode" in patch) updateSet.unitCode = data.unitCode ?? null;
     if ("typeName" in patch) updateSet.typeName = data.typeName;
     if ("buildingStatus" in patch) {
-      updateSet.buildingStatus = data.buildingStatus;
+      updateSet.buildingStatus = sanitized.buildingStatus;
     }
     if ("unitsTotal" in patch) updateSet.unitsTotal = data.unitsTotal;
     if ("unitsAvailable" in patch) {
@@ -238,12 +262,15 @@ export async function PATCH(
           ? String(data.price)
           : null;
     }
-    if ("landArea" in patch) updateSet.landArea = data.landArea ?? null;
-    if ("buildingArea" in patch) {
-      updateSet.buildingArea = data.buildingArea ?? null;
+    if ("rentPeriod" in patch) {
+      updateSet.rentPeriod = sanitized.rentPeriod;
     }
-    if ("bedrooms" in patch) updateSet.bedrooms = data.bedrooms ?? null;
-    if ("bathrooms" in patch) updateSet.bathrooms = data.bathrooms ?? null;
+    if ("landArea" in patch) updateSet.landArea = sanitized.landArea;
+    if ("buildingArea" in patch) {
+      updateSet.buildingArea = sanitized.buildingArea;
+    }
+    if ("bedrooms" in patch) updateSet.bedrooms = sanitized.bedrooms;
+    if ("bathrooms" in patch) updateSet.bathrooms = sanitized.bathrooms;
     if ("notes" in patch) updateSet.notes = data.notes ?? null;
 
     const [updated] = await tx
@@ -377,12 +404,6 @@ export async function PATCH(
       session.user.id
     );
 
-    const [project] = await tx
-      .select({ name: projects.name })
-      .from(projects)
-      .where(eq(projects.id, updated.projectId))
-      .limit(1);
-
     const unitLabel = updated.blockName
       ? `${updated.blockName} · ${updated.unitCode ? `${updated.unitCode} · ` : ""}Tipe ${updated.typeName}`
       : `${updated.unitCode ? `${updated.unitCode} · ` : ""}Tipe ${updated.typeName}`;
@@ -393,7 +414,7 @@ export async function PATCH(
         entityId: updated.id,
         action: "update",
         actorId: session.user.id,
-        summary: `Memperbarui unit ${unitLabel} pada ${project?.name ?? "perumahan"} (stok ${updated.unitsAvailable}/${updated.unitsTotal})`,
+        summary: `Memperbarui unit ${unitLabel} pada ${project?.name ?? "properti"} (stok ${updated.unitsAvailable}/${updated.unitsTotal})`,
       },
       tx
     );
@@ -408,7 +429,7 @@ export async function PATCH(
         floorPlans,
       },
       projectId: updated.projectId,
-      projectName: project?.name ?? "Perumahan",
+      projectName: project?.name ?? "Properti",
       unitLabel,
       stockDecreased: updated.unitsAvailable < existing.unitsAvailable,
       projectStatus: sync.status,

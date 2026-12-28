@@ -10,15 +10,93 @@ import {
   registerSchema,
   unitListingSchema,
   updateProjectSchema,
+  wizardSubmitSchema,
 } from "./validators";
 
 describe("validators (Bahasa Indonesia)", () => {
-  it("tidak menyertakan default status active saat updateProjectSchema mem-parsing payload parsial", () => {
+  it("tidak menyertakan default status atau propertyType saat updateProjectSchema mem-parsing payload parsial", () => {
     const parsed = updateProjectSchema.safeParse({ name: "Griya Asri Baru" });
     expect(parsed.success).toBe(true);
     if (parsed.success) {
       expect(parsed.data.status).toBeUndefined();
+      expect(parsed.data.propertyType).toBeUndefined();
+      expect(parsed.data.housingType).toBeUndefined();
     }
+  });
+
+  it("menerima payload kavling dan kontrakan tanpa housingType dan buildingStatus", () => {
+    const kavlingProject = projectSchema.safeParse({
+      name: "Kavling Bukit Indah",
+      area: "Sleman",
+      propertyType: "kavling",
+    });
+    expect(kavlingProject.success).toBe(true);
+    if (kavlingProject.success) {
+      expect(kavlingProject.data.propertyType).toBe("kavling");
+      expect(kavlingProject.data.housingType).toBe("komersil");
+    }
+
+    const kavlingUnit = batchUnitItemSchema.safeParse({
+      typeName: "Kavling 100 m²",
+      landArea: 100,
+    });
+    expect(kavlingUnit.success).toBe(true);
+    if (kavlingUnit.success) {
+      expect(kavlingUnit.data.buildingStatus).toBeUndefined();
+    }
+
+    const kontrakanUnit = unitListingSchema.safeParse({
+      typeName: "Pintu 2 KT",
+      unitsTotal: 1,
+      unitsAvailable: 1,
+      price: 1200000,
+      rentPeriod: "monthly",
+      bedrooms: 2,
+      bathrooms: 1,
+    });
+    expect(kontrakanUnit.success).toBe(true);
+    if (kontrakanUnit.success) {
+      expect(kontrakanUnit.data.rentPeriod).toBe("monthly");
+    }
+
+    const kontrakanWizard = wizardSubmitSchema.safeParse({
+      project: {
+        name: "Kontrakan Mawar",
+        area: "Sleman",
+        propertyType: "kontrakan",
+      },
+      units: [
+        {
+          typeName: "Pintu 2 KT",
+          unitsTotal: 2,
+          unitsAvailable: 2,
+          price: 1200000,
+          rentPeriod: "monthly",
+          bedrooms: 2,
+          bathrooms: 1,
+        },
+      ],
+      payments: [],
+    });
+    expect(kontrakanWizard.success).toBe(true);
+
+    const perumahanEmptyPayments = wizardSubmitSchema.safeParse({
+      project: {
+        name: "Perumahan Melati",
+        area: "Magelang",
+        propertyType: "perumahan",
+      },
+      units: [
+        {
+          typeName: "36/72",
+          unitsTotal: 2,
+          unitsAvailable: 2,
+          price: 300000000,
+        },
+      ],
+      payments: [],
+    });
+    expect(perumahanEmptyPayments.success).toBe(false);
   });
 
   it("menolak konfirmasi password yang tidak cocok", () => {

@@ -16,12 +16,18 @@ import {
   type HeroFocus,
 } from "@/lib/brochure/schema";
 import {
-  formatBuildingStatus,
   formatHousingType,
   formatPaymentMethod,
   formatPriceOverrideOutput,
-  formatRupiah,
 } from "@/lib/format";
+import {
+  formatPropertyType,
+  formatUnitPrice,
+  getSoldVerb,
+  getUnitConditionBadgeLabel,
+  normalizePropertyType,
+  supportsHousingType,
+} from "@/lib/property-type";
 import type { PublicBrochureProject } from "@/lib/public-brochure";
 import { sanitizeExternalHttpUrl } from "@/lib/url-safety";
 
@@ -174,29 +180,44 @@ export function resolveBrochureData(
       .filter((p): p is number => typeof p === "number" && p > 0)
       .sort((a, b) => a - b)[0] ?? null;
 
+  const propType = normalizePropertyType(project.propertyType);
+  const categoryLabel = supportsHousingType(propType)
+    ? formatHousingType(project.housingType)
+    : formatPropertyType(propType);
+  const startingUnit =
+    visibleUnits
+      .filter((u) => typeof u.price === "number" && u.price > 0)
+      .sort((a, b) => (a.price ?? 0) - (b.price ?? 0))[0] ?? null;
+
   const displayTitle = config.titleOverride || project.name;
   const brandName =
     config.brand.brandName ||
     (config.visibility.showDeveloper && project.developerName
       ? project.developerName
       : "4Dimensi Properti");
-  const brandTagline =
-    config.brand.brandTagline || formatHousingType(project.housingType);
+  const brandTagline = config.brand.brandTagline || categoryLabel;
 
   const displayDescription =
     config.descriptionOverride !== null
       ? config.descriptionOverride
       : (project.description ??
-        `Hunian ${formatHousingType(project.housingType).toLowerCase()} di kawasan ${project.area} dengan akses mudah dan lingkungan nyaman.`);
+        (propType === "kavling"
+          ? `Tanah kavling pilihan di kawasan ${project.area} dengan akses mudah dan prospek investasi menarik.`
+          : propType === "kontrakan"
+            ? `Kontrakan nyaman di kawasan ${project.area} dengan akses mudah dan lingkungan tenang.`
+            : `Hunian ${categoryLabel.toLowerCase()} di kawasan ${project.area} dengan akses mudah dan lingkungan nyaman.`));
 
   const defaultFeatures =
     visibleUnits.length > 0
       ? visibleUnits.slice(0, 6).map((u) => {
           const prefix = u.blockName ? `${u.blockName} ` : "";
-          return `${prefix}Tipe ${u.typeName} (${formatBuildingStatus(u.buildingStatus)})`;
+          const cond = getUnitConditionBadgeLabel(propType, u.buildingStatus);
+          return propType === "kavling" && u.landArea
+            ? `${prefix}${u.typeName} (LT ${u.landArea} m²)`
+            : `${prefix}Tipe ${u.typeName} (${cond})`;
         })
       : [
-          `Kategori ${formatHousingType(project.housingType)}`,
+          `Kategori ${categoryLabel}`,
           `Lokasi ${project.area}`,
           "Legalitas Jelas & Aman",
           "Lingkungan Nyaman & Asri",
@@ -237,18 +258,23 @@ export function resolveBrochureData(
     displayTitle,
     brandName,
     brandTagline,
-    tagline: config.tagline || formatHousingType(project.housingType),
+    tagline: config.tagline || categoryLabel,
     subheadline:
       config.subheadline ||
       `${project.area}${config.visibility.showDeveloper && project.developerName ? ` · ${project.developerName}` : ""}`,
     promoBadge: config.promoBadge || "HARGA TERBAIK",
-    pillTag: config.pillTag || formatHousingType(project.housingType),
+    pillTag: config.pillTag || categoryLabel,
     priceLabel: config.priceLabel || "Harga Mulai",
     priceText: config.visibility.showPrice
       ? config.priceOverride
         ? formatPriceOverrideOutput(config.priceOverride)
         : startingPrice !== null
-          ? formatRupiah(startingPrice)
+          ? formatUnitPrice(
+              startingPrice,
+              propType,
+              startingUnit?.rentPeriod,
+              true
+            )
           : "Hubungi Sales"
       : "Hubungi Sales",
     ctaLabel: config.ctaLabel || "HUBUNGI KAMI",
@@ -737,7 +763,10 @@ export function OptionalUnitTableSection({
                     className="px-3 py-2 text-[11.5px]"
                     style={{ color: palette.muted }}
                   >
-                    {formatBuildingStatus(unit.buildingStatus)}
+                    {getUnitConditionBadgeLabel(
+                      project.propertyType ?? "perumahan",
+                      unit.buildingStatus
+                    )}
                   </td>
                   {config.visibility.showStock ? (
                     <td
@@ -746,7 +775,7 @@ export function OptionalUnitTableSection({
                     >
                       {unit.unitsAvailable > 0
                         ? `${unit.unitsAvailable} unit`
-                        : "Terjual"}
+                        : getSoldVerb(project.propertyType ?? "perumahan")}
                     </td>
                   ) : null}
                   {config.visibility.showPrice ? (
@@ -754,7 +783,12 @@ export function OptionalUnitTableSection({
                       className="px-3 py-2 text-right font-mono text-xs font-bold tabular-nums"
                       style={{ color: palette.text }}
                     >
-                      {formatRupiah(unit.price)}
+                      {formatUnitPrice(
+                        unit.price,
+                        project.propertyType ?? "perumahan",
+                        unit.rentPeriod,
+                        true
+                      )}
                     </td>
                   ) : null}
                 </tr>

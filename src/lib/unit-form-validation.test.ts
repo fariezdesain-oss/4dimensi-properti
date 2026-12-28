@@ -21,7 +21,7 @@ describe("unit-form-validation", () => {
           bathrooms: "",
         })
       ).toEqual({
-        projectId: "Perumahan harus dipilih.",
+        projectId: "Properti harus dipilih.",
         typeName: "Tipe unit harus diisi.",
         unitsTotal: "Jumlah total unit harus diisi.",
         unitsAvailable: "Stok tersedia harus diisi.",
@@ -112,7 +112,7 @@ describe("unit-form-validation", () => {
           ],
         })
       ).toEqual({
-        projectError: "Perumahan harus dipilih.",
+        projectError: "Properti harus dipilih.",
         rowFieldErrors: {
           0: {
             typeName: "Tipe unit harus diisi.",
@@ -144,6 +144,87 @@ describe("unit-form-validation", () => {
         projectError: null,
         rowFieldErrors: {},
         hasErrors: false,
+      });
+    });
+
+    it("enforces category-specific spec rules for kavling and kontrakan", () => {
+      expect(
+        validateUnitModalForm({
+          needsProjectPicker: false,
+          isSingleUnitEdit: true,
+          projectId: "proj-k",
+          propertyType: "kavling",
+          typeName: "Kavling 100 m²",
+          unitsTotal: "",
+          unitsAvailable: "",
+          buildingArea: "",
+          landArea: "100",
+          bedrooms: "",
+          bathrooms: "",
+        })
+      ).toEqual({});
+
+      expect(
+        validateUnitModalForm({
+          needsProjectPicker: false,
+          isSingleUnitEdit: true,
+          projectId: "proj-k",
+          propertyType: "kavling",
+          typeName: "Kavling 100 m²",
+          unitsTotal: "",
+          unitsAvailable: "",
+          buildingArea: "",
+          landArea: "",
+          bedrooms: "",
+          bathrooms: "",
+        })
+      ).toEqual({
+        landArea: "Luas tanah harus diisi.",
+      });
+
+      expect(
+        validateUnitBatchForm({
+          projectId: "proj-c",
+          propertyType: "kontrakan",
+          rows: [
+            {
+              typeName: "Pintu 2 KT",
+              buildingAreaInput: "",
+              landAreaInput: "",
+              bedroomsInput: "2",
+              bathroomsInput: "1",
+            },
+          ],
+        })
+      ).toEqual({
+        projectError: null,
+        rowFieldErrors: {},
+        hasErrors: false,
+      });
+
+      expect(
+        validateUnitBatchForm({
+          projectId: "proj-c",
+          propertyType: "kontrakan",
+          rows: [
+            {
+              typeName: "Pintu 2 KT",
+              buildingAreaInput: "",
+              landAreaInput: "",
+              bedroomsInput: "",
+              bathroomsInput: "",
+            },
+          ],
+        })
+      ).toEqual({
+        projectError: null,
+        rowFieldErrors: {
+          0: {
+            bedroomsInput: "Kamar tidur harus diisi.",
+            bathroomsInput: "Kamar mandi harus diisi.",
+          },
+        },
+        hasErrors: true,
       });
     });
   });

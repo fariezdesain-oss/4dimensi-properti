@@ -12,6 +12,7 @@ import { parseJsonBody, validateUuid, zodErrorResponse } from "@/lib/api-utils";
 import { getHighResUrl, getThumbnailUrl } from "@/lib/cloudinary-urls";
 import { createAndPushNotifications } from "@/lib/notifications";
 import { serializeUnitListing, syncProjectStatus } from "@/lib/project-status";
+import { sanitizeUnitFieldsForPropertyType } from "@/lib/property-type";
 import { requireApiSession } from "@/lib/session";
 import {
   buildExistingUnitCodesByBlock,
@@ -62,7 +63,11 @@ export async function POST(
       }
 
       const [project] = await tx
-      .select({ id: projects.id, name: projects.name })
+      .select({
+        id: projects.id,
+        name: projects.name,
+        propertyType: projects.propertyType,
+      })
       .from(projects)
       .where(eq(projects.id, validProjectId))
       .limit(1);
@@ -211,26 +216,33 @@ export async function POST(
     const createdUnits = await tx
       .insert(unitListings)
       .values(
-        resolvedItems.map(({ item, resolvedBlock }) => ({
-          projectId: validProjectId,
-          blockName: resolvedBlock,
-          unitCode: item.unitCode ?? null,
-          typeName: item.typeName,
-          buildingStatus: item.buildingStatus,
-          unitsTotal: 1,
-          unitsAvailable: 1,
-          price:
-            item.price !== null && item.price !== undefined
-              ? String(item.price)
-              : null,
-          landArea: item.landArea ?? null,
-          buildingArea: item.buildingArea ?? null,
-          bedrooms: item.bedrooms ?? null,
-          bathrooms: item.bathrooms ?? null,
-          notes: item.notes ?? null,
-          createdBy: actorId,
-          updatedBy: actorId,
-        }))
+        resolvedItems.map(({ item, resolvedBlock }) => {
+          const sanitized = sanitizeUnitFieldsForPropertyType(
+            project.propertyType,
+            item
+          );
+          return {
+            projectId: validProjectId,
+            blockName: resolvedBlock,
+            unitCode: item.unitCode ?? null,
+            typeName: item.typeName,
+            buildingStatus: sanitized.buildingStatus,
+            unitsTotal: 1,
+            unitsAvailable: 1,
+            price:
+              item.price !== null && item.price !== undefined
+                ? String(item.price)
+                : null,
+            rentPeriod: sanitized.rentPeriod,
+            landArea: sanitized.landArea,
+            buildingArea: sanitized.buildingArea,
+            bedrooms: sanitized.bedrooms,
+            bathrooms: sanitized.bathrooms,
+            notes: item.notes ?? null,
+            createdBy: actorId,
+            updatedBy: actorId,
+          };
+        })
       )
       .returning();
 

@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, inArray, or, type SQL } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, ne, or, type SQL } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db";
@@ -15,6 +15,13 @@ import { isSafeProjectAssetPublicId } from "@/lib/cloudinary";
 import { getThumbnailUrl } from "@/lib/cloudinary-urls";
 import { clearMcpReadCache } from "@/lib/mcp-cache";
 import { createAndPushNotifications } from "@/lib/notifications";
+import {
+  getAllowedPaymentMethods,
+  normalizePropertyType,
+  normalizeRentPeriod,
+  supportsBuildingStatus,
+  supportsSiteplan,
+} from "@/lib/property-type";
 import { requireApiSession } from "@/lib/session";
 import { createProjectSchema } from "@/lib/validators";
 
@@ -34,6 +41,15 @@ const projectsQuerySchema = z
     area: z.preprocess(
       emptyToUndefined,
       z.string().trim().max(120, "Filter daerah maksimal 120 karakter.").optional()
+    ),
+    property_type: z.preprocess(
+      emptyToUndefined,
+      z
+        .enum(["perumahan", "kavling", "kontrakan"], {
+          message:
+            "Filter kategori properti harus perumahan, kavling, atau kontrakan.",
+        })
+        .optional()
     ),
     housing_type: z.preprocess(
       emptyToUndefined,
@@ -96,6 +112,10 @@ export async function GET(request: Request) {
   const parsedQuery = projectsQuerySchema.safeParse({
     q: searchParams.get("q") ?? undefined,
     area: searchParams.get("area") ?? undefined,
+    property_type:
+      searchParams.get("property_type") ??
+      searchParams.get("propertyType") ??
+      undefined,
     housing_type:
       searchParams.get("housing_type") ??
       searchParams.get("housingType") ??
@@ -121,7 +141,14 @@ export async function GET(request: Request) {
   if (query.area) {
     conditions.push(ilike(projects.area, `%${query.area}%`));
   }
+  if (query.property_type) {
+    conditions.push(eq(projects.propertyType, query.property_type));
+  }
+  if (query.building_status) {
+    conditions.push(ne(projects.propertyType, "kavling"));
+  }
   if (query.housing_type) {
+    conditions.push(eq(projects.propertyType, "perumahan"));
     if (query.housing_type === "campuran") {
       conditions.push(eq(projects.housingType, "campuran"));
     } else {
@@ -153,6 +180,7 @@ export async function GET(request: Request) {
       address: projects.address,
       mapsUrl: projects.mapsUrl,
       hideMaps: projects.hideMaps,
+      propertyType: projects.propertyType,
       housingType: projects.housingType,
       status: projects.status,
       description: projects.description,
@@ -187,6 +215,7 @@ export async function GET(request: Request) {
         unitsBooked: unitListings.unitsBooked,
         unitsTotal: unitListings.unitsTotal,
         price: unitListings.price,
+        rentPeriod: unitListings.rentPeriod,
         buildingStatus: unitListings.buildingStatus,
       })
       .from(unitListings)
@@ -212,6 +241,7 @@ export async function GET(request: Request) {
       unitsBooked: number;
       unitsTotal: number;
       minPrice: number | null;
+      minPriceRentPeriod: "monthly" | "yearly" | null;
       buildingStatuses: Set<"siap_huni" | "indent" | "siap_bangun">;
     }
   >();
@@ -223,6 +253,7 @@ export async function GET(request: Request) {
       unitsBooked: 0,
       unitsTotal: 0,
       minPrice: null,
+      minPriceRentPeriod: null,
       buildingStatuses: new Set<"siap_huni" | "indent" | "siap_bangun">(),
     };
     entry.unitCount += 1;
@@ -232,11 +263,11 @@ export async function GET(request: Request) {
     entry.buildingStatuses.add(unit.buildingStatus);
     if (unit.price !== null) {
       const numericPrice = Number(unit.price);
-      if (Number.isFinite(numericPrice)) {
-        entry.minPrice =
-          entry.minPrice === null
-            ? numericPrice
-            : Math.min(entry.minPrice, numericPrice);
+      if (Number.isFinite(numericPrice) && numericPrice > 0) {
+        if (entry.minPrice === null || numericPrice < entry.minPrice) {
+          entry.minPrice = numericPrice;
+          entry.minPriceRentPeriod = unit.rentPeriod ?? null;
+        }
       }
     }
     unitsByProject.set(unit.projectId, entry);
@@ -324,6 +355,7 @@ export async function GET(request: Request) {
         coverByProject.get(p.id) ??
         null;
       const coverUrl = rawCoverUrl ? getThumbnailUrl(rawCoverUrl) : null;
+      const propType = normalizePropertyType(p.propertyType);
       return {
         id: p.id,
         name: p.name,
@@ -333,6 +365,7 @@ export async function GET(request: Request) {
         address: p.address,
         mapsUrl: p.mapsUrl,
         hideMaps: Boolean(p.hideMaps),
+        propertyType: propType,
         housingType: p.housingType,
         status: p.status,
         description: p.description,
@@ -342,7 +375,14 @@ export async function GET(request: Request) {
         unitsBooked: agg?.unitsBooked ?? 0,
         unitsTotal: agg?.unitsTotal ?? 0,
         minPrice: agg?.minPrice ?? null,
-        buildingStatuses: agg ? Array.from(agg.buildingStatuses) : [],
+        minPriceRentPeriod: normalizeRentPeriod(
+          agg?.minPriceRentPeriod,
+          propType
+        ),
+        buildingStatuses:
+          supportsBuildingStatus(propType) && agg
+            ? Array.from(agg.buildingStatuses)
+            : [],
         updatedAt: p.updatedAt,
       };
     });
@@ -404,9 +444,17 @@ export async function POST(request: Request) {
     }
   }
 
+  const propertyType = normalizePropertyType(parsed.data.propertyType);
+  const resolvedHousingType =
+    propertyType === "perumahan" ? parsed.data.housingType : "komersil";
+  const allowedPaymentMethods = getAllowedPaymentMethods(propertyType);
   const uniqueMethods = parsed.data.paymentMethods
-    ? Array.from(new Set(parsed.data.paymentMethods))
+    ? Array.from(new Set(parsed.data.paymentMethods)).filter((method) =>
+        allowedPaymentMethods.includes(method)
+      )
     : [];
+  const allowSiteplan = supportsSiteplan(propertyType);
+  const normalizedPaymentNotes = parsed.data.paymentNotes?.trim() || null;
 
   const created = await db.transaction(async (tx) => {
     const [proj] = await tx
@@ -418,12 +466,18 @@ export async function POST(request: Request) {
         address: parsed.data.address ?? null,
         mapsUrl: parsed.data.mapsUrl ?? null,
         hideMaps: parsed.data.hideMaps ?? false,
-        housingType: parsed.data.housingType,
+        propertyType,
+        housingType: resolvedHousingType,
         status: parsed.data.status,
         description: parsed.data.description ?? null,
-        siteplanUrl: parsed.data.siteplan?.url ?? null,
-        siteplanPublicId: parsed.data.siteplan?.cloudinaryPublicId ?? null,
-        siteplanWatermarked: Boolean(parsed.data.siteplan?.isWatermarked),
+        paymentNotes: normalizedPaymentNotes,
+        siteplanUrl: allowSiteplan ? (parsed.data.siteplan?.url ?? null) : null,
+        siteplanPublicId: allowSiteplan
+          ? (parsed.data.siteplan?.cloudinaryPublicId ?? null)
+          : null,
+        siteplanWatermarked: allowSiteplan
+          ? Boolean(parsed.data.siteplan?.isWatermarked)
+          : false,
         createdBy: session.user.id,
         updatedBy: session.user.id,
       })
@@ -465,7 +519,7 @@ export async function POST(request: Request) {
           downPayment: null,
           tenorMonths: null,
           installmentEstimate: null,
-          notes: idx === 0 ? (parsed.data.paymentNotes ?? null) : null,
+          notes: idx === 0 ? normalizedPaymentNotes : null,
         }))
       );
     }
@@ -476,7 +530,7 @@ export async function POST(request: Request) {
         entityId: proj.id,
         action: "create",
         actorId: session.user.id,
-        summary: `Menambahkan perumahan "${proj.name}" di ${proj.area}`,
+        summary: `Menambahkan properti "${proj.name}" di ${proj.area}`,
       },
       tx
     );
@@ -495,7 +549,7 @@ export async function POST(request: Request) {
       unitListingId: null,
       actorId: session.user.id,
       projectName: created.name,
-      message: `${session.user.name || session.user.email || "Sales"} menambahkan perumahan baru: ${created.name} (${created.area}).`,
+      message: `${session.user.name || session.user.email || "Sales"} menambahkan properti baru: ${created.name} (${created.area}).`,
     },
   ]);
   return NextResponse.json({ project: created }, { status: 201 });

@@ -11,12 +11,18 @@ import {
 import { logActivity } from "@/lib/activity";
 import { parseJsonBody, zodErrorResponse } from "@/lib/api-utils";
 import { isSafeProjectAssetPublicId } from "@/lib/cloudinary";
+import { clearMcpReadCache } from "@/lib/mcp-cache";
 import { createAndPushNotifications } from "@/lib/notifications";
 import {
   computeProjectStatus,
   serializePaymentOption,
   serializeUnitListing,
 } from "@/lib/project-status";
+import {
+  getAllowedPaymentMethods,
+  normalizePropertyType,
+  sanitizeUnitFieldsForPropertyType,
+} from "@/lib/property-type";
 import { requireApiSession } from "@/lib/session";
 import { wizardSubmitSchema } from "@/lib/validators";
 
@@ -79,6 +85,17 @@ export async function POST(request: Request) {
     const totalUnits = units.reduce((sum, item) => sum + item.unitsTotal, 0);
     const computedStatus = computeProjectStatus(totalAvailable, totalUnits);
 
+    const propertyType = normalizePropertyType(projectData.propertyType);
+    const resolvedHousingType =
+      propertyType === "perumahan" ? projectData.housingType : "komersil";
+    const allowedMethods = getAllowedPaymentMethods(propertyType);
+    const filteredPayments = payments.filter((pay) =>
+      allowedMethods.includes(pay.method)
+    );
+    const resolvedPaymentNotes =
+      payments.find((p) => typeof p.notes === "string" && p.notes.trim())
+        ?.notes?.trim() ?? null;
+
     const [createdProject] = await tx
       .insert(projects)
       .values({
@@ -88,9 +105,11 @@ export async function POST(request: Request) {
         address: projectData.address ?? null,
         mapsUrl: projectData.mapsUrl ?? null,
         hideMaps: projectData.hideMaps ?? false,
-        housingType: projectData.housingType,
+        propertyType,
+        housingType: resolvedHousingType,
         status: computedStatus,
         description: projectData.description ?? null,
+        paymentNotes: resolvedPaymentNotes,
         createdBy: session.user.id,
         updatedBy: session.user.id,
       })
@@ -99,58 +118,68 @@ export async function POST(request: Request) {
     const insertedUnits = await tx
       .insert(unitListings)
       .values(
-        units.map((unit) => ({
-          projectId: createdProject.id,
-          blockName: unit.blockName ?? null,
-          typeName: unit.typeName,
-          buildingStatus: unit.buildingStatus,
-          unitsTotal: unit.unitsTotal,
-          unitsAvailable: unit.unitsAvailable,
-          price:
-            unit.price !== null && unit.price !== undefined
-              ? String(unit.price)
-              : null,
-          landArea: unit.landArea ?? null,
-          buildingArea: unit.buildingArea ?? null,
-          bedrooms: unit.bedrooms ?? null,
-          bathrooms: unit.bathrooms ?? null,
-          notes: unit.notes ?? null,
-          createdBy: session.user.id,
-          updatedBy: session.user.id,
-        }))
-      )
-      .returning();
-
-    const insertedPayments = await tx
-      .insert(paymentOptions)
-      .values(
-        payments.map((pay) => {
-          const targetUnit =
-            pay.unitIndex !== null &&
-            pay.unitIndex !== undefined &&
-            insertedUnits[pay.unitIndex]
-              ? insertedUnits[pay.unitIndex].id
-              : null;
-
+        units.map((unit) => {
+          const sanitized = sanitizeUnitFieldsForPropertyType(
+            propertyType,
+            unit
+          );
           return {
             projectId: createdProject.id,
-            unitListingId: targetUnit,
-            method: pay.method,
-            downPayment:
-              pay.downPayment !== null && pay.downPayment !== undefined
-                ? String(pay.downPayment)
+            blockName: unit.blockName ?? null,
+            typeName: unit.typeName,
+            buildingStatus: sanitized.buildingStatus,
+            unitsTotal: unit.unitsTotal,
+            unitsAvailable: unit.unitsAvailable,
+            price:
+              unit.price !== null && unit.price !== undefined
+                ? String(unit.price)
                 : null,
-            tenorMonths: pay.tenorMonths ?? null,
-            installmentEstimate:
-              pay.installmentEstimate !== null &&
-              pay.installmentEstimate !== undefined
-                ? String(pay.installmentEstimate)
-                : null,
-            notes: pay.notes ?? null,
+            rentPeriod: sanitized.rentPeriod,
+            landArea: sanitized.landArea,
+            buildingArea: sanitized.buildingArea,
+            bedrooms: sanitized.bedrooms,
+            bathrooms: sanitized.bathrooms,
+            notes: unit.notes ?? null,
+            createdBy: session.user.id,
+            updatedBy: session.user.id,
           };
         })
       )
       .returning();
+
+    const insertedPayments =
+      filteredPayments.length > 0
+        ? await tx
+            .insert(paymentOptions)
+            .values(
+              filteredPayments.map((pay) => {
+                const targetUnit =
+                  pay.unitIndex !== null &&
+                  pay.unitIndex !== undefined &&
+                  insertedUnits[pay.unitIndex]
+                    ? insertedUnits[pay.unitIndex].id
+                    : null;
+
+                return {
+                  projectId: createdProject.id,
+                  unitListingId: targetUnit,
+                  method: pay.method,
+                  downPayment:
+                    pay.downPayment !== null && pay.downPayment !== undefined
+                      ? String(pay.downPayment)
+                      : null,
+                  tenorMonths: pay.tenorMonths ?? null,
+                  installmentEstimate:
+                    pay.installmentEstimate !== null &&
+                    pay.installmentEstimate !== undefined
+                      ? String(pay.installmentEstimate)
+                      : null,
+                  notes: pay.notes ?? null,
+                };
+              })
+            )
+            .returning()
+        : [];
 
     let savedCoverPhoto: typeof photos.$inferSelect | null = null;
     if (coverPhoto && !coverPhoto.cloudinaryPublicId.startsWith("draft-")) {
@@ -207,7 +236,7 @@ export async function POST(request: Request) {
         entityId: createdProject.id,
         action: "create",
         actorId: session.user.id,
-        summary: `Menambahkan perumahan ${createdProject.name} (${insertedUnits.length} kelompok unit, ${totalAvailable} unit tersedia)`,
+        summary: `Menambahkan properti ${createdProject.name} (${insertedUnits.length} kelompok unit, ${totalAvailable} unit tersedia)`,
       },
       tx
     );
@@ -230,6 +259,7 @@ export async function POST(request: Request) {
     );
   }
 
+  clearMcpReadCache();
   await createAndPushNotifications([
     {
       type: "project_create",
@@ -237,7 +267,7 @@ export async function POST(request: Request) {
       unitListingId: null,
       actorId: session.user.id,
       projectName: txResult.project.name,
-      message: `${session.user.name || session.user.email || "Sales"} menambahkan perumahan baru: ${txResult.project.name} (${txResult.project.area}).`,
+      message: `${session.user.name || session.user.email || "Sales"} menambahkan properti baru: ${txResult.project.name} (${txResult.project.area}).`,
     },
   ]);
 

@@ -77,7 +77,7 @@ export function PublicProjectTopbar({
             </span>
           ) : null}
 
-          <h1 className="sr-only">{projectName || "Detail Perumahan Publik"}</h1>
+          <h1 className="sr-only">{projectName || "Detail Properti Publik"}</h1>
         </div>
 
         {backToCatalogHref ? (

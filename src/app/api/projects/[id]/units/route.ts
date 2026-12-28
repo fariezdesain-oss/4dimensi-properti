@@ -8,6 +8,10 @@ import { isSafeProjectAssetPublicId } from "@/lib/cloudinary";
 import { getHighResUrl, getThumbnailUrl } from "@/lib/cloudinary-urls";
 import { createAndPushNotifications } from "@/lib/notifications";
 import { serializeUnitListing, syncProjectStatus } from "@/lib/project-status";
+import {
+  normalizePropertyType,
+  sanitizeUnitFieldsForPropertyType,
+} from "@/lib/property-type";
 import { requireApiSession } from "@/lib/session";
 import { loadUnitAssetsMapForProject } from "@/lib/unit-assets-db";
 import { unitListingSchema } from "@/lib/validators";
@@ -31,7 +35,12 @@ export async function GET(
   }
 
   const [project] = await db
-    .select({ id: projects.id, name: projects.name, status: projects.status })
+    .select({
+      id: projects.id,
+      name: projects.name,
+      propertyType: projects.propertyType,
+      status: projects.status,
+    })
     .from(projects)
     .where(eq(projects.id, projectId))
     .limit(1);
@@ -75,7 +84,10 @@ export async function GET(
   }
 
   return NextResponse.json({
-    project,
+    project: {
+      ...project,
+      propertyType: normalizePropertyType(project.propertyType),
+    },
     units: rows.map((row) => {
       const assets = unitAssetsMap.get(row.id);
       const unitPhotos = assets?.unitPhotos ?? [];
@@ -130,7 +142,11 @@ export async function POST(
   try {
     result = await db.transaction(async (tx) => {
     const [project] = await tx
-      .select({ id: projects.id, name: projects.name })
+      .select({
+        id: projects.id,
+        name: projects.name,
+        propertyType: projects.propertyType,
+      })
       .from(projects)
       .where(eq(projects.id, projectId))
       .limit(1);
@@ -139,6 +155,11 @@ export async function POST(
       return { notFound: true as const };
     }
 
+    const sanitized = sanitizeUnitFieldsForPropertyType(
+      project.propertyType,
+      data
+    );
+
     const [created] = await tx
       .insert(unitListings)
       .values({
@@ -146,17 +167,18 @@ export async function POST(
         blockName: data.blockName ?? null,
         unitCode: data.unitCode ?? null,
         typeName: data.typeName,
-        buildingStatus: data.buildingStatus,
+        buildingStatus: sanitized.buildingStatus,
         unitsTotal: data.unitsTotal,
         unitsAvailable: data.unitsAvailable,
         price:
           data.price !== null && data.price !== undefined
             ? String(data.price)
             : null,
-        landArea: data.landArea ?? null,
-        buildingArea: data.buildingArea ?? null,
-        bedrooms: data.bedrooms ?? null,
-        bathrooms: data.bathrooms ?? null,
+        rentPeriod: sanitized.rentPeriod,
+        landArea: sanitized.landArea,
+        buildingArea: sanitized.buildingArea,
+        bedrooms: sanitized.bedrooms,
+        bathrooms: sanitized.bathrooms,
         notes: data.notes ?? null,
         createdBy: session.user.id,
         updatedBy: session.user.id,

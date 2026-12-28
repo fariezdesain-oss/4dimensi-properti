@@ -17,6 +17,7 @@ import {
   type CreateNotificationInput,
 } from "@/lib/notifications";
 import { serializeUnitListing, syncProjectStatus } from "@/lib/project-status";
+import { getSoldVerb } from "@/lib/property-type";
 import { requireApiSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -93,14 +94,18 @@ export async function POST(
       }
 
       const [project] = await tx
-        .select({ id: projects.id, name: projects.name })
+        .select({
+          id: projects.id,
+          name: projects.name,
+          propertyType: projects.propertyType,
+        })
         .from(projects)
         .where(eq(projects.id, updated.projectId))
         .limit(1);
 
       const threshold = await getLowStockThreshold(tx, session.user.id);
       const actorName = session.user.name || session.user.email || "Sales";
-      const projectName = project?.name ?? "Perumahan";
+      const projectName = project?.name ?? "Properti";
       const unitLabel = updated.unitCode
         ? `${updated.blockName ? `${updated.blockName} · ` : ""}${updated.unitCode} (Tipe ${updated.typeName})`
         : updated.blockName
@@ -134,7 +139,7 @@ export async function POST(
           unitListingId: updated.id,
           actorId: session.user.id,
           projectName,
-          message: `${actorName} menandai unit ${unitLabel} dibooking pada ${projectName}. Sisa perumahan: ${statusSync.totalAvailable}/${statusSync.totalUnits} unit.`,
+          message: `${actorName} menandai unit ${unitLabel} dibooking pada ${projectName}. Sisa unit: ${statusSync.totalAvailable}/${statusSync.totalUnits} unit.`,
         },
       ];
 
@@ -270,7 +275,11 @@ export async function POST(
     }
 
     const [project] = await tx
-      .select({ id: projects.id, name: projects.name })
+      .select({
+        id: projects.id,
+        name: projects.name,
+        propertyType: projects.propertyType,
+      })
       .from(projects)
       .where(eq(projects.id, updated.projectId))
       .limit(1);
@@ -278,7 +287,10 @@ export async function POST(
     const threshold = await getLowStockThreshold(tx, session.user.id);
 
     const actorName = session.user.name || session.user.email || "Sales";
-    const projectName = project?.name ?? "Perumahan";
+    const projectName = project?.name ?? "Properti";
+    const soldVerbLower = getSoldVerb(
+      project?.propertyType ?? "perumahan"
+    ).toLowerCase();
     const unitLabel = updated.unitCode
       ? `${updated.blockName ? `${updated.blockName} · ` : ""}${updated.unitCode} (Tipe ${updated.typeName})`
       : updated.blockName
@@ -298,8 +310,8 @@ export async function POST(
         action: "sold",
         actorId: session.user.id,
         summary: convertedFromBooked
-          ? `Menandai 1 unit terjual (konversi dari dibooking) pada ${projectName} (${unitLabel}). Sisa stok: ${updated.unitsAvailable} unit.`
-          : `Menandai 1 unit terjual pada ${projectName} (${unitLabel}). Sisa stok: ${updated.unitsAvailable} unit.`,
+          ? `Menandai 1 unit ${soldVerbLower} (konversi dari dibooking) pada ${projectName} (${unitLabel}). Sisa stok: ${updated.unitsAvailable} unit.`
+          : `Menandai 1 unit ${soldVerbLower} pada ${projectName} (${unitLabel}). Sisa stok: ${updated.unitsAvailable} unit.`,
       },
       tx
     );
@@ -320,7 +332,7 @@ export async function POST(
         unitListingId: updated.id,
         actorId: session.user.id,
         projectName,
-        message: `${actorName} menandai unit ${unitLabel} terjual pada ${projectName}. Sisa perumahan: ${statusSync.totalAvailable}/${statusSync.totalUnits} unit.`,
+        message: `${actorName} menandai unit ${unitLabel} ${soldVerbLower} pada ${projectName}. Sisa unit: ${statusSync.totalAvailable}/${statusSync.totalUnits} unit.`,
       },
     ];
 

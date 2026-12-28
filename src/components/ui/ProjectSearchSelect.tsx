@@ -11,11 +11,13 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Search, X } from "lucide-react";
+import { formatPropertyType, type PropertyType } from "@/lib/property-type";
 
 export interface ProjectSearchOption {
   id: string;
   name: string;
   area: string;
+  propertyType?: PropertyType;
 }
 
 export function formatProjectOptionLabel(
@@ -33,7 +35,10 @@ export function filterProjectsByQuery<T extends ProjectSearchOption>(
   if (tokens.length === 0) return [...projects];
 
   return projects.filter((project) => {
-    const haystack = `${project.name} ${project.area}`.toLowerCase();
+    const typeLabel = project.propertyType
+      ? formatPropertyType(project.propertyType)
+      : "";
+    const haystack = `${project.name} ${project.area} ${typeLabel}`.toLowerCase();
     return tokens.every((token) => haystack.includes(token));
   });
 }
@@ -66,9 +71,9 @@ export function ProjectSearchSelect({
   onChange,
   disabled = false,
   loading = false,
-  placeholder = "Pilih atau cari perumahan...",
-  emptyLabel = "Belum ada perumahan",
-  loadingLabel = "Memuat daftar perumahan...",
+  placeholder = "Pilih atau cari properti...",
+  emptyLabel = "Belum ada properti",
+  loadingLabel = "Memuat daftar properti...",
   invalid = false,
 }: ProjectSearchSelectProps) {
   const listboxId = useId();
@@ -252,7 +257,7 @@ export function ProjectSearchSelect({
         : "";
 
   const inputPlaceholder = open
-    ? "Ketik nama atau daerah perumahan..."
+    ? "Ketik nama, daerah, atau kategori properti..."
     : projects.length === 0
       ? emptyLabel
       : placeholder;
@@ -298,6 +303,12 @@ export function ProjectSearchSelect({
           onFocus={() => {
             if (!open) openDropdown();
           }}
+          onBlur={(e) => {
+            const next = e.relatedTarget as Node | null;
+            if (next && rootRef.current?.contains(next)) return;
+            if (next && popoverRef.current?.contains(next)) return;
+            closeDropdown();
+          }}
           onChange={(e) => {
             if (!open) {
               setPosition(computePosition());
@@ -312,7 +323,7 @@ export function ProjectSearchSelect({
         {open && searchQuery.length > 0 ? (
           <button
             type="button"
-            aria-label="Hapus pencarian perumahan"
+            aria-label="Hapus pencarian properti"
             onMouseDown={(e) => e.preventDefault()}
             onClick={(e) => {
               e.stopPropagation();
@@ -329,7 +340,7 @@ export function ProjectSearchSelect({
           type="button"
           tabIndex={-1}
           disabled={isDisabled}
-          aria-label={open ? "Tutup daftar perumahan" : "Buka daftar perumahan"}
+          aria-label={open ? "Tutup daftar properti" : "Buka daftar properti"}
           onMouseDown={(e) => e.preventDefault()}
           onClick={(e) => {
             e.stopPropagation();
@@ -369,7 +380,7 @@ export function ProjectSearchSelect({
               <div
                 id={listboxId}
                 role="listbox"
-                aria-label="Daftar perumahan"
+                aria-label="Daftar properti"
                 className="overflow-y-auto overscroll-contain p-1.5"
                 style={{ maxHeight: position.maxHeight }}
               >
@@ -379,7 +390,7 @@ export function ProjectSearchSelect({
                   </p>
                 ) : filteredProjects.length === 0 ? (
                   <p className="px-3 py-3 text-center text-[13px] text-[var(--vk-color-muted)]">
-                    Perumahan &ldquo;{searchQuery.trim()}&rdquo; tidak ditemukan.
+                    Properti &ldquo;{searchQuery.trim()}&rdquo; tidak ditemukan.
                   </p>
                 ) : (
                   filteredProjects.map((project, idx) => {
@@ -420,6 +431,17 @@ export function ProjectSearchSelect({
                             </span>
                           ) : null}
                         </span>
+                        {project.propertyType ? (
+                          <span
+                            className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold leading-none ${
+                              isSelected
+                                ? "bg-white/60 text-[var(--vk-color-primary-text)] dark:bg-black/25"
+                                : "bg-[var(--vk-color-surface-alt)] text-[var(--vk-color-muted)] border border-[var(--vk-color-border)]"
+                            }`}
+                          >
+                            {formatPropertyType(project.propertyType)}
+                          </span>
+                        ) : null}
                         {isSelected ? (
                           <Check
                             size={15}
@@ -435,7 +457,7 @@ export function ProjectSearchSelect({
               {projects.length > 6 ? (
                 <div className="border-t border-[var(--vk-color-border)] bg-[var(--vk-color-surface-alt)] px-3 py-1.5 text-[11.5px] text-[var(--vk-color-muted)]">
                   Menampilkan {filteredProjects.length} dari {projects.length}{" "}
-                  perumahan
+                  properti
                 </div>
               ) : null}
             </div>,

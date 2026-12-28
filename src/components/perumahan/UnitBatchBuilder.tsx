@@ -32,6 +32,16 @@ import {
 } from "@/components/settings/WatermarkReminderModal";
 import { discardDraftUploads } from "@/lib/draft-uploads";
 import { formatThousandDots, parseThousandDots } from "@/lib/format";
+import {
+  formatPropertyType,
+  getDefaultBuildingStatus,
+  getUnitFormCopy,
+  getUnitSpecRules,
+  getUnitTypePlaceholder,
+  normalizePropertyType,
+  type PropertyType,
+  type RentPeriod,
+} from "@/lib/property-type";
 import { compressAndUploadPhoto } from "@/lib/image-upload";
 import { emitRealtimeDataUpdate } from "@/lib/use-realtime-sync";
 import {
@@ -54,6 +64,7 @@ export interface BatchProjectOption {
   id: string;
   name: string;
   area: string;
+  propertyType?: PropertyType;
 }
 
 interface DraftUnitRow {
@@ -63,6 +74,7 @@ interface DraftUnitRow {
   typeName: string;
   buildingStatus: "siap_huni" | "indent" | "siap_bangun";
   priceInput: string;
+  rentPeriod: RentPeriod;
   landAreaInput: string;
   buildingAreaInput: string;
   bedroomsInput: string;
@@ -80,14 +92,17 @@ export interface UnitBatchBuilderProps {
 }
 
 let rowCounter = 1;
-function createEmptyRow(): DraftUnitRow {
+function createEmptyRow(
+  defaultBuildingStatus: DraftUnitRow["buildingStatus"] = "siap_bangun"
+): DraftUnitRow {
   rowCounter += 1;
   return {
     localId: `draft-${Date.now()}-${rowCounter}`,
     unitCode: "",
     typeName: "",
-    buildingStatus: "siap_bangun",
+    buildingStatus: defaultBuildingStatus,
     priceInput: "",
+    rentPeriod: "monthly",
     landAreaInput: "",
     buildingAreaInput: "",
     bedroomsInput: "",
@@ -118,6 +133,10 @@ export function UnitBatchBuilder({
     if (fixedProject) return fixedProject;
     return projects.find((p) => p.id === selectedProjectId) ?? null;
   }, [fixedProject, projects, selectedProjectId]);
+  const activePropertyType = normalizePropertyType(activeProject?.propertyType);
+  const specRules = getUnitSpecRules(activePropertyType);
+  const unitCopy = getUnitFormCopy(activePropertyType);
+  const defaultBuildingStatus = getDefaultBuildingStatus(activePropertyType);
 
   const [loadingAssets, setLoadingAssets] = useState(false);
   const [assetsError, setAssetsError] = useState<string | null>(null);
@@ -130,7 +149,13 @@ export function UnitBatchBuilder({
 
   const [sessionBlock, setSessionBlock] = useState("");
   const [allowExistingBlock, setAllowExistingBlock] = useState(false);
-  const [rows, setRows] = useState<DraftUnitRow[]>(() => [createEmptyRow()]);
+  const [rows, setRows] = useState<DraftUnitRow[]>(() => [
+    createEmptyRow(
+      getDefaultBuildingStatus(
+        fixedProject?.propertyType ?? projects[0]?.propertyType ?? "perumahan"
+      )
+    ),
+  ]);
 
   const [uploadingKind, setUploadingKind] = useState<UnitAssetKind | null>(null);
   const [uploadStatusMsg, setUploadStatusMsg] = useState<string | null>(null);
@@ -187,7 +212,7 @@ export function UnitBatchBuilder({
       if (seq !== assetsSeqRef.current) return;
       if (!res.ok) {
         setAssetsError(
-          data.error ?? "Gagal memuat pustaka foto & denah perumahan ini."
+          data.error ?? "Gagal memuat pustaka foto & denah properti ini."
         );
         return;
       }
@@ -201,7 +226,7 @@ export function UnitBatchBuilder({
       }
       if (seq !== assetsSeqRef.current) return;
       setAssetsError(
-        "Tidak dapat terhubung ke server untuk memuat pustaka aset perumahan."
+        "Tidak dapat terhubung ke server untuk memuat pustaka aset properti."
       );
     } finally {
       if (seq === assetsSeqRef.current) {
@@ -225,6 +250,10 @@ export function UnitBatchBuilder({
   }, [activeProject?.id, loadProjectAssets]);
 
   function handleProjectChange(nextId: string) {
+    const nextProject = projects.find((p) => p.id === nextId);
+    const nextDefaultStatus = getDefaultBuildingStatus(
+      nextProject?.propertyType ?? "perumahan"
+    );
     setSelectedProjectId(nextId);
     setExistingBlocks([]);
     setExistingUnitCodesByBlock({});
@@ -232,7 +261,7 @@ export function UnitBatchBuilder({
     setFloorPlans([]);
     setSessionBlock("");
     setAllowExistingBlock(false);
-    setRows([createEmptyRow()]);
+    setRows([createEmptyRow(nextDefaultStatus)]);
     setProjectError(null);
     setRowFieldErrors({});
     setServerUnitCodeErrors({});
@@ -267,7 +296,7 @@ export function UnitBatchBuilder({
     const existingLabel = found.trim().replace(/\s+/g, " ");
     return {
       existingLabel,
-      message: `Nama blok "${existingLabel}" sudah tersedia di perumahan ini.`,
+      message: `Nama blok "${existingLabel}" sudah tersedia di properti ini.`,
     };
   }, [sessionBlock, existingBlocks]);
 
@@ -436,7 +465,7 @@ export function UnitBatchBuilder({
       setAssetsError(
         error instanceof Error
           ? error.message
-          : "Gagal mengunggah aset ke pustaka perumahan."
+          : "Gagal mengunggah aset ke pustaka properti."
       );
     } finally {
       setUploadingKind(null);
@@ -540,6 +569,7 @@ export function UnitBatchBuilder({
   function validateBeforeRowAction(actionPhrase: string): boolean {
     const validation = validateUnitBatchForm({
       projectId: activeProject?.id ?? "",
+      propertyType: activePropertyType,
       rows,
     });
     if (validation.hasErrors) {
@@ -567,13 +597,13 @@ export function UnitBatchBuilder({
         return [
           ...prev,
           {
-            ...createEmptyRow(),
+            ...createEmptyRow(defaultBuildingStatus),
             unitCode: nextCode,
             unitCodeAutoFilled: Boolean(nextCode),
           },
         ];
       }
-      return [...prev, createEmptyRow()];
+      return [...prev, createEmptyRow(defaultBuildingStatus)];
     });
   }
 
@@ -581,14 +611,13 @@ export function UnitBatchBuilder({
     const source = rows[sourceIndex];
     if (!source) return;
     if (!validateBeforeRowAction("menduplikat unit")) return;
-    rowCounter += 1;
     const nextCode = suggestNextAvailableUnitCode(
       [...activeBlockExistingCodes, ...rows.map((r) => r.unitCode)],
       source.unitCode
     );
     const duplicated: DraftUnitRow = {
       ...source,
-      localId: `draft-${Date.now()}-${rowCounter}`,
+      localId: createEmptyRow(defaultBuildingStatus).localId,
       unitCode: nextCode,
       unitCodeAutoFilled: Boolean(nextCode),
       photoAssetIds: [...source.photoAssetIds],
@@ -617,7 +646,7 @@ export function UnitBatchBuilder({
 
   async function handleSaveAll() {
     if (!activeProject?.id) {
-      setSubmitError("Pilih perumahan terlebih dahulu.");
+      setSubmitError("Pilih properti terlebih dahulu.");
       return;
     }
     setSubmitError(null);
@@ -647,6 +676,7 @@ export function UnitBatchBuilder({
 
     const validation = validateUnitBatchForm({
       projectId: activeProject?.id ?? "",
+      propertyType: activePropertyType,
       rows,
     });
 
@@ -672,14 +702,25 @@ export function UnitBatchBuilder({
               : sessionBlock.trim() || null,
           unitCode: row.unitCode.trim() || null,
           typeName: row.typeName.trim(),
-          buildingStatus: row.buildingStatus,
+          buildingStatus: specRules.showBuildingStatus
+            ? row.buildingStatus
+            : "siap_bangun",
           price: row.priceInput.trim()
             ? parseThousandDots(row.priceInput)
             : null,
-          landArea: row.landAreaInput.trim() || null,
-          buildingArea: row.buildingAreaInput.trim() || null,
-          bedrooms: row.bedroomsInput.trim() || null,
-          bathrooms: row.bathroomsInput.trim() || null,
+          rentPeriod: specRules.showRentPeriod ? row.rentPeriod : null,
+          landArea: specRules.showLandArea
+            ? row.landAreaInput.trim() || null
+            : null,
+          buildingArea: specRules.showBuildingArea
+            ? row.buildingAreaInput.trim() || null
+            : null,
+          bedrooms: specRules.showBedrooms
+            ? row.bedroomsInput.trim() || null
+            : null,
+          bathrooms: specRules.showBathrooms
+            ? row.bathroomsInput.trim() || null
+            : null,
           notes: row.notes.trim() ? row.notes : null,
           photoAssetIds: row.photoAssetIds,
           floorPlanAssetIds: row.floorPlanAssetIds,
@@ -763,12 +804,12 @@ export function UnitBatchBuilder({
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <h2 className="bento-tile-title">
-              1. Perumahan &amp; Blok Sesi Input
+              1. Properti &amp; Blok Sesi Input
             </h2>
             <p className="bento-muted !text-[12.5px]">
-              Foto unit dan denah tersimpan terpisah khusus untuk perumahan yang
+              Foto unit dan denah tersimpan terpisah khusus untuk properti yang
               dipilih. Setiap unit baru dihitung sebagai 1 unit individual dan
-              stok perumahan diakumulasikan otomatis.
+              stok properti diakumulasikan otomatis.
             </p>
           </div>
           {loadingAssets ? (
@@ -779,23 +820,29 @@ export function UnitBatchBuilder({
           ) : null}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {unitCopy.modeBanner ? (
+            <div className="bento-banner bento-banner--info" role="status">
+              <span>{unitCopy.modeBanner}</span>
+            </div>
+          ) : null}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {fixedProject ? (
             <div className="bento-field">
-              <span className="bento-label">Perumahan Aktif</span>
+              <span className="bento-label">Properti Aktif</span>
               <div className="bento-input flex items-center justify-between gap-2 bg-black/[0.02] dark:bg-white/[0.03]">
                 <span className="font-semibold truncate">
                   {fixedProject.name}
                 </span>
                 <span className="bento-muted !text-[12px] shrink-0">
-                  {fixedProject.area}
+                  {formatPropertyType(activePropertyType)} · {fixedProject.area}
                 </span>
               </div>
             </div>
           ) : (
             <div className="bento-field">
               <label className="bento-label" htmlFor="batch-project-select">
-                Pilih Perumahan *
+                Pilih Properti *
               </label>
               <ProjectSearchSelect
                 id="batch-project-select"
@@ -804,7 +851,7 @@ export function UnitBatchBuilder({
                 onChange={handleProjectChange}
                 disabled={isBusy}
                 invalid={Boolean(projectError)}
-                emptyLabel="Belum ada perumahan"
+                emptyLabel="Belum ada properti"
               />
               {projectError ? (
                 <span className="bento-err" role="alert">
@@ -816,7 +863,7 @@ export function UnitBatchBuilder({
 
           <div className="bento-field">
             <label className="bento-label" htmlFor="batch-session-block">
-              Nama Blok (Opsional)
+              {unitCopy.blockLabel}
             </label>
             <input
               id="batch-session-block"
@@ -824,7 +871,7 @@ export function UnitBatchBuilder({
               className={`bento-input ${
                 isBlockedByDuplicate ? "!border-[#B91C1C]" : ""
               }`}
-              placeholder="Mis. Blok A"
+              placeholder={unitCopy.blockPlaceholder}
               value={sessionBlock}
               onChange={(e) => handleSessionBlockChange(e.target.value)}
               disabled={isBusy || !activeProject}
@@ -906,11 +953,11 @@ export function UnitBatchBuilder({
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5">
             <div className="min-w-0 flex-1">
               <h2 className="bento-tile-title">
-                2A. Pustaka Foto Unit ({unitPhotos.length})
+                {unitCopy.photoLibraryTitle} ({unitPhotos.length})
               </h2>
               <p className="bento-muted !text-[12px]">
                 Unggah banyak foto sekaligus khusus{" "}
-                <strong>{activeProject?.name ?? "perumahan ini"}</strong>.
+                <strong>{activeProject?.name ?? "properti ini"}</strong>.
               </p>
             </div>
             <div className="flex items-center justify-end gap-1.5 shrink-0 self-end lg:self-auto">
@@ -960,7 +1007,7 @@ export function UnitBatchBuilder({
 
           {unitPhotos.length === 0 ? (
             <div className="flex-1 flex items-center justify-center rounded-xl border border-dashed border-[var(--vk-color-border)] p-5 text-center text-[12.5px] text-[#575049] dark:text-[#B5AEA3]">
-              Belum ada foto unit untuk perumahan ini. Upload sekali, lalu pilih
+              Belum ada foto unit untuk properti ini. Upload sekali, lalu pilih
               berulang di setiap unit di bawah.
             </div>
           ) : (
@@ -991,7 +1038,7 @@ export function UnitBatchBuilder({
                     onClick={() => void handleDeleteAsset(asset)}
                     className="absolute top-1 right-1 w-6 h-6 rounded-md bg-black/65 hover:bg-[#B91C1C] text-white flex items-center justify-center cursor-pointer"
                     aria-label={`Hapus foto ${asset.label ?? idx + 1}`}
-                    title="Hapus dari pustaka perumahan"
+                    title="Hapus dari pustaka properti"
                   >
                     <Trash2 size={12} aria-hidden="true" />
                   </button>
@@ -1006,11 +1053,11 @@ export function UnitBatchBuilder({
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5">
             <div className="min-w-0 flex-1">
               <h2 className="bento-tile-title">
-                2B. Pustaka Denah ({floorPlans.length})
+                {unitCopy.floorPlanLibraryTitle} ({floorPlans.length})
               </h2>
               <p className="bento-muted !text-[12px]">
-                Unggah 1 atau lebih gambar denah khusus{" "}
-                <strong>{activeProject?.name ?? "perumahan ini"}</strong>.
+                Unggah 1 atau lebih gambar denah/peta khusus{" "}
+                <strong>{activeProject?.name ?? "properti ini"}</strong>.
               </p>
             </div>
             <div className="flex items-center justify-end gap-1.5 shrink-0 self-end lg:self-auto">
@@ -1060,7 +1107,7 @@ export function UnitBatchBuilder({
 
           {floorPlans.length === 0 ? (
             <div className="flex-1 flex items-center justify-center rounded-xl border border-dashed border-[var(--vk-color-border)] p-5 text-center text-[12.5px] text-[#575049] dark:text-[#B5AEA3]">
-              Belum ada gambar denah untuk perumahan ini. Upload sekali, lalu
+              Belum ada gambar denah untuk properti ini. Upload sekali, lalu
               tinggal centang untuk unit yang menggunakan denah tersebut.
             </div>
           ) : (
@@ -1091,7 +1138,7 @@ export function UnitBatchBuilder({
                     onClick={() => void handleDeleteAsset(asset)}
                     className="absolute top-1 right-1 w-6 h-6 rounded-md bg-black/65 hover:bg-[#B91C1C] text-white flex items-center justify-center cursor-pointer"
                     aria-label={`Hapus denah ${asset.label ?? idx + 1}`}
-                    title="Hapus dari pustaka perumahan"
+                    title="Hapus dari pustaka properti"
                   >
                     <Trash2 size={12} aria-hidden="true" />
                   </button>
@@ -1226,7 +1273,7 @@ export function UnitBatchBuilder({
                       className="bento-label"
                       htmlFor={`${row.localId}-code`}
                     >
-                      No. / Kode Unit (Opsional)
+                      {unitCopy.unitCodeLabel}
                     </label>
                     <input
                       id={`${row.localId}-code`}
@@ -1235,7 +1282,7 @@ export function UnitBatchBuilder({
                         unitCodeErr ? "!border-[#B91C1C]" : ""
                       }`}
                       aria-invalid={Boolean(unitCodeErr)}
-                      placeholder="Mis. A1"
+                      placeholder={unitCopy.unitCodePlaceholder}
                       value={row.unitCode}
                       onChange={(e) => {
                         updateRow(row.localId, {
@@ -1264,7 +1311,7 @@ export function UnitBatchBuilder({
                       className="bento-label"
                       htmlFor={`${row.localId}-type`}
                     >
-                      Tipe Unit *
+                      {unitCopy.typeNameLabel}
                     </label>
                     <input
                       id={`${row.localId}-type`}
@@ -1273,7 +1320,7 @@ export function UnitBatchBuilder({
                         fieldErrs.typeName ? "!border-[#B91C1C]" : ""
                       }`}
                       aria-invalid={Boolean(fieldErrs.typeName)}
-                      placeholder="Mis. 40/100"
+                      placeholder={`Mis. ${getUnitTypePlaceholder(activePropertyType)}`}
                       value={row.typeName}
                       onChange={(e) => {
                         updateRow(row.localId, { typeName: e.target.value });
@@ -1288,44 +1335,53 @@ export function UnitBatchBuilder({
                     ) : null}
                   </div>
 
-                  <div className="bento-field">
-                    <label
-                      className="bento-label"
-                      htmlFor={`${row.localId}-status`}
-                    >
-                      Kondisi Bangunan
-                    </label>
-                    <select
-                      id={`${row.localId}-status`}
-                      className="bento-select"
-                      value={row.buildingStatus}
-                      onChange={(e) =>
-                        updateRow(row.localId, {
-                          buildingStatus: e.target
-                            .value as DraftUnitRow["buildingStatus"],
-                        })
-                      }
-                      disabled={isBusy}
-                    >
-                      <option value="siap_bangun">Siap Bangun</option>
-                      <option value="siap_huni">Siap Huni</option>
-                      <option value="indent">Indent</option>
-                    </select>
-                  </div>
+                  {specRules.showBuildingStatus ? (
+                    <div className="bento-field">
+                      <label
+                        className="bento-label"
+                        htmlFor={`${row.localId}-status`}
+                      >
+                        Kondisi Bangunan
+                      </label>
+                      <select
+                        id={`${row.localId}-status`}
+                        className="bento-select"
+                        value={row.buildingStatus}
+                        onChange={(e) =>
+                          updateRow(row.localId, {
+                            buildingStatus: e.target
+                              .value as DraftUnitRow["buildingStatus"],
+                          })
+                        }
+                        disabled={isBusy}
+                      >
+                        <option value="siap_bangun">Siap Bangun</option>
+                        <option value="siap_huni">Siap Huni</option>
+                        <option value="indent">Indent</option>
+                      </select>
+                    </div>
+                  ) : (
+                    <div className="bento-field">
+                      <span className="bento-label">Status Unit</span>
+                      <div className="flex min-h-[44px] lg:min-h-[34px] items-center rounded-[10px] lg:rounded-[8px] border border-[#C3DFCE] bg-[#EAF4EE] px-3 text-[13px] font-semibold text-[#144A35] dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-200">
+                        Tanah Kavling
+                      </div>
+                    </div>
+                  )}
 
                   <div className="bento-field">
                     <label
                       className="bento-label"
                       htmlFor={`${row.localId}-price`}
                     >
-                      Harga (Rp)
+                      {unitCopy.priceLabel}
                     </label>
                     <input
                       id={`${row.localId}-price`}
                       type="text"
                       inputMode="numeric"
                       className="bento-input bento-num"
-                      placeholder="Mis. 260.000.000"
+                      placeholder={unitCopy.pricePlaceholder}
                       value={row.priceInput}
                       onChange={(e) =>
                         updateRow(row.localId, {
@@ -1337,139 +1393,211 @@ export function UnitBatchBuilder({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 items-start">
+                {specRules.showRentPeriod ? (
                   <div className="bento-field">
-                    <label
-                      className="bento-label"
-                      htmlFor={`${row.localId}-building-area`}
-                    >
-                      Luas Bangunan (m²) *
-                    </label>
-                    <input
-                      id={`${row.localId}-building-area`}
-                      type="number"
-                      inputMode="numeric"
-                      min={1}
-                      max={100000}
-                      aria-invalid={Boolean(fieldErrs.buildingAreaInput)}
-                      className={`bento-input bento-num ${
-                        fieldErrs.buildingAreaInput ? "!border-[#B91C1C]" : ""
-                      }`}
-                      placeholder="Mis. 36"
-                      value={row.buildingAreaInput}
-                      onChange={(e) => {
-                        updateRow(row.localId, {
-                          buildingAreaInput: e.target.value,
-                        });
-                        clearRowFieldError("buildingAreaInput");
-                      }}
-                      disabled={isBusy}
-                    />
-                    {fieldErrs.buildingAreaInput ? (
-                      <span className="bento-err" role="alert">
-                        {fieldErrs.buildingAreaInput}
-                      </span>
-                    ) : null}
+                    <span className="bento-label">Periode Sewa</span>
+                    <div className="grid grid-cols-2 gap-2 max-w-[360px]">
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() =>
+                          updateRow(row.localId, { rentPeriod: "monthly" })
+                        }
+                        className={`vk-btn ${
+                          row.rentPeriod === "monthly" ? "vk-btn--primary" : ""
+                        }`}
+                        aria-pressed={row.rentPeriod === "monthly"}
+                      >
+                        Per Bulan (/bulan)
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() =>
+                          updateRow(row.localId, { rentPeriod: "yearly" })
+                        }
+                        className={`vk-btn ${
+                          row.rentPeriod === "yearly" ? "vk-btn--primary" : ""
+                        }`}
+                        aria-pressed={row.rentPeriod === "yearly"}
+                      >
+                        Per Tahun (/tahun)
+                      </button>
+                    </div>
                   </div>
-                  <div className="bento-field">
-                    <label
-                      className="bento-label"
-                      htmlFor={`${row.localId}-land-area`}
-                    >
-                      Luas Tanah (m²) *
-                    </label>
-                    <input
-                      id={`${row.localId}-land-area`}
-                      type="number"
-                      inputMode="numeric"
-                      min={1}
-                      max={100000}
-                      aria-invalid={Boolean(fieldErrs.landAreaInput)}
-                      className={`bento-input bento-num ${
-                        fieldErrs.landAreaInput ? "!border-[#B91C1C]" : ""
+                ) : null}
+
+                <div
+                  className={`grid gap-2.5 items-start ${
+                    specRules.showBuildingArea ||
+                    specRules.showBedrooms ||
+                    specRules.showBathrooms
+                      ? "grid-cols-2 sm:grid-cols-4"
+                      : "grid-cols-1 sm:grid-cols-2"
+                  }`}
+                >
+                  {specRules.showBuildingArea ? (
+                    <div
+                      className={`bento-field ${
+                        activePropertyType === "kontrakan" ? "order-3" : "order-1"
                       }`}
-                      placeholder="Mis. 60"
-                      value={row.landAreaInput}
-                      onChange={(e) => {
-                        updateRow(row.localId, {
-                          landAreaInput: e.target.value,
-                        });
-                        clearRowFieldError("landAreaInput");
-                      }}
-                      disabled={isBusy}
-                    />
-                    {fieldErrs.landAreaInput ? (
-                      <span className="bento-err" role="alert">
-                        {fieldErrs.landAreaInput}
-                      </span>
-                    ) : null}
-                  </div>
-                  <div className="bento-field">
-                    <label
-                      className="bento-label"
-                      htmlFor={`${row.localId}-bedrooms`}
                     >
-                      Kamar Tidur *
-                    </label>
-                    <input
-                      id={`${row.localId}-bedrooms`}
-                      type="number"
-                      inputMode="numeric"
-                      min={0}
-                      max={99}
-                      aria-invalid={Boolean(fieldErrs.bedroomsInput)}
-                      className={`bento-input bento-num ${
-                        fieldErrs.bedroomsInput ? "!border-[#B91C1C]" : ""
+                      <label
+                        className="bento-label"
+                        htmlFor={`${row.localId}-building-area`}
+                      >
+                        Luas Bangunan (m²)
+                        {specRules.requireBuildingArea ? " *" : " (Opsional)"}
+                      </label>
+                      <input
+                        id={`${row.localId}-building-area`}
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        max={100000}
+                        aria-invalid={Boolean(fieldErrs.buildingAreaInput)}
+                        className={`bento-input bento-num ${
+                          fieldErrs.buildingAreaInput ? "!border-[#B91C1C]" : ""
+                        }`}
+                        placeholder="Mis. 36"
+                        value={row.buildingAreaInput}
+                        onChange={(e) => {
+                          updateRow(row.localId, {
+                            buildingAreaInput: e.target.value,
+                          });
+                          clearRowFieldError("buildingAreaInput");
+                        }}
+                        disabled={isBusy}
+                      />
+                      {fieldErrs.buildingAreaInput ? (
+                        <span className="bento-err" role="alert">
+                          {fieldErrs.buildingAreaInput}
+                        </span>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  {specRules.showLandArea ? (
+                    <div
+                      className={`bento-field ${
+                        activePropertyType === "kontrakan" ? "order-4" : "order-2"
                       }`}
-                      placeholder="Mis. 2"
-                      value={row.bedroomsInput}
-                      onChange={(e) => {
-                        updateRow(row.localId, {
-                          bedroomsInput: e.target.value,
-                        });
-                        clearRowFieldError("bedroomsInput");
-                      }}
-                      disabled={isBusy}
-                    />
-                    {fieldErrs.bedroomsInput ? (
-                      <span className="bento-err" role="alert">
-                        {fieldErrs.bedroomsInput}
-                      </span>
-                    ) : null}
-                  </div>
-                  <div className="bento-field">
-                    <label
-                      className="bento-label"
-                      htmlFor={`${row.localId}-bathrooms`}
                     >
-                      Kamar Mandi *
-                    </label>
-                    <input
-                      id={`${row.localId}-bathrooms`}
-                      type="number"
-                      inputMode="numeric"
-                      min={0}
-                      max={99}
-                      aria-invalid={Boolean(fieldErrs.bathroomsInput)}
-                      className={`bento-input bento-num ${
-                        fieldErrs.bathroomsInput ? "!border-[#B91C1C]" : ""
+                      <label
+                        className="bento-label"
+                        htmlFor={`${row.localId}-land-area`}
+                      >
+                        Luas Tanah (m²)
+                        {specRules.requireLandArea ? " *" : " (Opsional)"}
+                      </label>
+                      <input
+                        id={`${row.localId}-land-area`}
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        max={100000}
+                        aria-invalid={Boolean(fieldErrs.landAreaInput)}
+                        className={`bento-input bento-num ${
+                          fieldErrs.landAreaInput ? "!border-[#B91C1C]" : ""
+                        }`}
+                        placeholder={
+                          activePropertyType === "kavling" ? "Mis. 100" : "Mis. 60"
+                        }
+                        value={row.landAreaInput}
+                        onChange={(e) => {
+                          updateRow(row.localId, {
+                            landAreaInput: e.target.value,
+                          });
+                          clearRowFieldError("landAreaInput");
+                        }}
+                        disabled={isBusy}
+                      />
+                      {fieldErrs.landAreaInput ? (
+                        <span className="bento-err" role="alert">
+                          {fieldErrs.landAreaInput}
+                        </span>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  {specRules.showBedrooms ? (
+                    <div
+                      className={`bento-field ${
+                        activePropertyType === "kontrakan" ? "order-1" : "order-3"
                       }`}
-                      placeholder="Mis. 1"
-                      value={row.bathroomsInput}
-                      onChange={(e) => {
-                        updateRow(row.localId, {
-                          bathroomsInput: e.target.value,
-                        });
-                        clearRowFieldError("bathroomsInput");
-                      }}
-                      disabled={isBusy}
-                    />
-                    {fieldErrs.bathroomsInput ? (
-                      <span className="bento-err" role="alert">
-                        {fieldErrs.bathroomsInput}
-                      </span>
-                    ) : null}
-                  </div>
+                    >
+                      <label
+                        className="bento-label"
+                        htmlFor={`${row.localId}-bedrooms`}
+                      >
+                        Kamar Tidur
+                        {specRules.requireBedrooms ? " *" : " (Opsional)"}
+                      </label>
+                      <input
+                        id={`${row.localId}-bedrooms`}
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        max={99}
+                        aria-invalid={Boolean(fieldErrs.bedroomsInput)}
+                        className={`bento-input bento-num ${
+                          fieldErrs.bedroomsInput ? "!border-[#B91C1C]" : ""
+                        }`}
+                        placeholder="Mis. 2"
+                        value={row.bedroomsInput}
+                        onChange={(e) => {
+                          updateRow(row.localId, {
+                            bedroomsInput: e.target.value,
+                          });
+                          clearRowFieldError("bedroomsInput");
+                        }}
+                        disabled={isBusy}
+                      />
+                      {fieldErrs.bedroomsInput ? (
+                        <span className="bento-err" role="alert">
+                          {fieldErrs.bedroomsInput}
+                        </span>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  {specRules.showBathrooms ? (
+                    <div
+                      className={`bento-field ${
+                        activePropertyType === "kontrakan" ? "order-2" : "order-4"
+                      }`}
+                    >
+                      <label
+                        className="bento-label"
+                        htmlFor={`${row.localId}-bathrooms`}
+                      >
+                        Kamar Mandi
+                        {specRules.requireBathrooms ? " *" : " (Opsional)"}
+                      </label>
+                      <input
+                        id={`${row.localId}-bathrooms`}
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        max={99}
+                        aria-invalid={Boolean(fieldErrs.bathroomsInput)}
+                        className={`bento-input bento-num ${
+                          fieldErrs.bathroomsInput ? "!border-[#B91C1C]" : ""
+                        }`}
+                        placeholder="Mis. 1"
+                        value={row.bathroomsInput}
+                        onChange={(e) => {
+                          updateRow(row.localId, {
+                            bathroomsInput: e.target.value,
+                          });
+                          clearRowFieldError("bathroomsInput");
+                        }}
+                        disabled={isBusy}
+                      />
+                      {fieldErrs.bathroomsInput ? (
+                        <span className="bento-err" role="alert">
+                          {fieldErrs.bathroomsInput}
+                        </span>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
 
                 <div className="bento-field">
@@ -1483,7 +1611,7 @@ export function UnitBatchBuilder({
                     id={`${row.localId}-notes`}
                     rows={3}
                     className="bento-textarea"
-                    placeholder="Mis. Kavling Hook, Hadap Timur, Free Kanopi"
+                    placeholder={unitCopy.notesPlaceholder}
                     value={row.notes}
                     onChange={(e) =>
                       updateRow(row.localId, { notes: e.target.value })
@@ -1672,7 +1800,7 @@ export function UnitBatchBuilder({
               </p>
             ) : (
               <p className="bento-muted !text-[12px] truncate">
-                Otomatis terakumulasi ke total stok perumahan.
+                Otomatis terakumulasi ke total stok properti.
               </p>
             )}
           </div>
@@ -1736,7 +1864,7 @@ export function UnitBatchBuilder({
         open={Boolean(previewLightbox)}
         onClose={() => setPreviewLightbox(null)}
         title={activeProject?.name ?? "Pustaka Aset Unit"}
-        subtitle="Pratinjau pustaka foto & denah perumahan"
+        subtitle="Pratinjau pustaka foto & denah properti"
         projectName={activeProject?.name}
         unitPhotos={lightboxPhotos}
         floorPlans={lightboxFloorPlans}

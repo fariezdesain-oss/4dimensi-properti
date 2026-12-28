@@ -148,11 +148,11 @@ export function ProjectPaymentMethods({
                 </div>
               ))}
             </div>
-          ) : (
+          ) : !paymentNote ? (
             <span className="text-[12.5px] text-[#575049] dark:text-[#B5AEA3]">
               {emptyLabel ?? "Tanyakan ke konsultan"}
             </span>
-          )}
+          ) : null}
 
           <p className="mt-auto text-[11.5px] leading-snug text-[#575049] dark:text-[#B5AEA3]">
             {paymentNote || "Skema pembayaran fleksibel dan mudah."}
@@ -186,11 +186,11 @@ export function ProjectPaymentMethods({
                 </div>
               ))}
             </div>
-          ) : (
+          ) : !paymentNote ? (
             <span className="text-[12.5px] text-[#575049] dark:text-[#B5AEA3]">
               {emptyLabel ?? "Konsultasi skema pembayaran dengan sales"}
             </span>
-          )}
+          ) : null}
           {paymentNote ? (
             <p className="text-[12.5px] text-[#575049] dark:text-[#B5AEA3]">
               {paymentNote}

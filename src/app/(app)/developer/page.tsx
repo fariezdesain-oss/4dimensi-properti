@@ -26,6 +26,11 @@ import {
   type DeveloperSortKey,
 } from "@/lib/developers-view";
 import { formatDateTimeId } from "@/lib/format";
+import {
+  formatPropertyType,
+  normalizePropertyType,
+  supportsHousingType,
+} from "@/lib/property-type";
 import { OFFLINE_MUTATION_MESSAGE, useOnlineStatus } from "@/lib/use-online-status";
 import {
   emitRealtimeDataUpdate,
@@ -42,15 +47,15 @@ interface ActionFeedback {
 
 const FILTER_CHIPS: Array<{ value: DeveloperFilterKey; label: string }> = [
   { value: "all", label: "Semua" },
-  { value: "with_projects", label: "Punya Perumahan" },
-  { value: "without_projects", label: "Belum Ada Perumahan" },
+  { value: "with_projects", label: "Punya Properti" },
+  { value: "without_projects", label: "Belum Ada Properti" },
   { value: "contact_complete", label: "Kontak Lengkap" },
   { value: "contact_incomplete", label: "Perlu Lengkapi Kontak" },
 ];
 
 const SORT_OPTIONS: Array<{ value: DeveloperSortKey; label: string }> = [
   { value: "name_asc", label: "Nama (A–Z)" },
-  { value: "projects_desc", label: "Perumahan Terbanyak" },
+  { value: "projects_desc", label: "Properti Terbanyak" },
   { value: "units_desc", label: "Unit Tersedia Terbanyak" },
   { value: "updated_desc", label: "Terbaru Diperbarui" },
 ];
@@ -95,7 +100,13 @@ function LinkedProjectList({
   return (
     <div className="flex min-w-0 flex-col gap-2">
       {visible.map((proj) => {
-        const typeBadge = getHousingTypeBadge(proj.housingType);
+        const propType = normalizePropertyType(proj.propertyType);
+        const typeBadge = supportsHousingType(propType)
+          ? getHousingTypeBadge(proj.housingType)
+          : {
+              label: formatPropertyType(propType),
+              className: "bento-badge bento-badge--komersil",
+            };
         const allBooked =
           proj.unitsTotal > 0 &&
           proj.unitsAvailable === 0 &&
@@ -455,7 +466,7 @@ export default function DeveloperPage() {
           className="vk-btn vk-btn--primary col-span-2 w-full min-w-0 justify-center !px-2.5 !text-[13px] max-lg:!min-h-[42px] sm:col-span-1"
         >
           <Plus size={15} className="shrink-0" aria-hidden="true" />
-          <span className="truncate">Perumahan</span>
+          <span className="truncate">Properti</span>
         </Link>
         <button
           type="button"
@@ -482,7 +493,7 @@ export default function DeveloperPage() {
   return (
     <AppShell
       title="Daftar Developer"
-      subtitle="Kelola pengembang rekanan agar cepat dipilih saat menambah perumahan baru"
+      subtitle="Kelola pengembang rekanan agar cepat dipilih saat menambah properti baru"
       hasMobileFab
       actions={
         <button
@@ -548,7 +559,7 @@ export default function DeveloperPage() {
                 <strong style={{ color: "var(--vk-color-text)" }}>
                   {summary.totalProjects}
                 </strong>{" "}
-                perumahan terhubung
+                properti terhubung
               </span>
               <span aria-hidden="true">·</span>
               <span>
@@ -615,7 +626,7 @@ export default function DeveloperPage() {
 
           <div className="grid grid-cols-2 gap-3 border-t border-white/15 pt-3">
             <div>
-              <p className="text-[11.5px] text-white/70">Perumahan Terhubung</p>
+              <p className="text-[11.5px] text-white/70">Properti Terhubung</p>
               <p
                 className="bento-kpi !mt-1 !text-[24px]"
                 style={{ color: "#FFFFFF" }}
@@ -770,7 +781,7 @@ export default function DeveloperPage() {
                         </h2>
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="bento-badge bento-badge--subsidi">
-                            {dev.projectCount} perumahan
+                            {dev.projectCount} properti
                           </span>
                           <span
                             className={`bento-badge ${
@@ -845,7 +856,7 @@ export default function DeveloperPage() {
                           className="text-[15px] font-semibold"
                           style={{ color: "var(--vk-color-text)" }}
                         >
-                          Perumahan Terhubung ({dev.projectCount})
+                          Properti Terhubung ({dev.projectCount})
                         </h3>
                         <span
                           className="text-[12.5px]"
@@ -885,7 +896,7 @@ export default function DeveloperPage() {
                   </div>
                   <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
                     <span className="bento-badge bento-badge--subsidi">
-                      {dev.projectCount} perumahan
+                      {dev.projectCount} properti
                     </span>
                     <span
                       className={`bento-badge ${
@@ -911,7 +922,7 @@ export default function DeveloperPage() {
                       className="text-[12.5px] font-semibold"
                       style={{ color: "var(--vk-color-text)" }}
                     >
-                      Perumahan Terhubung
+                      Properti Terhubung
                     </span>
                     <span
                       className="text-[12px]"

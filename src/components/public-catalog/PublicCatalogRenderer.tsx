@@ -16,11 +16,17 @@ import {
   PublicScrollReveal,
 } from "@/components/motion";
 import { SalesAvatar } from "@/components/public-project/SalesAvatar";
+import { formatBuildingStatus, formatHousingType } from "@/lib/format";
 import {
-  formatBuildingStatus,
-  formatHousingType,
-  formatRupiah,
-} from "@/lib/format";
+  formatPropertyType,
+  formatUnitPrice,
+  getSoldOutLabel,
+  normalizePropertyType,
+  resolvePublicCatalogTitle,
+  supportsBuildingStatus,
+  supportsHousingType,
+  type PropertyType,
+} from "@/lib/property-type";
 import type {
   PublicCatalogData,
   PublicCatalogProjectItem,
@@ -29,6 +35,7 @@ import {
   buildWhatsappCatalogUrl,
   formatIndonesianPhoneDisplay,
   matchesCatalogHousingTypes,
+  matchesCatalogPropertyType,
   toggleCatalogHousingType,
   type CatalogHousingTypeFilter,
 } from "@/lib/public-catalog-layouts";
@@ -57,8 +64,26 @@ function getBrochureHref(
 
 function getStockLabel(item: PublicCatalogProjectItem) {
   if (item.unitsTotal === 0) return "Belum ada unit";
-  if (item.status === "sold_out") return "Habis terjual";
+  if (item.status === "sold_out") {
+    return getSoldOutLabel(item.propertyType ?? "perumahan");
+  }
   return `${item.unitsAvailable} unit tersedia`;
+}
+
+function getCategoryBadgeLabel(item: PublicCatalogProjectItem): string {
+  const propType = normalizePropertyType(item.propertyType);
+  return supportsHousingType(propType)
+    ? formatHousingType(item.housingType)
+    : formatPropertyType(propType);
+}
+
+function getFormattedMinPrice(item: PublicCatalogProjectItem): string {
+  return formatUnitPrice(
+    item.minPrice,
+    item.propertyType ?? "perumahan",
+    item.minPriceRentPeriod,
+    true
+  );
 }
 
 function ProjectImage({
@@ -112,10 +137,37 @@ function ProjectImage({
 export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
   const [query, setQuery] = useState("");
   const [areaFilter, setAreaFilter] = useState("");
+  const [propertyTypeFilter, setPropertyTypeFilter] = useState<"" | PropertyType>("");
   const [selectedTypes, setSelectedTypes] = useState<CatalogHousingTypeFilter[]>([]);
   const [priceMax, setPriceMax] = useState<"" | "250000000" | "400000000" | "750000000">("");
 
   const isObsidian = catalog.layoutId === "obsidian_prestige";
+  const hasNonPerumahan = useMemo(
+    () =>
+      catalog.projects.some(
+        (p) => normalizePropertyType(p.propertyType) !== "perumahan"
+      ),
+    [catalog.projects]
+  );
+  const resolvedTitle = useMemo(
+    () => resolvePublicCatalogTitle(catalog.title, catalog.projects),
+    [catalog.title, catalog.projects]
+  );
+
+  const presentCategories = useMemo(() => {
+    const set = new Set<PropertyType>();
+    for (const p of catalog.projects) {
+      set.add(normalizePropertyType(p.propertyType));
+    }
+    return (["perumahan", "kavling", "kontrakan"] as const).filter((k) =>
+      set.has(k)
+    );
+  }, [catalog.projects]);
+  const showCategoryChips = presentCategories.length > 1;
+  const hasPerumahanInCatalog = presentCategories.includes("perumahan");
+  const showHousingChips =
+    hasPerumahanInCatalog &&
+    (propertyTypeFilter === "" || propertyTypeFilter === "perumahan");
 
   const areas = useMemo(() => {
     const set = new Set<string>();
@@ -134,14 +186,25 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
         if (!hay.includes(q)) return false;
       }
       if (areaFilter && p.area !== areaFilter) return false;
-      if (!matchesCatalogHousingTypes(p.housingType, selectedTypes)) return false;
+      if (!matchesCatalogPropertyType(p.propertyType, propertyTypeFilter)) {
+        return false;
+      }
+      if (
+        !matchesCatalogHousingTypes(p.housingType, selectedTypes, p.propertyType)
+      ) {
+        return false;
+      }
       if (maxNum && p.minPrice !== null && p.minPrice > maxNum) return false;
       return true;
     });
-  }, [catalog.projects, query, areaFilter, selectedTypes, priceMax]);
+  }, [catalog.projects, query, areaFilter, propertyTypeFilter, selectedTypes, priceMax]);
 
   const hasFilter = Boolean(
-    query.trim() || areaFilter || selectedTypes.length > 0 || priceMax
+    query.trim() ||
+      areaFilter ||
+      propertyTypeFilter ||
+      selectedTypes.length > 0 ||
+      priceMax
   );
   const totalAvailable = useMemo(
     () => catalog.projects.reduce((sum, p) => sum + p.unitsAvailable, 0),
@@ -150,15 +213,69 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
 
   const contactWaHref = buildWhatsappCatalogUrl({
     whatsappNumber: catalog.salesContact?.whatsappNumber,
-    message: `Halo ${catalog.salesContact?.salesName ?? ""}, saya ingin konsultasi terkait ${catalog.title}.`,
+    message: `Halo ${catalog.salesContact?.salesName ?? ""}, saya ingin konsultasi terkait ${resolvedTitle}.`,
   });
 
   function resetFilters() {
     setQuery("");
     setAreaFilter("");
+    setPropertyTypeFilter("");
     setSelectedTypes([]);
     setPriceMax("");
   }
+
+  const categoryFilterBar = showCategoryChips ? (
+    <div
+      className="flex flex-wrap items-center gap-1.5"
+      role="group"
+      aria-label="Filter kategori properti"
+    >
+      <button
+        type="button"
+        aria-pressed={propertyTypeFilter === ""}
+        onClick={() => setPropertyTypeFilter("")}
+        className={`dp-pub-motion-btn shrink-0 whitespace-nowrap min-h-[34px] rounded-full border px-3 text-[12px] font-semibold cursor-pointer ${
+          propertyTypeFilter === ""
+            ? isObsidian
+              ? "dp-btn-gold-luxury"
+              : "dp-btn-emerald-luxury"
+            : isObsidian
+              ? "dp-btn-obsidian-outline-luxury"
+              : "dp-btn-ivory-luxury"
+        }`}
+      >
+        Semua Kategori
+      </button>
+      {presentCategories.map((cat) => {
+        const active = propertyTypeFilter === cat;
+        return (
+          <button
+            key={cat}
+            type="button"
+            aria-pressed={active}
+            onClick={() => {
+              const nextCat = active ? "" : cat;
+              setPropertyTypeFilter(nextCat);
+              if (nextCat === "kavling" || nextCat === "kontrakan") {
+                setSelectedTypes([]);
+              }
+            }}
+            className={`dp-pub-motion-btn shrink-0 whitespace-nowrap min-h-[34px] rounded-full border px-3 text-[12px] font-semibold cursor-pointer ${
+              active
+                ? isObsidian
+                  ? "dp-btn-gold-luxury"
+                  : "dp-btn-emerald-luxury"
+                : isObsidian
+                  ? "dp-btn-obsidian-outline-luxury"
+                  : "dp-btn-ivory-luxury"
+            }`}
+          >
+            {formatPropertyType(cat)}
+          </button>
+        );
+      })}
+    </div>
+  ) : null;
 
   const filterEmptyNode = (
     <section
@@ -171,8 +288,8 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
     >
       <h2 className="font-serif text-[20px] font-bold" style={{ margin: 0 }}>
         {catalog.projects.length === 0
-          ? "Belum Ada Perumahan dalam Katalog"
-          : "Tidak Ada Perumahan yang Cocok"}
+          ? "Belum Ada Properti dalam Katalog"
+          : "Tidak Ada Properti yang Cocok"}
       </h2>
       <p
         className={`text-[14px] max-w-md ${
@@ -181,8 +298,8 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
         style={{ margin: 0 }}
       >
         {catalog.projects.length === 0
-          ? "Sales belum memilih perumahan untuk ditampilkan di tautan katalog ini."
-          : "Ubah kata kunci atau reset filter untuk melihat seluruh daftar perumahan."}
+          ? "Sales belum memilih properti untuk ditampilkan di tautan katalog ini."
+          : "Ubah kata kunci atau reset filter untuk melihat seluruh daftar properti."}
       </p>
       {hasFilter ? (
         <button
@@ -214,7 +331,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
           >
           <div className="max-w-2xl">
             <h2 className="font-serif text-[28px] sm:text-[34px] font-bold tracking-tight leading-[1.15] text-[#171412] dark:text-[#F5F2EC]">
-              {catalog.title}
+              {resolvedTitle}
             </h2>
             {catalog.subtitle ? (
               <p className="mt-2 text-[15px] leading-relaxed text-[#575049] dark:text-[#B5AEA3]">
@@ -255,7 +372,9 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
           ) : null}
           </PublicHeroItem>
 
-          <PublicHeroItem className="flex flex-wrap items-center gap-2">
+          <PublicHeroItem className="flex flex-col gap-2">
+          {categoryFilterBar}
+          <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-full sm:w-auto sm:min-w-[200px] sm:flex-1 sm:max-w-md">
             <Search
               size={16}
@@ -263,19 +382,19 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               aria-hidden="true"
             />
             <label htmlFor="pub-cat-search-a" className="sr-only">
-              Cari perumahan
+              Cari properti
             </label>
             <input
               id="pub-cat-search-a"
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Cari nama perumahan atau daerah..."
+              placeholder="Cari nama properti atau daerah..."
               className="bento-input w-full !pl-9 !bg-white dark:!bg-[#1A1815]"
             />
           </div>
           <div className="flex w-full flex-nowrap items-center gap-1.5 sm:contents">
-          {(["", "subsidi", "komersil"] as const).map((t) => {
+          {(showHousingChips ? (["", "subsidi", "komersil"] as const) : ([""] as const)).map((t) => {
             const active = t === "" ? !hasFilter : selectedTypes.includes(t);
             return (
               <button
@@ -306,7 +425,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               aria-label="Filter daerah"
               value={areaFilter}
               onChange={(e) => setAreaFilter(e.target.value)}
-              className="bento-input min-w-0 flex-1 sm:flex-none !min-h-[40px] sm:!w-auto !px-2 sm:!px-3 !text-[12px] sm:!text-[13px] !bg-white dark:!bg-[#1A1815] cursor-pointer"
+              className="bento-input min-w-0 flex-1 sm:flex-none !min-h-[40px] sm:!w-auto !pl-2.5 sm:!pl-3 !pr-9 sm:!pr-10 !text-[12px] sm:!text-[13px] !bg-white dark:!bg-[#1A1815] cursor-pointer"
             >
               <option value="">Semua Daerah</option>
               {areas.map((a) => (
@@ -316,6 +435,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               ))}
             </select>
           ) : null}
+          </div>
           </div>
           </PublicHeroItem>
 
@@ -338,7 +458,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                       Pilihan Utama
                     </span>
                     <span className="bento-badge">
-                      {formatHousingType(featuredItem.housingType)}
+                      {getCategoryBadgeLabel(featuredItem)}
                     </span>
                   </div>
                   <h3 className="font-serif text-[26px] font-bold leading-tight text-[#171412] dark:text-[#F5F2EC]">
@@ -359,7 +479,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                         Harga mulai
                       </span>
                       <span className="bento-num text-[19px] text-[#0F5132] dark:text-[#6EE7B7]">
-                        {formatRupiah(featuredItem.minPrice)}
+                        {getFormattedMinPrice(featuredItem)}
                       </span>
                     </div>
                     <span className="text-[13px] font-semibold text-[#575049] dark:text-[#B5AEA3]">
@@ -416,13 +536,13 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                         </p>
                       </div>
                       <span className="bento-badge shrink-0">
-                        {formatHousingType(item.housingType)}
+                        {getCategoryBadgeLabel(item)}
                       </span>
                     </div>
 
                     <div className="mt-auto flex items-center justify-between gap-2 border-t border-[#EAE4D9] dark:border-white/10 pt-3">
                       <span className="bento-num text-[16px] text-[#0F5132] dark:text-[#6EE7B7]">
-                        {formatRupiah(item.minPrice)}
+                        {getFormattedMinPrice(item)}
                       </span>
                       <span className="text-[12.5px] font-semibold text-[#575049] dark:text-[#B5AEA3]">
                         {getStockLabel(item)}
@@ -466,10 +586,12 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
           >
           <div className="max-w-2xl">
             <p className="text-[12px] font-semibold tracking-wide text-[#D9A85B]">
-              KOLEKSI PROPERTI TERPILIH
+              {hasNonPerumahan
+                ? "KOLEKSI PROPERTI TERPILIH"
+                : "KOLEKSI PERUMAHAN TERPILIH"}
             </p>
             <h2 className="mt-1 font-serif text-[28px] sm:text-[34px] font-bold leading-tight text-[#F5F2EC]">
-              {catalog.title}
+              {resolvedTitle}
             </h2>
             {catalog.subtitle ? (
               <p className="mt-2 text-[14.5px] leading-relaxed text-[#C7BEB0]">
@@ -512,7 +634,9 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
           </div>
           </PublicHeroItem>
 
-          <PublicHeroItem className="flex flex-wrap items-center gap-2">
+          <PublicHeroItem className="flex flex-col gap-2">
+          {categoryFilterBar}
+          <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-full sm:w-auto sm:min-w-[200px] sm:flex-1 sm:max-w-md">
             <Search
               size={16}
@@ -520,19 +644,19 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               aria-hidden="true"
             />
             <label htmlFor="pub-cat-search-b" className="sr-only">
-              Cari perumahan
+              Cari properti
             </label>
             <input
               id="pub-cat-search-b"
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Cari nama perumahan atau daerah..."
+              placeholder="Cari nama properti atau daerah..."
               className="w-full min-h-[42px] rounded-xl border border-[#352F26] bg-[#1A1814] pl-9 pr-3 text-[14px] text-[#F5F2EC] placeholder:text-[#9E9587]"
             />
           </div>
           <div className="flex w-full flex-nowrap items-center gap-1.5 sm:contents">
-          {(["", "subsidi", "komersil"] as const).map((t) => {
+          {(showHousingChips ? (["", "subsidi", "komersil"] as const) : ([""] as const)).map((t) => {
             const active = t === "" ? !hasFilter : selectedTypes.includes(t);
             return (
               <button
@@ -563,7 +687,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               aria-label="Filter daerah"
               value={areaFilter}
               onChange={(e) => setAreaFilter(e.target.value)}
-              className="min-w-0 flex-1 sm:flex-none min-h-[42px] rounded-xl border border-[#352F26] bg-[#1A1814] px-2 sm:px-3 text-[12px] sm:text-[13px] font-semibold text-[#F5F2EC] cursor-pointer"
+              className="dp-select--dark min-w-0 flex-1 sm:flex-none min-h-[42px] rounded-xl border border-[#352F26] bg-[#1A1814] pl-2.5 pr-9 sm:pl-3 sm:pr-10 text-[12px] sm:text-[13px] font-semibold text-[#F5F2EC] cursor-pointer"
             >
               <option value="">Semua Daerah</option>
               {areas.map((a) => (
@@ -573,6 +697,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               ))}
             </select>
           ) : null}
+          </div>
           </div>
           </PublicHeroItem>
         </PublicHeroStagger>
@@ -601,7 +726,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                       {item.name}
                     </h3>
                     <span className="shrink-0 rounded-full border border-[#D9A85B]/50 px-2 py-0.5 text-[11px] font-semibold text-[#E8C07A]">
-                      {formatHousingType(item.housingType)}
+                      {getCategoryBadgeLabel(item)}
                     </span>
                   </div>
                   <p className="inline-flex items-center gap-1.5 text-[13px] text-[#C7BEB0]">
@@ -610,7 +735,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                   </p>
                   <div className="mt-auto pt-2.5 border-t border-[#2F2A22] flex items-center justify-between gap-2">
                     <span className="font-bold text-[16px] text-[#E8C07A]">
-                      {formatRupiah(item.minPrice)}
+                      {getFormattedMinPrice(item)}
                     </span>
                     <span className="text-[12px] text-[#C7BEB0]">
                       {getStockLabel(item)}
@@ -654,11 +779,11 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-serif text-[22px] sm:text-[26px] font-bold text-[#171412] dark:text-[#F5F2EC]">
-                {catalog.title}
+                {resolvedTitle}
               </h2>
               <p className="text-[13px] text-[#575049] dark:text-[#B5AEA3]">
                 {catalog.subtitle ||
-                  `Menampilkan ${filtered.length} dari ${catalog.projects.length} perumahan`}
+                  `Menampilkan ${filtered.length} dari ${catalog.projects.length} ${hasNonPerumahan ? "properti" : "perumahan"}`}
               </p>
             </div>
             {contactWaHref ? (
@@ -674,7 +799,12 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
             ) : null}
           </div>
 
-          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+          {categoryFilterBar}
+          <div
+            className={`grid grid-cols-2 gap-2 ${
+              showHousingChips ? "lg:grid-cols-4" : "lg:grid-cols-3"
+            }`}
+          >
             <div className="relative col-span-2 lg:col-span-1">
               <Search
                 size={15}
@@ -682,7 +812,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                 aria-hidden="true"
               />
               <label htmlFor="pub-cat-search-c" className="sr-only">
-                Cari perumahan
+                Cari properti
               </label>
               <input
                 id="pub-cat-search-c"
@@ -725,34 +855,36 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               <option value="400000000">Maks. Rp 400 Juta</option>
               <option value="750000000">Maks. Rp 750 Juta</option>
             </select>
-            <div
-              className="col-span-2 lg:col-span-1 flex items-center gap-1.5"
-              role="group"
-              aria-label="Filter jenis perumahan"
-            >
-              {(["subsidi", "komersil"] as const).map((t) => {
-                const active = selectedTypes.includes(t);
-                return (
-                  <button
-                    key={t}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() =>
-                      setSelectedTypes((prev) =>
-                        toggleCatalogHousingType(prev, t)
-                      )
-                    }
-                    className={`dp-pub-motion-btn min-h-[40px] flex-1 rounded-xl border px-3 text-[13px] font-semibold cursor-pointer ${
-                      active
-                        ? "dp-btn-emerald-luxury"
-                        : "dp-btn-ivory-luxury"
-                    }`}
-                  >
-                    {formatHousingType(t)}
-                  </button>
-                );
-              })}
-            </div>
+            {showHousingChips ? (
+              <div
+                className="col-span-2 lg:col-span-1 flex items-center gap-1.5"
+                role="group"
+                aria-label="Filter jenis perumahan"
+              >
+                {(["subsidi", "komersil"] as const).map((t) => {
+                  const active = selectedTypes.includes(t);
+                  return (
+                    <button
+                      key={t}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() =>
+                        setSelectedTypes((prev) =>
+                          toggleCatalogHousingType(prev, t)
+                        )
+                      }
+                      className={`dp-pub-motion-btn min-h-[40px] flex-1 rounded-xl border px-3 text-[13px] font-semibold cursor-pointer ${
+                        active
+                          ? "dp-btn-emerald-luxury"
+                          : "dp-btn-ivory-luxury"
+                      }`}
+                    >
+                      {formatHousingType(t)}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
           </div>
           </PublicHeroItem>
         </PublicHeroStagger>
@@ -778,7 +910,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                 <div className="md:col-span-5 lg:col-span-6 p-4 flex flex-col justify-center gap-1.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="bento-badge">
-                      {formatHousingType(item.housingType)}
+                      {getCategoryBadgeLabel(item)}
                     </span>
                     <span
                       className={`bento-badge ${
@@ -801,11 +933,21 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                         : item.area}
                     </span>
                   </p>
-                  {item.buildingStatuses.length > 0 ? (
+                  {supportsBuildingStatus(item.propertyType ?? "perumahan") &&
+                  item.buildingStatuses.length > 0 ? (
                     <p className="text-[12.5px] text-[#575049] dark:text-[#B5AEA3]">
                       {item.buildingStatuses
                         .map((s) => formatBuildingStatus(s))
                         .join(" · ")}
+                      {item.paymentMethods.length > 0
+                        ? ` · ${item.paymentMethods
+                            .map((m) => PAYMENT_LABELS[m])
+                            .join("/")}`
+                        : ""}
+                    </p>
+                  ) : item.propertyType === "kavling" ? (
+                    <p className="text-[12.5px] text-[#575049] dark:text-[#B5AEA3]">
+                      Tanah Kavling
                       {item.paymentMethods.length > 0
                         ? ` · ${item.paymentMethods
                             .map((m) => PAYMENT_LABELS[m])
@@ -820,7 +962,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                       Mulai dari
                     </span>
                     <span className="bento-num text-[16px] text-[#0F5132] dark:text-[#6EE7B7]">
-                      {formatRupiah(item.minPrice)}
+                      {getFormattedMinPrice(item)}
                     </span>
                   </div>
                   <div className="flex flex-row-reverse sm:flex-row items-center gap-1.5 md:w-full">
@@ -863,7 +1005,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
             className="border-y border-[#D8CFBE] dark:border-white/15 py-6 text-center flex flex-col items-center gap-2"
           >
           <h2 className="font-serif text-[32px] sm:text-[40px] font-bold tracking-tight text-[#171412] dark:text-[#F5F2EC]">
-            {catalog.title}
+            {resolvedTitle}
           </h2>
           {catalog.subtitle ? (
             <p className="max-w-xl text-[15px] leading-relaxed text-[#575049] dark:text-[#B5AEA3]">
@@ -884,8 +1026,10 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
           ) : null}
           </PublicHeroItem>
 
-          <PublicHeroItem className="flex flex-nowrap sm:flex-wrap items-center justify-center gap-1.5 sm:gap-2 overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {(["", "subsidi", "komersil"] as const).map((t) => {
+          <PublicHeroItem className="flex flex-col items-center gap-2">
+          {categoryFilterBar}
+          <div className="flex flex-nowrap sm:flex-wrap items-center justify-start sm:justify-center gap-1.5 sm:gap-2 overflow-x-auto sm:overflow-visible max-w-full py-1.5 -my-1.5 px-1 -mx-1 sm:py-0 sm:my-0 sm:px-0 sm:mx-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {(showHousingChips ? (["", "subsidi", "komersil"] as const) : ([""] as const)).map((t) => {
             const active = t === "" ? !hasFilter : selectedTypes.includes(t);
             return (
               <button
@@ -929,6 +1073,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               <span>WhatsApp</span>
             </a>
           ) : null}
+          </div>
           </PublicHeroItem>
         </PublicHeroStagger>
 
@@ -972,7 +1117,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                     <p className="inline-flex items-center gap-1.5 text-[13.5px] text-[#575049] dark:text-[#B5AEA3]">
                       <MapPin size={14} aria-hidden="true" />
                       <span>
-                        {item.area} · {formatHousingType(item.housingType)}
+                        {item.area} · {getCategoryBadgeLabel(item)}
                       </span>
                     </p>
                     {item.description ? (
@@ -982,7 +1127,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                     ) : null}
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px] pt-1">
                       <span className="bento-num text-[#0F5132] dark:text-[#6EE7B7]">
-                        {formatRupiah(item.minPrice)}
+                        {getFormattedMinPrice(item)}
                       </span>
                       <span className="text-[#575049] dark:text-[#B5AEA3]">
                         {getStockLabel(item)}
@@ -1041,7 +1186,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
             >
             <div>
               <h2 className="font-serif text-[26px] sm:text-[32px] font-bold leading-tight text-white">
-                {catalog.title}
+                {resolvedTitle}
               </h2>
               {catalog.subtitle ? (
                 <p className="mt-2 text-[14.5px] text-[#D1FAE5] max-w-xl">
@@ -1097,7 +1242,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                   <CountUpNumber value={catalog.projects.length} />
                 </p>
                 <p className="mt-1 text-[12.5px] text-[#C8C0B4]">
-                  Perumahan
+                  {hasNonPerumahan ? "Properti" : "Perumahan"}
                 </p>
               </div>
               <div>
@@ -1112,7 +1257,9 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
             </PublicHeroItem>
           </div>
 
-          <PublicHeroItem className="flex flex-wrap items-center gap-2">
+          <PublicHeroItem className="flex flex-col gap-2">
+          {categoryFilterBar}
+          <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-full sm:w-auto sm:min-w-[200px] sm:flex-1 sm:max-w-md">
             <Search
               size={16}
@@ -1120,19 +1267,19 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               aria-hidden="true"
             />
             <label htmlFor="pub-cat-search-e" className="sr-only">
-              Cari perumahan
+              Cari properti
             </label>
             <input
               id="pub-cat-search-e"
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Cari nama perumahan atau daerah..."
+              placeholder="Cari nama properti atau daerah..."
               className="bento-input w-full !pl-9 !bg-white dark:!bg-[#1A1815]"
             />
           </div>
           <div className="flex w-full flex-nowrap items-center gap-1.5 sm:contents">
-          {(["", "subsidi", "komersil"] as const).map((t) => {
+          {(showHousingChips ? (["", "subsidi", "komersil"] as const) : ([""] as const)).map((t) => {
             const active = t === "" ? !hasFilter : selectedTypes.includes(t);
             return (
               <button
@@ -1163,7 +1310,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               aria-label="Filter daerah"
               value={areaFilter}
               onChange={(e) => setAreaFilter(e.target.value)}
-              className="bento-input min-w-0 flex-1 sm:flex-none !min-h-[40px] sm:!w-auto !px-2 sm:!px-3 !text-[12px] sm:!text-[13px] !bg-white dark:!bg-[#1A1815] cursor-pointer"
+              className="bento-input min-w-0 flex-1 sm:flex-none !min-h-[40px] sm:!w-auto !pl-2.5 sm:!pl-3 !pr-9 sm:!pr-10 !text-[12px] sm:!text-[13px] !bg-white dark:!bg-[#1A1815] cursor-pointer"
             >
               <option value="">Semua Daerah</option>
               {areas.map((a) => (
@@ -1173,6 +1320,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
               ))}
             </select>
           ) : null}
+          </div>
           </div>
           </PublicHeroItem>
         </PublicHeroStagger>
@@ -1204,12 +1352,12 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                       {item.name}
                     </h3>
                     <span className="bento-badge shrink-0">
-                      {formatHousingType(item.housingType)}
+                      {getCategoryBadgeLabel(item)}
                     </span>
                   </div>
                   <div className="mt-auto pt-2 border-t border-[#ECE7DE] dark:border-white/10 flex items-center justify-between gap-2">
                     <span className="bento-num text-[15px] text-[#0F5132] dark:text-[#6EE7B7]">
-                      {formatRupiah(item.minPrice)}
+                      {getFormattedMinPrice(item)}
                     </span>
                     <span className="text-[12px] font-semibold text-[#575049] dark:text-[#B5AEA3]">
                       {getStockLabel(item)}
@@ -1247,7 +1395,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
       <PublicHeroStagger className="flex flex-col gap-5">
         <PublicHeroItem as="section" className="flex flex-col gap-2">
         <h2 className="font-serif text-[28px] sm:text-[34px] font-bold text-[#171412] dark:text-[#F5F2EC]">
-          {catalog.title}
+          {resolvedTitle}
         </h2>
         {catalog.subtitle ? (
           <p className="text-[15px] text-[#575049] dark:text-[#B5AEA3] max-w-2xl">
@@ -1256,7 +1404,9 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
         ) : null}
         </PublicHeroItem>
 
-        <PublicHeroItem className="flex flex-wrap items-center gap-2">
+        <PublicHeroItem className="flex flex-col gap-2">
+        {categoryFilterBar}
+        <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-[200px] flex-1 max-w-md">
           <Search
             size={16}
@@ -1264,19 +1414,19 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
             aria-hidden="true"
           />
           <label htmlFor="pub-cat-search-f" className="sr-only">
-            Cari perumahan
+            Cari properti
           </label>
           <input
             id="pub-cat-search-f"
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Cari nama perumahan atau daerah..."
+            placeholder="Cari nama properti atau daerah..."
             className="min-h-[42px] w-full rounded-full border border-[#E0D5C2] dark:border-white/15 bg-white dark:bg-[#1A1815] pl-10 pr-4 text-[13.5px] text-[#171412] dark:text-[#F5F2EC] placeholder:text-[#786D5F] dark:placeholder:text-[#A39A8C]"
           />
         </div>
-        <div className="flex w-full sm:w-auto flex-nowrap sm:flex-wrap items-center gap-1 sm:gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {(["", "subsidi", "komersil"] as const).map((t) => {
+        <div className="flex w-full sm:w-auto flex-nowrap sm:flex-wrap items-center gap-1 sm:gap-2 overflow-x-auto sm:overflow-visible py-1.5 -my-1.5 px-1 -mx-1 sm:py-0 sm:my-0 sm:px-0 sm:mx-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {(showHousingChips ? (["", "subsidi", "komersil"] as const) : ([""] as const)).map((t) => {
           const active = t === "" ? !hasFilter : selectedTypes.includes(t);
           return (
             <button
@@ -1307,7 +1457,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
             aria-label="Filter daerah"
             value={areaFilter}
             onChange={(e) => setAreaFilter(e.target.value)}
-            className="min-w-0 flex-1 sm:flex-none min-h-[32px] sm:min-h-[42px] rounded-full border border-[#E0D5C2] dark:border-white/15 bg-white dark:bg-[#1A1815] px-2 sm:px-4 text-[11px] sm:text-[13px] font-semibold text-[#171412] dark:text-[#F5F2EC] cursor-pointer"
+            className="min-w-0 flex-1 sm:flex-none min-h-[32px] sm:min-h-[42px] rounded-full border border-[#E0D5C2] dark:border-white/15 bg-white dark:bg-[#1A1815] pl-2.5 pr-8 sm:pl-4 sm:pr-10 bg-[position:right_10px_center] sm:bg-[position:right_14px_center] text-[11px] sm:text-[13px] font-semibold text-[#171412] dark:text-[#F5F2EC] cursor-pointer"
           >
             <option value="">Semua Daerah</option>
             {areas.map((a) => (
@@ -1317,6 +1467,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
             ))}
           </select>
         ) : null}
+        </div>
         </div>
         </PublicHeroItem>
       </PublicHeroStagger>
@@ -1356,7 +1507,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                       </p>
                     </div>
                     <span className="bento-badge bento-badge--komersil shrink-0">
-                      {formatHousingType(item.housingType)}
+                      {getCategoryBadgeLabel(item)}
                     </span>
                   </div>
 
@@ -1366,7 +1517,7 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                         Mulai dari
                       </span>
                       <span className="bento-num text-[17px] text-[#7A4E16] dark:text-[#E6BC73]">
-                        {formatRupiah(item.minPrice)}
+                        {getFormattedMinPrice(item)}
                       </span>
                     </div>
                     <span className="text-[12.5px] font-semibold text-[#0F5132] dark:text-[#6EE7B7]">

@@ -22,6 +22,14 @@ import {
 } from "@/lib/cloudinary-urls";
 import type { HousingType } from "@/lib/format";
 import {
+  normalizePropertyType,
+  normalizeRentPeriod,
+  resolvePublicCatalogTitle,
+  supportsBuildingStatus,
+  type PropertyType,
+  type RentPeriod,
+} from "@/lib/property-type";
+import {
   DEFAULT_PUBLIC_CATALOG_LAYOUT_ID,
   normalizePublicCatalogLayoutId,
   type PublicCatalogLayoutId,
@@ -37,12 +45,14 @@ export interface PublicCatalogProjectItem {
   name: string;
   area: string;
   developerName: string | null;
+  propertyType: PropertyType;
   housingType: HousingType;
   status: "active" | "sold_out";
   description: string | null;
   coverUrl: string | null;
   coverFullUrl: string | null;
   minPrice: number | null;
+  minPriceRentPeriod: RentPeriod | null;
   unitsAvailable: number;
   unitsTotal: number;
   buildingStatuses: Array<"siap_huni" | "indent" | "siap_bangun">;
@@ -571,7 +581,7 @@ export async function getPublicCatalogById(
       catalog: {
         catalogId: catalogRow.id,
         layoutId: normalizePublicCatalogLayoutId(catalogRow.layoutId),
-        title: catalogRow.title?.trim() || "Katalog Perumahan",
+        title: resolvePublicCatalogTitle(catalogRow.title, []),
         subtitle: catalogRow.subtitle?.trim() || null,
         salesContact,
         projects: [],
@@ -588,6 +598,7 @@ export async function getPublicCatalogById(
           name: projects.name,
           area: projects.area,
           developerName: developers.name,
+          propertyType: projects.propertyType,
           housingType: projects.housingType,
           status: projects.status,
           description: projects.description,
@@ -614,6 +625,7 @@ export async function getPublicCatalogById(
           unitsTotal: unitListings.unitsTotal,
           unitsAvailable: unitListings.unitsAvailable,
           price: unitListings.price,
+          rentPeriod: unitListings.rentPeriod,
         })
         .from(unitListings)
         .where(inArray(unitListings.projectId, orderedIds)),
@@ -662,6 +674,7 @@ export async function getPublicCatalogById(
       unitsTotal: number;
       unitsAvailable: number;
       minPrice: number | null;
+      minPriceRentPeriod: RentPeriod | null;
       buildingStatuses: Set<"siap_huni" | "indent" | "siap_bangun">;
     }
   >();
@@ -673,6 +686,7 @@ export async function getPublicCatalogById(
         unitsTotal: 0,
         unitsAvailable: 0,
         minPrice: null,
+        minPriceRentPeriod: null,
         buildingStatuses: new Set(),
       };
       unitsAggByProject.set(u.projectId, agg);
@@ -685,6 +699,7 @@ export async function getPublicCatalogById(
       if (Number.isFinite(numericPrice) && numericPrice > 0) {
         if (agg.minPrice === null || numericPrice < agg.minPrice) {
           agg.minPrice = numericPrice;
+          agg.minPriceRentPeriod = u.rentPeriod ?? null;
         }
       }
     }
@@ -712,20 +727,29 @@ export async function getPublicCatalogById(
     const agg = unitsAggByProject.get(row.id);
     const payments = paymentsByProject.get(row.id);
 
+    const propType = normalizePropertyType(row.propertyType);
     items.push({
       id: row.id,
       name: row.name,
       area: row.area,
       developerName: row.developerName ?? null,
+      propertyType: propType,
       housingType: row.housingType,
       status: row.status,
       description: row.description ?? null,
       coverUrl: rawCover ? getThumbnailUrl(rawCover) : null,
       coverFullUrl: rawCover ? getHighResUrl(rawCover) : null,
       minPrice: agg?.minPrice ?? null,
+      minPriceRentPeriod: normalizeRentPeriod(
+        agg?.minPriceRentPeriod,
+        propType
+      ),
       unitsAvailable: agg?.unitsAvailable ?? 0,
       unitsTotal: agg?.unitsTotal ?? 0,
-      buildingStatuses: agg ? Array.from(agg.buildingStatuses) : [],
+      buildingStatuses:
+        supportsBuildingStatus(propType) && agg
+          ? Array.from(agg.buildingStatuses)
+          : [],
       paymentMethods: payments ? Array.from(payments) : [],
       publicBrochureId: brochureByProject.get(row.id) ?? null,
     });
@@ -736,7 +760,7 @@ export async function getPublicCatalogById(
     catalog: {
       catalogId: catalogRow.id,
       layoutId: normalizePublicCatalogLayoutId(catalogRow.layoutId),
-      title: catalogRow.title?.trim() || "Katalog Perumahan",
+      title: resolvePublicCatalogTitle(catalogRow.title, items),
       subtitle: catalogRow.subtitle?.trim() || null,
       salesContact,
       projects: items,

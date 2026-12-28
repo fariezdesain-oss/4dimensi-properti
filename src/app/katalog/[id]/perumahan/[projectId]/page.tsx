@@ -20,7 +20,7 @@ export default function CatalogBoundProjectDetailPage() {
       mapsAccessUrl={`/api/public/catalog/${catalogId}/project/${projectId}/maps-access`}
       backToCatalogHref={UUID_RE.test(catalogId) ? `/katalog/${catalogId}` : null}
       brochureCatalogId={UUID_RE.test(catalogId) ? catalogId : null}
-      invalidMessage="Tautan detail perumahan dari katalog tidak valid."
+      invalidMessage="Tautan detail properti dari katalog tidak valid."
       visitTracking={
         isValidId ? { linkType: "catalog", shareId: catalogId } : null
       }

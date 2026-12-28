@@ -30,27 +30,37 @@ export default function TambahUnitPerumahanPage() {
     setErrorMsg(null);
 
     if (!UUID_RE.test(projectId)) {
-      setErrorMsg("ID perumahan tidak valid.");
+      setErrorMsg("ID properti tidak valid.");
       setLoading(false);
       return;
     }
 
     try {
-      const res = await fetch(`/api/projects/${projectId}/unit-assets`, {
-        cache: "no-store",
-      });
-      const data = (await res.json()) as {
+      const [assetsRes, projectRes] = await Promise.all([
+        fetch(`/api/projects/${projectId}/unit-assets`, { cache: "no-store" }),
+        fetch(`/api/projects/${projectId}`, { cache: "no-store" }),
+      ]);
+      const data = (await assetsRes.json()) as {
         project?: BatchProjectOption;
         error?: string;
       };
-      if (!res.ok || !data.project) {
-        setErrorMsg(data.error ?? "Gagal memuat data perumahan.");
+      if (!assetsRes.ok || !data.project) {
+        setErrorMsg(data.error ?? "Gagal memuat data properti.");
         return;
       }
-      setProject(data.project);
+      let resolvedType = data.project.propertyType;
+      if (projectRes.ok) {
+        const projData = (await projectRes.json()) as {
+          project?: { propertyType?: BatchProjectOption["propertyType"] };
+        };
+        if (projData.project?.propertyType) {
+          resolvedType = projData.project.propertyType;
+        }
+      }
+      setProject({ ...data.project, propertyType: resolvedType });
     } catch {
       setErrorMsg(
-        "Koneksi terputus saat memuat perumahan. Periksa jaringan lalu coba lagi."
+        "Koneksi terputus saat memuat properti. Periksa jaringan lalu coba lagi."
       );
     } finally {
       setLoading(false);
@@ -70,13 +80,13 @@ export default function TambahUnitPerumahanPage() {
       subtitle={
         project
           ? `${project.name} · Upload foto & denah sekali, lalu tambah unit sesuai kebutuhan`
-          : "Upload foto & denah perumahan sekali, lalu tambah unit 1-per-1"
+          : "Upload foto & denah properti sekali, lalu tambah unit 1-per-1"
       }
       backHref={backHref}
       backLabel={
         fromUnitPage
           ? "Kembali ke Kelola Unit"
-          : "Kembali ke Detail Perumahan"
+          : "Kembali ke Detail Properti"
       }
       hideMobileNav
     >
@@ -84,14 +94,14 @@ export default function TambahUnitPerumahanPage() {
         <ScrollReveal className="bento-tile" role="status">
           <h2 className="bento-tile-title">Menyiapkan Form Tambah Unit</h2>
           <p className="bento-muted">
-            Memuat identitas perumahan serta pustaka foto dan denah...
+            Memuat identitas properti serta pustaka foto dan denah...
           </p>
         </ScrollReveal>
       ) : errorMsg || !project ? (
         <ScrollReveal className="bento-tile" role="alert">
-          <h2 className="bento-tile-title">Gagal Memuat Perumahan</h2>
+          <h2 className="bento-tile-title">Gagal Memuat Properti</h2>
           <p className="bento-muted">
-            {errorMsg ?? "Perumahan tidak ditemukan."}
+            {errorMsg ?? "Properti tidak ditemukan."}
           </p>
           <div>
             <button

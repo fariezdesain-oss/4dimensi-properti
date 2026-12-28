@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getAllowedPaymentMethods } from "@/lib/property-type";
 
 const emptyToNull = (val: unknown) => {
   if (typeof val === "string" && val.trim() === "") return null;
@@ -155,8 +156,8 @@ export const projectSchema = z.object({
   name: z
     .string()
     .trim()
-    .min(2, "Nama perumahan wajib diisi (minimal 2 karakter).")
-    .max(160, "Nama perumahan maksimal 160 karakter."),
+    .min(2, "Nama properti wajib diisi (minimal 2 karakter).")
+    .max(160, "Nama properti maksimal 160 karakter."),
   developerId: z.preprocess(
     emptyToNull,
     z.string().uuid("ID developer tidak valid.").nullable().optional()
@@ -172,9 +173,18 @@ export const projectSchema = z.object({
   ),
   mapsUrl: mapsUrlSchema,
   hideMaps: z.boolean().optional(),
-  housingType: z.enum(["subsidi", "komersil", "campuran"], {
-    message: "Jenis perumahan harus Subsidi, Komersil, atau Komersil & Subsidi.",
-  }),
+  propertyType: z
+    .enum(["perumahan", "kavling", "kontrakan"], {
+      message: "Kategori properti harus Perumahan, Kavling, atau Kontrakan.",
+    })
+    .optional()
+    .default("perumahan"),
+  housingType: z
+    .enum(["subsidi", "komersil", "campuran"], {
+      message: "Jenis perumahan harus Subsidi, Komersil, atau Komersil & Subsidi.",
+    })
+    .optional()
+    .default("komersil"),
   status: z.enum(["active", "sold_out"]).optional().default("active"),
   description: z.preprocess(
     normalizeMultilineToNull,
@@ -219,9 +229,17 @@ export const unitListingSchema = z
       .trim()
       .min(1, "Tipe unit wajib diisi (contoh: 36/72).")
       .max(60, "Tipe unit maksimal 60 karakter."),
-    buildingStatus: z.enum(["siap_huni", "indent", "siap_bangun"], {
-      message: "Jenis bangunan harus siap_huni, indent, atau siap_bangun.",
-    }),
+    buildingStatus: z
+      .enum(["siap_huni", "indent", "siap_bangun"], {
+        message: "Jenis bangunan harus siap_huni, indent, atau siap_bangun.",
+      })
+      .optional(),
+    rentPeriod: z
+      .enum(["monthly", "yearly"], {
+        message: "Periode sewa harus Bulanan atau Tahunan.",
+      })
+      .nullable()
+      .optional(),
     unitsTotal: z.coerce
       .number()
       .int("Jumlah total unit harus bilangan bulat.")
@@ -316,9 +334,17 @@ export const batchUnitItemSchema = z.object({
     .trim()
     .min(1, "Tipe unit wajib diisi (contoh: 36/72).")
     .max(60, "Tipe unit maksimal 60 karakter."),
-  buildingStatus: z.enum(["siap_huni", "indent", "siap_bangun"], {
-    message: "Jenis bangunan harus siap_huni, indent, atau siap_bangun.",
-  }),
+  buildingStatus: z
+    .enum(["siap_huni", "indent", "siap_bangun"], {
+      message: "Jenis bangunan harus siap_huni, indent, atau siap_bangun.",
+    })
+    .optional(),
+  rentPeriod: z
+    .enum(["monthly", "yearly"], {
+      message: "Periode sewa harus Bulanan atau Tahunan.",
+    })
+    .nullable()
+    .optional(),
   price: z.preprocess(
     preprocessMoney,
     z.coerce
@@ -468,6 +494,16 @@ export const createProjectSchema = projectSchema.extend({
 });
 
 export const updateProjectSchema = projectSchema.partial().extend({
+  propertyType: z
+    .enum(["perumahan", "kavling", "kontrakan"], {
+      message: "Kategori properti harus Perumahan, Kavling, atau Kontrakan.",
+    })
+    .optional(),
+  housingType: z
+    .enum(["subsidi", "komersil", "campuran"], {
+      message: "Jenis perumahan harus Subsidi, Komersil, atau Komersil & Subsidi.",
+    })
+    .optional(),
   status: z.enum(["active", "sold_out"]).optional(),
   siteplan: siteplanPayloadSchema,
   removeSiteplan: z.boolean().optional(),
@@ -475,19 +511,40 @@ export const updateProjectSchema = projectSchema.partial().extend({
   paymentNotes: paymentNotesSchema,
 });
 
-export const wizardSubmitSchema = z.object({
-  project: projectSchema,
-  units: z
-    .array(unitListingSchema)
-    .min(1, "Tambahkan minimal 1 tipe unit sebelum menyimpan."),
-  payments: z
-    .array(paymentOptionSchema)
-    .min(1, "Pilih minimal 1 metode pembayaran."),
-  coverPhoto: basePhotoObjectSchema
-    .omit({ projectId: true, unitListingId: true })
-    .nullable()
-    .optional(),
-});
+export const wizardSubmitSchema = z
+  .object({
+    project: projectSchema,
+    units: z
+      .array(unitListingSchema)
+      .min(1, "Tambahkan minimal 1 tipe unit sebelum menyimpan."),
+    payments: z.array(paymentOptionSchema),
+    coverPhoto: basePhotoObjectSchema
+      .omit({ projectId: true, unitListingId: true })
+      .nullable()
+      .optional(),
+  })
+  .superRefine((data, ctx) => {
+    const allowed = getAllowedPaymentMethods(
+      data.project.propertyType ?? "perumahan"
+    );
+    if (allowed.length > 0 && data.payments.length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["payments"],
+        message: "Pilih minimal 1 metode pembayaran.",
+      });
+      return;
+    }
+    data.payments.forEach((payment, idx) => {
+      if (!allowed.includes(payment.method)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["payments", idx, "method"],
+          message: "Metode pembayaran tidak tersedia untuk kategori properti ini.",
+        });
+      }
+    });
+  });
 
 export const lowStockThresholdSchema = z.object({
   lowStockThreshold: z.coerce

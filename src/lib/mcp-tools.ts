@@ -1,5 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { and, asc, desc, eq, ilike, inArray, or } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import {
@@ -19,6 +19,15 @@ import {
   createAndPushNotifications,
   shouldNotifyMapsRequest,
 } from "@/lib/notifications";
+import {
+  formatPropertyType,
+  formatUnitPrice,
+  getSoldVerb,
+  getUnitConditionBadgeLabel,
+  normalizePropertyType,
+  supportsBuildingStatus,
+  supportsHousingType,
+} from "@/lib/property-type";
 
 const HIDDEN_MAPS_INSTRUCTION =
   "Tautan Google Maps disembunyikan untuk publik. Sampaikan dengan ramah bahwa titik lokasi akan segera dikirimkan langsung (contoh: 'Oke, segera saya infokan/kirimkan lokasinya ya') dan jangan membagikan link maps.";
@@ -42,7 +51,11 @@ export const cariPerumahanInputShape = {
     .trim()
     .max(100)
     .optional()
-    .describe("Filter nama daerah/kecamatan atau kata kunci nama perumahan."),
+    .describe("Filter nama daerah/kecamatan atau kata kunci nama properti."),
+  kategori: z
+    .enum(["perumahan", "kavling", "kontrakan"])
+    .optional()
+    .describe("Kategori properti: perumahan, kavling, atau kontrakan."),
   jenis: z
     .enum(["subsidi", "komersil", "campuran"])
     .optional()
@@ -109,7 +122,14 @@ export async function executeCariPerumahan(
     if (input.status !== "semua") {
       projectConditions.push(eq(projects.status, input.status));
     }
+    if (input.kategori) {
+      projectConditions.push(eq(projects.propertyType, input.kategori));
+    }
+    if (input.status_bangunan) {
+      projectConditions.push(ne(projects.propertyType, "kavling"));
+    }
     if (input.jenis) {
+      projectConditions.push(eq(projects.propertyType, "perumahan"));
       if (input.jenis === "campuran") {
         projectConditions.push(eq(projects.housingType, "campuran"));
       } else {
@@ -139,6 +159,7 @@ export async function executeCariPerumahan(
         address: projects.address,
         mapsUrl: projects.mapsUrl,
         hideMaps: projects.hideMaps,
+        propertyType: projects.propertyType,
         housingType: projects.housingType,
         status: projects.status,
         coverPhotoId: projects.coverPhotoId,
@@ -151,7 +172,15 @@ export async function executeCariPerumahan(
       .orderBy(desc(projects.updatedAt));
 
     const filteredProjects = projectRows.filter((proj) => {
+      const propType = normalizePropertyType(proj.propertyType);
+      if (input.kategori && propType !== input.kategori) {
+        return false;
+      }
+      if (input.status_bangunan && !supportsBuildingStatus(propType)) {
+        return false;
+      }
       if (input.jenis) {
+        if (propType !== "perumahan") return false;
         if (input.jenis === "campuran") {
           if (proj.housingType !== "campuran") return false;
         } else if (
@@ -188,6 +217,7 @@ export async function executeCariPerumahan(
           unitsTotal: unitListings.unitsTotal,
           unitsAvailable: unitListings.unitsAvailable,
           price: unitListings.price,
+          rentPeriod: unitListings.rentPeriod,
         })
         .from(unitListings)
         .where(inArray(unitListings.projectId, projectIds)),
@@ -281,6 +311,10 @@ export async function executeCariPerumahan(
       const prices = (needsUnitFilter ? matchingUnits : projUnits)
         .map((u) => (u.price !== null ? Number(u.price) : null))
         .filter((n): n is number => n !== null && Number.isFinite(n));
+      const minUnitWithPrice = (needsUnitFilter ? matchingUnits : projUnits)
+        .filter((u) => u.price !== null && Number.isFinite(Number(u.price)))
+        .sort((a, b) => Number(a.price) - Number(b.price))[0];
+      const propType = normalizePropertyType(proj.propertyType);
 
       const totalTersedia = projUnits.reduce(
         (sum, u) => sum + u.unitsAvailable,
@@ -298,10 +332,18 @@ export async function executeCariPerumahan(
         nama: proj.name,
         developer: proj.developerName ?? null,
         daerah: proj.area,
-        jenis: proj.housingType,
+        kategori: formatPropertyType(propType),
+        jenis: supportsHousingType(propType) ? proj.housingType : null,
         status: proj.status,
         totalUnitTersedia: totalTersedia,
         hargaMulai: prices.length > 0 ? Math.min(...prices) : null,
+        hargaMulaiLabel: minUnitWithPrice
+          ? formatUnitPrice(
+              Number(minUnitWithPrice.price),
+              propType,
+              minUnitWithPrice.rentPeriod
+            )
+          : null,
         metodePembayaran: projPayments,
         tautanMaps: mapsHidden ? null : proj.mapsUrl,
         mapsDisembunyikan: mapsHidden,
@@ -353,9 +395,11 @@ export async function executeDetailPerumahan(
         address: projects.address,
         mapsUrl: projects.mapsUrl,
         hideMaps: projects.hideMaps,
+        propertyType: projects.propertyType,
         housingType: projects.housingType,
         status: projects.status,
         description: projects.description,
+        paymentNotes: projects.paymentNotes,
         coverPhotoId: projects.coverPhotoId,
       })
       .from(projects)
@@ -388,6 +432,7 @@ export async function executeDetailPerumahan(
           unitsTotal: unitListings.unitsTotal,
           unitsAvailable: unitListings.unitsAvailable,
           price: unitListings.price,
+          rentPeriod: unitListings.rentPeriod,
           landArea: unitListings.landArea,
           buildingArea: unitListings.buildingArea,
           bedrooms: unitListings.bedrooms,
@@ -403,6 +448,7 @@ export async function executeDetailPerumahan(
           downPayment: paymentOptions.downPayment,
           tenorMonths: paymentOptions.tenorMonths,
           installmentEstimate: paymentOptions.installmentEstimate,
+          notes: paymentOptions.notes,
         })
         .from(paymentOptions)
         .where(eq(paymentOptions.projectId, target.id)),
@@ -425,6 +471,7 @@ export async function executeDetailPerumahan(
       photoRows[0];
 
     const mapsHidden = Boolean(target.hideMaps && target.mapsUrl?.trim());
+    const targetPropType = normalizePropertyType(target.propertyType);
 
     return {
       ditemukan: true,
@@ -434,9 +481,15 @@ export async function executeDetailPerumahan(
         developer: target.developerName ?? null,
         daerah: target.area,
         alamat: target.address,
-        jenis: target.housingType,
+        kategori: formatPropertyType(targetPropType),
+        jenis: supportsHousingType(targetPropType) ? target.housingType : null,
         status: target.status,
         deskripsi: target.description,
+        catatanPembayaran:
+          target.paymentNotes?.trim() ||
+          payments.find((p) => typeof p.notes === "string" && p.notes.trim())
+            ?.notes ||
+          null,
         tautanMaps: mapsHidden ? null : target.mapsUrl,
         mapsDisembunyikan: mapsHidden,
         ...(mapsHidden ? { instruksiMaps: HIDDEN_MAPS_INSTRUCTION } : {}),
@@ -447,10 +500,15 @@ export async function executeDetailPerumahan(
           id: u.id,
           blok: u.blockName,
           tipe: u.typeName,
-          jenisBangunan: u.buildingStatus,
+          jenisBangunan: getUnitConditionBadgeLabel(
+            targetPropType,
+            u.buildingStatus
+          ),
           total: u.unitsTotal,
           tersedia: u.unitsAvailable,
           harga: u.price !== null ? Number(u.price) : null,
+          hargaLabel: formatUnitPrice(u.price, targetPropType, u.rentPeriod),
+          periodeSewa: targetPropType === "kontrakan" ? (u.rentPeriod ?? "monthly") : null,
           luasTanahM2: u.landArea,
           luasBangunanM2: u.buildingArea,
           kamarTidur: u.bedrooms,
@@ -530,7 +588,12 @@ export async function executeDaftarUnit(
 
   return getOrSetMcpCache(cacheKey, async () => {
     const [projectRow] = await db
-      .select({ id: projects.id, name: projects.name, status: projects.status })
+      .select({
+        id: projects.id,
+        name: projects.name,
+        propertyType: projects.propertyType,
+        status: projects.status,
+      })
       .from(projects)
       .where(eq(projects.id, input.project_id))
       .limit(1);
@@ -539,6 +602,16 @@ export async function executeDaftarUnit(
       return {
         ditemukan: false,
         pesan: "Perumahan tidak ditemukan.",
+        daftarUnit: [],
+      };
+    }
+
+    const projPropType = normalizePropertyType(projectRow.propertyType);
+    if (input.status_bangunan && !supportsBuildingStatus(projPropType)) {
+      return {
+        ditemukan: false,
+        pesan: "Kategori kavling tidak memiliki filter kondisi bangunan.",
+        perumahan: projectRow.name,
         daftarUnit: [],
       };
     }
@@ -553,6 +626,7 @@ export async function executeDaftarUnit(
         unitsAvailable: unitListings.unitsAvailable,
         unitsBooked: unitListings.unitsBooked,
         price: unitListings.price,
+        rentPeriod: unitListings.rentPeriod,
         landArea: unitListings.landArea,
         buildingArea: unitListings.buildingArea,
         bedrooms: unitListings.bedrooms,
@@ -582,16 +656,19 @@ export async function executeDaftarUnit(
       };
     }
 
+    const soldStatusLabel = getSoldVerb(projPropType).toLowerCase();
+
     return {
       ditemukan: true,
       perumahan: projectRow.name,
+      kategori: formatPropertyType(projPropType),
       statusPerumahan: projectRow.status,
       jumlahTipe: filtered.length,
       daftarUnit: filtered.map((u) => ({
         id: u.id,
         blok: u.blockName,
         tipe: u.typeName,
-        jenisBangunan: u.buildingStatus,
+        jenisBangunan: getUnitConditionBadgeLabel(projPropType, u.buildingStatus),
         stokTersedia: u.unitsAvailable,
         totalUnit: u.unitsTotal,
         status:
@@ -599,8 +676,11 @@ export async function executeDaftarUnit(
             ? "tersedia"
             : (u.unitsBooked ?? 0) > 0
               ? "dibooking"
-              : "terjual",
+              : soldStatusLabel,
         harga: u.price !== null ? Number(u.price) : null,
+        hargaLabel: formatUnitPrice(u.price, projPropType, u.rentPeriod),
+        periodeSewa:
+          projPropType === "kontrakan" ? (u.rentPeriod ?? "monthly") : null,
         luasTanahM2: u.landArea,
         luasBangunanM2: u.buildingArea,
         kamarTidur: u.bedrooms,
@@ -626,8 +706,10 @@ export async function executeCekStok(
       unitsAvailable: unitListings.unitsAvailable,
       unitsBooked: unitListings.unitsBooked,
       price: unitListings.price,
+      rentPeriod: unitListings.rentPeriod,
       projectId: projects.id,
       projectName: projects.name,
+      projectPropertyType: projects.propertyType,
       projectStatus: projects.status,
     })
     .from(unitListings)
@@ -642,16 +724,20 @@ export async function executeCekStok(
     };
   }
 
+  const propType = normalizePropertyType(row.projectPropertyType);
+  const soldStatusLabel = getSoldVerb(propType).toLowerCase();
+
   return {
     ditemukan: true,
     unit: {
       id: row.id,
       projectId: row.projectId,
       perumahan: row.projectName,
+      kategori: formatPropertyType(propType),
       statusPerumahan: row.projectStatus,
       blok: row.blockName,
       tipe: row.typeName,
-      jenisBangunan: row.buildingStatus,
+      jenisBangunan: getUnitConditionBadgeLabel(propType, row.buildingStatus),
       sisaUnit: row.unitsAvailable,
       totalUnit: row.unitsTotal,
       status:
@@ -659,8 +745,10 @@ export async function executeCekStok(
           ? "tersedia"
           : (row.unitsBooked ?? 0) > 0
             ? "dibooking"
-            : "terjual",
+            : soldStatusLabel,
       harga: row.price !== null ? Number(row.price) : null,
+      hargaLabel: formatUnitPrice(row.price, propType, row.rentPeriod),
+      periodeSewa: propType === "kontrakan" ? (row.rentPeriod ?? "monthly") : null,
     },
   };
 }
@@ -718,7 +806,11 @@ export async function executeInfoPembayaran(
 
   return getOrSetMcpCache(cacheKey, async () => {
     const [projectRow] = await db
-      .select({ id: projects.id, name: projects.name })
+      .select({
+        id: projects.id,
+        name: projects.name,
+        paymentNotes: projects.paymentNotes,
+      })
       .from(projects)
       .where(eq(projects.id, input.project_id))
       .limit(1);
@@ -752,7 +844,13 @@ export async function executeInfoPembayaran(
         )
       : rows;
 
-    if (filtered.length === 0) {
+    const resolvedPaymentNotes =
+      projectRow.paymentNotes?.trim() ||
+      filtered.find((r) => typeof r.notes === "string" && r.notes.trim() !== "")
+        ?.notes ||
+      null;
+
+    if (filtered.length === 0 && !resolvedPaymentNotes) {
       return {
         ditemukan: false,
         pesan: "Informasi metode pembayaran tidak ditemukan untuk perumahan ini.",
@@ -764,6 +862,7 @@ export async function executeInfoPembayaran(
     return {
       ditemukan: true,
       perumahan: projectRow.name,
+      catatanPembayaran: resolvedPaymentNotes,
       pembayaran: filtered.map((pay) => ({
         id: pay.id,
         unitId: pay.unitListingId,
@@ -872,7 +971,7 @@ export function createPropertiMcpServer(options?: {
     {
       title: "Cari Perumahan",
       description:
-        "Cari perumahan berdasarkan daerah, jenis (subsidi/komersil), tipe rumah, kondisi bangunan, metode pembayaran, atau harga maksimal. Mengembalikan maksimal 5 perumahan aktif secara default.",
+        "Cari properti berdasarkan kategori (perumahan/kavling/kontrakan), daerah, jenis (subsidi/komersil), tipe unit, kondisi bangunan, metode pembayaran, atau harga maksimal. Mengembalikan maksimal 5 properti aktif secara default.",
       inputSchema: cariPerumahanInputShape,
       annotations: {
         readOnlyHint: true,
@@ -924,7 +1023,7 @@ export function createPropertiMcpServer(options?: {
     {
       title: "Cek Stok Unit Terkini",
       description:
-        "Mengecek jumlah sisa unit tersedia, total unit, dan status tersedia atau terjual untuk satu tipe unit tertentu secara real-time.",
+        "Mengecek jumlah sisa unit tersedia, total unit, harga beserta periode sewa (untuk kontrakan), dan status tersedia/dibooking/terjual/tersewa untuk satu tipe unit tertentu secara real-time.",
       inputSchema: cekStokInputShape,
       annotations: {
         readOnlyHint: true,

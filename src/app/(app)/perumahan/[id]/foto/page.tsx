@@ -724,10 +724,10 @@ export default function FotoPerumahanPage() {
 
   return (
     <AppShell
-      title="Foto Perumahan"
+      title="Foto Properti"
       subtitle={`${projectName} · Kompresi otomatis di browser dan upload aman Cloudinary`}
       backHref={`/perumahan/${projectId}`}
-      backLabel="Kembali ke Detail Perumahan"
+      backLabel="Kembali ke Detail Properti"
       actions={
         <button
           type="button"
@@ -760,7 +760,7 @@ export default function FotoPerumahanPage() {
                 value={selectedTarget}
                 onChange={(e) => setSelectedTarget(e.target.value)}
               >
-                <option value="project">Perumahan (Umum)</option>
+                <option value="project">Properti (Umum)</option>
                 {unitTargets.map((target) => (
                   <option key={target.id} value={target.id}>
                     {target.label}
@@ -930,7 +930,7 @@ export default function FotoPerumahanPage() {
         {!loading && !loadError && photos.length === 0 ? (
           <div className="bento-span-12">
             <div className="bento-tile bento-tile--soft" data-state="empty">
-              <h2 className="bento-tile-title">Belum Ada Foto Perumahan</h2>
+              <h2 className="bento-tile-title">Belum Ada Foto Properti</h2>
               <p className="bento-muted">
                 Unggah foto tampak depan, ruang tamu, atau denah agar agent AI
                 bisa mengirim gambar rumah ke calon pembeli di WhatsApp.

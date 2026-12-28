@@ -1402,7 +1402,7 @@ export function BrochureStudio({
                 <div className="bento-field">
                   <div className="flex items-center justify-between gap-2">
                     <label className="bento-label" htmlFor="b-desc">
-                      Deskripsi Perumahan
+                      Deskripsi Properti
                     </label>
                     {brochure.config.descriptionOverride !== null ? (
                       <button
@@ -1424,7 +1424,7 @@ export function BrochureStudio({
                   <textarea
                     id="b-desc"
                     className="bento-textarea whitespace-pre-wrap"
-                    placeholder="Otomatis mengikuti deskripsi perumahan..."
+                    placeholder="Otomatis mengikuti deskripsi properti..."
                     value={descriptionValue}
                     onChange={(e) =>
                       updateConfig((p) => ({
@@ -1912,7 +1912,7 @@ export function BrochureStudio({
       <AccessibleModal
         open={pickerSlot !== null}
         onClose={() => setPickerSlot(null)}
-        title="Pilih Foto dari Galeri Perumahan"
+        title="Pilih Foto dari Galeri Properti"
       >
         {galleryPhotos.length === 0 ? (
           <div className="bento-state">
@@ -1953,7 +1953,7 @@ export function BrochureStudio({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={photo.thumbnailUrl}
-                  alt="Pilihan foto galeri perumahan"
+                  alt="Pilihan foto galeri properti"
                   className="h-full w-full object-cover transition-transform group-hover:scale-105"
                 />
                 {photo.isCover ? (

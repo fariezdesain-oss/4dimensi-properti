@@ -1,6 +1,8 @@
 import type { HousingType } from "@/lib/format";
+import { normalizePropertyType, type PropertyType } from "@/lib/property-type";
 
 interface ProjectCoverArtworkProps {
+  propertyType?: PropertyType;
   housingType: HousingType;
   status: "active" | "sold_out";
   name: string;
@@ -10,6 +12,7 @@ interface ProjectCoverArtworkProps {
 }
 
 export function ProjectCoverArtwork({
+  propertyType,
   housingType,
   status,
   name,
@@ -17,6 +20,7 @@ export function ProjectCoverArtwork({
   fill = false,
   forceLight = false,
 }: ProjectCoverArtworkProps) {
+  const resolvedPropertyType = normalizePropertyType(propertyType);
   const mediaClass = fill ? "bento-media h-full w-full !aspect-auto !rounded-none" : "bento-media";
   if (coverUrl) {
     return (
@@ -72,6 +76,86 @@ export function ProjectCoverArtwork({
             strokeWidth="2.5"
             strokeLinecap="round"
           />
+        </svg>
+      </div>
+    );
+  }
+
+  if (resolvedPropertyType === "kavling") {
+    return (
+      <div
+        className={mediaClass}
+        role="img"
+        aria-label={`Ilustrasi kavling ${name}`}
+        style={{
+          background: forceLight ? "#F2F7F4" : "var(--vk-color-primary-soft)",
+        }}
+      >
+        <svg viewBox="0 0 640 400" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path
+            d="M72 310H568"
+            stroke={forceLight ? "#134E3A" : "var(--vk-color-primary-text)"}
+            strokeOpacity="0.35"
+            strokeWidth="2"
+          />
+          <polygon
+            points="120,280 220,160 520,160 440,280"
+            fill={forceLight ? "#DCEEE3" : "var(--vk-color-surface)"}
+            stroke={forceLight ? "#134E3A" : "var(--vk-color-primary-text)"}
+            strokeWidth="3"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M270 160L198 280M395 160L318 280M170 220H480"
+            stroke={forceLight ? "#7A4E16" : "var(--vk-color-accent-text)"}
+            strokeWidth="2.5"
+            strokeDasharray="8 6"
+          />
+        </svg>
+      </div>
+    );
+  }
+
+  if (resolvedPropertyType === "kontrakan") {
+    return (
+      <div
+        className={mediaClass}
+        role="img"
+        aria-label={`Ilustrasi kontrakan ${name}`}
+        style={{
+          background: forceLight ? "#F8F4EC" : "var(--vk-color-accent-soft)",
+        }}
+      >
+        <svg viewBox="0 0 640 400" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path
+            d="M72 316H568"
+            stroke={forceLight ? "#7A4E16" : "var(--vk-color-accent-text)"}
+            strokeOpacity="0.35"
+            strokeWidth="2"
+          />
+          <rect
+            x="110"
+            y="148"
+            width="420"
+            height="168"
+            stroke={forceLight ? "#134E3A" : "var(--vk-color-primary-text)"}
+            strokeWidth="3"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M92 148H548"
+            stroke={forceLight ? "#7A4E16" : "var(--vk-color-accent-text)"}
+            strokeWidth="4"
+            strokeLinecap="round"
+          />
+          <path
+            d="M250 148V316M390 148V316"
+            stroke={forceLight ? "#134E3A" : "var(--vk-color-primary-text)"}
+            strokeWidth="2.5"
+          />
+          <rect x="150" y="218" width="52" height="98" rx="3" stroke={forceLight ? "#7A4E16" : "var(--vk-color-accent-text)"} strokeWidth="2.5" />
+          <rect x="294" y="218" width="52" height="98" rx="3" stroke={forceLight ? "#7A4E16" : "var(--vk-color-accent-text)"} strokeWidth="2.5" />
+          <rect x="438" y="218" width="52" height="98" rx="3" stroke={forceLight ? "#7A4E16" : "var(--vk-color-accent-text)"} strokeWidth="2.5" />
         </svg>
       </div>
     );

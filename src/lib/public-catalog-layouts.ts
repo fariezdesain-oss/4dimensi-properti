@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { hasHousingType, type HousingType } from "@/lib/format";
 import {
+  normalizePropertyType,
+  type PropertyType,
+} from "@/lib/property-type";
+import {
   DEFAULT_PUBLIC_LAYOUT_ID,
   PUBLIC_PROJECT_LAYOUT_IDS,
 } from "@/lib/public-project-layouts";
@@ -21,18 +25,31 @@ export function toggleCatalogHousingType(
   return [...current, clicked];
 }
 
+export function matchesCatalogPropertyType(
+  propertyType: PropertyType | string | undefined,
+  selectedPropertyType: "" | PropertyType
+): boolean {
+  if (!selectedPropertyType) return true;
+  return normalizePropertyType(propertyType) === selectedPropertyType;
+}
+
 /**
  * Menentukan apakah jenis perumahan cocok dengan pilihan filter aktif.
  * - Tidak ada filter terpilih → cocok semua.
+ * - Properti non-perumahan (kavling/kontrakan) tidak dicocokkan dengan filter Subsidi/Komersil.
  * - Subsidi dipilih → cocok `subsidi` & `campuran`.
  * - Komersil dipilih → cocok `komersil` & `campuran`.
  * - Keduanya dipilih → hanya cocok `campuran` (perumahan yang memiliki jenis Subsidi dan Komersil sekaligus).
  */
 export function matchesCatalogHousingTypes(
   housingType: HousingType,
-  selectedTypes: readonly CatalogHousingTypeFilter[]
+  selectedTypes: readonly CatalogHousingTypeFilter[],
+  propertyType?: PropertyType | string
 ): boolean {
   if (selectedTypes.length === 0) return true;
+  if (propertyType && normalizePropertyType(propertyType) !== "perumahan") {
+    return false;
+  }
   return selectedTypes.every((target) => hasHousingType(housingType, target));
 }
 

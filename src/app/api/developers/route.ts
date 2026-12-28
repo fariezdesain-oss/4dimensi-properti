@@ -5,6 +5,7 @@ import { developers, projects, unitListings } from "@/db/schema";
 import { logActivity } from "@/lib/activity";
 import { parseJsonBody, zodErrorResponse } from "@/lib/api-utils";
 import type { DeveloperProjectSummary } from "@/lib/developers-view";
+import { normalizePropertyType } from "@/lib/property-type";
 import { requireApiSession } from "@/lib/session";
 import { developerSchema } from "@/lib/validators";
 
@@ -33,6 +34,7 @@ export async function GET(request: Request) {
         developerId: projects.developerId,
         name: projects.name,
         area: projects.area,
+        propertyType: projects.propertyType,
         housingType: projects.housingType,
         status: projects.status,
         unitsAvailable: sql<number>`coalesce(sum(${unitListings.unitsAvailable}), 0)`,
@@ -54,6 +56,7 @@ export async function GET(request: Request) {
       id: row.id,
       name: row.name,
       area: row.area,
+      propertyType: normalizePropertyType(row.propertyType),
       housingType: row.housingType,
       status: row.status,
       unitsAvailable: Number(row.unitsAvailable ?? 0),

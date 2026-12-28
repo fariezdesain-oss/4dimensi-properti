@@ -120,7 +120,7 @@ function formatShortDate(iso: string): string {
 function summarizeProjectNames(names: string[], count: number): string {
   if (names.length === 0) {
     return count > 0
-      ? `${count} perumahan terpilih`
+      ? `${count} properti terpilih`
       : "Belum ada perumahan aktif";
   }
   const head = names.slice(0, 2).join(", ");
@@ -659,7 +659,7 @@ export function PublicCatalogShareModal({
       });
 
       const displayName =
-        saved.label?.trim() || saved.title?.trim() || "Katalog Perumahan";
+        saved.label?.trim() || saved.title?.trim() || "Katalog Properti";
       setStatusMsg(
         isEditing
           ? `Tautan "${displayName}" diperbarui tanpa memengaruhi link lain.`
@@ -715,7 +715,7 @@ export function PublicCatalogShareModal({
       );
       setConfirmDeleteId(null);
       const displayName =
-        item.label?.trim() || item.title?.trim() || "Katalog Perumahan";
+        item.label?.trim() || item.title?.trim() || "Katalog Properti";
       setStatusMsg(
         `Tautan "${displayName}" telah dihapus dan tidak lagi dapat diakses klien.`
       );
@@ -879,7 +879,7 @@ export function PublicCatalogShareModal({
         )
       );
       const displayName =
-        item.label?.trim() || item.title?.trim() || "Katalog Perumahan";
+        item.label?.trim() || item.title?.trim() || "Katalog Properti";
       setStatusMsg(
         resolvedHideMaps
           ? `Google Maps pada "${displayName}" dikunci (muncul pop-up hubungi Anda).`
@@ -978,7 +978,7 @@ export function PublicCatalogShareModal({
         )
       );
       const displayName =
-        item.label?.trim() || item.title?.trim() || "Katalog Perumahan";
+        item.label?.trim() || item.title?.trim() || "Katalog Properti";
       setStatusMsg(
         resolvedShowBrochure
           ? `Fitur brosur pada "${displayName}" diaktifkan untuk link katalog ini.`
@@ -1215,7 +1215,7 @@ export function PublicCatalogShareModal({
                   const displayName =
                     item.label?.trim() ||
                     item.title?.trim() ||
-                    "Katalog Perumahan";
+                    "Katalog Properti";
                   const isConfirmingDelete = confirmDeleteId === item.catalogId;
                   const isDeleting = deletingId === item.catalogId;
                   const isRenaming = renamingId === item.catalogId;
@@ -1340,7 +1340,7 @@ export function PublicCatalogShareModal({
                               : "Detail: Bawaan"}
                           </span>
                           <span className="bento-badge bento-badge--ok !min-h-[20px] !px-2 !py-0 !text-[11px]">
-                            {item.selectedProjectIds.length} perumahan
+                            {item.selectedProjectIds.length} properti
                           </span>
                           <span
                             className={`bento-badge !min-h-[20px] !px-2 !py-0 !text-[11px] ${
@@ -1564,7 +1564,7 @@ export function PublicCatalogShareModal({
                     className="font-semibold text-[13.5px] sm:text-[14.5px] leading-snug"
                     style={{ color: "var(--vk-color-text)", margin: 0 }}
                   >
-                    2. Pilih Perumahan yang Ditampilkan (Wajib)
+                    2. Pilih Properti yang Ditampilkan (Wajib)
                   </h3>
                   <span
                     className={`bento-badge shrink-0 !text-[11px] !px-2 !py-0.5 ${
@@ -1602,7 +1602,7 @@ export function PublicCatalogShareModal({
                     type="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Cari nama perumahan atau daerah..."
+                    placeholder="Cari nama properti atau daerah..."
                     className="bento-input w-full !pl-9 !min-h-[38px] sm:!min-h-[42px] !text-[13px] sm:!text-sm"
                   />
                 </div>
@@ -1794,14 +1794,14 @@ export function PublicCatalogShareModal({
               </div>
             </section>
 
-            {/* Langkah 4: Pilih Gaya Detail Perumahan (Khusus Link Katalog Ini) */}
+            {/* Langkah 4: Pilih Gaya Detail Properti (Khusus Link Katalog Ini) */}
             <section className="flex flex-col gap-2 sm:gap-2.5">
               <div>
                 <h3
                   className="font-semibold text-[13.5px] sm:text-[14.5px]"
                   style={{ color: "var(--vk-color-text)", margin: 0 }}
                 >
-                  4. Pilih Gaya Detail Perumahan (Khusus Link Katalog Ini)
+                  4. Pilih Gaya Detail Properti (Khusus Link Katalog Ini)
                 </h3>
                 <p
                   className="bento-hint !text-[11.5px] sm:!text-[12px]"
@@ -1978,7 +1978,7 @@ export function PublicCatalogShareModal({
                     type="text"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    placeholder="Katalog Perumahan Pilihan"
+                    placeholder="Katalog Properti Pilihan"
                     maxLength={120}
                     className="bento-input !min-h-[40px] sm:!min-h-[44px] !text-[13.5px] sm:!text-sm"
                   />

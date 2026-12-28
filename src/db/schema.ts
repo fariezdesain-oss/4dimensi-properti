@@ -18,6 +18,12 @@ import { user } from "./auth-schema";
 
 export * from "./auth-schema";
 
+export const propertyTypeEnum = pgEnum("property_type", [
+  "perumahan",
+  "kavling",
+  "kontrakan",
+]);
+export const rentPeriodEnum = pgEnum("rent_period", ["monthly", "yearly"]);
 export const housingTypeEnum = pgEnum("housing_type", [
   "subsidi",
   "komersil",
@@ -95,9 +101,13 @@ export const projects = pgTable(
     address: text("address"),
     mapsUrl: text("maps_url"),
     hideMaps: boolean("hide_maps").default(false).notNull(),
+    propertyType: propertyTypeEnum("property_type")
+      .default("perumahan")
+      .notNull(),
     housingType: housingTypeEnum("housing_type").notNull(),
     status: projectStatusEnum("status").default("active").notNull(),
     description: text("description"),
+    paymentNotes: text("payment_notes"),
     coverPhotoId: uuid("cover_photo_id").references(
       (): AnyPgColumn => photos.id,
       { onDelete: "set null" }
@@ -119,6 +129,7 @@ export const projects = pgTable(
   },
   (table) => [
     index("projects_area_idx").on(table.area),
+    index("projects_property_type_idx").on(table.propertyType),
     index("projects_housing_type_idx").on(table.housingType),
     index("projects_status_idx").on(table.status),
     index("projects_developer_id_idx").on(table.developerId),
@@ -141,6 +152,7 @@ export const unitListings = pgTable(
     unitsAvailable: integer("units_available").notNull(),
     unitsBooked: integer("units_booked").default(0).notNull(),
     price: numeric("price", { precision: 15, scale: 0 }),
+    rentPeriod: rentPeriodEnum("rent_period"),
     landArea: integer("land_area"),
     buildingArea: integer("building_area"),
     bedrooms: integer("bedrooms"),

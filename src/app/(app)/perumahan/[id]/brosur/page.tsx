@@ -286,17 +286,17 @@ export default function BrosurPerumahanPage() {
 
   return (
     <AppShell
-      title="Studio Brosur Perumahan"
+      title="Studio Brosur Properti"
       subtitle={
         project
           ? currentUserName
             ? `${project.name} · Kreasi pribadi akun ${currentUserName} (terpisah dari akun lain)`
             : `${project.name} · Atur template, gambar pendukung, deskripsi, dan ekspor ke publik/PDF/PNG`
-          : "Memuat studio penyusunan brosur perumahan..."
+          : "Memuat studio penyusunan brosur properti..."
       }
       backHref={isValidId ? `/perumahan/${projectId}` : "/"}
       backLabel={
-        isValidId ? "Kembali ke Detail Perumahan" : "Kembali ke Katalog"
+        isValidId ? "Kembali ke Detail Properti" : "Kembali ke Katalog"
       }
       actions={
         loading || brochureDisabled ? undefined : (
@@ -412,7 +412,7 @@ export default function BrosurPerumahanPage() {
         >
           <h2 className="bento-tile-title">Brosur Gagal Dimuat</h2>
           <p className="bento-muted">
-            {errorMsg ?? "Data perumahan tidak tersedia."}
+            {errorMsg ?? "Data properti tidak tersedia."}
           </p>
           <div className="flex flex-wrap gap-2">
             {isValidId ? (

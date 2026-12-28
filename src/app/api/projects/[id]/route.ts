@@ -30,6 +30,11 @@ import {
 } from "@/lib/cloudinary-urls";
 import { clearMcpReadCache } from "@/lib/mcp-cache";
 import { createAndPushNotifications } from "@/lib/notifications";
+import {
+  getAllowedPaymentMethods,
+  normalizePropertyType,
+  supportsSiteplan,
+} from "@/lib/property-type";
 import { requireApiSession } from "@/lib/session";
 import { loadUnitAssetsMapForProject } from "@/lib/unit-assets-db";
 import { updateProjectSchema } from "@/lib/validators";
@@ -62,9 +67,11 @@ export async function GET(
       address: projects.address,
       mapsUrl: projects.mapsUrl,
       hideMaps: projects.hideMaps,
+      propertyType: projects.propertyType,
       housingType: projects.housingType,
       status: projects.status,
       description: projects.description,
+      paymentNotes: projects.paymentNotes,
       coverPhotoId: projects.coverPhotoId,
       siteplanUrl: projects.siteplanUrl,
       siteplanPublicId: projects.siteplanPublicId,
@@ -127,6 +134,12 @@ export async function GET(
   return NextResponse.json({
     project: {
       ...row,
+      propertyType: normalizePropertyType(row.propertyType),
+      paymentNotes:
+        row.paymentNotes?.trim() ||
+        payments.find((p) => typeof p.notes === "string" && p.notes.trim())
+          ?.notes ||
+        null,
       coverUrl: coverPhoto ? getHighResUrl(coverPhoto.url) : null,
       coverFullUrl: coverPhoto ? getHighResUrl(coverPhoto.url) : null,
       siteplanUrl: row.siteplanUrl ? getOriginalCrispUrl(row.siteplanUrl) : null,
@@ -233,25 +246,41 @@ export async function PATCH(
       return null;
     }
 
+    const lockedPropertyType = normalizePropertyType(existing.propertyType);
+    if (
+      parsed.data.propertyType !== undefined &&
+      normalizePropertyType(parsed.data.propertyType) !== lockedPropertyType
+    ) {
+      return {
+        errorStatus: 400 as const,
+        errorMessage: "Kategori properti tidak dapat diubah setelah dibuat.",
+      };
+    }
+
+    const allowSiteplan = supportsSiteplan(lockedPropertyType);
+    const allowedPaymentMethods = getAllowedPaymentMethods(lockedPropertyType);
+
     let nextSiteplanUrl = existing.siteplanUrl;
     let nextSiteplanPublicId = existing.siteplanPublicId;
     let oldSiteplanToDelete: string | null = null;
 
-    if (incomingSiteplan) {
-      nextSiteplanUrl = incomingSiteplan.url;
-      nextSiteplanPublicId = incomingSiteplan.cloudinaryPublicId;
-      if (
-        existing.siteplanPublicId &&
-        existing.siteplanPublicId !== incomingSiteplan.cloudinaryPublicId
-      ) {
-        oldSiteplanToDelete = existing.siteplanPublicId;
+    if (allowSiteplan) {
+      if (incomingSiteplan) {
+        nextSiteplanUrl = incomingSiteplan.url;
+        nextSiteplanPublicId = incomingSiteplan.cloudinaryPublicId;
+        if (
+          existing.siteplanPublicId &&
+          existing.siteplanPublicId !== incomingSiteplan.cloudinaryPublicId
+        ) {
+          oldSiteplanToDelete = existing.siteplanPublicId;
+        }
+      } else if (shouldRemoveSiteplan || incomingSiteplan === null) {
+        if (existing.siteplanPublicId) {
+          oldSiteplanToDelete = existing.siteplanPublicId;
+        }
+        nextSiteplanUrl = null;
+        nextSiteplanPublicId = null;
       }
-    } else if (shouldRemoveSiteplan || incomingSiteplan === null) {
-      if (existing.siteplanPublicId) {
-        oldSiteplanToDelete = existing.siteplanPublicId;
-      }
-      nextSiteplanUrl = null;
-      nextSiteplanPublicId = null;
     }
 
     const updateSet: Partial<typeof projects.$inferInsert> = {
@@ -272,17 +301,25 @@ export async function PATCH(
     if (parsed.data.hideMaps !== undefined) {
       updateSet.hideMaps = parsed.data.hideMaps;
     }
-    if (parsed.data.housingType !== undefined) {
-      updateSet.housingType = parsed.data.housingType;
+    if (lockedPropertyType === "perumahan") {
+      if (parsed.data.housingType !== undefined) {
+        updateSet.housingType = parsed.data.housingType;
+      }
+    } else {
+      updateSet.housingType = "komersil";
     }
     if (parsed.data.status !== undefined) updateSet.status = parsed.data.status;
     if (parsed.data.description !== undefined) {
       updateSet.description = parsed.data.description;
     }
+    if (parsed.data.paymentNotes !== undefined) {
+      updateSet.paymentNotes = parsed.data.paymentNotes?.trim() || null;
+    }
     if (
-      incomingSiteplan !== undefined ||
-      shouldRemoveSiteplan ||
-      incomingSiteplan === null
+      allowSiteplan &&
+      (incomingSiteplan !== undefined ||
+        shouldRemoveSiteplan ||
+        incomingSiteplan === null)
     ) {
       updateSet.siteplanUrl = nextSiteplanUrl;
       updateSet.siteplanPublicId = nextSiteplanPublicId;
@@ -322,14 +359,17 @@ export async function PATCH(
         ])
       );
 
-      const methodsToSave =
+      const methodsToSave = (
         parsed.data.paymentMethods !== undefined
           ? Array.from(new Set(parsed.data.paymentMethods))
-          : Array.from(new Set(existingPayments.map((p) => p.method)));
+          : Array.from(new Set(existingPayments.map((p) => p.method)))
+      ).filter((method) => allowedPaymentMethods.includes(method));
       const notesToSave =
         parsed.data.paymentNotes !== undefined
-          ? parsed.data.paymentNotes
-          : (existingPayments.find((p) => p.notes)?.notes ?? null);
+          ? parsed.data.paymentNotes?.trim() || null
+          : existing.paymentNotes?.trim() ||
+            existingPayments.find((p) => p.notes?.trim())?.notes ||
+            null;
 
       await tx
         .delete(paymentOptions)
@@ -364,7 +404,7 @@ export async function PATCH(
         entityId: row.id,
         action: "update",
         actorId: session.user.id,
-        summary: `Memperbarui data perumahan "${row.name}"`,
+        summary: `Memperbarui data properti "${row.name}"`,
       },
       tx
     );
@@ -376,6 +416,12 @@ export async function PATCH(
     return NextResponse.json(
       { error: "Perumahan tidak ditemukan." },
       { status: 404 }
+    );
+  }
+  if ("errorStatus" in txResult) {
+    return NextResponse.json(
+      { error: txResult.errorMessage },
+      { status: txResult.errorStatus }
     );
   }
 
@@ -397,7 +443,7 @@ export async function PATCH(
       unitListingId: null,
       actorId: session.user.id,
       projectName: updated.name,
-      message: `${session.user.name || session.user.email || "Sales"} memperbarui data perumahan ${updated.name}.`,
+      message: `${session.user.name || session.user.email || "Sales"} memperbarui data properti ${updated.name}.`,
     },
   ]);
   return NextResponse.json({
@@ -483,7 +529,7 @@ export async function DELETE(
         entityId: projectId,
         action: "delete",
         actorId: session.user.id,
-        summary: `Menghapus perumahan "${existing.name}"`,
+        summary: `Menghapus properti "${existing.name}"`,
       },
       tx
     );
@@ -608,7 +654,7 @@ export async function DELETE(
       unitListingId: null,
       actorId: session.user.id,
       projectName: existing.name,
-      message: `${session.user.name || session.user.email || "Sales"} menghapus perumahan ${existing.name}.`,
+      message: `${session.user.name || session.user.email || "Sales"} menghapus properti ${existing.name}.`,
     },
   ]);
   return NextResponse.json({ ok: true });

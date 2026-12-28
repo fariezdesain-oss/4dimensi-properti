@@ -18,6 +18,11 @@ import { brochurePayloadSchema } from "@/lib/brochure/schema";
 import { sanitizeExternalHttpUrl } from "@/lib/url-safety";
 import type { HousingType } from "@/lib/format";
 import {
+  normalizePropertyType,
+  type PropertyType,
+  type RentPeriod,
+} from "@/lib/property-type";
+import {
   getAvatarUrl,
   getHighResUrl,
   getOriginalCrispUrl,
@@ -52,6 +57,7 @@ export interface PublicProjectUnit {
   unitsAvailable: number;
   unitsBooked?: number;
   price: number | null;
+  rentPeriod?: RentPeriod | null;
   landArea?: number | null;
   buildingArea?: number | null;
   bedrooms?: number | null;
@@ -89,9 +95,11 @@ export interface PublicProjectDetailData {
   address: string | null;
   mapsUrl: string | null;
   mapsHidden: boolean;
+  propertyType?: PropertyType;
   housingType: HousingType;
   status: "active" | "sold_out";
   description: string | null;
+  paymentNotes?: string | null;
   coverUrl: string | null;
   coverFullUrl: string | null;
   siteplanUrl: string | null;
@@ -188,9 +196,11 @@ async function loadProjectPublicBase(projectId: string) {
       address: projects.address,
       mapsUrl: projects.mapsUrl,
       hideMaps: projects.hideMaps,
+      propertyType: projects.propertyType,
       housingType: projects.housingType,
       status: projects.status,
       description: projects.description,
+      paymentNotes: projects.paymentNotes,
       coverPhotoId: projects.coverPhotoId,
       siteplanUrl: projects.siteplanUrl,
     })
@@ -215,6 +225,7 @@ async function loadProjectPublicBase(projectId: string) {
         unitsAvailable: unitListings.unitsAvailable,
         unitsBooked: unitListings.unitsBooked,
         price: unitListings.price,
+        rentPeriod: unitListings.rentPeriod,
         landArea: unitListings.landArea,
         buildingArea: unitListings.buildingArea,
         bedrooms: unitListings.bedrooms,
@@ -310,9 +321,15 @@ async function loadProjectPublicBase(projectId: string) {
     address: row.address,
     mapsUrl: row.mapsUrl,
     hideMaps: Boolean(row.hideMaps),
+    propertyType: normalizePropertyType(row.propertyType),
     housingType: row.housingType,
     status: row.status,
     description: row.description,
+    paymentNotes:
+      row.paymentNotes?.trim() ||
+      payments.find((p) => typeof p.notes === "string" && p.notes.trim() !== "")
+        ?.notes ||
+      null,
     coverUrl: resolvedCoverUrl,
     coverFullUrl: resolvedCoverUrl,
     siteplanUrl: row.siteplanUrl ? getOriginalCrispUrl(row.siteplanUrl) : null,

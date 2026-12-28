@@ -147,25 +147,25 @@ function getNotificationMeta(type: NotificationType): {
       };
     case "project_create":
       return {
-        label: "Perumahan Baru",
+        label: "Properti Baru",
         badgeClass: "bento-badge--ok",
-        ctaLabel: "Lihat Perumahan",
+        ctaLabel: "Lihat Properti",
         isSales: false,
         isCrud: true,
         toUnits: false,
       };
     case "project_update":
       return {
-        label: "Edit Perumahan",
+        label: "Edit Properti",
         badgeClass: "bento-badge--komersil",
-        ctaLabel: "Lihat Perumahan",
+        ctaLabel: "Lihat Properti",
         isSales: false,
         isCrud: true,
         toUnits: false,
       };
     case "project_delete":
       return {
-        label: "Hapus Perumahan",
+        label: "Hapus Properti",
         badgeClass: "bento-badge--danger",
         ctaLabel: "Buka Katalog",
         isSales: false,
@@ -176,7 +176,7 @@ function getNotificationMeta(type: NotificationType): {
       return {
         label: "Minta Lokasi Maps",
         badgeClass: "bento-badge--warn",
-        ctaLabel: "Lihat Perumahan",
+        ctaLabel: "Lihat Properti",
         isSales: true,
         isCrud: false,
         toUnits: false,
@@ -556,9 +556,9 @@ function NotifikasiPageContent() {
   return (
     <AppShell
       title="Pusat Notifikasi"
-      subtitle="Peringatan stok menipis per perumahan, booking, terjual, dan seluruh aktivitas CRUD tim"
+      subtitle="Peringatan stok menipis per properti, booking, terjual/tersewa, dan seluruh aktivitas CRUD tim"
       backHref="/"
-      backLabel="Kembali ke Perumahan"
+      backLabel="Kembali ke Properti"
       unreadNotifications={globalUnreadCount}
       hideMobileActions
       actions={
@@ -860,7 +860,7 @@ function NotifikasiPageContent() {
               </button>
             ) : null}
             <Link href="/" className="vk-btn vk-btn--primary">
-              Buka Katalog Perumahan
+              Buka Katalog Properti
             </Link>
           </div>
         </section>

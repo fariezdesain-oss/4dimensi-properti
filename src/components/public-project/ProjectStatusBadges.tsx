@@ -2,10 +2,19 @@
 
 import { Building2, MapPin } from "lucide-react";
 import { formatHousingType, type HousingType } from "@/lib/format";
+import {
+  formatPropertyType,
+  getActiveStatusLabel,
+  getSoldOutLabel,
+  normalizePropertyType,
+  supportsHousingType,
+  type PropertyType,
+} from "@/lib/property-type";
 import type { PublicProjectLayoutId } from "@/lib/public-project-layouts";
 
 export interface ProjectStatusBadgesProps {
   layoutId: PublicProjectLayoutId;
+  propertyType?: PropertyType;
   housingType: HousingType;
   status: "active" | "sold_out";
   developerName?: string | null;
@@ -15,16 +24,23 @@ export interface ProjectStatusBadgesProps {
 
 export function ProjectStatusBadges({
   layoutId,
+  propertyType,
   housingType,
   status,
   developerName,
   area,
   className = "",
 }: ProjectStatusBadgesProps) {
-  const isSubsidi = housingType === "subsidi";
+  const propType = normalizePropertyType(propertyType);
+  const showHousing = supportsHousingType(propType);
+  const isSubsidi = showHousing && housingType === "subsidi";
   const isSoldOut = status === "sold_out";
-  const housingLabel = formatHousingType(housingType);
-  const statusLabel = isSoldOut ? "Habis Terjual" : "Aktif Dijual";
+  const housingLabel = showHousing
+    ? formatHousingType(housingType)
+    : formatPropertyType(propType);
+  const statusLabel = isSoldOut
+    ? getSoldOutLabel(propType)
+    : getActiveStatusLabel(propType);
 
   switch (layoutId) {
     // Gaya B: Editorial Properti Mewah — Architectural Hairline Glass Tags

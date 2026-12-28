@@ -130,6 +130,11 @@ export default function PublicCatalogPage() {
     : null;
   const isObsidian = activeLayoutId === "obsidian_prestige";
 
+  useEffect(() => {
+    if (!displayedCatalog?.title) return;
+    document.title = `${displayedCatalog.title} | 4Dimensi Properti`;
+  }, [displayedCatalog?.title]);
+
   return (
     <div
       className={`min-h-screen w-full ${getPublicCatalogCanvasBgClass(
@@ -148,7 +153,7 @@ export default function PublicCatalogPage() {
           <div className="min-w-0 flex items-center gap-2.5">
             <BrandLogo size={30} inverted={isObsidian} />
             <h1 className="sr-only">
-              {displayedCatalog?.title ?? "Katalog Perumahan Publik"}
+              {displayedCatalog?.title ?? "Katalog Properti Publik"}
             </h1>
           </div>
 
@@ -202,10 +207,10 @@ export default function PublicCatalogPage() {
             aria-busy="true"
           >
             <h2 className="font-serif text-[18px] font-bold">
-              Memuat Katalog Perumahan
+              Memuat Katalog Properti
             </h2>
             <p className="text-[14px] mt-1 opacity-80">
-              Mengambil daftar perumahan pilihan, harga mulai, dan sisa unit
+              Mengambil daftar properti pilihan, harga mulai, dan sisa unit
               terbaru...
             </p>
           </section>
@@ -219,7 +224,7 @@ export default function PublicCatalogPage() {
               Katalog Tidak Tersedia
             </h2>
             <p className="text-[14px] text-[#575049] dark:text-[#B5AEA3]">
-              {errorMsg ?? "Katalog perumahan tidak ditemukan."}
+              {errorMsg ?? "Katalog properti tidak ditemukan."}
             </p>
             <div>
               <button

@@ -380,7 +380,7 @@ export default function PengunjungPage() {
               {loading && !report ? "..." : <CountUpNumber value={summary.projectCount} />}
             </strong>
             <span className="bento-muted !text-[11.5px] truncate">
-              Tautan detail perumahan
+              Tautan detail properti
             </span>
           </RevealCard>
         </RevealSection>
@@ -478,7 +478,7 @@ export default function PengunjungPage() {
                   Belum ada pengunjung pada periode ini
                 </strong>
                 <p className="bento-muted !text-[13px] max-w-[440px]">
-                  Bagikan link publik katalog atau detail perumahan Anda. Setiap
+                  Bagikan link publik katalog atau detail properti Anda. Setiap
                   akses pertama dari HP atau PC akan otomatis tercatat di sini.
                 </p>
               </div>
@@ -503,7 +503,7 @@ export default function PengunjungPage() {
                           >
                             {item.linkType === "catalog"
                               ? "Katalog"
-                              : "Detail Perumahan"}
+                              : "Detail Properti"}
                           </span>
                           <span className="bento-muted !text-[11.5px] bento-num">
                             {formatDateTimeId(item.firstVisitedAt)}
@@ -581,7 +581,7 @@ export default function PengunjungPage() {
                                 >
                                   {item.linkType === "catalog"
                                     ? "Katalog"
-                                    : "Detail Perumahan"}
+                                    : "Detail Properti"}
                                 </span>
                                 <span className="font-semibold">
                                   {item.linkLabel}

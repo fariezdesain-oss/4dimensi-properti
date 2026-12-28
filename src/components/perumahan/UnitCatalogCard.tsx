@@ -3,7 +3,16 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Bath, BedDouble, ChevronDown, Home, LandPlot } from "lucide-react";
 import { CollapsibleMotion, RevealCard } from "@/components/motion";
-import { formatBuildingStatus, formatRupiah } from "@/lib/format";
+import {
+  formatUnitPrice,
+  getSoldOutLabel,
+  getSoldVerb,
+  getUnitConditionBadgeLabel,
+  getUnitSpecRules,
+  normalizePropertyType,
+  type PropertyType,
+  type RentPeriod,
+} from "@/lib/property-type";
 import type { UnitMediaItem } from "@/lib/unit-assets";
 
 export const UNIT_NOTE_COLLAPSE_THRESHOLD = 42;
@@ -40,31 +49,45 @@ export function buildUnitSpecItems(
   unit: Pick<
     UnitCatalogCardData,
     "landArea" | "buildingArea" | "bedrooms" | "bathrooms"
-  >
+  >,
+  propertyType: PropertyType | string = "perumahan"
 ): UnitSpecItem[] {
+  const rules = getUnitSpecRules(propertyType);
   const items: UnitSpecItem[] = [];
-  if (typeof unit.landArea === "number" && unit.landArea > 0) {
+  if (rules.showLandArea && typeof unit.landArea === "number" && unit.landArea > 0) {
     items.push({
       key: "land",
       label: `${unit.landArea}m²`,
       title: `Luas Tanah: ${unit.landArea} m²`,
     });
   }
-  if (typeof unit.buildingArea === "number" && unit.buildingArea > 0) {
+  if (
+    rules.showBuildingArea &&
+    typeof unit.buildingArea === "number" &&
+    unit.buildingArea > 0
+  ) {
     items.push({
       key: "building",
       label: `${unit.buildingArea}m²`,
       title: `Luas Bangunan: ${unit.buildingArea} m²`,
     });
   }
-  if (typeof unit.bedrooms === "number" && unit.bedrooms >= 0) {
+  if (
+    rules.showBedrooms &&
+    typeof unit.bedrooms === "number" &&
+    unit.bedrooms >= 0
+  ) {
     items.push({
       key: "bedrooms",
       label: String(unit.bedrooms),
       title: `Kamar Tidur: ${unit.bedrooms}`,
     });
   }
-  if (typeof unit.bathrooms === "number" && unit.bathrooms >= 0) {
+  if (
+    rules.showBathrooms &&
+    typeof unit.bathrooms === "number" &&
+    unit.bathrooms >= 0
+  ) {
     items.push({
       key: "bathrooms",
       label: String(unit.bathrooms),
@@ -135,6 +158,7 @@ export interface UnitCatalogCardData {
   unitsAvailable: number;
   unitsBooked?: number;
   price: number | null;
+  rentPeriod?: RentPeriod | null;
   landArea?: number | null;
   buildingArea?: number | null;
   bedrooms?: number | null;
@@ -149,6 +173,7 @@ export interface UnitCatalogCardData {
 export interface UnitCatalogCardProps {
   unit: UnitCatalogCardData;
   projectName: string;
+  propertyType?: PropertyType;
   onOpenPhoto?: (url: string) => void;
   actions?: ReactNode;
   animate?: boolean;
@@ -183,13 +208,17 @@ export function getUnitCatalogGridClass(
 export function UnitCatalogCard({
   unit,
   projectName,
+  propertyType,
   onOpenPhoto,
   actions,
   animate = false,
   staggerIndex = 0,
   cardStyle = "portal",
 }: UnitCatalogCardProps) {
-  const specItems = buildUnitSpecItems(unit);
+  const propType = normalizePropertyType(propertyType);
+  const specItems = buildUnitSpecItems(unit, propType);
+  const soldVerb = getSoldVerb(propType);
+  const soldOutLabel = getSoldOutLabel(propType);
   const specTheme = getUnitSpecStripTheme(cardStyle);
   const isOut = unit.unitsAvailable <= 0;
   const isSingle = unit.unitsTotal === 1;
@@ -213,7 +242,7 @@ export function UnitCatalogCard({
 
   const multiMetaParts: string[] = [];
   if (bookedCount > 0) multiMetaParts.push(`Dibooking ${bookedCount}`);
-  if (soldCount > 0) multiMetaParts.push(`Terjual ${soldCount}`);
+  if (soldCount > 0) multiMetaParts.push(`${soldVerb} ${soldCount}`);
   multiMetaParts.push(`Total ${unit.unitsTotal} unit`);
 
   const normalizedNotes = unit.notes ? unit.notes.replace(/\r\n?/g, "\n") : "";
@@ -261,7 +290,7 @@ export function UnitCatalogCard({
         ? isBookedSingle
           ? "Status: Sudah dibooking"
           : isSoldSingle
-            ? "Status: Sudah terjual"
+            ? `Status: Sudah ${soldVerb.toLowerCase()}`
             : "Status: Siap dipasarkan"
         : multiMetaParts.join(" · ");
 
@@ -300,11 +329,19 @@ export function UnitCatalogCard({
         )
       ) : (
         <div className="bento-media flex flex-col items-center justify-center gap-1 bg-black/[0.03] dark:bg-white/[0.04] text-[11.5px] text-[#575049] dark:text-[#B5AEA3]">
-          <Home
-            size={22}
-            style={{ width: 22, height: 22, flexShrink: 0 }}
-            aria-hidden="true"
-          />
+          {propType === "kavling" ? (
+            <LandPlot
+              size={22}
+              style={{ width: 22, height: 22, flexShrink: 0 }}
+              aria-hidden="true"
+            />
+          ) : (
+            <Home
+              size={22}
+              style={{ width: 22, height: 22, flexShrink: 0 }}
+              aria-hidden="true"
+            />
+          )}
           <span className="font-medium truncate max-w-[85%]">
             {unit.typeName}
           </span>
@@ -332,7 +369,9 @@ export function UnitCatalogCard({
               isAllSold ? "bento-badge--danger" : "bento-badge--komersil"
             }`}
           >
-            {isAllSold ? "Habis Terjual" : formatBuildingStatus(unit.buildingStatus)}
+            {isAllSold
+              ? soldOutLabel
+              : getUnitConditionBadgeLabel(propType, unit.buildingStatus)}
           </span>
         </div>
 
@@ -374,7 +413,7 @@ export function UnitCatalogCard({
           style={{ borderTop: "1px solid var(--vk-color-border)" }}
         >
           <span className="bento-num text-[13.5px] truncate">
-            {formatRupiah(unit.price)}
+            {formatUnitPrice(unit.price, propType, unit.rentPeriod, true)}
           </span>
           {isSingle ? (
             isBookedSingle ? (
@@ -383,7 +422,7 @@ export function UnitCatalogCard({
               </span>
             ) : isSoldSingle ? (
               <span className="bento-badge shrink-0 bento-badge--danger">
-                Terjual
+                {soldVerb}
               </span>
             ) : (
               <span className="bento-badge shrink-0 bento-badge--ok">

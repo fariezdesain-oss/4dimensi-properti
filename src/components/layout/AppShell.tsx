@@ -60,7 +60,7 @@ export function AppShell({
   const navItems = [
     {
       href: "/",
-      label: "Perumahan",
+      label: "Properti",
       active: isCatalogActive,
       group: "Katalog",
       icon: <LayoutGrid aria-hidden="true" />,

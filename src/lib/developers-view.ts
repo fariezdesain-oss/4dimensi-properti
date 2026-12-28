@@ -1,3 +1,5 @@
+import type { PropertyType } from "@/lib/property-type";
+
 export type DeveloperHousingType = "subsidi" | "komersil" | "campuran";
 export type DeveloperProjectStatus = "active" | "sold_out";
 
@@ -5,6 +7,7 @@ export interface DeveloperProjectSummary {
   id: string;
   name: string;
   area: string;
+  propertyType?: PropertyType;
   housingType: DeveloperHousingType;
   status: DeveloperProjectStatus;
   unitsAvailable: number;

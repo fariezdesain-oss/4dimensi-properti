@@ -8,6 +8,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { CountUpNumber, RevealCard, RevealSection } from "@/components/motion";
 import { ProjectUnitsPanel } from "@/components/perumahan/ProjectUnitsPanel";
 import type { UnitItem } from "@/components/perumahan/UnitFormModal";
+import { normalizePropertyType, type PropertyType } from "@/lib/property-type";
 import { useRealtimeSync } from "@/lib/use-realtime-sync";
 
 const UUID_RE =
@@ -17,7 +18,8 @@ export default function KelolaUnitPage() {
   const params = useParams<{ id: string }>();
   const projectId = params?.id ?? "";
 
-  const [projectName, setProjectName] = useState("Perumahan");
+  const [projectName, setProjectName] = useState("Properti");
+  const [propertyType, setPropertyType] = useState<PropertyType>("perumahan");
   const [units, setUnits] = useState<UnitItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -32,7 +34,7 @@ export default function KelolaUnitPage() {
 
       if (!UUID_RE.test(projectId)) {
         setUnits([]);
-        setLoadError("ID perumahan tidak valid.");
+        setLoadError("ID properti tidak valid.");
         if (!silent) setLoading(false);
         return;
       }
@@ -44,6 +46,7 @@ export default function KelolaUnitPage() {
         const data = (await res.json()) as {
           project?: {
             name?: string;
+            propertyType?: PropertyType;
             units?: UnitItem[];
           };
           error?: string;
@@ -52,17 +55,18 @@ export default function KelolaUnitPage() {
           if (!silent) {
             setLoadError(
               data.error ??
-                "Gagal memuat daftar unit perumahan. Periksa koneksi lalu coba lagi."
+                "Gagal memuat daftar unit properti. Periksa koneksi lalu coba lagi."
             );
           }
           return;
         }
-        setProjectName(data.project.name ?? "Perumahan");
+        setProjectName(data.project.name ?? "Properti");
+        setPropertyType(normalizePropertyType(data.project.propertyType));
         setUnits(data.project.units ?? []);
       } catch {
         if (!silent) {
           setLoadError(
-            "Koneksi terputus saat memuat unit perumahan. Periksa jaringan lalu ketuk Coba Lagi."
+            "Koneksi terputus saat memuat unit properti. Periksa jaringan lalu ketuk Coba Lagi."
           );
         }
       } finally {
@@ -91,10 +95,10 @@ export default function KelolaUnitPage() {
 
   return (
     <AppShell
-      title="Kelola Unit Perum"
-      subtitle={`${projectName} · Tambah, ubah, hapus, atau tandai terjual`}
+      title="Kelola Unit Properti"
+      subtitle={`${projectName} · Tambah, ubah, hapus, atau perbarui status unit`}
       backHref={`/perumahan/${projectId}`}
-      backLabel="Kembali ke Detail Perumahan"
+      backLabel="Kembali ke Detail Properti"
       hasMobileFab
       actions={
         <Link
@@ -109,7 +113,7 @@ export default function KelolaUnitPage() {
       <div className="bento-grid mb-4">
         <RevealSection className="bento-span-4">
           <RevealCard className="bento-tile bento-tile--ink">
-            <span className="bento-badge bento-badge--ink">Stok Perumahan</span>
+            <span className="bento-badge bento-badge--ink">Stok Properti</span>
             <p className="bento-kpi" style={{ color: "#FFFFFF" }}>
               <CountUpNumber value={totalAvailable} /> / <CountUpNumber value={totalUnits} />
             </p>
@@ -123,7 +127,7 @@ export default function KelolaUnitPage() {
           <RevealCard className="bento-tile">
             <h2 className="bento-tile-title">Pengelolaan Unit Perum</h2>
             <p className="bento-muted">
-              Kelola seluruh blok dan tipe unit pada perumahan{" "}
+              Kelola seluruh blok dan tipe unit pada properti{" "}
               <strong>{projectName}</strong>. Setiap pembaruan langsung
               disinkronkan ke katalog, brosur, dan jalur MCP AI.
             </p>
@@ -160,6 +164,7 @@ export default function KelolaUnitPage() {
         <ProjectUnitsPanel
           projectId={projectId}
           projectName={projectName}
+          propertyType={propertyType}
           units={units}
           onUnitsChanged={(nextUnits) => setUnits(nextUnits)}
         />

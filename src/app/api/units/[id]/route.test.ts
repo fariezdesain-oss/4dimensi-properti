@@ -304,6 +304,17 @@ describe("PATCH /api/units/[id]", () => {
           if (selectCall === 2) {
             return {
               from: () => ({
+                where: () => ({
+                  limit: async () => [
+                    { name: "Griya Asri", propertyType: "perumahan" },
+                  ],
+                }),
+              }),
+            };
+          }
+          if (selectCall === 3) {
+            return {
+              from: () => ({
                 innerJoin: () => ({
                   where: () => ({
                     orderBy: async () => [],
@@ -312,7 +323,7 @@ describe("PATCH /api/units/[id]", () => {
               }),
             };
           }
-          if (selectCall === 3) {
+          if (selectCall === 4) {
             return {
               from: () => ({
                 where: () => ({
@@ -323,18 +334,9 @@ describe("PATCH /api/units/[id]", () => {
               }),
             };
           }
-          if (selectCall === 4) {
-            return {
-              from: () => ({
-                where: async () => [{ totalAvailable: 3, totalUnits: 5 }],
-              }),
-            };
-          }
           return {
             from: () => ({
-              where: () => ({
-                limit: async () => [{ name: "Griya Asri" }],
-              }),
+              where: async () => [{ totalAvailable: 3, totalUnits: 5 }],
             }),
           };
         },

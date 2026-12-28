@@ -9,6 +9,12 @@ import {
 } from "@/components/perumahan/UnitCatalogCard";
 import { UnitMediaLightbox } from "@/components/perumahan/UnitMediaLightbox";
 import { normalizeWhatsappNumber } from "@/lib/brochure/schema";
+import {
+  getPropertyNounLower,
+  normalizePropertyType,
+  supportsBuildingStatus,
+  type PropertyType,
+} from "@/lib/property-type";
 import type { PublicProjectUnit } from "@/lib/public-project";
 import {
   UNIT_CATALOG_SORT_OPTIONS,
@@ -40,12 +46,14 @@ export function formatPublicUnitTitle(
 export function buildUnitWhatsappHref(
   rawNumber: string | null | undefined,
   projectName: string,
-  unitTitle: string
+  unitTitle: string,
+  propertyType: PropertyType | string = "perumahan"
 ): string | null {
   const normalized = normalizeWhatsappNumber(rawNumber);
   if (!normalized || normalized.length < 9) return null;
+  const noun = getPropertyNounLower(propertyType);
   const text = encodeURIComponent(
-    `Halo, saya tertarik dengan unit ${unitTitle} di perumahan ${projectName}. Mohon info detail dan ketersediaannya.`
+    `Halo, saya tertarik dengan unit ${unitTitle} di ${noun} ${projectName}. Mohon info detail dan ketersediaannya.`
   );
   return `https://wa.me/${normalized}?text=${text}`;
 }
@@ -53,6 +61,7 @@ export function buildUnitWhatsappHref(
 interface PublicUnitCatalogProps {
   units: PublicProjectUnit[];
   projectName: string;
+  propertyType?: PropertyType;
   whatsappNumber?: string | null;
   mode: "wide" | "column";
   cardStyle?: PublicUnitCardStyle;
@@ -68,6 +77,7 @@ interface PublicUnitCatalogProps {
 export function PublicUnitCatalog({
   units,
   projectName,
+  propertyType,
   whatsappNumber,
   mode,
   cardStyle = "portal",
@@ -75,6 +85,7 @@ export function PublicUnitCatalog({
   onOpenPhoto,
   sectionId = "daftar-unit",
 }: PublicUnitCatalogProps) {
+  const propType = normalizePropertyType(propertyType);
   const [filter, setFilter] = useState<UnitFilterKey>("all");
   const [sortBy, setSortBy] = useState<UnitCatalogSortKey>("default");
   const [lightboxUnit, setLightboxUnit] = useState<{
@@ -102,13 +113,19 @@ export function PublicUnitCatalog({
     return sortUnitsCatalog(filtered, sortBy);
   }, [units, filter, sortBy]);
 
-  const filterChoices: Array<{ id: UnitFilterKey; label: string }> = [
-    { id: "all", label: `Semua (${units.length})` },
-    { id: "available", label: "Tersedia" },
-    { id: "siap_huni", label: "Siap Huni" },
-    { id: "siap_bangun", label: "Siap Bangun" },
-    { id: "indent", label: "Indent" },
-  ];
+  const filterChoices: Array<{ id: UnitFilterKey; label: string }> =
+    supportsBuildingStatus(propType)
+      ? [
+          { id: "all", label: `Semua (${units.length})` },
+          { id: "available", label: "Tersedia" },
+          { id: "siap_huni", label: "Siap Huni" },
+          { id: "siap_bangun", label: "Siap Bangun" },
+          { id: "indent", label: "Indent" },
+        ]
+      : [
+          { id: "all", label: `Semua (${units.length})` },
+          { id: "available", label: "Tersedia" },
+        ];
 
   const blockGroups = groupUnitsByBlock(visibleUnits);
 
@@ -250,7 +267,8 @@ export function PublicUnitCatalog({
                     const unitWaHref = buildUnitWhatsappHref(
                       whatsappNumber,
                       projectName,
-                      unitTitle
+                      unitTitle,
+                      propType
                     );
                     const hasFloorPlan = (unit.floorPlans?.length ?? 0) > 0;
                     const hasPhoto =
@@ -321,6 +339,7 @@ export function PublicUnitCatalog({
                         <UnitCatalogCard
                           unit={unit}
                           projectName={projectName}
+                          propertyType={propType}
                           cardStyle={cardStyle}
                           onOpenPhoto={() => openUnitMedia(unit, "unit_photo")}
                           actions={actions}

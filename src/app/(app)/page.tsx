@@ -5,17 +5,29 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ExternalLink, Globe, Plus, RotateCcw, Search } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { CountUpNumber, RevealCard, RevealSection, ScrollReveal, StaggerGroup } from "@/components/motion";
+import { EditPropertyModal } from "@/components/perumahan/EditPropertyModal";
 import { ProjectCoverArtwork } from "@/components/perumahan/ProjectCoverArtwork";
 import { PublicCatalogShareModal } from "@/components/public-catalog/PublicCatalogShareModal";
 import {
   formatBuildingStatus,
   formatHousingType,
-  formatRupiah,
   hasHousingType,
   toggleHousingTypeFilter,
   type HousingType,
   type HousingTypeFilter,
 } from "@/lib/format";
+import {
+  formatPropertyType,
+  formatUnitPrice,
+  getSoldOutLabel,
+  normalizePropertyType,
+  PROPERTY_TYPES,
+  supportsBuildingStatus,
+  supportsHousingType,
+  type PropertyType,
+  type PropertyTypeFilter,
+  type RentPeriod,
+} from "@/lib/property-type";
 import { useRealtimeSync } from "@/lib/use-realtime-sync";
 
 export interface CatalogProjectCard {
@@ -23,6 +35,7 @@ export interface CatalogProjectCard {
   name: string;
   area: string;
   developerName: string | null;
+  propertyType?: PropertyType;
   housingType: HousingType;
   status: "active" | "sold_out";
   unitCount?: number;
@@ -30,6 +43,7 @@ export interface CatalogProjectCard {
   unitsBooked?: number;
   unitsTotal: number;
   minPrice: number | null;
+  minPriceRentPeriod?: RentPeriod | null;
   buildingStatuses: Array<"siap_huni" | "indent" | "siap_bangun">;
   coverUrl: string | null;
 }
@@ -37,6 +51,7 @@ export interface CatalogProjectCard {
 interface FilterState {
   q: string;
   area: string;
+  propertyType: PropertyTypeFilter;
   housingType: HousingTypeFilter;
   buildingStatus: "" | "siap_huni" | "indent" | "siap_bangun";
   availability: "" | "tersedia" | "dibooking" | "terjual";
@@ -46,6 +61,7 @@ interface FilterState {
 const DEFAULT_FILTERS: FilterState = {
   q: "",
   area: "",
+  propertyType: "",
   housingType: "",
   buildingStatus: "",
   availability: "",
@@ -54,6 +70,7 @@ const DEFAULT_FILTERS: FilterState = {
 
 function parseFiltersFromSearch(searchStr: string): FilterState {
   const sp = new URLSearchParams(searchStr);
+  const pt = sp.get("property_type");
   const ht = sp.get("housing_type");
   const bs = sp.get("building_status");
   const av = sp.get("availability");
@@ -61,6 +78,8 @@ function parseFiltersFromSearch(searchStr: string): FilterState {
   return {
     q: sp.get("q") ?? "",
     area: sp.get("area") ?? "",
+    propertyType:
+      pt === "perumahan" || pt === "kavling" || pt === "kontrakan" ? pt : "",
     housingType:
       ht === "subsidi" || ht === "komersil" || ht === "campuran" ? ht : "",
     buildingStatus:
@@ -76,6 +95,7 @@ function buildFilterSearchParams(filters: FilterState): URLSearchParams {
   const sp = new URLSearchParams();
   if (filters.q.trim()) sp.set("q", filters.q.trim());
   if (filters.area) sp.set("area", filters.area);
+  if (filters.propertyType) sp.set("property_type", filters.propertyType);
   if (filters.housingType) sp.set("housing_type", filters.housingType);
   if (filters.buildingStatus) sp.set("building_status", filters.buildingStatus);
   if (filters.availability) sp.set("availability", filters.availability);
@@ -92,8 +112,25 @@ export default function BerandaPage() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [publicCatalogOpen, setPublicCatalogOpen] = useState(false);
+  const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
   const [lowStockThreshold, setLowStockThreshold] = useState(3);
   const brochureFeatureEnabled = true;
+
+  const loadAreas = useCallback(async () => {
+    try {
+      const filtersRes = await fetch("/api/projects/filters", {
+        cache: "no-store",
+      });
+      if (filtersRes.ok) {
+        const data = (await filtersRes.json()) as { areas?: string[] };
+        if (data.areas) {
+          setAreas(data.areas);
+        }
+      }
+    } catch {
+      // Daftar daerah opsional saat offline
+    }
+  }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -107,17 +144,9 @@ export default function BerandaPage() {
     }, 0);
 
     void (async () => {
+      await loadAreas();
       try {
-        const [filtersRes, settingsRes] = await Promise.all([
-          fetch("/api/projects/filters", { cache: "no-store" }),
-          fetch("/api/settings", { cache: "no-store" }),
-        ]);
-        if (filtersRes.ok) {
-          const data = (await filtersRes.json()) as { areas?: string[] };
-          if (data.areas) {
-            setAreas(data.areas);
-          }
-        }
+        const settingsRes = await fetch("/api/settings", { cache: "no-store" });
         if (settingsRes.ok) {
           const settingsData = (await settingsRes.json()) as {
             lowStockThreshold?: unknown;
@@ -128,12 +157,12 @@ export default function BerandaPage() {
           }
         }
       } catch {
-        // Daftar daerah dan ambang stok opsional saat offline
+        // Ambang stok opsional saat offline
       }
     })();
 
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [loadAreas]);
 
   useEffect(() => {
     if (!hydratedFilters) return;
@@ -174,7 +203,7 @@ export default function BerandaPage() {
         if (seq !== projectsSeqRef.current) return;
         if (!res.ok) {
           if (!silent) {
-            setErrorMsg(data.error ?? "Gagal memuat katalog perumahan.");
+            setErrorMsg(data.error ?? "Gagal memuat katalog properti.");
           }
           return;
         }
@@ -226,11 +255,15 @@ export default function BerandaPage() {
   const hasActiveFilter = Boolean(
     filters.q.trim() ||
       filters.area ||
+      filters.propertyType ||
       filters.housingType ||
       filters.buildingStatus ||
       filters.availability ||
       filters.priceMax
   );
+  const showHousingTypeChips =
+    filters.propertyType === "" || filters.propertyType === "perumahan";
+  const showBuildingStatusChips = filters.propertyType !== "kavling";
 
   const activeProjectsCount = projects.filter(
     (p) => p.status === "active"
@@ -247,8 +280,8 @@ export default function BerandaPage() {
 
   return (
     <AppShell
-      title="Katalog Perumahan"
-      subtitle="Katalog bersama tim sales, tersinkron ke seluruh jalur MCP"
+      title="Katalog Properti"
+      subtitle="Katalog bersama tim sales untuk perumahan, kavling, dan kontrakan"
       hasMobileFab
       actions={
         <div className="grid w-full grid-cols-2 gap-2 lg:flex lg:w-auto lg:flex-wrap lg:items-center lg:gap-1.5">
@@ -278,7 +311,7 @@ export default function BerandaPage() {
             className="vk-btn vk-btn--accent hidden lg:inline-flex"
           >
             <Plus aria-hidden="true" />
-            <span>Tambah Perumahan</span>
+            <span>Tambah Properti</span>
           </Link>
         </div>
       }
@@ -292,20 +325,20 @@ export default function BerandaPage() {
               aria-hidden="true"
             />
             <label htmlFor="cari-perumahan" className="sr-only">
-              Cari nama perumahan atau developer
+              Cari nama properti atau developer
             </label>
             <input
               id="cari-perumahan"
               type="search"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Cari nama perumahan, daerah, atau developer..."
+              placeholder="Cari nama properti, daerah, atau developer..."
             />
           </div>
           <div
             className="bento-chips"
             role="group"
-            aria-label="Filter cepat katalog"
+            aria-label="Filter kategori properti"
           >
             <button
               type="button"
@@ -315,79 +348,113 @@ export default function BerandaPage() {
             >
               Semua
             </button>
-            <button
-              type="button"
-              className="bento-chip"
-              aria-pressed={hasHousingType(filters.housingType, "subsidi")}
-              onClick={() =>
-                setFilters((f) => ({
-                  ...f,
-                  housingType: toggleHousingTypeFilter(
-                    f.housingType,
-                    "subsidi"
-                  ),
-                }))
-              }
-            >
-              Subsidi
-            </button>
-            <button
-              type="button"
-              className="bento-chip"
-              aria-pressed={hasHousingType(filters.housingType, "komersil")}
-              onClick={() =>
-                setFilters((f) => ({
-                  ...f,
-                  housingType: toggleHousingTypeFilter(
-                    f.housingType,
-                    "komersil"
-                  ),
-                }))
-              }
-            >
-              Komersil
-            </button>
-            <button
-              type="button"
-              className="bento-chip"
-              aria-pressed={filters.buildingStatus === "siap_huni"}
-              onClick={() =>
-                setFilters((f) => ({
-                  ...f,
-                  buildingStatus:
-                    f.buildingStatus === "siap_huni" ? "" : "siap_huni",
-                }))
-              }
-            >
-              Siap Huni
-            </button>
-            <button
-              type="button"
-              className="bento-chip"
-              aria-pressed={filters.buildingStatus === "siap_bangun"}
-              onClick={() =>
-                setFilters((f) => ({
-                  ...f,
-                  buildingStatus:
-                    f.buildingStatus === "siap_bangun" ? "" : "siap_bangun",
-                }))
-              }
-            >
-              Siap Bangun
-            </button>
-            <button
-              type="button"
-              className="bento-chip"
-              aria-pressed={filters.buildingStatus === "indent"}
-              onClick={() =>
-                setFilters((f) => ({
-                  ...f,
-                  buildingStatus: f.buildingStatus === "indent" ? "" : "indent",
-                }))
-              }
-            >
-              Indent
-            </button>
+            {PROPERTY_TYPES.map((typeKey) => (
+              <button
+                key={typeKey}
+                type="button"
+                className="bento-chip"
+                aria-pressed={filters.propertyType === typeKey}
+                onClick={() =>
+                  setFilters((f) => {
+                    const nextType = f.propertyType === typeKey ? "" : typeKey;
+                    return {
+                      ...f,
+                      propertyType: nextType,
+                      housingType:
+                        nextType === "kavling" || nextType === "kontrakan"
+                          ? ""
+                          : f.housingType,
+                      buildingStatus:
+                        nextType === "kavling" ? "" : f.buildingStatus,
+                    };
+                  })
+                }
+              >
+                {formatPropertyType(typeKey)}
+              </button>
+            ))}
+            {showHousingTypeChips ? (
+              <>
+                <button
+                  type="button"
+                  className="bento-chip"
+                  aria-pressed={hasHousingType(filters.housingType, "subsidi")}
+                  onClick={() =>
+                    setFilters((f) => ({
+                      ...f,
+                      housingType: toggleHousingTypeFilter(
+                        f.housingType,
+                        "subsidi"
+                      ),
+                    }))
+                  }
+                >
+                  Subsidi
+                </button>
+                <button
+                  type="button"
+                  className="bento-chip"
+                  aria-pressed={hasHousingType(filters.housingType, "komersil")}
+                  onClick={() =>
+                    setFilters((f) => ({
+                      ...f,
+                      housingType: toggleHousingTypeFilter(
+                        f.housingType,
+                        "komersil"
+                      ),
+                    }))
+                  }
+                >
+                  Komersil
+                </button>
+              </>
+            ) : null}
+            {showBuildingStatusChips ? (
+              <>
+                <button
+                  type="button"
+                  className="bento-chip"
+                  aria-pressed={filters.buildingStatus === "siap_huni"}
+                  onClick={() =>
+                    setFilters((f) => ({
+                      ...f,
+                      buildingStatus:
+                        f.buildingStatus === "siap_huni" ? "" : "siap_huni",
+                    }))
+                  }
+                >
+                  Siap Huni
+                </button>
+                <button
+                  type="button"
+                  className="bento-chip"
+                  aria-pressed={filters.buildingStatus === "siap_bangun"}
+                  onClick={() =>
+                    setFilters((f) => ({
+                      ...f,
+                      buildingStatus:
+                        f.buildingStatus === "siap_bangun" ? "" : "siap_bangun",
+                    }))
+                  }
+                >
+                  Siap Bangun
+                </button>
+                <button
+                  type="button"
+                  className="bento-chip"
+                  aria-pressed={filters.buildingStatus === "indent"}
+                  onClick={() =>
+                    setFilters((f) => ({
+                      ...f,
+                      buildingStatus:
+                        f.buildingStatus === "indent" ? "" : "indent",
+                    }))
+                  }
+                >
+                  Indent
+                </button>
+              </>
+            ) : null}
             <button
               type="button"
               className="bento-chip"
@@ -427,7 +494,9 @@ export default function BerandaPage() {
                 }))
               }
             >
-              Habis Terjual
+              {filters.propertyType === "kontrakan"
+                ? "Habis Tersewa"
+                : "Habis Terjual"}
             </button>
             <button
               type="button"
@@ -502,7 +571,7 @@ export default function BerandaPage() {
                 <CountUpNumber value={activeProjectsCount} />
               </p>
               <p className="bento-muted" style={{ fontSize: "13px" }}>
-                Perumahan aktif
+                Properti aktif
               </p>
             </div>
             <div>
@@ -527,7 +596,7 @@ export default function BerandaPage() {
           >
             <h2 className="bento-tile-title">Sinkronisasi Katalog</h2>
             <p className="bento-muted">
-              Memuat daftar perumahan terbaru dan sisa unit dari database tim...
+              Memuat daftar properti terbaru dan sisa unit dari database tim...
             </p>
           </ScrollReveal>
         ) : null}
@@ -561,17 +630,17 @@ export default function BerandaPage() {
           >
             <h2 className="bento-tile-title">
               {!hasActiveFilter
-                ? "Belum Ada Data Perumahan"
+                ? "Belum Ada Data Properti"
                 : "Filter Tidak Menemukan Hasil"}
             </h2>
             <p className="bento-muted">
               {!hasActiveFilter
-                ? "Tambahkan perumahan langsung dari HP lalu lengkapi daftar unit perumnya."
-                : "Tidak ada perumahan yang cocok dengan kombinasi kata kunci dan filter saat ini."}
+                ? "Tambahkan perumahan, kavling, atau kontrakan lalu lengkapi daftar unitnya."
+                : "Tidak ada properti yang cocok dengan kombinasi kata kunci dan filter saat ini."}
             </p>
             <div className="flex flex-wrap gap-2">
               <Link href="/perumahan/baru" className="vk-btn vk-btn--primary">
-                Tambah Perumahan
+                Tambah Properti
               </Link>
               {hasActiveFilter ? (
                 <button
@@ -589,6 +658,7 @@ export default function BerandaPage() {
         {!loading && filtered.length > 0 ? (
           <div className="dp-catalog-grid">
             {filtered.map((project, idx) => {
+              const propType = normalizePropertyType(project.propertyType);
               const isLowStock =
                 project.status === "active" &&
                 project.unitsAvailable > 0 &&
@@ -602,6 +672,7 @@ export default function BerandaPage() {
                   spotlight
                 >
                   <ProjectCoverArtwork
+                    propertyType={propType}
                     housingType={project.housingType}
                     status={project.status}
                     name={project.name}
@@ -627,18 +698,22 @@ export default function BerandaPage() {
                                 project.unitsAvailable === 0 &&
                                 (project.unitsBooked ?? 0) > 0
                               ? "bento-badge--warn"
-                              : project.housingType === "subsidi"
-                                ? "bento-badge--subsidi"
-                                : "bento-badge--komersil"
+                              : !supportsHousingType(propType)
+                                ? "bento-badge--komersil"
+                                : project.housingType === "subsidi"
+                                  ? "bento-badge--subsidi"
+                                  : "bento-badge--komersil"
                         }`}
                       >
                         {project.status === "sold_out"
-                          ? "Habis Terjual"
+                          ? getSoldOutLabel(propType)
                           : project.unitsTotal > 0 &&
                               project.unitsAvailable === 0 &&
                               (project.unitsBooked ?? 0) > 0
                             ? "Semua Dibooking"
-                            : formatHousingType(project.housingType)}
+                            : supportsHousingType(propType)
+                              ? formatHousingType(project.housingType)
+                              : formatPropertyType(propType)}
                       </span>
                     </div>
 
@@ -647,7 +722,12 @@ export default function BerandaPage() {
                       style={{ borderTop: "1px solid var(--vk-color-border)" }}
                     >
                       <span className="bento-num text-[13.5px] truncate">
-                        {formatRupiah(project.minPrice)}
+                        {formatUnitPrice(
+                          project.minPrice,
+                          propType,
+                          project.minPriceRentPeriod,
+                          true
+                        )}
                       </span>
                       {project.unitsTotal === 0 ? (
                         <span className="bento-badge shrink-0">
@@ -670,8 +750,14 @@ export default function BerandaPage() {
                       )}
                     </div>
 
-                    {project.buildingStatuses.length > 0 ? (
+                    {propType === "kavling" ? (
                       <p className="bento-muted !text-[11.5px] truncate">
+                        Kavling · Tanah Kavling
+                      </p>
+                    ) : project.buildingStatuses.length > 0 &&
+                      supportsBuildingStatus(propType) ? (
+                      <p className="bento-muted !text-[11.5px] truncate">
+                        {propType === "kontrakan" ? "Kontrakan · " : ""}
                         {project.buildingStatuses
                           .map((s) => formatBuildingStatus(s))
                           .join(" · ")}
@@ -681,28 +767,35 @@ export default function BerandaPage() {
                     <div
                       className={
                         brochureFeatureEnabled
-                          ? "mt-auto pt-1 grid grid-cols-3 gap-1.5"
-                          : "mt-auto pt-1 grid grid-cols-2 gap-1.5"
+                          ? "mt-auto pt-1 grid grid-cols-4 gap-1 sm:gap-1.5"
+                          : "mt-auto pt-1 grid grid-cols-3 gap-1 sm:gap-1.5"
                       }
                     >
                       <Link
                         href={`/perumahan/${project.id}`}
-                        className="vk-btn vk-btn--primary dp-catalog-btn order-3 sm:order-1 w-full min-w-0 justify-center"
+                        className="vk-btn vk-btn--primary dp-catalog-btn order-4 sm:order-1 w-full min-w-0 justify-center overflow-hidden !px-1 sm:!px-1.5 !text-[11px] sm:!text-[11.5px] xl:!text-[12px] whitespace-nowrap"
                       >
                         {project.status === "sold_out"
-                          ? "Arsip Unit"
+                          ? "Arsip"
                           : "Detail"}
                       </Link>
                       <Link
                         href={`/perumahan/${project.id}/unit`}
-                        className="vk-btn dp-catalog-btn order-2 sm:order-2 w-full min-w-0 justify-center"
+                        className="vk-btn vk-btn--accent dp-catalog-btn order-3 sm:order-2 w-full min-w-0 justify-center overflow-hidden !px-1 sm:!px-1.5 !text-[11px] sm:!text-[11.5px] xl:!text-[12px] whitespace-nowrap"
                       >
                         Unit
                       </Link>
+                      <button
+                        type="button"
+                        onClick={() => setEditingProjectId(project.id)}
+                        className="vk-btn dp-catalog-btn order-2 sm:order-3 w-full min-w-0 justify-center overflow-hidden !px-1 sm:!px-1.5 !text-[11px] sm:!text-[11.5px] xl:!text-[12px] whitespace-nowrap"
+                      >
+                        Ubah
+                      </button>
                       {brochureFeatureEnabled ? (
                         <Link
                           href={`/perumahan/${project.id}/brosur`}
-                          className="vk-btn dp-catalog-btn order-1 sm:order-3 w-full min-w-0 justify-center"
+                          className="vk-btn dp-catalog-btn order-1 sm:order-4 w-full min-w-0 justify-center overflow-hidden !px-1 sm:!px-1.5 !text-[11px] sm:!text-[11.5px] xl:!text-[12px] whitespace-nowrap"
                         >
                           Brosur
                         </Link>
@@ -719,7 +812,7 @@ export default function BerandaPage() {
       <div
         className="vk-mobile-quickbar no-print"
         role="region"
-        aria-label="Aksi cepat katalog perumahan"
+        aria-label="Aksi cepat katalog properti"
       >
         <button
           type="button"
@@ -734,7 +827,7 @@ export default function BerandaPage() {
           className="vk-btn vk-btn--accent w-full justify-center !min-h-[44px] !px-3 !text-[13px]"
         >
           <Plus size={15} className="shrink-0" aria-hidden="true" />
-          <span>Perumahan</span>
+          <span>Properti</span>
         </Link>
       </div>
 
@@ -742,6 +835,16 @@ export default function BerandaPage() {
         open={publicCatalogOpen}
         onClose={() => setPublicCatalogOpen(false)}
         projects={projects}
+      />
+
+      <EditPropertyModal
+        open={Boolean(editingProjectId)}
+        projectId={editingProjectId}
+        onClose={() => setEditingProjectId(null)}
+        onSaved={() => {
+          void loadProjects(filters, { silent: true });
+          void loadAreas();
+        }}
       />
     </AppShell>
   );

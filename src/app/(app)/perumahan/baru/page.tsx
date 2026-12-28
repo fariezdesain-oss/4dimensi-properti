@@ -24,6 +24,15 @@ import {
   toggleHousingTypeSelection,
   type HousingType,
 } from "@/lib/format";
+import {
+  formatPropertyType,
+  getAllowedPaymentMethods,
+  getPropertyFormCopy,
+  PROPERTY_TYPES,
+  supportsHousingType,
+  supportsSiteplan,
+  type PropertyType,
+} from "@/lib/property-type";
 import { useDraftUploads } from "@/lib/draft-uploads";
 import { compressAndUploadPhoto } from "@/lib/image-upload";
 import { OFFLINE_MUTATION_MESSAGE, useOnlineStatus } from "@/lib/use-online-status";
@@ -58,7 +67,7 @@ export default function PerumahanBaruPage() {
   const draftUploads = useDraftUploads();
   const watermarkReminder = useWatermarkReminder({
     autoPromptOnOpen: true,
-    contextLabel: "Tambah Perumahan",
+    contextLabel: "Tambah Properti",
   });
 
   const [developers, setDevelopers] = useState<DevOption[]>([]);
@@ -70,7 +79,11 @@ export default function PerumahanBaruPage() {
   const [address, setAddress] = useState("");
   const [mapsUrl, setMapsUrl] = useState("");
   const [hideMaps, setHideMaps] = useState(false);
+  const [propertyType, setPropertyType] = useState<PropertyType>("perumahan");
   const [housingType, setHousingType] = useState<HousingType>("komersil");
+  const formCopy = getPropertyFormCopy(propertyType);
+  const allowedPaymentMethods = getAllowedPaymentMethods(propertyType);
+  const showSiteplanSection = supportsSiteplan(propertyType);
   const [description, setDescription] = useState("");
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodKey[]>([]);
   const [paymentNotes, setPaymentNotes] = useState("");
@@ -214,8 +227,8 @@ export default function PerumahanBaruPage() {
       setPhotoStatusMsg(null);
       setErrorMsg(
         err instanceof Error
-          ? `${err.message} Isian data perumahan tetap terjaga.`
-          : "Gagal mengunggah foto sampul. Isian data perumahan tetap terjaga."
+          ? `${err.message} Isian data properti tetap terjaga.`
+          : "Gagal mengunggah foto sampul. Isian data properti tetap terjaga."
       );
     } finally {
       setUploadingPhoto(false);
@@ -287,7 +300,7 @@ export default function PerumahanBaruPage() {
       setSiteplanStatusMsg(null);
       setErrorMsg(
         err instanceof Error
-          ? `${err.message} Isian data perumahan tetap terjaga.`
+          ? `${err.message} Isian data properti tetap terjaga.`
           : "Gagal mengunggah gambar siteplan."
       );
     } finally {
@@ -392,7 +405,9 @@ export default function PerumahanBaruPage() {
         : null;
 
     const validSiteplan =
-      siteplanDraft && !siteplanDraft.cloudinaryPublicId.startsWith("draft-")
+      showSiteplanSection &&
+      siteplanDraft &&
+      !siteplanDraft.cloudinaryPublicId.startsWith("draft-")
         ? {
             cloudinaryPublicId: siteplanDraft.cloudinaryPublicId,
             url: siteplanDraft.url,
@@ -402,9 +417,9 @@ export default function PerumahanBaruPage() {
 
     const nextFieldErrors: { name?: string; area?: string } = {};
     if (!name.trim()) {
-      nextFieldErrors.name = "Nama perumahan harus diisi.";
+      nextFieldErrors.name = "Nama properti harus diisi.";
     } else if (name.trim().length < 2) {
-      nextFieldErrors.name = "Nama perumahan minimal 2 karakter.";
+      nextFieldErrors.name = "Nama properti minimal 2 karakter.";
     }
     if (!area.trim()) {
       nextFieldErrors.area = "Daerah harus diisi.";
@@ -413,7 +428,7 @@ export default function PerumahanBaruPage() {
     }
     if (Object.keys(nextFieldErrors).length > 0) {
       setFieldErrors(nextFieldErrors);
-      setErrorMsg("Lengkapi data perumahan wajib yang ditandai merah.");
+      setErrorMsg("Lengkapi data properti wajib yang ditandai merah.");
       return;
     }
     setFieldErrors({});
@@ -425,18 +440,21 @@ export default function PerumahanBaruPage() {
       address,
       mapsUrl,
       hideMaps,
-      housingType,
+      propertyType,
+      housingType: supportsHousingType(propertyType) ? housingType : "komersil",
       description,
       coverPhoto: validCoverPhoto,
       siteplan: validSiteplan,
-      paymentMethods,
+      paymentMethods: paymentMethods.filter((method) =>
+        allowedPaymentMethods.includes(method)
+      ),
       paymentNotes: paymentNotes.trim() || null,
     });
 
     if (!parsed.success) {
       setErrorMsg(
         parsed.error.issues[0]?.message ??
-          "Lengkapi data perumahan terlebih dahulu."
+          "Lengkapi data properti terlebih dahulu."
       );
       return;
     }
@@ -453,7 +471,7 @@ export default function PerumahanBaruPage() {
         error?: string;
       };
       if (!res.ok || !data.project) {
-        setErrorMsg(data.error ?? "Gagal menyimpan data perumahan.");
+        setErrorMsg(data.error ?? "Gagal menyimpan data properti.");
         return;
       }
 
@@ -462,7 +480,7 @@ export default function PerumahanBaruPage() {
       router.replace(`/perumahan/${data.project.id}?created=1`);
     } catch {
       setErrorMsg(
-        "Koneksi terputus saat menyimpan perumahan. Isian Anda tetap terjaga, coba lagi."
+        "Koneksi terputus saat menyimpan properti. Isian Anda tetap terjaga, coba lagi."
       );
     } finally {
       setSaving(false);
@@ -471,19 +489,67 @@ export default function PerumahanBaruPage() {
 
   return (
     <AppShell
-      title="Tambah Perumahan Baru"
-      subtitle="Simpan data perumahan dan developer terlebih dahulu, lalu kelola unit perum di dalamnya"
+      title="Tambah Properti Baru"
+      subtitle="Pilih kategori (Perumahan, Kavling, atau Kontrakan) lalu kelola unit di dalamnya"
       backHref="/"
-      backLabel="Kembali ke Katalog Perumahan"
+      backLabel="Kembali ke Katalog Properti"
       hideMobileNav
     >
       <form onSubmit={handleSubmit} className="bento-grid" noValidate>
         <RevealCard className="bento-tile bento-span-7" spotlight>
-          <h2 className="bento-tile-title">Informasi Perumahan</h2>
+          <h2 className="bento-tile-title">Informasi Properti</h2>
+
+          <div className="bento-field">
+            <span className="bento-label">Kategori Properti *</span>
+            <div
+              className="grid grid-cols-3 gap-2"
+              role="group"
+              aria-label="Pilih kategori properti"
+            >
+              {PROPERTY_TYPES.map((typeKey) => {
+                const active = propertyType === typeKey;
+                return (
+                  <button
+                    key={typeKey}
+                    type="button"
+                    onClick={() => {
+                      setPropertyType(typeKey);
+                      const nextAllowed = getAllowedPaymentMethods(typeKey);
+                      setPaymentMethods((prev) =>
+                        prev.filter((method) => nextAllowed.includes(method))
+                      );
+                      if (!supportsSiteplan(typeKey) && siteplanDraft) {
+                        if (siteplanDraft.cloudinaryPublicId) {
+                          void draftUploads.discard(
+                            siteplanDraft.cloudinaryPublicId
+                          );
+                        }
+                        setSiteplanDraft(null);
+                        setSiteplanStatusMsg(null);
+                      }
+                    }}
+                    className={`vk-btn vk-btn--lg justify-center ${
+                      active ? "vk-btn--primary" : ""
+                    }`}
+                    aria-pressed={active}
+                  >
+                    {formatPropertyType(typeKey)}
+                  </button>
+                );
+              })}
+            </div>
+            <span className="bento-hint">
+              {propertyType === "kavling"
+                ? "Kavling tanah: input unit fokus pada luas tanah (LT), tanpa subsidi/komersil."
+                : propertyType === "kontrakan"
+                  ? "Kontrakan sewa: harga per bulan atau per tahun, status tersewa, KT & KM wajib."
+                  : "Perumahan: dukung jenis Subsidi, Komersil, atau keduanya dengan spesifikasi lengkap."}
+            </span>
+          </div>
 
           <div className="bento-field">
             <label className="bento-label" htmlFor="p-nama">
-              Nama Perumahan *
+              Nama Properti *
             </label>
             <input
               className={`bento-input ${
@@ -493,7 +559,13 @@ export default function PerumahanBaruPage() {
               id="p-nama"
               name="name"
               type="text"
-              placeholder="Contoh: Griya Asri Cibinong"
+              placeholder={
+                propertyType === "kavling"
+                  ? "Contoh: Kavling Bukit Asri"
+                  : propertyType === "kontrakan"
+                    ? "Contoh: Kontrakan Berkah Mandiri"
+                    : "Contoh: Griya Asri Cibinong"
+              }
               value={name}
               onChange={(e) => {
                 setName(e.target.value);
@@ -512,7 +584,7 @@ export default function PerumahanBaruPage() {
 
           <div className="bento-field">
             <label className="bento-label" htmlFor="p-dev">
-              Developer (Opsional)
+              {formCopy.developerLabel}
             </label>
             <div className="flex gap-2">
               <select
@@ -525,7 +597,7 @@ export default function PerumahanBaruPage() {
                 <option value="">
                   {loadingDevs
                     ? "Memuat daftar developer..."
-                    : "Tanpa developer (opsional)"}
+                    : formCopy.developerEmptyOption}
                 </option>
                 {developers.map((dev) => (
                   <option key={dev.id} value={dev.id}>
@@ -547,7 +619,11 @@ export default function PerumahanBaruPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div
+            className={`grid grid-cols-1 gap-3 ${
+              supportsHousingType(propertyType) ? "sm:grid-cols-2" : ""
+            }`}
+          >
             <div className="bento-field">
               <label className="bento-label" htmlFor="p-daerah">
                 Daerah (Kota / Kecamatan) *
@@ -577,50 +653,52 @@ export default function PerumahanBaruPage() {
               ) : null}
             </div>
 
-            <div className="bento-field">
-              <span className="bento-label">Jenis Perumahan</span>
-              <div
-                className="grid grid-cols-2 gap-2"
-                role="group"
-                aria-label="Pilih jenis perumahan (bisa pilih salah satu atau keduanya)"
-              >
-                <button
-                  type="button"
-                  onClick={() =>
-                    setHousingType((prev) =>
-                      toggleHousingTypeSelection(prev, "komersil")
-                    )
-                  }
-                  className={`vk-btn vk-btn--lg ${
-                    hasHousingType(housingType, "komersil")
-                      ? "vk-btn--accent"
-                      : ""
-                  }`}
-                  aria-pressed={hasHousingType(housingType, "komersil")}
+            {supportsHousingType(propertyType) ? (
+              <div className="bento-field">
+                <span className="bento-label">Jenis Perumahan</span>
+                <div
+                  className="grid grid-cols-2 gap-2"
+                  role="group"
+                  aria-label="Pilih jenis perumahan (bisa pilih salah satu atau keduanya)"
                 >
-                  Komersil
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setHousingType((prev) =>
-                      toggleHousingTypeSelection(prev, "subsidi")
-                    )
-                  }
-                  className={`vk-btn vk-btn--lg ${
-                    hasHousingType(housingType, "subsidi")
-                      ? "vk-btn--primary"
-                      : ""
-                  }`}
-                  aria-pressed={hasHousingType(housingType, "subsidi")}
-                >
-                  Subsidi
-                </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setHousingType((prev) =>
+                        toggleHousingTypeSelection(prev, "komersil")
+                      )
+                    }
+                    className={`vk-btn vk-btn--lg ${
+                      hasHousingType(housingType, "komersil")
+                        ? "vk-btn--accent"
+                        : ""
+                    }`}
+                    aria-pressed={hasHousingType(housingType, "komersil")}
+                  >
+                    Komersil
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setHousingType((prev) =>
+                        toggleHousingTypeSelection(prev, "subsidi")
+                      )
+                    }
+                    className={`vk-btn vk-btn--lg ${
+                      hasHousingType(housingType, "subsidi")
+                        ? "vk-btn--primary"
+                        : ""
+                    }`}
+                    aria-pressed={hasHousingType(housingType, "subsidi")}
+                  >
+                    Subsidi
+                  </button>
+                </div>
+                <span className="bento-hint">
+                  Bisa pilih salah satu atau keduanya.
+                </span>
               </div>
-              <span className="bento-hint">
-                Bisa pilih salah satu atau keduanya.
-              </span>
-            </div>
+            ) : null}
           </div>
 
           <div className="bento-field">
@@ -645,7 +723,7 @@ export default function PerumahanBaruPage() {
               className="bento-textarea whitespace-pre-wrap"
               id="p-desc"
               name="description"
-              placeholder="Contoh: Dekat tol, bebas banjir, lingkungan asri..."
+              placeholder={formCopy.descriptionPlaceholder}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />
@@ -700,33 +778,37 @@ export default function PerumahanBaruPage() {
 
           <div className="bento-field">
             <span className="bento-label">
-              Keterangan Metode Pembayaran (Opsional)
+              {formCopy.paymentSectionLabel}
             </span>
-            <div
-              className="bento-chips max-lg:justify-end"
-              role="group"
-              aria-label="Keterangan metode pembayaran tersedia"
-            >
-              {PAYMENT_METHOD_CHOICES.map((opt) => {
-                const active = paymentMethods.includes(opt.id);
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    className="bento-chip"
-                    aria-pressed={active}
-                    onClick={() => togglePaymentMethod(opt.id)}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
+            {allowedPaymentMethods.length > 0 ? (
+              <div
+                className="bento-chips max-lg:justify-end"
+                role="group"
+                aria-label="Keterangan metode pembayaran tersedia"
+              >
+                {PAYMENT_METHOD_CHOICES.filter((opt) =>
+                  allowedPaymentMethods.includes(opt.id)
+                ).map((opt) => {
+                  const active = paymentMethods.includes(opt.id);
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      className="bento-chip"
+                      aria-pressed={active}
+                      onClick={() => togglePaymentMethod(opt.id)}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
             <input
               className="bento-input"
               id="p-pay-notes"
               type="text"
-              placeholder="Catatan singkat, misal: KPR BTN, Cash Keras, Tempo 6 bln"
+              placeholder={formCopy.paymentNotesPlaceholder}
               value={paymentNotes}
               onChange={(e) => setPaymentNotes(e.target.value)}
             />
@@ -736,7 +818,7 @@ export default function PerumahanBaruPage() {
           </div>
 
           <div className="bento-field">
-            <span className="bento-label">Foto Sampul Perumahan</span>
+            <span className="bento-label">Foto Sampul Properti</span>
             <div
               className="bento-media"
               style={{ aspectRatio: "16/9" }}
@@ -747,7 +829,7 @@ export default function PerumahanBaruPage() {
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={coverPhoto.previewUrl ?? coverPhoto.url}
-                  alt="Pratinjau foto sampul perumahan"
+                  alt="Pratinjau foto sampul properti"
                   width={480}
                   height={270}
                 />
@@ -845,71 +927,71 @@ export default function PerumahanBaruPage() {
             )}
           </div>
 
-          <div className="bento-field">
-            <span className="bento-label">
-              Gambar Siteplan Kawasan (Opsional)
-            </span>
-            {siteplanDraft?.previewUrl || siteplanDraft?.url ? (
-              <div className="overflow-hidden rounded-xl border border-black/10 bg-black/[0.03] max-h-[220px]">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={siteplanDraft.previewUrl ?? siteplanDraft.url}
-                  alt="Pratinjau siteplan kawasan"
-                  className="w-full max-h-[220px] object-contain"
-                />
-              </div>
-            ) : null}
-
-            <div className="flex flex-wrap gap-2 max-lg:justify-end">
-              <label
-                className="vk-btn"
-                aria-disabled={uploadingSiteplan}
-              >
-                <MapIcon aria-hidden="true" />
-                <span>
-                  {uploadingSiteplan
-                    ? "Mengunggah..."
-                    : siteplanDraft
-                      ? "Ganti Siteplan"
-                      : "Unggah Siteplan"}
-                </span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  disabled={uploadingSiteplan}
-                  onChange={handleSiteplanSelect}
-                  className="sr-only"
-                />
-              </label>
-              {siteplanDraft ? (
-                <button
-                  type="button"
-                  className="vk-btn vk-btn--ghost max-lg:order-first"
-                  disabled={uploadingSiteplan}
-                  onClick={() => {
-                    if (siteplanDraft?.cloudinaryPublicId) {
-                      void draftUploads.discard(siteplanDraft.cloudinaryPublicId);
-                    }
-                    setSiteplanDraft(null);
-                    setSiteplanStatusMsg(null);
-                  }}
-                  style={{ color: "var(--vk-color-danger-text)" }}
-                >
-                  <Trash2 aria-hidden="true" />
-                  <span>Hapus Siteplan</span>
-                </button>
-              ) : null}
-            </div>
-            {siteplanStatusMsg ? (
-              <p className="bento-hint" role="status">
-                {siteplanStatusMsg}
-              </p>
-            ) : (
-              <span className="bento-hint">
-                Opsional. Menampilkan peta blok &amp; kavling perumahan dengan fitur zoom pada halaman Tampilan Publik.
+          {showSiteplanSection ? (
+            <div className="bento-field">
+              <span className="bento-label">
+                Gambar Siteplan Kawasan (Opsional)
               </span>
-            )}
-          </div>
+              {siteplanDraft?.previewUrl || siteplanDraft?.url ? (
+                <div className="overflow-hidden rounded-xl border border-black/10 bg-black/[0.03] max-h-[220px]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={siteplanDraft.previewUrl ?? siteplanDraft.url}
+                    alt="Pratinjau siteplan kawasan"
+                    className="w-full max-h-[220px] object-contain"
+                  />
+                </div>
+              ) : null}
+
+              <div className="flex flex-wrap gap-2 max-lg:justify-end">
+                <label
+                  className="vk-btn"
+                  aria-disabled={uploadingSiteplan}
+                >
+                  <MapIcon aria-hidden="true" />
+                  <span>
+                    {uploadingSiteplan
+                      ? "Mengunggah..."
+                      : siteplanDraft
+                        ? "Ganti Siteplan"
+                        : "Unggah Siteplan"}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={uploadingSiteplan}
+                    onChange={handleSiteplanSelect}
+                    className="sr-only"
+                  />
+                </label>
+                {siteplanDraft ? (
+                  <button
+                    type="button"
+                    className="vk-btn vk-btn--ghost max-lg:order-first"
+                    disabled={uploadingSiteplan}
+                    onClick={() => {
+                      if (siteplanDraft?.cloudinaryPublicId) {
+                        void draftUploads.discard(siteplanDraft.cloudinaryPublicId);
+                      }
+                      setSiteplanDraft(null);
+                      setSiteplanStatusMsg(null);
+                    }}
+                    style={{ color: "var(--vk-color-danger-text)" }}
+                  >
+                    <Trash2 aria-hidden="true" />
+                    <span>Hapus Siteplan</span>
+                  </button>
+                ) : null}
+              </div>
+              {siteplanStatusMsg ? (
+                <p className="bento-hint" role="status">
+                  {siteplanStatusMsg}
+                </p>
+              ) : (
+                <span className="bento-hint">{formCopy.siteplanHint}</span>
+              )}
+            </div>
+          ) : null}
 
           <div>
             {saving ? (
@@ -918,7 +1000,7 @@ export default function PerumahanBaruPage() {
                 data-state="loading"
                 role="status"
               >
-                <span>Menyimpan data perumahan...</span>
+                <span>Menyimpan data properti...</span>
               </div>
             ) : null}
             {errorMsg ? (
@@ -952,7 +1034,7 @@ export default function PerumahanBaruPage() {
                 ? "Mengunggah Siteplan..."
                 : saving
                   ? "Menyimpan..."
-                  : "Simpan Perumahan"}
+                  : "Simpan Properti"}
           </button>
         </div>
       </form>
@@ -960,7 +1042,11 @@ export default function PerumahanBaruPage() {
       <AccessibleModal
         open={devModalOpen}
         onClose={() => !savingDev && setDevModalOpen(false)}
-        title="Tambah Developer Baru"
+        title={
+          propertyType === "kontrakan"
+            ? "Tambah Pemilik / Pengelola Baru"
+            : "Tambah Developer Baru"
+        }
       >
         <form
           onSubmit={handleQuickCreateDeveloper}
@@ -969,13 +1055,19 @@ export default function PerumahanBaruPage() {
         >
           <div className="bento-field">
             <label className="bento-label" htmlFor="m-dev-nama">
-              Nama Developer
+              {propertyType === "kontrakan"
+                ? "Nama Pemilik / Pengelola"
+                : "Nama Developer"}
             </label>
             <input
               className="bento-input"
               id="m-dev-nama"
               type="text"
-              placeholder="Contoh: PT Graha Mulia"
+              placeholder={
+                propertyType === "kontrakan"
+                  ? "Contoh: Pak Budi / Pengelola Kontrakan"
+                  : "Contoh: PT Graha Mulia"
+              }
               value={newDevName}
               onChange={(e) => setNewDevName(e.target.value)}
               required

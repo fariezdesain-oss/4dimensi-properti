@@ -6,6 +6,7 @@ import { logActivity } from "@/lib/activity";
 import { validateUuid } from "@/lib/api-utils";
 import { createAndPushNotifications } from "@/lib/notifications";
 import { serializeUnitListing, syncProjectStatus } from "@/lib/project-status";
+import { getSoldVerb } from "@/lib/property-type";
 import { requireApiSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -150,12 +151,19 @@ export async function POST(
     }
 
     const [project] = await tx
-      .select({ id: projects.id, name: projects.name })
+      .select({
+        id: projects.id,
+        name: projects.name,
+        propertyType: projects.propertyType,
+      })
       .from(projects)
       .where(eq(projects.id, updated.projectId))
       .limit(1);
 
-    const projectName = project?.name ?? "Perumahan";
+    const projectName = project?.name ?? "Properti";
+    const soldVerbLower = getSoldVerb(
+      project?.propertyType ?? "perumahan"
+    ).toLowerCase();
     const unitLabel = updated.unitCode
       ? `${updated.blockName ? `${updated.blockName} · ` : ""}${updated.unitCode} (Tipe ${updated.typeName})`
       : updated.blockName
@@ -174,7 +182,7 @@ export async function POST(
         entityId: updated.id,
         action: "undo_sold",
         actorId: session.user.id,
-        summary: `Membatalkan 1 konfirmasi terjual pada ${projectName} (${unitLabel}). Sisa stok: ${updated.unitsAvailable} unit.`,
+        summary: `Membatalkan 1 konfirmasi ${soldVerbLower} pada ${projectName} (${unitLabel}). Sisa stok: ${updated.unitsAvailable} unit.`,
       },
       tx
     );
@@ -195,7 +203,7 @@ export async function POST(
         projectId: updated.projectId,
         unitListingId: updated.id,
         projectName,
-        message: `${session.user.name || session.user.email || "Sales"} membatalkan status terjual unit ${unitLabel} pada ${projectName}. Sisa tersedia: ${statusSync.totalAvailable}/${statusSync.totalUnits} unit.`,
+        message: `${session.user.name || session.user.email || "Sales"} membatalkan status ${soldVerbLower} unit ${unitLabel} pada ${projectName}. Sisa tersedia: ${statusSync.totalAvailable}/${statusSync.totalUnits} unit.`,
       },
     };
   });

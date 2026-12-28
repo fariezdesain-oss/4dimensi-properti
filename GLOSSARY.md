@@ -6,8 +6,10 @@ Dokumen ini menyelaraskan istilah bahasa Indonesia di antarmuka pengguna dengan 
 |---|---|---|
 | **Sales** | `user` | Anggota tim sales pemasaran perumahan. Semua sales melihat dan mengelola sumber data yang sama; identitas sales dicatat sebagai pelaku input, ubah, dan terjual. |
 | **Developer** | `developers` | Pengembang properti yang membangun satu atau lebih perumahan. |
-| **Perumahan** | `projects` | Satu proyek perumahan di suatu daerah dengan jenis `subsidi` atau `komersil`, status `active` atau `sold_out`, tautan Google Maps opsional, dan foto sampul opsional. Perumahan yang baru dibuat tanpa unit (`units_total = 0`) tetap berstatus `active` dan ditampilkan dengan badge "Belum ada unit". |
-| **Jenis Perumahan** | `housing_type` | Kategori perumahan: `subsidi` (Subsidi) atau `komersil` (Komersil). |
+| **Perumahan / Properti** | `projects` | Entitas proyek properti di suatu daerah dengan kategori `property_type` (`perumahan`, `kavling`, atau `kontrakan`), status `active` atau `sold_out`, tautan Google Maps opsional, dan foto sampul opsional. Untuk `perumahan`, wajib memiliki jenis `subsidi`/`komersil`/`campuran`. Label UI diseragamkan menjadi **Properti** sementara URL route lama (`/perumahan/...`) tetap dipertahankan. |
+| **Kategori Properti** | `property_type` | Klasifikasi utama proyek: `perumahan` (rumah hunian), `kavling` (tanah kavling, tanpa `LB`/`KT`/`KM` dan badge kondisi **`Tanah Kavling`**), atau `kontrakan` (hunian sewa per pintu/kamar). |
+| **Periode Sewa** | `unit_listings.rent_period` | Khusus unit pada properti `kontrakan`: `monthly` (`/bulan`, default) atau `yearly` (`/tahun`). Status habis/terisi ditampilkan sebagai **`Tersewa`** / **`Habis Tersewa`** / **`Aktif Disewakan`**. |
+| **Jenis Perumahan** | `housing_type` | Sub-kategori khusus untuk `perumahan`: `subsidi` (Subsidi), `komersil` (Komersil), atau `campuran` (Komersil & Subsidi). Disembunyikan pada `kavling` dan `kontrakan`. |
 | **Unit / Unit Perum** | `unit_listings` | Kelompok tipe unit yang dijual pada sebuah perumahan (misalnya `Blok A` tipe `36/72`), memiliki `units_total` dan `units_available` (`0 <= units_available <= units_total`) serta dapat dikelola secara mandiri (tambah, ubah, hapus, terjual). |
 | **Blok** | `block_name` | Penanda blok unit yang bersifat opsional (misalnya `Blok A`). |
 | **Jenis Bangunan** | `building_status` | Kondisi unit: `siap_huni` (Siap Huni), `indent` (Indent), atau `siap_bangun` (Siap Bangun). |

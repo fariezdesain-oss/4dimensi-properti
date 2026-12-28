@@ -11,6 +11,11 @@ import { PublicProjectTopbar } from "@/components/public-project/PublicProjectTo
 import { SiteplanLightboxModal } from "@/components/public-project/SiteplanCard";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { formatHousingType } from "@/lib/format";
+import {
+  formatPropertyType,
+  normalizePropertyType,
+  supportsHousingType,
+} from "@/lib/property-type";
 import type { PublicProjectDetailData } from "@/lib/public-project";
 import {
   DEFAULT_PUBLIC_LAYOUT_ID,
@@ -45,11 +50,18 @@ export function PublicProjectDetailView({
   backToCatalogHref = null,
   brochureCatalogId = null,
   previewLayout = null,
-  invalidMessage = "Tautan tampilan publik perumahan tidak valid.",
+  invalidMessage = "Tautan tampilan publik properti tidak valid.",
   visitTracking = null,
 }: PublicProjectDetailViewProps) {
   const mapsCheckingRef = useRef(false);
   const trackedVisitKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || window.location.hash) return;
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }, [fetchUrl]);
   const visitLinkType = visitTracking?.linkType ?? null;
   const visitShareId = visitTracking?.shareId ?? null;
   const [project, setProject] = useState<PublicProjectDetailData | null>(null);
@@ -93,7 +105,7 @@ export function PublicProjectDetailView({
           setProject(null);
           setErrorMsg(
             data.error ??
-              "Halaman detail perumahan tidak ditemukan atau belum tersedia."
+              "Halaman detail properti tidak ditemukan atau belum tersedia."
           );
         }
         return;
@@ -104,7 +116,7 @@ export function PublicProjectDetailView({
     } catch {
       if (!silent) {
         setErrorMsg(
-          "Koneksi terputus saat memuat detail perumahan. Periksa sinyal lalu tekan Muat Ulang."
+          "Koneksi terputus saat memuat detail properti. Periksa sinyal lalu tekan Muat Ulang."
         );
       }
     } finally {
@@ -138,7 +150,7 @@ export function PublicProjectDetailView({
     setShareMsg(null);
     try {
       await navigator.clipboard.writeText(window.location.href);
-      setShareMsg("Tautan detail perumahan disalin ke papan klip.");
+      setShareMsg("Tautan detail properti disalin ke papan klip.");
     } catch {
       setShareMsg("Salin tautan secara manual dari bilah alamat browser.");
     }
@@ -149,12 +161,16 @@ export function PublicProjectDetailView({
     setShareMsg(null);
     if (typeof navigator !== "undefined" && navigator.share) {
       try {
+        const sharePropType = normalizePropertyType(project.propertyType);
+        const shareCategoryLabel = supportsHousingType(sharePropType)
+          ? formatHousingType(project.housingType)
+          : formatPropertyType(sharePropType);
         await navigator.share({
-          title: `${project.name} (${formatHousingType(project.housingType)})`,
+          title: `${project.name} (${shareCategoryLabel})`,
           text: `Lihat detail ${project.name} di ${project.area}`,
           url: window.location.href,
         });
-        setShareMsg("Tautan detail perumahan siap dibagikan.");
+        setShareMsg("Tautan detail properti siap dibagikan.");
         return;
       } catch (err) {
         if (err instanceof DOMException && err.name === "AbortError") return;
@@ -306,7 +322,7 @@ export function PublicProjectDetailView({
           <div className="mx-auto w-full max-w-[1180px] px-4 sm:px-6 min-h-[58px] flex items-center justify-between gap-3">
             <div className="min-w-0 flex items-center gap-2.5">
               <BrandLogo size={30} />
-              <h1 className="sr-only">Detail Perumahan Publik</h1>
+              <h1 className="sr-only">Detail Properti Publik</h1>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <ThemeToggle />
@@ -329,7 +345,7 @@ export function PublicProjectDetailView({
             aria-busy="true"
           >
             <h2 className="font-serif text-[18px] font-bold">
-              Memuat Informasi Perumahan
+              Memuat Informasi Properti
             </h2>
             <p className="text-[14px] text-[#575049] dark:text-[#B5AEA3] mt-1">
               Mengambil foto resolusi penuh, siteplan, daftar unit, dan
@@ -346,7 +362,7 @@ export function PublicProjectDetailView({
               Tampilan Publik Tidak Tersedia
             </h2>
             <p className="text-[14px] text-[#575049] dark:text-[#B5AEA3]">
-              {errorMsg ?? "Data perumahan tidak tersedia."}
+              {errorMsg ?? "Data properti tidak tersedia."}
             </p>
             <div className="flex flex-wrap gap-2">
               {isValidId ? (
@@ -381,7 +397,7 @@ export function PublicProjectDetailView({
         photos={photos}
         coverUrl={project?.coverFullUrl ?? project?.coverUrl ?? null}
         activeIndex={lightboxIndex}
-        projectName={project?.name ?? "Perumahan"}
+        projectName={project?.name ?? "Properti"}
         onChangeIndex={setLightboxIndex}
         onClose={() => setLightboxIndex(null)}
       />
@@ -390,7 +406,7 @@ export function PublicProjectDetailView({
         open={siteplanOpen}
         onClose={() => setSiteplanOpen(false)}
         siteplanUrl={project?.siteplanUrl ?? null}
-        projectName={project?.name ?? "Perumahan"}
+        projectName={project?.name ?? "Properti"}
       />
 
       {displayedProject ? (

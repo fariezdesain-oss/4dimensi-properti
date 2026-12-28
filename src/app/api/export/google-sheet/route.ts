@@ -66,6 +66,7 @@ export async function POST(request: Request) {
         developerName: developers.name,
         area: projects.area,
         address: projects.address,
+        propertyType: projects.propertyType,
         housingType: projects.housingType,
         status: projects.status,
         mapsUrl: projects.mapsUrl,
@@ -83,6 +84,7 @@ export async function POST(request: Request) {
         unitsTotal: unitListings.unitsTotal,
         unitsAvailable: unitListings.unitsAvailable,
         price: unitListings.price,
+        rentPeriod: unitListings.rentPeriod,
       })
       .from(unitListings)
       .orderBy(asc(unitListings.blockName), asc(unitListings.typeName)),
