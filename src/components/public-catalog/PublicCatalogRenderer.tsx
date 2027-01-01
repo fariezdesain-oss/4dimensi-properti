@@ -38,6 +38,7 @@ import {
   matchesCatalogPropertyType,
   toggleCatalogHousingType,
   type CatalogHousingTypeFilter,
+  type PublicCatalogLayoutId,
 } from "@/lib/public-catalog-layouts";
 
 interface PublicCatalogRendererProps {
@@ -224,9 +225,73 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
     setPriceMax("");
   }
 
+  function getCategoryTabStyle(layoutId: PublicCatalogLayoutId) {
+    switch (layoutId) {
+      case "obsidian_prestige":
+        return {
+          containerClass: "",
+          fontClass: "uppercase tracking-[0.09em] text-[11px] sm:text-[12px]",
+          activeClass:
+            "text-[#E6BC73] font-bold [text-shadow:0_0_14px_rgba(230,188,115,0.38)]",
+          inactiveClass: "text-[#9A9080]/60 hover:text-[#E5DBC9] font-medium",
+          underlineClass:
+            "bg-gradient-to-r from-[#C89B4B] via-[#F2D391] to-[#C89B4B] shadow-[0_0_8px_rgba(230,188,115,0.45)]",
+        };
+      case "compact_portal":
+        return {
+          containerClass: "",
+          fontClass: "text-[12px] sm:text-[13.5px]",
+          activeClass: "text-[#0F5132] dark:text-[#6EE7B7] font-bold",
+          inactiveClass:
+            "text-[#575049]/55 dark:text-[#B5AEA3]/45 hover:text-[#171412] dark:hover:text-[#F5F2EC] font-medium",
+          underlineClass: "bg-[#0F5132] dark:bg-[#6EE7B7]",
+        };
+      case "editorial_magazine":
+        return {
+          containerClass: "justify-start sm:justify-center",
+          fontClass:
+            "font-serif text-[13.5px] sm:text-[15.5px] tracking-[0.01em]",
+          activeClass: "text-[#171412] dark:text-[#F5F2EC] font-bold",
+          inactiveClass:
+            "text-[#6C6358]/50 dark:text-[#A9A094]/45 hover:text-[#171412]/80 dark:hover:text-[#F5F2EC]/80 font-medium",
+          underlineClass: "bg-[#171412] dark:bg-[#E6BC73]",
+        };
+      case "emerald_bento":
+        return {
+          containerClass: "",
+          fontClass: "text-[12px] sm:text-[13.5px] tracking-[0.01em]",
+          activeClass: "text-[#134E3A] dark:text-[#6EE7B7] font-bold",
+          inactiveClass:
+            "text-[#4E5A53]/55 dark:text-[#9FAEA6]/45 hover:text-[#134E3A] dark:hover:text-[#D1FAE5] font-medium",
+          underlineClass: "bg-[#134E3A] dark:bg-[#6EE7B7]",
+        };
+      case "warm_resort":
+        return {
+          containerClass: "",
+          fontClass: "font-serif text-[13.5px] sm:text-[15px]",
+          activeClass: "text-[#7A4E16] dark:text-[#E6BC73] font-bold",
+          inactiveClass:
+            "text-[#786D5F]/50 dark:text-[#B5AEA3]/45 hover:text-[#4F3412] dark:hover:text-[#F5E6C8] font-medium",
+          underlineClass: "bg-[#8A5C20] dark:bg-[#E6BC73]",
+        };
+      case "signature_gallery":
+      default:
+        return {
+          containerClass: "",
+          fontClass: "text-[12px] sm:text-[13.5px] tracking-[0.01em]",
+          activeClass: "text-[#0F5132] dark:text-[#6EE7B7] font-bold",
+          inactiveClass:
+            "text-[#575049]/55 dark:text-[#B5AEA3]/45 hover:text-[#171412] dark:hover:text-[#F5F2EC] font-medium",
+          underlineClass: "bg-[#0F5132] dark:bg-[#6EE7B7]",
+        };
+    }
+  }
+
+  const catStyle = getCategoryTabStyle(catalog.layoutId);
+
   const categoryFilterBar = showCategoryChips ? (
     <div
-      className="flex flex-wrap items-center gap-1.5"
+      className={`flex w-full max-w-full flex-nowrap items-center gap-3 sm:gap-6 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${catStyle.containerClass}`}
       role="group"
       aria-label="Filter kategori properti"
     >
@@ -234,17 +299,19 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
         type="button"
         aria-pressed={propertyTypeFilter === ""}
         onClick={() => setPropertyTypeFilter("")}
-        className={`dp-pub-motion-btn shrink-0 whitespace-nowrap min-h-[34px] rounded-full border px-3 text-[12px] font-semibold cursor-pointer ${
+        className={`relative shrink-0 whitespace-nowrap bg-transparent border-0 px-0.5 py-1.5 leading-none transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#0F5132]/40 rounded-sm ${catStyle.fontClass} ${
           propertyTypeFilter === ""
-            ? isObsidian
-              ? "dp-btn-gold-luxury"
-              : "dp-btn-emerald-luxury"
-            : isObsidian
-              ? "dp-btn-obsidian-outline-luxury"
-              : "dp-btn-ivory-luxury"
+            ? catStyle.activeClass
+            : catStyle.inactiveClass
         }`}
       >
-        Semua Kategori
+        <span>Semua Kategori</span>
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-x-0 bottom-0 h-[2px] rounded-full transition-opacity duration-200 ${catStyle.underlineClass} ${
+            propertyTypeFilter === "" ? "opacity-100" : "opacity-0"
+          }`}
+        />
       </button>
       {presentCategories.map((cat) => {
         const active = propertyTypeFilter === cat;
@@ -260,17 +327,17 @@ export function PublicCatalogRenderer({ catalog }: PublicCatalogRendererProps) {
                 setSelectedTypes([]);
               }
             }}
-            className={`dp-pub-motion-btn shrink-0 whitespace-nowrap min-h-[34px] rounded-full border px-3 text-[12px] font-semibold cursor-pointer ${
-              active
-                ? isObsidian
-                  ? "dp-btn-gold-luxury"
-                  : "dp-btn-emerald-luxury"
-                : isObsidian
-                  ? "dp-btn-obsidian-outline-luxury"
-                  : "dp-btn-ivory-luxury"
+            className={`relative shrink-0 whitespace-nowrap bg-transparent border-0 px-0.5 py-1.5 leading-none transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#0F5132]/40 rounded-sm ${catStyle.fontClass} ${
+              active ? catStyle.activeClass : catStyle.inactiveClass
             }`}
           >
-            {formatPropertyType(cat)}
+            <span>{formatPropertyType(cat)}</span>
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-x-0 bottom-0 h-[2px] rounded-full transition-opacity duration-200 ${catStyle.underlineClass} ${
+                active ? "opacity-100" : "opacity-0"
+              }`}
+            />
           </button>
         );
       })}
