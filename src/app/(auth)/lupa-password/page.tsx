@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
+import { AuthFormStage } from "@/components/auth/AuthSplitShell";
 import { authClient } from "@/lib/auth-client";
 import { mapAuthErrorToIndonesian } from "@/lib/auth-errors";
 import { forgotPasswordSchema } from "@/lib/validators";
@@ -50,7 +51,8 @@ export default function LupaPasswordPage() {
 
   if (submitted) {
     return (
-      <div className="flex flex-col gap-3.5">
+      <AuthFormStage mode="forgot">
+        <div className="flex flex-col gap-3.5">
         <div
           className="bento-banner bento-banner--ok"
           data-state="success"
@@ -96,10 +98,12 @@ export default function LupaPasswordPage() {
           </button>
         </div>
       </div>
+      </AuthFormStage>
     );
   }
 
   return (
+    <AuthFormStage mode="forgot">
     <form
       onSubmit={handleSubmit}
       className="flex flex-col gap-3.5 lg:gap-3"
@@ -168,5 +172,6 @@ export default function LupaPasswordPage() {
         WhatsApp dari panel Kelola Tim Sales.
       </p>
     </form>
+    </AuthFormStage>
   );
 }

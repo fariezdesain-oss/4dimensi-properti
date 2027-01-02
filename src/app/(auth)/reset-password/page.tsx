@@ -10,6 +10,7 @@ import {
   EyeOff,
   Loader2,
 } from "lucide-react";
+import { AuthFormStage } from "@/components/auth/AuthSplitShell";
 import { authClient } from "@/lib/auth-client";
 import { mapAuthErrorToIndonesian } from "@/lib/auth-errors";
 import { resetPasswordSchema } from "@/lib/validators";
@@ -261,23 +262,25 @@ function ResetPasswordFormContent() {
 
 export default function ResetPasswordPage() {
   return (
-    <Suspense
-      fallback={
-        <div
-          className="bento-banner bento-banner--info"
-          data-state="loading"
-          role="status"
-        >
-          <Loader2
-            size={18}
-            className="mt-0.5 shrink-0 animate-spin"
-            aria-hidden="true"
-          />
-          <span>Memeriksa tautan reset password...</span>
-        </div>
-      }
-    >
-      <ResetPasswordFormContent />
-    </Suspense>
+    <AuthFormStage mode="reset">
+      <Suspense
+        fallback={
+          <div
+            className="bento-banner bento-banner--info"
+            data-state="loading"
+            role="status"
+          >
+            <Loader2
+              size={18}
+              className="mt-0.5 shrink-0 animate-spin"
+              aria-hidden="true"
+            />
+            <span>Memeriksa tautan reset password...</span>
+          </div>
+        }
+      >
+        <ResetPasswordFormContent />
+      </Suspense>
+    </AuthFormStage>
   );
 }

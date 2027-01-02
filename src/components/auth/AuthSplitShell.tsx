@@ -3,7 +3,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { PointerEvent, ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
 import {
   LayoutGroup,
   motion,
@@ -13,6 +19,8 @@ import {
 } from "motion/react";
 import { ArrowLeft } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
+import { LoginForm } from "@/components/auth/LoginForm";
+import { RegisterForm } from "@/components/auth/RegisterForm";
 import {
   SCROLL_REVEAL_EASE,
   SCROLL_REVEAL_HERO_DURATION,
@@ -22,7 +30,7 @@ import {
 } from "@/components/motion";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
-type AuthMode = "login" | "register" | "forgot" | "reset";
+export type AuthMode = "login" | "register" | "forgot" | "reset";
 
 const AUTH_COPY: Record<
   AuthMode,
@@ -71,22 +79,102 @@ const AUTH_COPY: Record<
   },
 };
 
+export function AuthFormStage({
+  mode,
+  children,
+}: {
+  mode: AuthMode;
+  children: ReactNode;
+}) {
+  const { formTitle, formSubtitle } = AUTH_COPY[mode];
+  const reduced = useReducedMotion();
+
+  return (
+    <motion.div
+      key={mode}
+      className="flex flex-col gap-3.5"
+      data-vk-scroll-reveal=""
+      style={reduced ? undefined : { willChange: "transform, opacity" }}
+      initial={reduced ? false : { opacity: 0, y: -22 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={
+        reduced
+          ? { duration: 0 }
+          : { duration: 0.72, ease: SCROLL_REVEAL_EASE }
+      }
+    >
+      <div className="flex flex-col gap-1">
+        <h1 className="bento-tile-title !text-[22px] lg:!text-[21px] !leading-[1.2]">
+          {formTitle}
+        </h1>
+        <p className="bento-muted" style={{ fontSize: "13px" }}>
+          {formSubtitle}
+        </p>
+      </div>
+
+      {children}
+    </motion.div>
+  );
+}
+
 interface AuthSplitShellProps {
   children: ReactNode;
 }
 
 export function AuthSplitShell({ children }: AuthSplitShellProps) {
   const pathname = usePathname();
-  const mode: AuthMode = pathname?.startsWith("/daftar")
+  const routeMode: AuthMode = pathname?.startsWith("/daftar")
     ? "register"
     : pathname?.startsWith("/lupa-password")
       ? "forgot"
       : pathname?.startsWith("/reset-password")
         ? "reset"
         : "login";
+
+  const [overrideState, setOverrideState] = useState<{
+    route: AuthMode;
+    mode: "login" | "register";
+  } | null>(null);
+
+  const mode: AuthMode =
+    routeMode === "login" || routeMode === "register"
+      ? overrideState?.route === routeMode
+        ? overrideState.mode
+        : routeMode
+      : routeMode;
+
+  const switchAuthMode = useCallback(
+    (nextMode: "login" | "register") => {
+      if (mode === nextMode) return;
+      setOverrideState({ route: routeMode, mode: nextMode });
+      if (typeof window !== "undefined") {
+        const nextPath = nextMode === "register" ? "/daftar" : "/masuk";
+        if (window.location.pathname !== nextPath) {
+          window.history.pushState(null, "", nextPath);
+        }
+      }
+    },
+    [mode, routeMode]
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handlePopState = () => {
+      const path = window.location.pathname;
+      if (path.startsWith("/daftar")) {
+        setOverrideState({ route: routeMode, mode: "register" });
+      } else if (path.startsWith("/masuk")) {
+        setOverrideState({ route: routeMode, mode: "login" });
+      } else {
+        setOverrideState(null);
+      }
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [routeMode]);
+
   const showModeSwitcher = mode === "login" || mode === "register";
-  const { formTitle, formSubtitle, heroHeadline, heroDescription } =
-    AUTH_COPY[mode];
+  const { heroHeadline, heroDescription } = AUTH_COPY[mode];
   const reduced = useReducedMotion();
   const rawRotateX = useMotionValue(0);
   const rawRotateY = useMotionValue(0);
@@ -222,6 +310,14 @@ export function AuthSplitShell({ children }: AuthSplitShellProps) {
               >
                 <Link
                   href="/masuk"
+                  prefetch={true}
+                  data-no-loader
+                  onClick={(e) => {
+                    if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                      e.preventDefault();
+                      switchAuthMode("login");
+                    }
+                  }}
                   className="dp-auth-switcher-item"
                   aria-current={mode === "login" ? "page" : undefined}
                 >
@@ -241,6 +337,14 @@ export function AuthSplitShell({ children }: AuthSplitShellProps) {
                 </Link>
                 <Link
                   href="/daftar"
+                  prefetch={true}
+                  data-no-loader
+                  onClick={(e) => {
+                    if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                      e.preventDefault();
+                      switchAuthMode("register");
+                    }
+                  }}
                   className="dp-auth-switcher-item"
                   aria-current={mode === "register" ? "page" : undefined}
                 >
@@ -273,29 +377,19 @@ export function AuthSplitShell({ children }: AuthSplitShellProps) {
             </div>
           )}
 
-          <motion.div
-            key={mode}
-            className="flex flex-col gap-3.5"
-            data-vk-scroll-reveal=""
-            initial={reduced ? false : { opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={
-              reduced
-                ? { duration: 0 }
-                : { duration: 0.82, ease: SCROLL_REVEAL_EASE }
-            }
-          >
-            <div className="flex flex-col gap-1">
-              <h1 className="bento-tile-title !text-[22px] lg:!text-[21px] !leading-[1.2]">
-                {formTitle}
-              </h1>
-              <p className="bento-muted" style={{ fontSize: "13px" }}>
-                {formSubtitle}
-              </p>
-            </div>
-
-            {children}
-          </motion.div>
+          {mode === "login" ? (
+            <AuthFormStage mode="login">
+              <LoginForm
+                onSwitchToRegister={() => switchAuthMode("register")}
+              />
+            </AuthFormStage>
+          ) : mode === "register" ? (
+            <AuthFormStage mode="register">
+              <RegisterForm onSwitchToLogin={() => switchAuthMode("login")} />
+            </AuthFormStage>
+          ) : (
+            children
+          )}
         </div>
       </section>
     </main>
