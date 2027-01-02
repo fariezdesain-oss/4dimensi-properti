@@ -6,17 +6,31 @@ import {
 } from "./sw-push-policy";
 
 describe("shouldSilenceSystemPush", () => {
-  it("returns true when any window client is visible", () => {
+  it("returns true only when an internal window client is both visible and focused", () => {
     expect(
       shouldSilenceSystemPush([
         { visibilityState: "hidden", focused: false },
-        { visibilityState: "visible", focused: false },
+        { visibilityState: "visible", focused: true },
       ])
     ).toBe(true);
   });
 
-  it("returns true when any window client is focused even if visibilityState is omitted", () => {
-    expect(shouldSilenceSystemPush([{ focused: true }])).toBe(true);
+  it("returns false when a window client is visible but not focused (e.g. background or newly locked)", () => {
+    expect(
+      shouldSilenceSystemPush([
+        { visibilityState: "visible", focused: false },
+      ])
+    ).toBe(false);
+    expect(
+      shouldSilenceSystemPush([{ visibilityState: "visible" }])
+    ).toBe(false);
+  });
+
+  it("returns false when a window client is focused but hidden or visibilityState is omitted", () => {
+    expect(
+      shouldSilenceSystemPush([{ visibilityState: "hidden", focused: true }])
+    ).toBe(false);
+    expect(shouldSilenceSystemPush([{ focused: true }])).toBe(false);
   });
 
   it("returns false when no clients are open", () => {

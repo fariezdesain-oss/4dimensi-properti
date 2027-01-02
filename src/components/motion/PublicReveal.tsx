@@ -2,6 +2,7 @@
 
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { motion, useReducedMotion, type Variants } from "motion/react";
+import { useEntranceReady } from "@/components/loading/loading-context";
 import {
   CARD_HOVER_TRANSITION,
   CARD_REST_TRANSITION,
@@ -94,6 +95,7 @@ export function PublicHeroStagger({
 }) {
   const enabled = usePublicMotionEnabled();
   const reduced = useReducedMotion();
+  const entranceReady = useEntranceReady();
   const shouldAnimate = enabled && reduced !== true;
 
   const MotionTag =
@@ -112,7 +114,7 @@ export function PublicHeroStagger({
           shouldAnimate ? publicHeroContainerVariants : publicHeroReducedVariants
         }
         initial={shouldAnimate ? "hidden" : false}
-        animate="visible"
+        animate={!shouldAnimate || entranceReady ? "visible" : "hidden"}
       >
         {children}
       </MotionTag>

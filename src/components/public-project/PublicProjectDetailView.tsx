@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
+import { usePageLoading } from "@/components/loading/GlobalLoadingProvider";
 import { HiddenMapsSalesPopup } from "@/components/public-project/HiddenMapsSalesPopup";
 import { PublicButtonRippleBridge } from "@/components/public-project/PublicButtonRippleBridge";
 import { PublicPhotoLightboxModal } from "@/components/public-project/PublicPhotoLightboxModal";
@@ -66,6 +67,7 @@ export function PublicProjectDetailView({
   const visitShareId = visitTracking?.shareId ?? null;
   const [project, setProject] = useState<PublicProjectDetailData | null>(null);
   const [loading, setLoading] = useState(isValidId);
+  usePageLoading(loading, "Memuat detail properti...");
   const [errorMsg, setErrorMsg] = useState<string | null>(
     isValidId ? null : invalidMessage
   );
@@ -318,7 +320,7 @@ export function PublicProjectDetailView({
           onShare={() => void handleShare()}
         />
       ) : (
-        <header className="sticky top-[var(--dp-pwa-bar-h,0px)] z-20 w-full bg-white/95 dark:bg-[#161513]/95 backdrop-blur-md border-b border-[#E6E3DC] dark:border-white/10">
+        <header className="sticky top-[var(--dp-pwa-bar-h,0px)] z-20 w-full bg-white sm:bg-white/95 dark:bg-[#161513] sm:dark:bg-[#161513]/95 sm:backdrop-blur-md border-b border-[#E6E3DC] dark:border-white/10 [transform:translate3d(0,0,0)] [backface-visibility:hidden]">
           <div className="mx-auto w-full max-w-[1180px] px-4 sm:px-6 min-h-[58px] flex items-center justify-between gap-3">
             <div className="min-w-0 flex items-center gap-2.5">
               <BrandLogo size={30} />

@@ -3,6 +3,7 @@
 import { useParams, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
+import { usePageLoading } from "@/components/loading/GlobalLoadingProvider";
 import { ScrollReveal } from "@/components/motion";
 import {
   UnitBatchBuilder,
@@ -23,6 +24,7 @@ export default function TambahUnitPerumahanPage() {
 
   const [project, setProject] = useState<BatchProjectOption | null>(null);
   const [loading, setLoading] = useState(true);
+  usePageLoading(loading, "Menyiapkan form unit...");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const loadProject = useCallback(async () => {

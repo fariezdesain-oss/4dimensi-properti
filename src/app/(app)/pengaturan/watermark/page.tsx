@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { RotateCcw, Save, ShieldCheck, Trash2, Upload } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { usePageLoading } from "@/components/loading/GlobalLoadingProvider";
 import { ScrollReveal } from "@/components/motion";
 import { RetroactiveWatermarkPanel } from "@/components/settings/RetroactiveWatermarkPanel";
 import { WatermarkPreviewCanvas } from "@/components/settings/WatermarkPreviewCanvas";
@@ -47,6 +48,7 @@ export default function PengaturanWatermarkPage() {
   });
   const [logoVersion, setLogoVersion] = useState(1);
   const [loading, setLoading] = useState(true);
+  usePageLoading(loading, "Memuat pengaturan watermark...");
   const [loadErr, setLoadErr] = useState<string | null>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [saving, setSaving] = useState(false);

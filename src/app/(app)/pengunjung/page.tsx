@@ -12,6 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { usePageLoading } from "@/components/loading/GlobalLoadingProvider";
 import {
   CollapsibleMotion,
   CountUpNumber,
@@ -105,6 +106,7 @@ export default function PengunjungPage() {
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const [report, setReport] = useState<OwnerVisitorReport | null>(null);
   const [loading, setLoading] = useState(true);
+  usePageLoading(loading, "Memuat data pengunjung...");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const seqRef = useRef(0);

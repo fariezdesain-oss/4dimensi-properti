@@ -9,6 +9,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { Clock, Home, RefreshCw } from "lucide-react";
+import { usePageLoading } from "@/components/loading/GlobalLoadingProvider";
 import {
   Bar,
   BarChart,
@@ -119,6 +120,7 @@ export default function RiwayatPage() {
   const [weeklySales, setWeeklySales] = useState(INITIAL_WEEKLY_SERIES);
   const [weeklyTotals, setWeeklyTotals] = useState({ sold: 0, booked: 0 });
   const [loading, setLoading] = useState(true);
+  usePageLoading(loading, "Memuat riwayat...");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const seqRef = useRef(0);

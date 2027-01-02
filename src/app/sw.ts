@@ -187,6 +187,8 @@ interface SwRegistrationLike extends ServiceWorkerRegistration {
       vibrate?: number[];
       renotify?: boolean;
       silent?: boolean;
+      timestamp?: number;
+      requireInteraction?: boolean;
     }
   ) => Promise<void>;
 }
@@ -226,42 +228,62 @@ swScope.addEventListener("push", (rawEvent) => {
 
   event.waitUntil(
     (async () => {
-      const clients = await swScope.clients.matchAll({
-        type: "window",
-        includeUncontrolled: true,
-      });
-      const internalClients = filterInternalAppClients(clients);
-      const silenceOsSound = shouldSilenceSystemPush(internalClients);
+      try {
+        const clients = await swScope.clients.matchAll({
+          type: "window",
+          includeUncontrolled: true,
+        });
+        const internalClients = filterInternalAppClients(clients);
+        const silenceOsSound = shouldSilenceSystemPush(internalClients);
+        const vibratePattern =
+          notifType === "maps_request"
+            ? [180, 70, 180, 70, 240]
+            : notifType === "low_stock"
+              ? [140, 70, 140, 70, 180]
+              : [110, 50, 160];
 
-      await swScope.registration.showNotification(title, {
-        body,
-        icon: "/icons/icon-192.png",
-        badge: "/icons/icon-192.png",
-        tag,
-        renotify: true,
-        silent: silenceOsSound,
-        ...(silenceOsSound
-          ? {}
-          : {
-              vibrate:
-                notifType === "low_stock"
-                  ? [140, 70, 140, 70, 180]
-                  : [110, 50, 160],
-            }),
-        data: {
-          url: targetUrl,
-          type: notifType,
-        },
-      });
-
-      for (const client of internalClients) {
-        client.postMessage({
-          type: "DP_PUSH_RECEIVED",
-          payload: {
-            title,
-            body,
+        await swScope.registration.showNotification(title, {
+          body,
+          icon: "/icons/icon-192.png",
+          badge: "/icons/icon-192.png",
+          tag,
+          renotify: true,
+          silent: silenceOsSound,
+          timestamp: Date.now(),
+          requireInteraction:
+            notifType === "maps_request" || notifType === "low_stock",
+          ...(silenceOsSound ? {} : { vibrate: vibratePattern }),
+          data: {
             url: targetUrl,
-            notificationType: notifType,
+            type: notifType,
+          },
+        });
+
+        for (const client of internalClients) {
+          client.postMessage({
+            type: "DP_PUSH_RECEIVED",
+            payload: {
+              title,
+              body,
+              url: targetUrl,
+              notificationType: notifType,
+              osSoundPlayed: !silenceOsSound,
+            },
+          });
+        }
+      } catch {
+        // Fallback agar browser tetap menampilkan notifikasi bersuara meski matchAll/postMessage gagal
+        await swScope.registration.showNotification(title, {
+          body,
+          icon: "/icons/icon-192.png",
+          badge: "/icons/icon-192.png",
+          tag,
+          renotify: true,
+          silent: false,
+          timestamp: Date.now(),
+          data: {
+            url: targetUrl,
+            type: notifType,
           },
         });
       }
@@ -307,6 +329,18 @@ interface PushSubscriptionChangeEventLike extends Event {
   waitUntil: (promise: Promise<unknown>) => void;
 }
 
+function base64UrlToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = atob(base64);
+  const buffer = new ArrayBuffer(rawData.length);
+  const outputArray = new Uint8Array(buffer);
+  for (let i = 0; i < rawData.length; i += 1) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
 swScope.addEventListener("pushsubscriptionchange", (rawEvent) => {
   const event = rawEvent as PushSubscriptionChangeEventLike;
   event.waitUntil(
@@ -314,11 +348,30 @@ swScope.addEventListener("pushsubscriptionchange", (rawEvent) => {
       try {
         let nextSubscription = event.newSubscription ?? null;
         if (!nextSubscription && swScope.registration.pushManager) {
-          const oldOptions = event.oldSubscription?.options;
-          if (oldOptions?.applicationServerKey) {
+          let applicationServerKey: ArrayBufferView<ArrayBuffer> | ArrayBuffer | null =
+            (event.oldSubscription?.options?.applicationServerKey as
+              | ArrayBufferView<ArrayBuffer>
+              | ArrayBuffer
+              | null
+              | undefined) ?? null;
+          if (!applicationServerKey) {
+            const settingsRes = await fetch("/api/settings", {
+              cache: "no-store",
+            });
+            if (settingsRes.ok) {
+              const settingsData = (await settingsRes.json()) as {
+                vapidPublicKey?: string | null;
+              };
+              const vapidKey = settingsData.vapidPublicKey?.trim();
+              if (vapidKey) {
+                applicationServerKey = base64UrlToUint8Array(vapidKey);
+              }
+            }
+          }
+          if (applicationServerKey) {
             nextSubscription = await swScope.registration.pushManager.subscribe({
               userVisibleOnly: true,
-              applicationServerKey: oldOptions.applicationServerKey,
+              applicationServerKey,
             });
           }
         }

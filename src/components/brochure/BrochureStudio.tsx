@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { BrochureCanvas } from "@/components/brochure/BrochureCanvas";
+import { usePageLoading } from "@/components/loading/GlobalLoadingProvider";
 import { ScrollReveal } from "@/components/motion";
 import { TEMPLATE_REGISTRY } from "@/components/brochure/templates/registry";
 import { resolveBrochureLogoUrl } from "@/components/brochure/templates/shared";
@@ -96,6 +97,7 @@ export function BrochureStudio({
   const [uploadErr, setUploadErr] = useState<string | null>(null);
   const [newHighlight, setNewHighlight] = useState("");
   const [exportingPng, setExportingPng] = useState(false);
+  usePageLoading(exportingPng, "Mengekspor brosur PNG HD...");
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pendingUploadSlotRef = useRef<AssetSlotTarget | null>(null);

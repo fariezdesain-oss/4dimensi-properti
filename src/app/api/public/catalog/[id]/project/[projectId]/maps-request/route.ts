@@ -7,6 +7,7 @@ import {
   createAndPushNotifications,
   shouldNotifyMapsRequest,
 } from "@/lib/notifications";
+import { resolvePublicMapsState } from "@/lib/public-project";
 import {
   checkPublicRateLimit,
   isCrossSitePostBlocked,
@@ -90,6 +91,7 @@ export async function POST(
       id: projects.id,
       name: projects.name,
       mapsUrl: projects.mapsUrl,
+      hideMaps: projects.hideMaps,
     })
     .from(projects)
     .where(eq(projects.id, validProjectId))
@@ -102,14 +104,15 @@ export async function POST(
     );
   }
 
-  if (catalogRow.hideMaps === false) {
-    return NextResponse.json(
-      { ok: true, notified: false },
-      { headers: NO_STORE_HEADERS }
-    );
-  }
+  const effectiveHideMaps = catalogRow.hideMaps !== false;
+  const mapsState = resolvePublicMapsState({
+    rawMapsUrl: projectRow.mapsUrl,
+    projectHideMaps: Boolean(projectRow.hideMaps),
+    shareHideMaps: effectiveHideMaps,
+    forceHideMaps: effectiveHideMaps,
+  });
 
-  if (!projectRow.mapsUrl?.trim()) {
+  if (!mapsState.mapsHidden) {
     return NextResponse.json(
       { ok: true, notified: false },
       { headers: NO_STORE_HEADERS }

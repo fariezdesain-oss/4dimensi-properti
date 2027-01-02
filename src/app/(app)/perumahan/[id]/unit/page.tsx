@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { History, Plus } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { usePageLoading } from "@/components/loading/GlobalLoadingProvider";
 import { CountUpNumber, RevealCard, RevealSection } from "@/components/motion";
 import { ProjectUnitsPanel } from "@/components/perumahan/ProjectUnitsPanel";
 import type { UnitItem } from "@/components/perumahan/UnitFormModal";
@@ -22,6 +23,7 @@ export default function KelolaUnitPage() {
   const [propertyType, setPropertyType] = useState<PropertyType>("perumahan");
   const [units, setUnits] = useState<UnitItem[]>([]);
   const [loading, setLoading] = useState(true);
+  usePageLoading(loading, "Memuat daftar unit...");
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadUnits = useCallback(

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
+import { useEntranceReady } from "@/components/loading/loading-context";
 import {
   isRectInOrAboveViewport,
   SCROLL_REVEAL_VIEWPORT,
@@ -163,6 +164,7 @@ export function CountUpNumber({
   const safeValue = Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0;
   const reduced = useReducedMotion();
   const scopeEnabled = useMotionEnabled();
+  const entranceReady = useEntranceReady();
   const shouldAnimate = scopeEnabled && reduced !== true;
 
   const ref = useRef<HTMLSpanElement | null>(null);
@@ -173,7 +175,7 @@ export function CountUpNumber({
   const [roll, setRoll] = useState<RollState | null>(null);
 
   useEffect(() => {
-    if (!shouldAnimate || inView) return;
+    if (!shouldAnimate || inView || !entranceReady) return;
     const el = ref.current;
     if (!el) return;
 
@@ -220,7 +222,7 @@ export function CountUpNumber({
 
     observer.observe(el);
     return () => observer.disconnect();
-  }, [shouldAnimate, inView]);
+  }, [shouldAnimate, inView, entranceReady]);
 
   useEffect(() => {
     if (!shouldAnimate || !inView) return;

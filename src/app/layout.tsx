@@ -9,6 +9,7 @@ import {
   Source_Sans_3,
 } from "next/font/google";
 import type { ReactNode } from "react";
+import { GlobalLoadingProvider } from "@/components/loading/GlobalLoadingProvider";
 import { MotionProvider } from "@/components/motion";
 import { SerwistClientProvider } from "@/components/pwa/SerwistClientProvider";
 import "./globals.css";
@@ -139,7 +140,9 @@ export default function RootLayout({
       </head>
       <body className="min-h-full">
         <SerwistClientProvider>
-          <MotionProvider>{children}</MotionProvider>
+          <GlobalLoadingProvider>
+            <MotionProvider>{children}</MotionProvider>
+          </GlobalLoadingProvider>
         </SerwistClientProvider>
       </body>
     </html>

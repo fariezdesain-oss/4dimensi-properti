@@ -26,7 +26,10 @@ export function MotionProvider({
   const modalLockCountRef = useRef(0);
 
   useEffect(() => {
-    if (reduced || !lenisEnabled) return;
+    const isTouchDevice =
+      typeof window !== "undefined" &&
+      window.matchMedia("(pointer: coarse)").matches;
+    if (reduced || !lenisEnabled || isTouchDevice) return;
     const lenis = new Lenis({ lerp, smoothWheel: true, autoResize: true });
     lenisRef.current = lenis;
     const onTick = (time: number) => lenis.raf(time * 1000);

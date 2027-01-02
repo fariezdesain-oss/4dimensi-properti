@@ -22,6 +22,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { usePageLoading } from "@/components/loading/GlobalLoadingProvider";
 import { ScrollReveal } from "@/components/motion";
 import { RetroactiveWatermarkPanel } from "@/components/settings/RetroactiveWatermarkPanel";
 import {
@@ -130,6 +131,12 @@ export default function DetailPerumahanPage() {
   const [detail, setDetail] = useState<ProjectDetailData | null>(null);
   const [loading, setLoading] = useState(true);
   const [downloadingImages, setDownloadingImages] = useState(false);
+  usePageLoading(
+    loading || downloadingImages,
+    downloadingImages
+      ? "Menyiapkan unduhan gambar..."
+      : "Memuat detail properti..."
+  );
   const [downloadProgress, setDownloadProgress] = useState<{
     phase: "fetch" | "save";
     current: number;

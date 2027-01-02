@@ -81,7 +81,7 @@ export function PublicPwaAddressBar() {
   return (
     <div
       ref={barRef}
-      className="no-print sticky top-0 z-40 w-full border-b border-white/10 bg-[#182720] text-[#F5F2EC]"
+      className="no-print sticky top-0 z-40 w-full border-b border-white/10 bg-[#182720] text-[#F5F2EC] [transform:translate3d(0,0,0)] [backface-visibility:hidden]"
       style={{ paddingTop: "env(safe-area-inset-top)" }}
       aria-label="Alamat web tautan publik"
     >

@@ -12,6 +12,7 @@ import {
   type RefObject,
 } from "react";
 import { motion, useReducedMotion, type Transition } from "motion/react";
+import { useEntranceReady } from "@/components/loading/loading-context";
 import { enqueueReveal } from "./reveal-queue";
 
 export const SCROLL_REVEAL_EASE: [number, number, number, number] = [
@@ -191,6 +192,7 @@ export function useScrollRevealState({
   const reduced = useReducedMotion();
   const scopeEnabled = useMotionEnabled();
   const insideAncestor = useInsideScrollReveal();
+  const entranceReady = useEntranceReady();
   const shouldAnimate =
     enabled && scopeEnabled && reduced !== true && (allowNested || !insideAncestor);
 
@@ -203,7 +205,9 @@ export function useScrollRevealState({
   }));
 
   useEffect(() => {
-    if (!shouldAnimate || immediate || revealState.revealed) return;
+    if (!shouldAnimate || immediate || revealState.revealed || !entranceReady) {
+      return;
+    }
     const el = element ?? ref?.current ?? null;
     if (!el) return;
 
@@ -300,9 +304,18 @@ export function useScrollRevealState({
       cleanupWatchers();
       cancelQueue?.();
     };
-  }, [element, ref, shouldAnimate, immediate, revealState.revealed, offsetY]);
+  }, [
+    element,
+    ref,
+    shouldAnimate,
+    immediate,
+    revealState.revealed,
+    entranceReady,
+    offsetY,
+  ]);
 
-  const revealed = !shouldAnimate || immediate || revealState.revealed;
+  const revealed =
+    !shouldAnimate || (immediate ? entranceReady : revealState.revealed);
   const queueDelay = !shouldAnimate || immediate ? 0 : revealState.delay;
 
   return { shouldAnimate, revealed, queueDelay, reduced };

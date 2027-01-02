@@ -1,6 +1,7 @@
 "use client";
 
 import { motion, useReducedMotion } from "motion/react";
+import { useEntranceReady } from "@/components/loading/loading-context";
 import { SCROLL_REVEAL_EASE } from "./ScrollReveal";
 
 export function SplitWordsHeading({
@@ -18,6 +19,7 @@ export function SplitWordsHeading({
   stagger?: number;
 }) {
   const reduced = useReducedMotion();
+  const entranceReady = useEntranceReady();
   const shouldAnimate = reduced !== true;
   const MotionTag =
     as === "h2" ? motion.h2 : as === "h3" ? motion.h3 : motion.h1;
@@ -29,7 +31,11 @@ export function SplitWordsHeading({
       data-vk-reveal="words"
       data-vk-scroll-reveal=""
       initial={shouldAnimate ? { opacity: 0, y: Math.min(y, 14) } : false}
-      animate={{ opacity: 1, y: 0 }}
+      animate={
+        !shouldAnimate || entranceReady
+          ? { opacity: 1, y: 0 }
+          : { opacity: 0, y: Math.min(y, 14) }
+      }
       transition={
         shouldAnimate
           ? {

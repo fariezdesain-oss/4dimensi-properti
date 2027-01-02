@@ -1,6 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
+import { usePageLoading } from "@/components/loading/GlobalLoadingProvider";
 import {
   useCallback,
   useEffect,
@@ -95,6 +96,7 @@ export default function FotoPerumahanPage() {
   const [queue, setQueue] = useState<QueueEntry[]>([]);
 
   const [loading, setLoading] = useState(true);
+  usePageLoading(loading, "Memuat galeri foto...");
   const [mutating, setMutating] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);

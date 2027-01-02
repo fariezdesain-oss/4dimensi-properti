@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ExternalLink, Globe, Plus, RotateCcw, Search } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { usePageLoading } from "@/components/loading/GlobalLoadingProvider";
 import { CountUpNumber, RevealCard, RevealSection, ScrollReveal, StaggerGroup } from "@/components/motion";
 import { EditPropertyModal } from "@/components/perumahan/EditPropertyModal";
 import { ProjectCoverArtwork } from "@/components/perumahan/ProjectCoverArtwork";
@@ -110,6 +111,7 @@ export default function BerandaPage() {
   const [searchInput, setSearchInput] = useState("");
   const [hydratedFilters, setHydratedFilters] = useState(false);
   const [loading, setLoading] = useState(true);
+  usePageLoading(loading, "Memuat katalog properti...");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [publicCatalogOpen, setPublicCatalogOpen] = useState(false);
   const [editingProjectId, setEditingProjectId] = useState<string | null>(null);

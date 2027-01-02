@@ -3,6 +3,7 @@ import { db } from "@/db";
 import {
   activityLog,
   notifications,
+  projects,
   type NotificationType,
 } from "@/db/schema";
 
@@ -182,6 +183,50 @@ export async function getRealtimeCursorForUser(userId: string): Promise<{
   return {
     activityCursor: formatCursor(activityRows[0]),
     notificationCursor: formatCursor(notificationRows[0]),
+  };
+}
+
+export async function getLatestNotificationForUser(
+  userId: string
+): Promise<RealtimeNotificationEvent | null> {
+  const [row] = await db
+    .select({
+      id: notifications.id,
+      type: notifications.type,
+      projectId: notifications.projectId,
+      projectName: projects.name,
+      actorId: notifications.actorId,
+      targetUserId: notifications.targetUserId,
+      message: notifications.message,
+      createdAt: notifications.createdAt,
+    })
+    .from(notifications)
+    .leftJoin(projects, eq(notifications.projectId, projects.id))
+    .where(
+      or(
+        isNull(notifications.targetUserId),
+        eq(notifications.targetUserId, userId)
+      )
+    )
+    .orderBy(desc(notifications.createdAt), desc(notifications.id))
+    .limit(1);
+
+  if (!row) return null;
+  const at =
+    row.createdAt instanceof Date
+      ? row.createdAt.getTime()
+      : new Date(row.createdAt).getTime();
+
+  return {
+    kind: "notification",
+    notificationId: row.id,
+    type: row.type,
+    projectId: row.projectId,
+    projectName: row.projectName ?? "Perumahan",
+    message: row.message,
+    actorId: row.actorId,
+    targetUserId: row.targetUserId,
+    at,
   };
 }
 

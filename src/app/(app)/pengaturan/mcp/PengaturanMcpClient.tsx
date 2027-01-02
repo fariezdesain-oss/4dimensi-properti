@@ -12,6 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { usePageLoading } from "@/components/loading/GlobalLoadingProvider";
 import { RevealCard, RevealSection } from "@/components/motion";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
 import { formatDateTimeId } from "@/lib/format";
@@ -77,6 +78,7 @@ export function PengaturanMcpClient({
   const [oneTimeKey, setOneTimeKey] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(!initialLoaded);
+  usePageLoading(loading, "Memuat pengaturan MCP...");
   const [mutating, setMutating] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);

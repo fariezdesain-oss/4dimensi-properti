@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Copy, Download, Printer, RefreshCw, Share2 } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
+import { usePageLoading } from "@/components/loading/GlobalLoadingProvider";
 import { BrochureCanvas } from "@/components/brochure/BrochureCanvas";
 import { ScrollReveal } from "@/components/motion";
 import { PublicButtonRippleBridge } from "@/components/public-project/PublicButtonRippleBridge";
@@ -25,6 +26,10 @@ export default function PublicBrosurPage() {
   const [project, setProject] = useState<PublicBrochureProject | null>(null);
   const [loading, setLoading] = useState(isValidId);
   const [exportingPng, setExportingPng] = useState(false);
+  usePageLoading(
+    loading || exportingPng,
+    exportingPng ? "Mengekspor brosur PNG..." : "Menyiapkan brosur..."
+  );
   const [errorMsg, setErrorMsg] = useState<string | null>(
     isValidId ? null : "Tautan brosur perumahan tidak valid."
   );
@@ -218,7 +223,7 @@ export default function PublicBrosurPage() {
           </div>
 
           <div className="bento-topbar-actions no-print">
-          <ThemeToggle className="dp-pub-btn dp-pub-btn--sm !w-[40px] sm:!w-[36px] !min-h-[40px] sm:!min-h-[36px] !px-0" />
+          <ThemeToggle className="dp-pub-btn dp-pub-btn--sm !w-[34px] !h-[34px] !min-h-[34px] !rounded-[9px] sm:!w-[36px] sm:!h-auto sm:!min-h-[36px] !px-0 [&_svg]:w-[15px] [&_svg]:h-[15px]" />
           <div className="hidden lg:flex lg:items-center lg:gap-2">
             <button
               type="button"
@@ -260,7 +265,7 @@ export default function PublicBrosurPage() {
           {backTarget ? (
             <Link
               href={backTarget.href}
-              className="dp-pub-btn dp-pub-btn--sm dp-pub-icon-left shrink-0 no-print"
+              className="dp-pub-btn dp-pub-btn--sm dp-pub-icon-left !h-[34px] !min-h-[34px] !rounded-[9px] sm:!h-auto sm:!min-h-[36px] !px-2.5 !text-[12px] sm:!text-[12.5px] shrink-0 no-print"
               aria-label={backTarget.ariaLabel}
             >
               <ArrowLeft size={15} aria-hidden="true" />

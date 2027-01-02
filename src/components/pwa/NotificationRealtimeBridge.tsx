@@ -180,6 +180,64 @@ export function NotificationRealtimeBridge({
       }, 6500);
     };
 
+    const handleIncomingNotificationPayload = (
+      raw:
+        | {
+            notificationId?: string | null;
+            type?: string;
+            projectId?: string | null;
+            projectName?: string;
+            actorId?: string | null;
+            message?: string;
+          }
+        | null
+        | undefined
+    ) => {
+      if (!raw || !raw.message) {
+        emitDataUpdateFromBridge();
+        void checkUnread({ force: true });
+        return;
+      }
+
+      const notifId = raw.notificationId?.trim() || "";
+      if (notifId && seenIdsRef.current.has(notifId)) {
+        emitDataUpdateFromBridge();
+        void checkUnread({ force: true, suppressToast: true });
+        return;
+      }
+
+      if (notifId) {
+        seenIdsRef.current.add(notifId);
+      }
+
+      emitDataUpdateFromBridge();
+      void checkUnread({ force: true, suppressToast: true });
+
+      const activeUserId = currentUserIdRef.current;
+      if (activeUserId && raw.actorId && raw.actorId === activeUserId) {
+        return;
+      }
+
+      const isLowStock = raw.type === "low_stock";
+      playNotificationChime(isLowStock ? "low_stock" : "default");
+
+      const item: UnreadApiItem = {
+        id: notifId,
+        type: raw.type || "general",
+        projectId: raw.projectId ?? null,
+        projectName: raw.projectName || "Properti",
+        actorId: raw.actorId ?? null,
+        message: raw.message,
+      };
+      showToast({
+        id: notifId || `sse-${Date.now()}`,
+        title: getToastTitle(item),
+        body: raw.message,
+        url: getToastTargetUrl(item),
+        isLowStock,
+      });
+    };
+
     const closeEventSource = () => {
       if (sseReconnectTimer !== null) {
         window.clearTimeout(sseReconnectTimer);
@@ -373,14 +431,55 @@ export function NotificationRealtimeBridge({
           emitDataUpdateFromBridge();
         });
 
-        es.addEventListener("notification", () => {
-          emitDataUpdateFromBridge();
-          void checkUnread({ force: true });
+        es.addEventListener("notification", (event) => {
+          try {
+            const parsed = JSON.parse((event as MessageEvent<string>).data) as {
+              notificationId?: string | null;
+              type?: string;
+              projectId?: string | null;
+              projectName?: string;
+              actorId?: string | null;
+              message?: string;
+            };
+            handleIncomingNotificationPayload(parsed);
+          } catch {
+            emitDataUpdateFromBridge();
+            void checkUnread({ force: true });
+          }
         });
 
-        es.addEventListener("notification_sync", () => {
-          emitDataUpdateFromBridge();
-          void checkUnread({ force: true });
+        es.addEventListener("notification_sync", (event) => {
+          try {
+            const parsed = JSON.parse((event as MessageEvent<string>).data) as {
+              notification?: {
+                notificationId?: string | null;
+                type?: string;
+                projectId?: string | null;
+                projectName?: string;
+                actorId?: string | null;
+                message?: string;
+              } | null;
+            };
+            handleIncomingNotificationPayload(parsed.notification);
+          } catch {
+            emitDataUpdateFromBridge();
+            void checkUnread({ force: true });
+          }
+        });
+
+        es.addEventListener("reconnect", () => {
+          closeEventSource();
+          sseReconnectAttempt = 0;
+          if (
+            !cancelled &&
+            document.visibilityState === "visible" &&
+            (typeof navigator === "undefined" || navigator.onLine !== false)
+          ) {
+            sseReconnectTimer = window.setTimeout(() => {
+              sseReconnectTimer = null;
+              connectEventSource();
+            }, 250);
+          }
         });
       } catch {
         sseConnectedRef.current = false;
@@ -420,8 +519,29 @@ export function NotificationRealtimeBridge({
       }
     }, 2_000);
 
+    const handleFirstGesture = () => {
+      primeNotificationAudio();
+      window.removeEventListener("pointerdown", handleFirstGesture);
+      window.removeEventListener("touchstart", handleFirstGesture);
+      window.removeEventListener("keydown", handleFirstGesture);
+    };
+
+    const armAudioPrimeListeners = () => {
+      window.removeEventListener("pointerdown", handleFirstGesture);
+      window.removeEventListener("touchstart", handleFirstGesture);
+      window.removeEventListener("keydown", handleFirstGesture);
+      window.addEventListener("pointerdown", handleFirstGesture, {
+        passive: true,
+      });
+      window.addEventListener("touchstart", handleFirstGesture, {
+        passive: true,
+      });
+      window.addEventListener("keydown", handleFirstGesture, { passive: true });
+    };
+
     const handleVisibility = () => {
       if (document.visibilityState === "visible") {
+        armAudioPrimeListeners();
         connectEventSource();
         void checkUnread({ force: true });
       } else {
@@ -458,6 +578,7 @@ export function NotificationRealtimeBridge({
           body?: string;
           url?: string;
           notificationType?: string;
+          osSoundPlayed?: boolean;
         };
       } | null;
       if (msg?.type !== "DP_PUSH_RECEIVED") return;
@@ -474,7 +595,9 @@ export function NotificationRealtimeBridge({
       }
 
       const isLowStock = msg.payload?.notificationType === "low_stock";
-      playNotificationChime(isLowStock ? "low_stock" : "default");
+      if (!msg.payload?.osSoundPlayed) {
+        playNotificationChime(isLowStock ? "low_stock" : "default");
+      }
       emitDataUpdateFromBridge();
       void checkUnread({ force: true, suppressToast: true });
 
@@ -487,20 +610,7 @@ export function NotificationRealtimeBridge({
       });
     };
 
-    const handleFirstGesture = () => {
-      primeNotificationAudio();
-      window.removeEventListener("pointerdown", handleFirstGesture);
-      window.removeEventListener("touchstart", handleFirstGesture);
-      window.removeEventListener("keydown", handleFirstGesture);
-    };
-
-    window.addEventListener("pointerdown", handleFirstGesture, {
-      passive: true,
-    });
-    window.addEventListener("touchstart", handleFirstGesture, {
-      passive: true,
-    });
-    window.addEventListener("keydown", handleFirstGesture, { passive: true });
+    armAudioPrimeListeners();
     window.addEventListener("focus", handleFocus);
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);

@@ -78,8 +78,8 @@ async function deliverToSubscriptions(
           },
           serialized,
           {
-            TTL: 60 * 60 * 12,
-            urgency: payload.type === "low_stock" ? "high" : "normal",
+            TTL: payload.type === "maps_request" ? 60 * 60 * 6 : 60 * 60 * 12,
+            urgency: "high",
             timeout: WEB_PUSH_TIMEOUT_MS,
           }
         )

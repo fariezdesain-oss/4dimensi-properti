@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Copy, RefreshCw, Share2 } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
+import { usePageLoading } from "@/components/loading/GlobalLoadingProvider";
 import { PublicCatalogRenderer } from "@/components/public-catalog/PublicCatalogRenderer";
 import { PublicButtonRippleBridge } from "@/components/public-project/PublicButtonRippleBridge";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
@@ -25,6 +26,7 @@ export default function PublicCatalogPage() {
 
   const [catalog, setCatalog] = useState<PublicCatalogData | null>(null);
   const [loading, setLoading] = useState(isValidId);
+  usePageLoading(loading, "Memuat katalog properti...");
   const [errorMsg, setErrorMsg] = useState<string | null>(
     isValidId ? null : "Tautan katalog publik tidak valid."
   );
@@ -143,10 +145,10 @@ export default function PublicCatalogPage() {
     >
       <PublicButtonRippleBridge />
       <header
-        className={`sticky top-[var(--dp-pwa-bar-h,0px)] z-20 w-full border-b backdrop-blur-md ${
+        className={`sticky top-[var(--dp-pwa-bar-h,0px)] z-20 w-full border-b sm:backdrop-blur-md [transform:translate3d(0,0,0)] [backface-visibility:hidden] ${
           isObsidian
-            ? "border-[#2D2820] bg-[#12110F]/95 text-[#F5F2EC]"
-            : "border-[#E6E3DC] dark:border-white/10 bg-white/95 dark:bg-[#161513]/95"
+            ? "border-[#2D2820] bg-[#12110F] sm:bg-[#12110F]/95 text-[#F5F2EC]"
+            : "border-[#E6E3DC] dark:border-white/10 bg-white sm:bg-white/95 dark:bg-[#161513] sm:dark:bg-[#161513]/95"
         }`}
       >
         <div className="mx-auto w-full max-w-[1180px] px-4 sm:px-6 min-h-[58px] flex items-center justify-between gap-3">
@@ -157,15 +159,15 @@ export default function PublicCatalogPage() {
             </h1>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {!isObsidian ? (
-              <ThemeToggle className="dp-pub-btn dp-pub-btn--sm !w-[40px] sm:!w-[36px] !min-h-[40px] sm:!min-h-[36px] !px-0" />
+              <ThemeToggle className="dp-pub-btn dp-pub-btn--sm !w-[34px] !h-[34px] !min-h-[34px] !rounded-[9px] sm:!w-[36px] sm:!h-auto sm:!min-h-[36px] !px-0 [&_svg]:w-[15px] [&_svg]:h-[15px]" />
             ) : null}
             <button
               type="button"
               onClick={() => void handleCopyLink()}
               disabled={!displayedCatalog}
-              className={`dp-pub-motion-btn inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 text-[13px] font-semibold cursor-pointer ${
+              className={`dp-pub-motion-btn inline-flex w-[34px] h-[34px] min-h-[34px] px-0 justify-center rounded-[9px] sm:w-auto sm:h-auto sm:min-h-[38px] items-center gap-1.5 sm:rounded-xl border sm:px-3 text-[13px] font-semibold cursor-pointer ${
                 isObsidian
                   ? "dp-btn-obsidian-outline-luxury"
                   : "dp-btn-ivory-luxury"
@@ -178,7 +180,7 @@ export default function PublicCatalogPage() {
               type="button"
               onClick={() => void handleShare()}
               disabled={!displayedCatalog}
-              className={`dp-pub-motion-btn dp-pub-sheen inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 text-[13px] font-semibold cursor-pointer ${
+              className={`dp-pub-motion-btn dp-pub-sheen inline-flex w-[34px] h-[34px] min-h-[34px] px-0 justify-center rounded-[9px] sm:w-auto sm:h-auto sm:min-h-[38px] items-center gap-1.5 sm:rounded-xl border sm:px-3 text-[13px] font-semibold cursor-pointer ${
                 isObsidian ? "dp-btn-gold-luxury" : "dp-btn-emerald-luxury"
               }`}
             >

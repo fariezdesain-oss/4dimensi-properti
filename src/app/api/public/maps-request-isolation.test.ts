@@ -183,6 +183,108 @@ describe("Isolasi Pemilik pada Endpoint maps-request Publik", () => {
     ]);
   });
 
+  it("menyelaraskan catalog maps-request dengan resolvePublicMapsState (hideMaps: false tidak memicu notif)", async () => {
+    mockSelect.mockImplementation(() => ({
+      from: (table: unknown) => {
+        if (table === publicCatalogShares) {
+          return {
+            where: () => ({
+              limit: async () => [
+                {
+                  id: CATALOG_A_ID,
+                  ownerId: "user-a",
+                  selectedProjectIds: [PROJECT_ID],
+                  hideMaps: false,
+                },
+              ],
+            }),
+          };
+        }
+        if (table === projects) {
+          return {
+            where: () => ({
+              limit: async () => [
+                {
+                  id: PROJECT_ID,
+                  name: "Griya Asri",
+                  mapsUrl: "https://maps.app.goo.gl/test",
+                  hideMaps: true,
+                },
+              ],
+            }),
+          };
+        }
+        return {
+          where: () => ({
+            limit: async () => [],
+          }),
+        };
+      },
+    }));
+
+    const res = await postCatalogMapsRequest(
+      new Request(
+        `http://localhost/api/public/catalog/${CATALOG_A_ID}/project/${PROJECT_ID}/maps-request`,
+        { method: "POST" }
+      ),
+      { params: Promise.resolve({ id: CATALOG_A_ID, projectId: PROJECT_ID }) }
+    );
+    expect(res.status).toBe(200);
+    await expect(res.json()).resolves.toMatchObject({ ok: true, notified: false });
+    expect(mockCreateAndPushNotifications).not.toHaveBeenCalled();
+  });
+
+  it("menolak mengirim notifikasi bila mapsUrl properti tidak valid/aman pada katalog terkunci", async () => {
+    mockSelect.mockImplementation(() => ({
+      from: (table: unknown) => {
+        if (table === publicCatalogShares) {
+          return {
+            where: () => ({
+              limit: async () => [
+                {
+                  id: CATALOG_A_ID,
+                  ownerId: "user-a",
+                  selectedProjectIds: [PROJECT_ID],
+                  hideMaps: true,
+                },
+              ],
+            }),
+          };
+        }
+        if (table === projects) {
+          return {
+            where: () => ({
+              limit: async () => [
+                {
+                  id: PROJECT_ID,
+                  name: "Griya Asri",
+                  mapsUrl: "javascript:alert(1)",
+                  hideMaps: true,
+                },
+              ],
+            }),
+          };
+        }
+        return {
+          where: () => ({
+            limit: async () => [],
+          }),
+        };
+      },
+    }));
+
+    const res = await postCatalogMapsRequest(
+      new Request(
+        `http://localhost/api/public/catalog/${CATALOG_A_ID}/project/${PROJECT_ID}/maps-request`,
+        { method: "POST" }
+      ),
+      { params: Promise.resolve({ id: CATALOG_A_ID, projectId: PROJECT_ID }) }
+    );
+    expect(res.status).toBe(200);
+    await expect(res.json()).resolves.toMatchObject({ ok: true, notified: false });
+    expect(mockCreateAndPushNotifications).not.toHaveBeenCalled();
+  });
+
   it("menolak raw projectId tanpa shareRow dengan HTTP 404 dan tidak mengirim notifikasi", async () => {
     mockSelect.mockImplementationOnce(() => ({
       from: () => ({

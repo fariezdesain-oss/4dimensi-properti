@@ -27,15 +27,15 @@ export function filterInternalAppClients<T extends { url?: string }>(
 
 /**
  * Menentukan apakah suara default OS pada notifikasi push harus dibungkam (`silent: true`).
- * Saat ada jendela/tab PWA yang sedang terbuka atau fokus, suara asli program yang diputar
- * di halaman agar tidak bertabrakan dengan suara default perangkat.
+ * Hanya dibungkam saat ada jendela/tab internal yang benar-benar terlihat DAN fokus di layar;
+ * kapan pun aplikasi di latar belakang, tab tidak fokus, atau layar HP terkunci, suara OS tetap aktif.
  */
 export function shouldSilenceSystemPush(
   clients: readonly PushClientVisibility[]
 ): boolean {
   return clients.some(
     (client) =>
-      client.visibilityState === "visible" || client.focused === true
+      client.visibilityState === "visible" && client.focused === true
   );
 }
 

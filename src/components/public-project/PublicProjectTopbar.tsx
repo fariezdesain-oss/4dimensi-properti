@@ -83,7 +83,7 @@ export function PublicProjectTopbar({
         {backToCatalogHref ? (
           <Link
             href={backToCatalogHref}
-            className="sm:hidden dp-pub-btn dp-pub-btn--sm dp-pub-icon-left !min-h-[34px] !px-2.5 !text-[12px] shrink-0"
+            className="sm:hidden dp-pub-btn dp-pub-btn--sm dp-pub-icon-left !h-[34px] !min-h-[34px] !rounded-[9px] !px-2.5 !text-[12px] shrink-0"
             aria-label="Kembali ke katalog publik"
           >
             <ArrowLeft size={14} aria-hidden="true" />
@@ -146,7 +146,7 @@ export function PublicProjectTopbar({
       ) : null}
 
       <div className="flex w-full sm:w-auto items-center justify-start sm:justify-end gap-1.5 sm:gap-2 shrink-0">
-        <ThemeToggle className="dp-pub-btn dp-pub-btn--sm !w-[34px] sm:!w-[36px] !min-h-[34px] sm:!min-h-[36px] !px-0 no-print" />
+        <ThemeToggle className="dp-pub-btn dp-pub-btn--sm !w-[34px] !h-[34px] !min-h-[34px] !rounded-[9px] sm:!w-[36px] sm:!h-auto sm:!min-h-[36px] !px-0 [&_svg]:w-[15px] [&_svg]:h-[15px] no-print" />
         {showTopbarBrochure && brochureHref ? (
           <Link
             href={brochureHref}
@@ -160,7 +160,7 @@ export function PublicProjectTopbar({
           type="button"
           onClick={onCopyLink}
           disabled={disabled}
-          className="dp-pub-btn dp-pub-btn--sm !w-[34px] sm:!w-auto !min-h-[34px] sm:!min-h-[36px] !px-0 sm:!px-3"
+          className="dp-pub-btn dp-pub-btn--sm !w-[34px] !h-[34px] !min-h-[34px] !rounded-[9px] sm:!w-auto sm:!h-auto sm:!min-h-[36px] !px-0 sm:!px-3"
           aria-label="Salin tautan"
         >
           <Copy size={15} aria-hidden="true" />
@@ -170,7 +170,7 @@ export function PublicProjectTopbar({
           type="button"
           onClick={onShare}
           disabled={disabled}
-          className="dp-pub-btn dp-pub-btn--sm !w-[34px] sm:!w-auto !min-h-[34px] sm:!min-h-[36px] !px-0 sm:!px-3"
+          className="dp-pub-btn dp-pub-btn--sm !w-[34px] !h-[34px] !min-h-[34px] !rounded-[9px] sm:!w-auto sm:!h-auto sm:!min-h-[36px] !px-0 sm:!px-3"
           aria-label="Bagikan"
         >
           <Share2 size={15} aria-hidden="true" />
@@ -199,7 +199,7 @@ export function PublicProjectTopbar({
   }
 
   return (
-    <header className="sticky top-[var(--dp-pwa-bar-h,0px)] z-20 w-full bg-white/95 dark:bg-[#161513]/95 backdrop-blur-md border-b border-[#E6E3DC] dark:border-white/10">
+    <header className="sticky top-[var(--dp-pwa-bar-h,0px)] z-20 w-full bg-white sm:bg-white/95 dark:bg-[#161513] sm:dark:bg-[#161513]/95 sm:backdrop-blur-md border-b border-[#E6E3DC] dark:border-white/10 [transform:translate3d(0,0,0)] [backface-visibility:hidden]">
       <div className="mx-auto w-full max-w-[1180px] px-4 sm:px-6 py-2.5 sm:py-0 sm:min-h-[58px] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
         {innerContent}
       </div>

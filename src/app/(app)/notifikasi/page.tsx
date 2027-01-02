@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bell, CheckCheck, ChevronDown, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { usePageLoading } from "@/components/loading/GlobalLoadingProvider";
 import { CollapsibleMotion, RevealCard, RevealSection } from "@/components/motion";
 import { NotificationPreferencesCard } from "@/components/pwa/NotificationPreferencesCard";
 import { formatDateTimeId } from "@/lib/format";
@@ -264,6 +265,7 @@ function NotifikasiPageContent() {
   const [filterOpen, setFilterOpen] = useState(false);
   const [serverUnreadCount, setServerUnreadCount] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  usePageLoading(loading, "Memuat notifikasi...");
   const [refreshing, setRefreshing] = useState(false);
   const [mutating, setMutating] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);

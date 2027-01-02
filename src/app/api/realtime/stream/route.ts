@@ -1,4 +1,5 @@
 import {
+  getLatestNotificationForUser,
   getRealtimeCursorForUser,
   isActivityVisibleToUser,
   isNotificationVisibleToUser,
@@ -9,7 +10,7 @@ import { requireApiSession } from "@/lib/session";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const CURSOR_CHECK_MS = 2_000;
+const CURSOR_CHECK_MS = 1_000;
 const HEARTBEAT_MS = 15_000;
 const MAX_STREAM_MS = 50_000;
 
@@ -95,8 +96,16 @@ export async function GET(request: Request) {
               cursorId && pushedNotificationIds.has(cursorId)
             );
             if (!alreadyPushed) {
+              let latestNotification = null;
+              try {
+                latestNotification = await getLatestNotificationForUser(userId);
+              } catch {
+                latestNotification = null;
+              }
+              if (closed) return;
               sendEvent("notification_sync", {
                 cursor: next.notificationCursor,
+                notification: latestNotification,
                 at: Date.now(),
               });
             }
@@ -141,13 +150,14 @@ export async function GET(request: Request) {
       };
 
       const lifetimeTimer = setTimeout(() => {
+        sendEvent("reconnect", { reason: "refresh", at: Date.now() });
         cleanup();
       }, MAX_STREAM_MS);
 
       cleanupStream = cleanup;
       request.signal.addEventListener("abort", cleanup);
 
-      sendRaw("retry: 2000\n");
+      sendRaw("retry: 500\n");
       sendEvent("connected", { ok: true, at: Date.now() });
     },
     cancel() {

@@ -14,6 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import { BrandLogo, BrandLogoMark } from "@/components/brand/BrandLogo";
+import { useGlobalLoading } from "@/components/loading/GlobalLoadingProvider";
 import { ScrollReveal, SplitWordsHeading } from "@/components/motion";
 import { useNotificationUnreadCount } from "@/components/pwa/NotificationRealtimeBridge";
 import { OfflineBanner } from "@/components/pwa/OfflineBanner";
@@ -45,17 +46,20 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const pathname = usePathname();
+  const globalLoading = useGlobalLoading();
+  const effectivePathname = globalLoading?.pendingPathname ?? pathname;
   const reduced = useReducedMotion();
   const contextUnread = useNotificationUnreadCount();
   const effectiveUnread = unreadNotifications ?? contextUnread;
 
   const isCatalogActive =
-    pathname === "/" || pathname.startsWith("/perumahan");
-  const isDeveloperActive = pathname.startsWith("/developer");
-  const isHistoryActive = pathname.startsWith("/riwayat");
-  const isVisitorsActive = pathname.startsWith("/pengunjung");
+    effectivePathname === "/" || effectivePathname.startsWith("/perumahan");
+  const isDeveloperActive = effectivePathname.startsWith("/developer");
+  const isHistoryActive = effectivePathname.startsWith("/riwayat");
+  const isVisitorsActive = effectivePathname.startsWith("/pengunjung");
   const isSettingsActive =
-    pathname.startsWith("/pengaturan") || pathname.startsWith("/notifikasi");
+    effectivePathname.startsWith("/pengaturan") ||
+    effectivePathname.startsWith("/notifikasi");
 
   const navItems = [
     {

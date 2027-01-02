@@ -12,6 +12,7 @@ import {
   Share2,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { usePageLoading } from "@/components/loading/GlobalLoadingProvider";
 import { ScrollReveal } from "@/components/motion";
 import {
   BrochureStudio,
@@ -45,6 +46,7 @@ export default function BrosurPerumahanPage() {
   const [galleryPhotos, setGalleryPhotos] = useState<StudioGalleryPhoto[]>([]);
   const [brochure, setBrochure] = useState<BrochureState | null>(null);
   const [loading, setLoading] = useState(isValidId);
+  usePageLoading(loading, "Menyiapkan studio brosur...");
   const [brochureDisabled, setBrochureDisabled] = useState(false);
   const [saving, setSaving] = useState(false);
   const [exportingPng, setExportingPng] = useState(false);

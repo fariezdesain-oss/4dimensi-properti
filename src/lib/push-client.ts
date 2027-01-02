@@ -142,8 +142,28 @@ export async function syncActivePushSubscriptionToCurrentUser(): Promise<boolean
   }
 
   try {
-    const subscription = await getCurrentPushSubscription();
-    if (!subscription) return false;
+    let reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) {
+      reg = await navigator.serviceWorker.register("/serwist/sw.js", {
+        scope: "/",
+      });
+    }
+    await navigator.serviceWorker.ready;
+
+    let subscription = await reg.pushManager.getSubscription();
+    if (!subscription) {
+      const settingsRes = await fetch("/api/settings", { cache: "no-store" });
+      if (!settingsRes.ok) return false;
+      const settingsData = (await settingsRes.json()) as {
+        vapidPublicKey?: string | null;
+      };
+      const vapidPublicKey = settingsData.vapidPublicKey?.trim();
+      if (!vapidPublicKey) return false;
+      subscription = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
+      });
+    }
 
     const json = subscription.toJSON();
     const endpoint = json.endpoint?.trim();

@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { usePageLoading } from "@/components/loading/GlobalLoadingProvider";
 import { CountUpNumber, RevealCard, RevealSection } from "@/components/motion";
 import { AccessibleModal } from "@/components/ui/AccessibleModal";
 import {
@@ -185,6 +186,7 @@ export default function DeveloperPage() {
   const [filter, setFilter] = useState<DeveloperFilterKey>("all");
   const [sort, setSort] = useState<DeveloperSortKey>("name_asc");
   const [loading, setLoading] = useState(true);
+  usePageLoading(loading, "Memuat daftar developer...");
   const [saving, setSaving] = useState(false);
   const [loadErrorMsg, setLoadErrorMsg] = useState<string | null>(null);
   const [actionFeedback, setActionFeedback] = useState<ActionFeedback | null>(
